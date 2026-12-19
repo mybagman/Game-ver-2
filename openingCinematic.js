@@ -1,12 +1,13 @@
+import { ronin, mask, hollow } from './drawing/ronin.js';
 import { scene, sfx, soundLabel } from './sound.js';
 
 // Original arcade prologue, in a 960 x 540 virtual frame.
 const shots=[
-  ['1970   /   EARTH','We built a machine to listen to the stars.',255],
-  ['2025   /   SIGNAL LOST','By dawn it controlled every ship in orbit.',270],
-  ['NOW   /   RESISTANCE HANGAR','Ghost, take Gold Star. Bring our sky back.',285],
-  ['GHOST   /   FLIGHT 01','Copy. Two of us against the whole fleet.',255],
-  ['','',150]
+  ['AOTEAROA   /   AFTER THE BLACKOUT','I’m Cheetah Man. My mask and I have shared a mind since birth.',285],
+  ['GOLD STAR   /   MY MASK’S AI','The Hollow sent these ships. It devours worlds. Earth is next.',315],
+  ['SOUTH ISLAND   /   DISTRESS SIGNAL','I caught a voice on resistance radio. It might be your family.',285],
+  ['CHEETAH MAN   /   LAUNCH','Gold Star, gather supplies. I’ll cut through to the Hollow.',270],
+  ['','',180]
 ];
 export const openingCinematicState={active:false,sceneIndex:0,sceneFrame:0};
 const seq=openingCinematicState;
@@ -46,11 +47,11 @@ function fighter(c,x,y,size,t){
   for(const side of [-1,1]){
     c.save();c.scale(1,side);
     glow(c,-74,18,55,'#31caff');
-    poly(c,'#159fea',-59,9,-132-15*Math.sin(t*.5),18,-59,27);
+    poly(c,'#ee342e',-59,9,-132-15*Math.sin(t*.5),18,-59,27);
     poly(c,'#fffec4',-59,13,-100,18,-59,23);
-    poly(c,'#365481',-48,6,-80,60,-20,46,38,6);
-    poly(c,'#a5dcfc',-35,10,-70,55,-21,40,38,6);
-    poly(c,'#ec5232',-71,54,-63,43,-11,31,-24,42);
+    poly(c,'#601934',-48,6,-80,60,-20,46,38,6);
+    poly(c,'#fa5c3e',-35,10,-70,55,-21,40,38,6);
+    poly(c,'#ffd662',-71,54,-63,43,-11,31,-24,42);
     poly(c,'#172240',-66,8,-63,27,14,19,52,4);
     poly(c,'#76b8d7',-55,11,-51,21,21,14,44,4);
     c.restore();
@@ -62,9 +63,7 @@ function fighter(c,x,y,size,t){
   c.restore();
 }
 function companion(c,x,y,t){
-  glow(c,x,y,54,'#ffb634');c.save();c.translate(x,y);c.rotate(t*.035);
-  for(let i=0;i<4;i++){c.rotate(tau/4);poly(c,'#ffc04d',-9,0,0,24,9,0);}
-  disk(c,0,0,8,'#fffbd9');c.restore();
+  glow(c,x,y,48,'#ffb634');mask(c,x,y,50);
 }
 function orbit(c,t,attack){
   sky(c,t,.22);
@@ -81,18 +80,22 @@ function orbit(c,t,attack){
   }
   c.restore();
   if(!attack){
-    glow(c,275,192,125,'#ffe596');disk(c,275,192,23,'#fffbdc');
-    // A radio telescope pans across the horizon.
-    c.save();c.translate(675,360);poly(c,'#030918',-18,0,-50,115,50,115,18,0);
-    c.rotate(-.72+t*.0016);c.fillStyle='#172a47';c.beginPath();c.arc(0,-87,99,0,Math.PI);c.fill();
-    c.fillStyle='#66cae9';c.fillRect(-99,-89,198,4);
-    poly(c,'#3eb6d3',-96,-87,0,-157,-88,-87);
-    poly(c,'#3eb6d3',96,-87,0,-157,88,-87);
-    disk(c,0,-157,6,'#ffe29c');c.restore();
+    glow(c,653,194,170,'#ff6052');disk(c,653,194,104,'#ff7546');
+    for(let j=0;j<3;j++){
+      for(let k=0;k<11;k++){
+        const px=k*115-180-t*.06*(j+1),py=228+48*j+rand(k+j*20)*61;
+        poly(c,['#804057','#342447','#13152b'][j],px-160,430,px,py,px+165,430);
+        poly(c,j?'#786082':'#ffe5b2',px-51,py+73,px,py,px+58,py+69,px,py+26,px-13,py+46);
+      }
+    }
+    ronin(c,341+t*.12,236,.96+t*.0006,t);
   }else{
+    glow(c,480,176,226,'#fe2159');
+    hollow(c,480,166,94+t*.052,t);
     for(let i=0;i<11;i++){
-      const px=rand(i)*1040-80+t*.35,py=rand(i+41)*155+88;
-      c.save();c.translate(px,py);const k=.35+rand(i+13);c.scale(k,k);
+      const age=fract((t-i*17)/215);
+      const px=480+(i%2?-1:1)*age*(360+rand(i)*225),py=176+age*(rand(i+41)*280-90);
+      c.save();c.translate(px,py);const k=.1+age*1.2;c.scale(k,k);
       poly(c,'#060918',-68,0,-12,-20,43,-12,75,0,5,15);
       poly(c,'#533561',-68,0,-12,-20,0,-5,75,0);
       c.fillStyle='#ff6241';c.fillRect(-17,1,40,3);
@@ -119,7 +122,7 @@ function flight(c,t,launch){
   const x=launch?210+1.7*t+Math.max(0,t-170)**2*.075:450+t*.15;
   const y=launch?310-t*.4:266+Math.sin(t*.04)*5;
   fighter(c,x,y,launch?1.45:2.3,t);
-  companion(c,x-145,y-131+15*Math.sin(t*.05),t);
+  if(launch)companion(c,x-145,y-131+15*Math.sin(t*.05),t);
 }
 export function renderOpeningCinematic(c,w,h){
   if(!seq.active)return false;
@@ -134,21 +137,37 @@ export function renderOpeningCinematic(c,w,h){
   c.translate((w-960*scale)/2,(h-540*scale)/2);c.scale(scale,scale);
   c.beginPath();c.rect(0,0,960,540);c.clip();
   if(i<2) orbit(c,t,i===1);
-  else if(i<4)flight(c,t,i===3);
+  else if(i===2){
+    flight(c,t,false);
+    poly(c,'#100e21',0,0,358,0,203,540,0,540);
+    poly(c,'#ffbe44',354,0,363,0,208,540,199,540);
+    mask(c,154,202,234,true);
+    for(let k=0;k<44;k++){
+      const a=4+Math.abs(Math.sin(t*.1+k*.7)*Math.cos(t*.04+k*.14))*42;
+      c.fillStyle='#56f9ef';c.fillRect(32+k*5,332-a/2,3,a);
+    }
+  }else if(i===3)flight(c,t,true);
   else{
-    sky(c,t,6);glow(c,480,240,320,'#234e90');
-    c.textAlign='center';c.font='italic 900 118px sans-serif';
-    c.fillStyle='#f4623c';c.fillText('GHOST',478,270);
-    c.fillStyle='#defaff';c.fillText('GHOST',482,262);
-    c.font='bold 24px monospace';c.fillStyle='#ffcc62';c.fillText('G O L D   S T A R    /    S O R T I E   0 1',480,319);
-    c.fillStyle='#c8ecff';c.font='bold 18px monospace';c.fillText('WASD   MOVE      ARROWS   FIRE      E   DASH',480,400);
+    sky(c,t,6); glow(c,740,197,318,'#bf193d');
+    disk(c,735,218,172,'#dc343c');
+    ronin(c,729,262,1.31+t*.0007,t);
+    poly(c,'#0c0e22',0,40,525,40,397,540,0,540);
+    poly(c,'#ed4033',0,336,486,310,465,327,0,344);
+    c.textAlign='left';c.font='italic 900 91px sans-serif';
+    for(const [str,y] of [['CHEETAH',219],['MAN',305]]){
+      c.fillStyle='#c82635';c.fillText(str,29,y+6,442);
+      c.fillStyle='#fff2d3';c.fillText(str,33,y,442);
+    }
+    c.font='bold 20px monospace';c.fillStyle='#ffcc62';c.fillText('R O N I N   /   G O L D   S T A R',36,119);
+    c.fillStyle='#c8ecff';c.font='bold 17px monospace';c.fillText('WASD  MOVE    ARROWS  FIRE    E  DASH',36,405);
+    c.fillText('MASK  AUTO-COLLECT    DOCK  UPGRADES',36,435);
   }
-  c.fillStyle='#02061488';for(let j=0;j<540;j+=4)c.fillRect(0,j,960,1);
+  c.fillStyle='#02061444';for(let j=0;j<540;j+=4)c.fillRect(0,j,960,1);
   if(i<4){
     c.fillStyle='#040c1ef5';c.fillRect(0,410,960,130);
     c.textAlign='left';c.font='bold 17px monospace';c.fillStyle='#58f7d8';
     c.fillText(place,44,445);
-    c.font='bold 26px monospace';c.fillStyle='#f4faff';
+    c.font='bold 22px monospace';c.fillStyle='#f4faff';
     c.fillText(text.slice(0,Math.floor(t*.9)),44,486,870);
   }
   c.fillStyle='#04091b';c.fillRect(0,0,960,40);

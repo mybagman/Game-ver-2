@@ -516,55 +516,24 @@ export function drawUI() {
   
   drawAngularPanel(ctx, weaponPanelX, weaponPanelY, weaponPanelW, weaponPanelH);
   
-  // Panel title
-  ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * weaponPanelTransparency})`;
-  ctx.font = '11px Orbitron, monospace';  // Slightly smaller
-  ctx.fillText('WEAPONS', weaponPanelX + 10, weaponPanelY + 18);
-  
-  // Gold Star status
-  ctx.fillStyle = state.goldStar.alive ? `rgba(255, 200, 50, ${0.9 * weaponPanelTransparency})` : `rgba(255, 50, 50, ${0.9 * weaponPanelTransparency})`;
-  ctx.font = '9px Orbitron, monospace';
-  ctx.fillText(state.goldStar.alive ? 'GOLD STAR: ACTIVE' : 'GOLD STAR: DOWN', weaponPanelX + 10, weaponPanelY + 40);
-  
-  // Weapon readouts
-  let weaponY = weaponPanelY + 58;
-  const weaponSpacing = 20;  // Reduced from 25
-  
-  // Red Punch
-  if (state.goldStar.redPunchLevel > 0) {
-    ctx.fillStyle = `rgba(255, 100, 100, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`RED PUNCH`, weaponPanelX + 10, weaponY);
-    ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`LV ${state.goldStar.redPunchLevel}`, weaponPanelX + 140, weaponY);
-    weaponY += weaponSpacing;
-  }
-  
-  // Blue Cannon
-  if (state.goldStar.blueCannonLevel > 0) {
-    ctx.fillStyle = `rgba(100, 200, 255, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`BLUE CANNON`, weaponPanelX + 10, weaponY);
-    ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`LV ${state.goldStar.blueCannonLevel}`, weaponPanelX + 140, weaponY);
-    weaponY += weaponSpacing;
-  }
-  
-  // Homing Missiles
-  if (state.goldStar.homingMissileLevel > 0) {
-    ctx.fillStyle = `rgba(255, 150, 50, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`HOMING MSL`, weaponPanelX + 10, weaponY);
-    ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`LV ${state.goldStar.homingMissileLevel}`, weaponPanelX + 140, weaponY);
-    weaponY += weaponSpacing;
-  }
-  
-  // EMP system (formerly Reflector)
-  if (state.player.reflectorLevel > 0) {
-    ctx.fillStyle = `rgba(100, 200, 255, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`EMP`, weaponPanelX + 10, weaponY);
-    ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * weaponPanelTransparency})`;
-    ctx.fillText(`LV ${state.player.reflectorLevel}`, weaponPanelX + 140, weaponY);
-  }
-  
+  ctx.save();
+  ctx.globalAlpha=weaponPanelTransparency;
+  ctx.textAlign='left';
+  ctx.font='bold 13px monospace';
+  ctx.fillStyle='#ffcf64';
+  const mask=state.goldStar;
+  ctx.fillText(mask.alive?'AI MASK   '+Math.ceil(mask.health)+' HP':'MASK REBOOTING',weaponPanelX+9,weaponPanelY+20);
+  const gear=[['Auto gun',mask.blueCannonLevel],['Shockwave',mask.redPunchLevel],
+    ['Piercing shot',mask.railGunLevel],['Stun pulse',state.player.reflectorLevel]];
+  gear.forEach(([name,lv],i)=>{
+    ctx.fillStyle=lv?'#fff1cd':'#919aa9';
+    ctx.fillText(name,weaponPanelX+9,weaponPanelY+42+i*19);
+    ctx.fillText(lv?'LV '+lv:'—',weaponPanelX+116,weaponPanelY+42+i*19);
+  });
+  ctx.fillStyle='#70eee3';
+  ctx.fillText(state.goldStarAura.level?'V  NEAR + FULL BOOST':'SYNC AFTER WAVE 3',weaponPanelX+9,weaponPanelY+119);
+  ctx.restore();
+
   // === BOTTOM-RIGHT: PLAYER ABILITIES PANEL ===
   const abilitiesPanelX = width - 190;
   const abilitiesPanelY = height - 130;
@@ -656,7 +625,7 @@ export function drawUI() {
   if (state.goldStarAura.level > 0) {
     ctx.fillStyle = `rgba(255, 200, 50, ${0.9 * scorePanelTransparency})`;
     ctx.font = '9px Orbitron, monospace';
-    ctx.fillText(`AURA LV ${state.goldStarAura.level}`, scorePanelX + 95, scorePanelY + 34);
+    ctx.fillText(`LINK LV ${state.goldStarAura.level}`, scorePanelX + 95, scorePanelY + 34);
   }
 
   // === WAVE TRANSITION BANNER ===

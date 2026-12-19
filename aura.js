@@ -1,6 +1,6 @@
 import * as state from './state.js';
-import { createExplosion } from './utils.js';
-import { spawnMiniDrone } from './minidrones.js';
+
+
 
 // Progressive aura system with distinct tactical benefits per tier
 export function getAuraSparkColor() {
@@ -183,9 +183,6 @@ export function applyGoldStarAuraEffects() {
         if (toHeal > 0) {
           state.goldStar.health = Math.min(state.goldStar.maxHealth, state.goldStar.health + toHeal);
           state.goldStar.healAccumulator -= toHeal;
-          if (Math.floor(state.goldStar.health) % 10 === 0) {
-            createExplosion(state.goldStar.x + (Math.random()-0.5)*8, state.goldStar.y + (Math.random()-0.5)*8, "magenta");
-          }
         }
       } else {
         const healPerSecondPlayer = 1 + auraLevel * 0.6;
@@ -255,17 +252,6 @@ export function applyGoldStarAuraEffects() {
         l._inAura = false;
       }
     }
-  }
-}
-
-export function levelUpGoldStar() {
-  state.goldStarAura.level++;
-  updateAuraStats();
-  triggerAuraShockwave();
-  
-  // Spawn a mini-drone for each level up
-  if (state.goldStar.alive) {
-    spawnMiniDrone(state.goldStar.x, state.goldStar.y);
   }
 }
 

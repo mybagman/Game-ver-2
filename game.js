@@ -16,7 +16,7 @@ import {
 } from './updates.js';
 import { updateEnemies } from './enemies.js';
 import { updateLightning, checkBulletCollisions, updateLightningStrikes, checkRamModeCollisions } from './collisions.js';
-import { updateGoldStar, updateWeaponLevelUpNotifications, trackKillForWeaponProgression, drawWeaponLevelUpNotifications } from './goldstar.js';
+import { updateGoldStar } from './goldstar.js';
 import { updateGoldStarAura, resetAuraOnDeath } from './aura.js';
 import { updateMiniDrones, drawMiniDrones } from './minidrones.js';
 import { tryAdvanceWave, spawnWave, renderCinematic } from './waveManager.js';
@@ -121,14 +121,6 @@ export function gameLoop(now) {
   try { updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
   try { updateEnemies(); } catch (e) { console.error('[gameLoop] updateEnemies error:', e); }
   
-  // Update weapon progression system
-  try { 
-    updateWeaponLevelUpNotifications();
-    // Check for kill-based progression
-    if (state.goldStar && state.goldStar.alive && state.goldStar.totalKills) {
-      trackKillForWeaponProgression();
-    }
-  } catch (e) { console.error('[gameLoop] weapon progression error:', e); }
   try { updateDebris(); } catch (e) { console.error('[gameLoop] updateDebris error:', e); }
   try { updateCloudParticles(); } catch (e) { console.error('[gameLoop] updateCloudParticles error:', e); }
   try { updateReflectorSystem(); } catch (e) { console.error('[gameLoop] updateReflectorSystem error:', e); }
@@ -215,7 +207,7 @@ export function gameLoop(now) {
     status(state.ctx,state.canvas.width,state.canvas.height);
   }
   if (!state.run.page && !state.cinematic.playing) {
-    engine(state.player.vx || state.player.vy, state.player.dashing || state.player.boosting || state.player.ramMode);
+    engine(state.player.vx || state.player.vy, state.player.dashing || state.player.boosting || state.player.ramMode, Math.atan2(state.player.vy,state.player.vx));
   }
   // If gameOver, draw overlay on canvas
   const isGameOver = (typeof state.getGameOver === 'function') ? state.getGameOver() : Boolean(state.gameOver);
@@ -231,6 +223,7 @@ export function gameLoop(now) {
         state.ctx.textAlign = "center";
         state.ctx.fillText(victory ? "VICTORY" : "GAME OVER", state.canvas.width / 2, state.canvas.height / 2 - 20);
         state.ctx.font = "20px Arial";
+        if (victory) state.ctx.fillText("The Hollow falls. The resistance signal is clear.", state.canvas.width / 2, state.canvas.height / 2 - 85, state.canvas.width * .9);
         state.ctx.fillText("Press R to restart", state.canvas.width / 2, state.canvas.height / 2 + 30);
         state.ctx.restore();
       }
@@ -366,12 +359,7 @@ export function renderFrame() {
     console.error('[gameLoop] drawVoltronUI error:', e);
   }
   
-  // 10) Weapon level-up notifications (on top of everything)
-  try {
-    drawWeaponLevelUpNotifications(state.ctx);
-  } catch (e) {
-    console.error('[renderFrame] weapon notification draw error:', e);
-  }
+
 }
 
 export function ensureCanvas() {

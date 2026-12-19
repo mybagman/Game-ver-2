@@ -14,7 +14,7 @@ const p=s.player;
 startOpeningCinematic();
 let ticks=0;
 while(!isOpeningCinematicComplete() && ticks++<2000)renderOpeningCinematic(dummy,960,540);
-assert.equal(ticks,1215);
+assert.equal(ticks,1335);
 s.resetGame();
 spawnWave(0);
 const visited=new Set();
@@ -47,7 +47,7 @@ for(let i=0;i<50000&&!victory;i++){
 }
 assert(victory);assert.equal(visited.size,waves.length);
 assert.equal(shops,11);assert.equal(routes,5);assert.equal(s.run.build.length,11);
-assert.equal(s.run.role,'Commander');
+assert.equal(s.run.role,'Drone escort');
 s.resetGame();assert.equal(s.run.cash,0);assert.equal(s.run.role,null);
 assert.equal(s.run.build.length,0);assert.equal(p.maxHealth,100);
 for(let i=1;i<=5;i++){
@@ -82,3 +82,24 @@ for(const part of core.parts) {
 }
 const before=core.health;hit(core);assert(before-core.health>first*3);
 console.log('PASS intro, all waves, dock, routes, roles, shop, reset, relay, final boss');
+
+// Pickup clusters restore consumables, never selecting a loadout for the player.
+const {updateGoldStar}=await import('../goldstar.js');
+const {spawnPowerUp}=await import('../utils.js');
+s.resetGame();
+Object.assign(s.goldStar,{x:220,y:200,health:100});
+Object.assign(p,{x:240,y:200,health:40,boostMeter:50});
+for(const type of ['health','reflect','boost','salvage'])spawnPowerUp(220,200,type);
+for(let i=0;i<=s.GOLD_STAR_PICKUP_FRAMES;i++)updateGoldStar();
+assert.deepEqual([p.health,p.shieldHealth,p.boostMeter,s.run.cash],[65,25,85,5]);
+assert.equal(s.powerUps.length,0);
+assert.deepEqual([s.goldStar.redPunchLevel,s.goldStar.blueCannonLevel,s.goldStar.railGunLevel,p.reflectorLevel],[0,1,0,0]);
+s.setWave(2);tryAdvanceWave();select('3');
+assert(s.run.options[2][0].startsWith('Mask'));
+select('3');select('enter');
+assert.equal(s.goldStar.redPunchLevel+s.goldStar.blueCannonLevel+s.goldStar.railGunLevel+p.reflectorLevel,2);
+const sync=await import('../voltron.js');
+p.boostMeter=100;assert(sync.activateVoltron());
+for(let i=0;i<400;i++)sync.updateVoltron();
+assert(!p.voltronMode);assert.equal(s.goldStarAura.level,1);
+console.log('PASS supplies, chosen mask upgrade, sync and retained link');

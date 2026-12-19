@@ -113,13 +113,7 @@ export function updatePlayerMovement() {
       speedMultiplier = BOOST_SPEED_MULTIPLIER;
     }
     
-    // Apply Voltron mode speed boost
-    if (state.player.voltronMode) {
-      import('./voltron.js').then(module => {
-        speedMultiplier *= module.getVoltronSpeedBoost();
-      });
-    }
-    
+    if (state.player.voltronMode) speedMultiplier *= 1.25;
     speedMultiplier *= slowMultiplier;
     
     const effectiveSpeed = state.player.speed * speedMultiplier;

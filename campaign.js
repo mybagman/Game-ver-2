@@ -4,18 +4,28 @@ import { respawnGoldStar } from './utils.js';
 import { scene, sfx, soundLabel } from './sound.js';
 
 const roles = [
-  ['Berserker','Red Punch +1. Punch charges twice as fast.'],
-  ['Artillery','Blue Cannon +1. Blue Cannon fires 50% faster.'],
-  ['Guardian','Restore 30 shield at each wave launch.'],
-  ['Commander','Launch with at least two escort drones each wave.'],
-  ['Fusion','Merged flight uses 40% less boost and aura.']
+  ['Shockwave','Unlock a close-range blast. Charge it twice as fast.'],
+  ['Rapid fire','Auto gun gains one rank and fires 50% faster.'],
+  ['Shield','Start each wave with 30 extra shield.'],
+  ['Drone escort','Replace two missing escort drones each wave.'],
+  ['Longer sync','V near mask at full boost. +speed and damage for longer.']
 ];
+function maskChoices(){
+  const g=s.goldStar,p=s.player;
+  return [
+    ['Shockwave',g,'redPunchLevel',5,'Blasts enemies near the mask.'],
+    ['Auto gun',g,'blueCannonLevel',5,'Fires at the nearest target.'],
+    ['Piercing shot',g,'railGunLevel',3,'Fires through a line of ships.'],
+    ['Stun pulse',p,'reflectorLevel',10,'Automatically slows enemy ships.']
+  ].filter(([,target,key,max])=>target[key]<max)
+   .map(([name,target,key,max,desc])=>['Mask   /   '+name+'   '+target[key]+' > '+(target[key]+1),desc,()=>target[key]++]);
+}
 const upgrades = [
   ['Accelerator','+20% base shot damage.',r=>r.damage+=.2],
   ['Reinforced hull','+25 maximum hull and repair 25.',()=>{s.player.maxHealth+=25;s.player.health+=25;}],
   ['Overdrive','+15% firing speed.',r=>r.rate+=.15],
   ['Capacitors','+35% boost recovery.',r=>r.regen+=.35],
-  ['Drone bay','Deploy a drone. Replace it on the next launch.',r=>r.escorts++],
+  ['Drone bay','Add one escort drone. Replace it each wave.',r=>r.escorts++],
   ['Reactive armour','Take 10% less damage per rank, up to 40%.',r=>r.armour+=.1,r=>r.armour<.39],
   ['Afterburner','Upgrade Dash and Ram speed and impact.',()=>{s.player.dashLevel++;s.player.ramLevel++;},()=>s.player.ramLevel<3],
   ['Heavy ordnance','Upgrade Mega Cannon damage, blast and recharge.',()=>s.player.megaCannonLevel++,()=>s.player.megaCannonLevel<3],
@@ -28,7 +38,10 @@ const routes = [
 ];
 function choices() {
   const pool=upgrades.filter(u=>!u[3] || u[3](s.run));
-  return Array.from({length:3},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  const mask=maskChoices();
+  const cards=Array.from({length:mask.length?2:3},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  if(mask.length) cards.push(mask[Math.floor(Math.random()*mask.length)]);
+  return cards;
 }
 function page(name) {
   const r=s.run;
@@ -54,7 +67,7 @@ export function launch() {
   if (r.launched===s.wave) return;
   r.launched=s.wave;
   p.health=Math.min(p.maxHealth,p.health+r.repair);
-  if(r.role==='Guardian'){
+  if(r.role==='Shield'){
     p.maxShieldHealth=Math.max(100,p.maxShieldHealth||0);
     p.shieldHealth=Math.min(p.maxShieldHealth,(p.shieldHealth||0)+30);
     p.shieldActive=true;
@@ -79,7 +92,7 @@ export function select(key) {
       else buy(35,()=>p.health=Math.min(p.maxHealth,p.health+50));
     }
     if(key==='2'){
-      if(g.alive && g.health>=g.maxHealth)r.message='Gold Star already full';
+      if(g.alive && g.health>=g.maxHealth)r.message='Mask already repaired';
       else buy(25,()=>{if(!g.alive)respawnGoldStar();g.health=g.maxHealth;});
     }
     if(key==='3')buy(90,()=>p.lives++);
@@ -95,13 +108,15 @@ export function select(key) {
   sfx('clear');
   if(r.page==='role'){
     r.role=pick[0];
-    if(r.role==='Berserker')g.redPunchLevel=Math.min(5,g.redPunchLevel+1);
-    if(r.role==='Artillery')g.blueCannonLevel=Math.min(5,g.blueCannonLevel+1);
-    if(r.role==='Commander')r.escorts+=2;
-    if(r.role==='Fusion'){p.voltronBoostDrainRate=.18;p.voltronAuraDrainRate=.006;}
+    if(r.role==='Shockwave')g.redPunchLevel=Math.min(5,g.redPunchLevel+1);
+    if(r.role==='Rapid fire')g.blueCannonLevel=Math.min(5,g.blueCannonLevel+1);
+    if(r.role==='Drone escort')r.escorts+=2;
+    if(r.role==='Longer sync'){p.voltronBoostDrainRate=.18;p.voltronAuraDrainRate=.006;}
     page('upgrade');
   }else if(r.page==='upgrade'){
-    pick[2](r); r.build.push(pick[0]); page('shop');
+    pick[2](r);
+    s.goldStarAura.level++;
+    r.build.push(pick[0]); page('shop');
   }else{
     r.hard=pick===routes[1]; page(null);
   }
@@ -109,10 +124,10 @@ export function select(key) {
 }
 export function dock(ctx,w,h) {
   const r=s.run,p=s.player,g=s.goldStar;
-  const titles={role:'Choose Gold Star’s role',upgrade:'Choose one upgrade',shop:'Salvage bay',route:'Choose the next route'};
+  const titles={role:'Choose your mask’s role',upgrade:'Choose one for this run',shop:'Salvage bay',route:'Choose the next route'};
   const list=r.page==='shop'?[
     ['Hull repair   /   35','Restore up to 50 hull.'],
-    ['Gold Star   /   25','Revive or fully repair your companion.'],
+    ['AI mask   /   25','Revive or fully repair your companion.'],
     ['Reserve ship   /   90','Add one life.'],
     ['Weapon tuning   /   65','+10% base shot damage for this run.']
   ]:r.options;
@@ -121,20 +136,27 @@ export function dock(ctx,w,h) {
   ctx.fillStyle='#030817';ctx.fillRect(0,0,w,h);
   const scale=Math.min(w/680,h/560);
   ctx.translate((w-660*scale)/2,(h-540*scale)/2);ctx.scale(scale,scale);
-  const cyan='#55f0de',gold='#ffc55a';
+  const cyan='#8bf9ed',gold='#ffc55a';
   function line(str,x,y,size,color='#e6f6ff'){
     ctx.fillStyle=color;ctx.font='bold '+size+'px monospace';ctx.textAlign='left';ctx.fillText(str,x,y,640-x);
   }
-  line('GHOST   /   WAVE '+(s.wave+1)+' CLEAR',18,25,15,cyan);
+  ctx.fillStyle='#ae2d3c';
+  ctx.fillRect(0,9,6,86);
+  line('CHEETAH MAN   /   WAVE '+(s.wave+1)+' CLEAR',18,25,15,cyan);
   line(r.cash+' SALVAGE',480,25,17,gold);
   line(titles[r.page],18,67,32);
-  line('HULL '+Math.ceil(p.health)+'/'+p.maxHealth+'   STAR '+Math.max(0,Math.ceil(g.health))+'   LIVES '+p.lives+'   '+(r.role||'UNASSIGNED').toUpperCase(),18,97,16);
+  line('HULL '+Math.ceil(p.health)+'/'+p.maxHealth+'   MASK '+Math.max(0,Math.ceil(g.health))+'   LIVES '+p.lives+'   '+(r.role||'UNASSIGNED').toUpperCase(),18,97,16);
   list.forEach(([name,desc],i)=>{
     const y=115+i*68;
     ctx.fillStyle='#112038';ctx.fillRect(18,y,624,61);
     ctx.fillStyle=i===1 && r.page==='route'?gold:cyan;ctx.fillRect(18,y,4,61);
     line('['+(i+1)+']',32,y+37,21,gold);line(name,92,y+24,18);line(desc,92,y+46,15,'#b3cadc');
   });
+  if(r.page==='upgrade'){
+    line('1 / 2   Ship upgrades       3   Mask weapon',18,350,17,gold);
+    line('Each choice adds one link rank for nearby healing.',18,380,15,cyan);
+    line('Pickups supply repairs, shields, boost or salvage.',18,410,15);
+  }
   if(r.page==='shop')line('Installed   /   '+r.build.slice(-3).join(' + '),18,425,15,cyan);
   line(r.message,18,475,16,gold);line(hint[r.page],18,512,18,cyan);
   ctx.restore();
@@ -144,9 +166,10 @@ export function status(ctx,w,h) {
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
   ctx.fillStyle='#ffd374';
-  ctx.fillText(r.cash+' SALVAGE  /  '+(r.role||'GOLD STAR').toUpperCase()+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
+  ctx.fillText(r.cash+' SALVAGE  /  '+(r.role||'AI MASK').toUpperCase()+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
-  ctx.fillText(soundLabel(),w/2,h-9,205);
+  if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-32,300);
+  ctx.fillText(soundLabel(),w/2,h-9,290);
   if(r.notice && s.frameCount<r.until){
     ctx.fillStyle='#041024df';ctx.fillRect(w/2-175,87,350,24);
     ctx.fillStyle='#73ffed';ctx.fillText(r.notice,w/2,104,340);

@@ -66,7 +66,7 @@ export let lastDeathWave = 0;
 
 export let cinematic = {
   playing: false,
-  playerName: "Ghost",
+  playerName: "Cheetah Man",
   openingPlayed: false // Track if opening cinematic has been shown
 };
 
@@ -155,7 +155,7 @@ export let goldStar = {
   speed: 3.5,  // Increased from 2 to 3.5 (1.75x faster)
   reflectAvailable: false,
   redPunchLevel: 0,
-  blueCannonLevel: 0,
+  blueCannonLevel: 1,
   redKills: 0,
   blueKills: 0,
   punchCooldown: 0,
@@ -268,7 +268,7 @@ export function pushEnemy(e) {
 }
 export function pushBullet(b) {
   if (b.owner === 'player') {
-    b.damage = (b.damage ?? 10) * run.damage;
+    b.damage = (b.damage ?? 10) * run.damage * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     sfx(b.megaCannon ? 'cannon' : 'shot');
   }
   bullets.push(b);
@@ -443,7 +443,7 @@ export function resetGame() {
   goldStar.speed = 3.5;  // Increased from 2 to 3.5 (1.75x faster)
   goldStar.reflectAvailable = false;
   goldStar.redPunchLevel = 0;
-  goldStar.blueCannonLevel = 0;
+  goldStar.blueCannonLevel = 1;
   goldStar.redKills = 0;
   goldStar.blueKills = 0;
   goldStar.punchCooldown = 0;

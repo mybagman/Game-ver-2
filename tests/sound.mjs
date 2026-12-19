@@ -1,0 +1,57 @@
+// Run with node tests/sound.mjs. Inspect Web Audio events without an audio device.
+import assert from 'node:assert/strict';
+import * as audio from '../sound.js';
+import * as s from '../state.js';
+import {updateGoldStar} from '../goldstar.js';
+import {spawnPowerUp,createExplosion} from '../utils.js';
+
+let schedule,clock;
+const events=[];
+function finite(...args){assert(args.every(Number.isFinite));}
+function node(){
+  return {
+    gain:{setValueAtTime:finite,linearRampToValueAtTime:finite,exponentialRampToValueAtTime:finite,setTargetAtTime:finite},
+    frequency:{setValueAtTime:finite,exponentialRampToValueAtTime:finite},
+    connect(next){return next;},
+    start(t){finite(t);events.push(this.type||'noise');},
+    stop(t){finite(t);}
+  };
+}
+globalThis.document={hidden:false,addEventListener(){}};
+globalThis.setInterval=f=>schedule=f;
+globalThis.window={AudioContext:class {
+  constructor(){clock=this;this.currentTime=0;this.state='running';this.sampleRate=44100;}
+  createBuffer(){return {getChannelData:()=>new Float32Array(44100)};}
+  createOscillator(){return node();}
+  createBufferSource(){return node();}
+  createGain(){return node();}
+  createDynamicsCompressor(){return node();}
+}};
+audio.unlock();
+assert.equal(events.length,0);
+s.setCanvas({width:800,height:600});
+s.goldStar.x=230;s.goldStar.y=230;
+spawnPowerUp(230,230,'salvage');
+for(let i=0;i<=s.GOLD_STAR_PICKUP_FRAMES;i++)updateGoldStar();
+assert(events.includes('sine') && !events.includes('noise'));
+events.length=0;
+createExplosion(230,230);
+assert(events.includes('noise'));
+audio.engine(true);
+const start=events.length;
+for(let i=0;i<100;i++)audio.engine(true);
+assert.equal(events.length,start);
+audio.engine(true,true);assert(events.length>start);
+for(let i=0;i<4000;i++){
+  clock.currentTime+=.025;
+  schedule();
+  if(i===2100)assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
+}
+assert(audio.soundLabel().includes('AFTERBURN'));
+audio.nextTrack();assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
+audio.toggleSound();
+const count=events.length;
+clock.currentTime+=1;schedule();audio.sfx('shot');
+assert.equal(events.length,count);
+audio.toggleSound();schedule();assert(events.length>count);
+console.log('PASS pickup versus explosion, thrust, playlist, track skip and mute');

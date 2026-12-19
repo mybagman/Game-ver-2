@@ -1,5 +1,5 @@
 import { select } from './campaign.js';
-import { unlock, toggleSound, sfx } from './sound.js';
+import { unlock, toggleSound, nextTrack } from './sound.js';
 import * as state from './state.js';
 import { resetGame } from './game.js';
 import { skipOpeningCinematic } from './openingCinematic.js';
@@ -39,6 +39,7 @@ export function setupInputHandlers() {
     if (e.target?.tagName === 'INPUT') return;
     if (key === 'm') { toggleSound(); return; }
     unlock();
+    if (key === "n") { nextTrack(); return; }
     if (select(key)) { e.preventDefault(); return; }
     if (state.cinematic.playing) {
       if (!state.cinematic.openingPlayed && ['escape','enter',' '].includes(key)) skipOpeningCinematic();
@@ -73,7 +74,6 @@ export function setupInputHandlers() {
     const p = state.player;
     if (key === "e" && !p.ramMode && !p.dashCooldown &&
         (state.keys.w || state.keys.a || state.keys.s || state.keys.d)) {
-      sfx('boost');
       p.dashing = true;
       p.dashTimer = DASH_DURATION;
       p.dashCooldown = DASH_COOLDOWN;
@@ -84,7 +84,6 @@ export function setupInputHandlers() {
         !state.player.ramMode && state.player.ramModeCooldown === 0 &&
         state.player.boostMeter >= 20) {
       // Trigger Ram Mode
-      sfx('boost');
       state.player.ramMode = true;
       state.player.ramModeTimer = 90; // 1.5 seconds at 60fps
       state.player.invulnerable = true;

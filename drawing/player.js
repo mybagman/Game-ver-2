@@ -1,8 +1,9 @@
+import { shape, mask } from './ronin.js';
 import * as state from '../state.js';
 
-// Raiden-style military fighter jet sprite drawing with rotation
+// Cheetah Man fighter
 function drawPlayer8Bit(ctx, player) {
-  // Raiden-inspired sleek military fighter with detailed pixel art
+  // Draw in local coordinates
   const size = player.size || 28;
   
   ctx.save();
@@ -23,73 +24,21 @@ function drawPlayer8Bit(ctx, player) {
       ctx.fillRect(x - 1, size * .29, 2, length * .72);
     }
   }
-  // Main fuselage (metallic blue-gray)
-  ctx.fillStyle = "#4a6e8a";
-  ctx.fillRect(-size/6, -size/2, size/3, size*0.8);
-  
-  // Nose cone (pointed)
-  ctx.fillStyle = "#5a7e9a";
-  ctx.beginPath();
-  ctx.moveTo(0, -size/2);
-  ctx.lineTo(-size/6, -size/2 + size/8);
-  ctx.lineTo(size/6, -size/2 + size/8);
-  ctx.closePath();
-  ctx.fill();
-  
-  // Main wings (swept back, Raiden style)
-  ctx.fillStyle = "#3a5e7a";
-  // Left wing
-  ctx.beginPath();
-  ctx.moveTo(-size/6, -size/6);
-  ctx.lineTo(-size/2, 0);
-  ctx.lineTo(-size/2.5, size/8);
-  ctx.lineTo(-size/6, 0);
-  ctx.closePath();
-  ctx.fill();
-  // Right wing
-  ctx.beginPath();
-  ctx.moveTo(size/6, -size/6);
-  ctx.lineTo(size/2, 0);
-  ctx.lineTo(size/2.5, size/8);
-  ctx.lineTo(size/6, 0);
-  ctx.closePath();
-  ctx.fill();
-  
-  // Wing weapons pods
-  ctx.fillStyle = "#2a4e6a";
-  ctx.fillRect(-size/2.2, -size/12, size/12, size/4);
-  ctx.fillRect(size/2.2 - size/12, -size/12, size/12, size/4);
-  
-  // Cockpit canopy (glowing cyan)
-  ctx.fillStyle = "#00ccff";
-  ctx.fillRect(-size/8, -size/3, size/4, size/5);
-  ctx.strokeStyle = "#008899";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(-size/8, -size/3, size/4, size/5);
-  
-  // Tail stabilizers
-  ctx.fillStyle = "#3a5e7a";
-  ctx.fillRect(-size/10, size/4, size/5, size/6);
-  
-  // Twin engine exhausts (glowing)
-  const exhaustGlow = 0.7 + Math.sin(Date.now() * 0.01) * 0.3;
-  ctx.fillStyle = `rgba(255, 150, 50, ${exhaustGlow})`;
-  ctx.fillRect(-size/8, size/2.5, size/16, size/8);
-  ctx.fillRect(size/8 - size/16, size/2.5, size/16, size/8);
-  
-  // Panel lines (Raiden detailing)
-  ctx.strokeStyle = "#2a4e6a";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-size/12, -size/4);
-  ctx.lineTo(-size/12, size/3);
-  ctx.moveTo(size/12, -size/4);
-  ctx.lineTo(size/12, size/3);
-  ctx.stroke();
-  
-  // Nose sensor array (red dot)
-  ctx.fillStyle = "#ff3333";
-  ctx.fillRect(-size/20, -size/2.5, size/10, size/20);
+  // Swept vermilion plates, gold leading edges and a bright split canopy.
+  ctx.scale(size/28,size/28);
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    shape(ctx,'#100e23',0,-19,6,-6,17,7,15,13,6,9,2,15,0,10);
+    shape(ctx,'#ffc43e',1,-15,5,-5,16,7,5,3);
+    shape(ctx,'#d6273c',2,-6,15,7,14,10,5,7,2,11);
+    shape(ctx,'#fff4ca',2,-3,12,4,16,7,6,4);
+    shape(ctx,'#891936',4,1,9,10,4,8,1,12);
+    shape(ctx,'#ffe8b6',0,-17,4,-4,2,9,0,11);
+    shape(ctx,'#2d2745',0,-10,3,-3,0,6);
+    shape(ctx,'#63ffff',0,-7,2,-3,0,3);
+    ctx.restore();
+  }
+  if(player.voltronMode)mask(ctx,0,0,22);
 
   // invulnerability flicker overlay
   if (player.invulnerable) {

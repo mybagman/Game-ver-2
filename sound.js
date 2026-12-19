@@ -1,5 +1,6 @@
 // "Afterburn" — original 32-bar arcade rock score, 156 BPM. All synthesis is local.
-let ac, master, band, effects, noise, motor, throttle;
+let ac, master, band, effects, noise;
+let track = 0;
 let beat = 0, next = 0, mode = "intro", muted = false;
 const last = new Map();
 const step = 60 / 156 / 4;
@@ -60,10 +61,61 @@ function playStep(i,t) {
     if (bar>=24 || mode==='boss') note(pitch-12,len*1.7,.12,'triangle');
   }
 }
+// "Blackout Signal" — original half-time hip-hop arrangement, 94 BPM.
+// A clipped string answer sits over a syncopated sub and a swung backbeat.
+const pocket = 60 / 94 / 4;
+const bass = [30,30,26,28,30,33,26,25,30,28,26,28,33,28,26,25];
+const answers = [
+  [[1,73],[3,69],[7,68],[10,66],[14,61]],
+  [[2,64],[5,66],[9,73],[11,76],[15,73]],
+  [[0,69],[6,66],[9,62],[12,64]],
+  [[2,68],[7,71],[10,64],[13,68],[15,69]]
+];
+function blackout(i,time) {
+  const bar=Math.floor(i/16)%16,k=i%16,root=bass[bar];
+  const t=time+(k%2 ? .016 : 0);
+  const hit=(shape,start,end,duration,level,lag=0)=>voice(band,shape,start,end,t+lag,duration,level);
+  const tone=(n,d,v,type='triangle',lag=0)=>hit(type,hz(n),hz(n),d,v,lag);
+  if([0,3,8,11,14].includes(k) && (k!==14 || bar%2)){
+    hit('sine',165,39,.29,.65);
+    hit('triangle',110,43,.11,.22);
+    const f=hz(root+(k===11?7:k===14?12:0));
+    hit('sine',f*1.06,f,k===0 ? .65 : .43,.55,.026);
+    tone(root+12,.31,.16,'triangle',.032);
+  }
+  if(k===4 || k===12){
+    hit('triangle',215,137,.15,.23);
+    for(const lag of [0,.013,.031])hit('noise',0,0,lag===0 ? .18 : .084,.14,lag);
+  }
+  if(k%2===0 || (bar%4===3 && k>9))hit('noise',0,0,k===6 ? .16 : .038,k%4===0 ? .04 : .079);
+  if(k===0 || k===7){
+    const minor=[30,25].includes(root);
+    for(const n of [root+24,root+31,root+36+(minor?3:4)]){
+      tone(n,.38,.105);
+      tone(n+.07,.22,.046,'sawtooth',.008);
+    }
+  }
+  if(bar%8!==7)for(const [at,n] of answers[bar%4])if(k===at){
+    tone(n,.235,.19);tone(n+12,.085,.06,'sine');tone(n,.17,.045,'triangle',pocket*3);
+  }
+  if(bar>=8 && [2,10].includes(k)){
+    const f=hz(root+43);
+    hit('sine',f*.93,f,.54,.13);
+  }
+}
+export function nextTrack() {
+  track=1-track;beat=0;
+  if(ac)next=ac.currentTime+.15;
+}
 function schedule() {
   if (ac.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
-  while (next<ac.currentTime+.14) { playStep(beat++,next); next+=step; }
+  while (next<ac.currentTime+.14) {
+    if(track)blackout(beat,next);
+    else playStep(beat,next);
+    next+=track?pocket:step;
+    if(++beat===(track?256:512)){beat=0;track=1-track;}
+  }
 }
 export function unlock() {
   if (!window.AudioContext || muted) return;
@@ -76,8 +128,6 @@ export function unlock() {
     noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
     const data=noise.getChannelData(0);
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
-    motor=ac.createOscillator(); motor.type='triangle'; motor.frequency.value=52;
-    throttle=ac.createGain(); throttle.gain.value=0; motor.connect(throttle).connect(effects); motor.start();
     mix(); setInterval(schedule,25);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden) ac.suspend();
@@ -96,19 +146,23 @@ export function toggleSound() {
   if(!muted) unlock();
   mix();
 }
-export function soundLabel() { return muted?'M SOUND OFF':ac?'M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':ac?(track?'BLACKOUT SIGNAL':'AFTERBURN')+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
   mode=name; mix(); engine(false);
 }
-let thrust=-1;
-export function engine(moving,fast=false) {
-  if (!ac) return;
-  const value=fast?2:moving?1:0;
-  if(value===thrust)return;
-  thrust=value;
-  motor.frequency.setTargetAtTime([48,78,143][value],ac.currentTime,.09);
-  throttle.gain.setTargetAtTime([0,.105,.19][value],ac.currentTime,.06);
+// Thrust is an ignition transient with a falling air tail. No sustained oscillator.
+let thrust=0, heading=null, lastBank=0;
+export function engine(moving,fast=false,angle=0) {
+  if(!ac)return;
+  const power=fast?2:moving?1:0;
+  if(power>thrust) sfx(fast?'boost':'thrust');
+  if(power===0 && thrust>0)sfx('coast');
+  if(power && heading!==null && Math.cos(angle-heading)<.65 && ac.currentTime-lastBank>.3){
+    sfx('turn');lastBank=ac.currentTime;
+  }
+  heading=power?angle:null;
+  thrust=power;
 }
 export function sfx(id) {
   if(!ac || muted || ac.state!=='running') return;
@@ -117,11 +171,29 @@ export function sfx(id) {
   last.set(id,t);
   const fx=(type,a,b,d,v,delay=0)=>voice(effects,type,a,b,t+delay,d,v);
   switch(id){
-    case 'shot': fx('square',1040,180,.105,.145);fx('triangle',510,85,.13,.2);break;
-    case 'cannon': fx('sawtooth',580,32,.48,.34);fx('noise',0,0,.25,.27);break;
-    case 'boost': fx('triangle',85,780,.29,.35);fx('noise',0,0,.22,.23);break;
-    case 'hit': fx('square',160,46,.16,.25);break;
-    case 'blast': fx('noise',0,0,.37,.36);fx('sine',130,28,.46,.56);break;
+    case 'pickup':
+      [81,88,93].forEach((note,i)=>{
+        fx('sine',hz(note),hz(note),.29,.32,i*.052);
+        fx('triangle',hz(note)*2,hz(note)*2,.074,.048,i*.052);
+      });break;
+    case 'shot':
+      fx('triangle',1530,310,.088,.205);fx('sine',675,115,.14,.23);
+      fx('noise',0,0,.025,.09);break;
+    case 'cannon':
+      fx('sine',95,440,.065,.38);fx('sawtooth',630,58,.285,.16,.045);
+      fx('triangle',225,34,.56,.43,.047);fx('noise',0,0,.24,.15,.053);break;
+    case 'thrust':
+      fx('triangle',58,310,.34,.23);fx('sine',128,645,.27,.095,.045);
+      fx('noise',0,0,.39,.083,.018);break;
+    case 'coast':fx('sine',192,54,.19,.11);break;
+    case 'turn':fx('noise',0,0,.17,.073);fx('sine',391,145,.2,.082);break;
+    case 'boost':
+      fx('sawtooth',78,465,.29,.14);fx('triangle',149,890,.4,.22,.035);
+      fx('noise',0,0,.46,.18,.045);fx('sine',242,52,.39,.25,.14);break;
+    case 'hit':fx('triangle',273,48,.145,.28);fx('noise',0,0,.05,.14);break;
+    case 'blast':
+      fx('noise',0,0,.135,.34);fx('sine',150,30,.49,.62);
+      fx('triangle',94,24,.52,.29,.032);fx('noise',0,0,.44,.135,.064);break;
     case 'launch': fx('sawtooth',60,580,.85,.22);fx('noise',0,0,.82,.45);break;
     case 'alarm': fx('square',630,440,.23,.15);break;
     case 'loss': [67,63,59,52].forEach((n,i)=>fx('triangle',hz(n),hz(n),.65,.55,i*.17));break;

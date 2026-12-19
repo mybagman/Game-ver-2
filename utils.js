@@ -7,12 +7,13 @@ export function createExplosion(x,y,color="red"){
 }
 
 export function spawnPowerUp(x, y, type) {
+  if (type === "reflector-level") type = "salvage";
   state.pushPowerUp({x, y, type, size: 18, lifetime: 600, active: true});
 }
 
 export function spawnRandomPowerUp(x, y) {
   // Spawn random power-up from available types
-  const powerUpTypes = ["health", "reflect", "red-punch", "blue-cannon", "reflector-level", "rail-gun"];
+  const powerUpTypes = ["health", "reflect", "boost", "salvage"];
   const randomType = powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)];
   spawnPowerUp(x, y, randomType);
 }
@@ -435,7 +436,7 @@ export function resetGoldStar() {
   state.goldStar.health = state.goldStar.maxHealth;
   state.goldStar.alive = true;
   state.goldStar.redPunchLevel = 0;
-  state.goldStar.blueCannonLevel = 0;
+  state.goldStar.blueCannonLevel = 1;
   state.goldStar.redKills = 0;
   state.goldStar.blueKills = 0;
   state.goldStar.collecting = false;

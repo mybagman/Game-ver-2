@@ -8,7 +8,7 @@ import { createExplosion } from './utils.js';
 // 3. Player and Gold Star must be close together
 // 4. Boost meter must be full (100)
 export function canActivateVoltron() {
-  if (!state.goldStar.alive) return false;
+  if (state.player.voltronMode || !state.goldStar.alive) return false;
   if (state.goldStarAura.level <= 0) return false;
   if (state.player.boostMeter < 100) return false;
   
@@ -36,7 +36,7 @@ export function activateVoltron() {
   state.player.voltronTimer = 0;
   
   // Power multiplier scales with aura level (1.0 to 3.0)
-  state.player.voltronPowerMultiplier = 1.0 + (state.goldStarAura.level * 0.4);
+  state.player.voltronPowerMultiplier = 1 + Math.min(2,state.goldStarAura.level * .4);
   
   // Position Voltron at midpoint between player and Gold Star
   state.player.x = (state.player.x + state.goldStar.x) / 2;
@@ -75,11 +75,7 @@ export function deactivateVoltron() {
   state.goldStar.y = state.player.y;
   state.goldStar.voltronMerged = false;
   
-  // Reset aura level to 0 after Voltron mode ends
-  state.goldStarAura.level = 0;
-  state.goldStarAura.radius = state.goldStarAura.baseRadius;
-  state.goldStarAura.active = false;
-  
+  // The installed link rank survives sync. Only boost is consumed.
   // Visual effect
   for (let i = 0; i < 40; i++) {
     const angle = (i / 40) * Math.PI * 2;
@@ -107,24 +103,6 @@ export function updateVoltron() {
     state.player.boostMeter = 0;
   }
   
-  // Drain aura level over time (fractional)
-  if (!state.goldStarAura.auraDrainAccumulator) {
-    state.goldStarAura.auraDrainAccumulator = 0;
-  }
-  
-  state.goldStarAura.auraDrainAccumulator += state.player.voltronAuraDrainRate;
-  
-  // When accumulator reaches 1.0, decrease aura level by 1
-  if (state.goldStarAura.auraDrainAccumulator >= 1.0) {
-    if (state.goldStarAura.level > 0) {
-      state.goldStarAura.level--;
-      state.goldStarAura.auraDrainAccumulator = 0;
-      
-      // Update power multiplier
-      state.player.voltronPowerMultiplier = 1.0 + (state.goldStarAura.level * 0.4);
-    }
-  }
-  
   // Force deactivation if boost meter is empty
   if (state.player.boostMeter <= 0) {
     deactivateVoltron();
@@ -132,7 +110,7 @@ export function updateVoltron() {
   }
   
   // Force deactivation if aura level reaches 0
-  if (state.goldStarAura.level <= 0) {
+  if (!state.goldStar.alive || state.goldStarAura.level <= 0) {
     deactivateVoltron();
     return;
   }
@@ -171,7 +149,7 @@ export function drawVoltronUI(ctx) {
       ctx.fillStyle = "rgba(255, 200, 50, 0.9)";
       ctx.font = "bold 16px Orbitron, monospace";
       ctx.textAlign = "center";
-      ctx.fillText("PRESS V TO ACTIVATE VOLTRON MODE", state.canvas.width / 2, 100);
+      ctx.fillText("V   /   MASK SYNC   +SPEED +DAMAGE", state.canvas.width / 2, 132, state.canvas.width * .65);
       ctx.restore();
     }
     return;
@@ -194,7 +172,7 @@ export function drawVoltronUI(ctx) {
   ctx.fillStyle = "rgba(255, 200, 50, 1)";
   ctx.font = "bold 14px Orbitron, monospace";
   ctx.textAlign = "center";
-  ctx.fillText("VOLTRON MODE", state.canvas.width / 2, barY + 12);
+  ctx.fillText("MASK SYNC", state.canvas.width / 2, barY + 12);
   
   // Power multiplier bar
   const powerPercent = state.player.voltronPowerMultiplier / 3.0; // Max is 3.0

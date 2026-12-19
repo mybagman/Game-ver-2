@@ -1,113 +1,46 @@
 // goldstar.js
 import * as state from './state.js';
 import { createExplosion, spawnPowerUp, spawnRandomPowerUp, respawnGoldStar } from './utils.js';
-import { levelUpGoldStar } from './aura.js';
+import { sfx } from './sound.js';
 
 function safeCall(fn, ...args) {
   if (typeof fn === 'function') return fn(...args);
   return undefined;
 }
 
-// Weapon level-up notification system
-let weaponLevelUpNotifications = [];
-
-function showWeaponLevelUp(weaponName, level) {
-  weaponLevelUpNotifications.push({
-    weaponName: weaponName,
-    level: level,
-    life: 180, // 3 seconds at 60fps
-    maxLife: 180,
-    y: state.canvas.height / 2 - 100
-  });
-}
-
-export function updateWeaponLevelUpNotifications() {
-  weaponLevelUpNotifications = weaponLevelUpNotifications.filter(notif => {
-    notif.life--;
-    notif.y -= 0.5; // Float upward
-    return notif.life > 0;
-  });
-}
-
-export function drawWeaponLevelUpNotifications(ctx) {
-  weaponLevelUpNotifications.forEach(notif => {
-    const alpha = notif.life / notif.maxLife;
-    const scale = 1 + (1 - alpha) * 0.5; // Grow slightly as it fades
-    
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(state.canvas.width / 2, notif.y);
-    ctx.scale(scale, scale);
-    
-    // Background
-    ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-    ctx.fillRect(-150, -30, 300, 60);
-    
-    // Border
-    const borderColor = notif.weaponName.includes("RED") ? "rgba(255, 100, 100, 1)" : 
-                       notif.weaponName.includes("BLUE") ? "rgba(100, 200, 255, 1)" :
-                       "rgba(255, 200, 100, 1)";
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(-150, -30, 300, 60);
-    
-    // Text
-    ctx.fillStyle = "rgba(255, 255, 255, 1)";
-    ctx.font = "bold 20px Orbitron, monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(`${notif.weaponName}`, 0, -5);
-    
-    ctx.fillStyle = borderColor;
-    ctx.font = "bold 24px Orbitron, monospace";
-    ctx.fillText(`LEVEL ${notif.level}`, 0, 20);
-    
-    ctx.restore();
-  });
-}
-
-// Track kills for weapon progression
-export function trackKillForWeaponProgression() {
-  const gs = state.goldStar;
-  if (!gs || !gs.alive) return;
-  
-  // Increment kill counters for all active weapons
-  gs.totalKills = (gs.totalKills || 0) + 1;
-  
-  // Every 20 kills, add experience to all weapons (slowed down from 10)
-  if (gs.totalKills % 20 === 0) {
-    // Red Punch progression
-    if (gs.redPunchLevel > 0 && gs.redPunchLevel < 5) {
-      gs.redPunchXP = (gs.redPunchXP || 0) + 1;
-      if (gs.redPunchXP >= (gs.redPunchLevel * 3)) { // Increased XP requirement from *2 to *3
-        gs.redPunchLevel++;
-        gs.redPunchXP = 0;
-        showWeaponLevelUp("RED PUNCH", gs.redPunchLevel);
-        safeCall(levelUpGoldStar, state);
-      }
+// Mask pickups are consumables. Only the dock can install weapons.
+function collect(items, mask) {
+  if (!items.length) return;
+  const p=state.player, r=state.run;
+  const rewards=new Set();
+  for (const item of items) {
+    let label;
+    if (item.type==='health' && (p.health<p.maxHealth || mask.health<mask.maxHealth)) {
+      p.health=Math.min(p.maxHealth,p.health+25);
+      mask.health=Math.min(mask.maxHealth,mask.health+25);
+      label='REPAIR';
+    } else if (item.type==='reflect' && p.shieldHealth<Math.max(100,p.maxShieldHealth)) {
+      p.maxShieldHealth=Math.max(100,p.maxShieldHealth);
+      p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+25);
+      p.shieldActive=true;
+      label='SHIELD';
+    } else if (item.type==='boost' && p.boostMeter<p.maxBoostMeter) {
+      p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+35);
+      label='BOOST';
+    } else {
+      r.cash+=5;
+      label='SALVAGE';
     }
-    
-    // Blue Cannon progression
-    if (gs.blueCannonLevel > 0 && gs.blueCannonLevel < 5) {
-      gs.blueCannonXP = (gs.blueCannonXP || 0) + 1;
-      if (gs.blueCannonXP >= (gs.blueCannonLevel * 3)) { // Increased XP requirement from *2 to *3
-        gs.blueCannonLevel++;
-        gs.blueCannonXP = 0;
-        showWeaponLevelUp("BLUE CANNON", gs.blueCannonLevel);
-        safeCall(levelUpGoldStar, state);
-      }
-    }
-    
-    // Rail Gun progression (replaces homing missile system)
-    if (gs.railGunLevel > 0 && gs.railGunLevel < 3) {
-      gs.railGunXP = (gs.railGunXP || 0) + 1;
-      if (gs.railGunXP >= (gs.railGunLevel * 4)) { // Requires more XP for rail gun
-        gs.railGunLevel++;
-        gs.railGunXP = 0;
-        showWeaponLevelUp("RAIL GUN", gs.railGunLevel);
-        safeCall(levelUpGoldStar, state);
-      }
+    rewards.add(label);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      state.pushExplosion({x:item.x,y:item.y,dx:Math.cos(a)*2,dy:Math.sin(a)*2-1,
+        radius:2,life:15,color:'#7dffed'});
     }
   }
+  r.pickup='MASK   /   '+[...rewards].join(' + ');
+  r.pickupUntil=state.frameCount+85;
+  sfx('pickup');
 }
 
 export function performRedPunch() {
@@ -253,125 +186,8 @@ export function updateGoldStar() {
         const centerPU = gs.targetPowerUp;
         const picked = (state.powerUps || []).filter(p => Math.hypot((p.x || 0) - centerPU.x, (p.y || 0) - centerPU.y) <= (state.PICKUP_RADIUS || 50));
 
-        for (const pu of picked) {
-          if (!pu || !pu.type) continue;
-
-          if (pu.type === "red-punch") {
-            gs.redKills = (gs.redKills || 0) + 1;
-            const oldLevel = gs.redPunchLevel || 0;
-            if (gs.redKills % 3 === 0 && oldLevel < 5) {
-              gs.redPunchLevel = oldLevel + 1;
-              safeCall(levelUpGoldStar, state);
-              // Visual level-up notification
-              showWeaponLevelUp("RED PUNCH", gs.redPunchLevel);
-            }
-            safeCall(createExplosion, pu.x, pu.y, "orange");
-            safeCall(state.addScore, 8);
-          }
-          else if (pu.type === "blue-cannon") {
-            gs.blueKills = (gs.blueKills || 0) + 1;
-            const oldLevel = gs.blueCannonLevel || 0;
-            if (gs.blueKills % 3 === 0 && oldLevel < 5) {
-              gs.blueCannonLevel = oldLevel + 1;
-              safeCall(levelUpGoldStar, state);
-              // Visual level-up notification
-              showWeaponLevelUp("BLUE CANNON", gs.blueCannonLevel);
-            }
-            safeCall(createExplosion, pu.x, pu.y, "cyan");
-            safeCall(state.addScore, 8);
-          }
-          else if (pu.type === "health") {
-            gs.health = Math.min(gs.maxHealth || 100, (gs.health || 0) + 30);
-            state.player.health = Math.min(state.player.maxHealth || 100, (state.player.health || 0) + 30);
-            safeCall(createExplosion, pu.x, pu.y, "magenta");
-            safeCall(state.addScore, 5);
-          }
-          else if (pu.type === "reflect") {
-            gs.reflectAvailable = true;
-            state.player.reflectAvailable = true;
-            // Initialize shield if not already active
-            if (!state.player.shieldActive) {
-              state.player.shieldActive = true;
-              state.player.maxShieldHealth = 50;
-              state.player.shieldHealth = 50;
-            } else {
-              // Add to existing shield (max 200)
-              state.player.maxShieldHealth = Math.min(200, state.player.maxShieldHealth + 25);
-              state.player.shieldHealth = Math.min(state.player.maxShieldHealth, state.player.shieldHealth + 25);
-            }
-            safeCall(createExplosion, pu.x, pu.y, "magenta");
-            safeCall(state.addScore, 12);
-          }
-          else if (pu.type === "reflector-level") {
-            // Increase reflector level (now adds shield strength instead of missiles)
-            // Requires 3 power-ups to level up
-            if (state.player.reflectorLevel < 10) {
-              state.player.reflectorPowerUpCount = (state.player.reflectorPowerUpCount || 0) + 1;
-              
-              if (state.player.reflectorPowerUpCount >= 3) {
-                // Level up after collecting 3 power-ups
-                state.player.reflectorLevel++;
-                state.player.reflectorPowerUpCount = 0;
-                
-                // Initialize or grow shield
-                if (!state.player.shieldActive) {
-                  state.player.shieldActive = true;
-                  state.player.maxShieldHealth = 30;
-                  state.player.shieldHealth = 30;
-                } else {
-                  state.player.maxShieldHealth = Math.min(200, state.player.maxShieldHealth + 20);
-                  state.player.shieldHealth = Math.min(state.player.maxShieldHealth, state.player.shieldHealth + 20);
-                }
-                safeCall(createExplosion, pu.x, pu.y, "cyan");
-                safeCall(state.addScore, 15);
-              } else {
-                // Collected but not enough to level up yet
-                safeCall(createExplosion, pu.x, pu.y, "lightblue");
-                safeCall(state.addScore, 5);
-              }
-            } else {
-              // Already at max, give score
-              safeCall(createExplosion, pu.x, pu.y, "white");
-              safeCall(state.addScore, 5);
-            }
-          }
-          else if (pu.type === "rail-gun") {
-            // Rail gun power-up (goes to gold star, replaces homing missiles)
-            // Requires 4 power-ups to level up (harder to get than other weapons)
-            if (gs.railGunLevel < 3) {
-              gs.railGunPowerUpCount = (gs.railGunPowerUpCount || 0) + 1;
-              
-              if (gs.railGunPowerUpCount >= 4) {
-                // Level up after collecting 4 power-ups
-                gs.railGunLevel = Math.min(3, (gs.railGunLevel || 0) + 1);
-                gs.railGunPowerUpCount = 0;
-                safeCall(levelUpGoldStar, state);
-                safeCall(createExplosion, pu.x, pu.y, "cyan");
-                safeCall(state.addScore, 20);
-              } else {
-                // Collected but not enough to level up yet
-                safeCall(createExplosion, pu.x, pu.y, "yellow");
-                safeCall(state.addScore, 5);
-              }
-            } else {
-              // Already at max
-              safeCall(createExplosion, pu.x, pu.y, "white");
-              safeCall(state.addScore, 5);
-            }
-          } else {
-            safeCall(createExplosion, pu.x, pu.y, "white");
-            safeCall(state.addScore, 1);
-          }
-        }
-
-        // remove picked power-ups from global list without reassigning the exported binding
-        if (typeof state.filterPowerUps === "function") {
-          state.filterPowerUps(p => !picked.includes(p));
-        } else if (Array.isArray(state.powerUps)) {
-          const remaining = state.powerUps.filter(p => !picked.includes(p));
-          state.powerUps.length = 0;
-          state.powerUps.push(...remaining);
-        }
+        collect(picked,gs);
+        state.filterPowerUps(p => !picked.includes(p));
       }
       gs.collecting = false;
       gs.collectTimer = 0;
@@ -415,11 +231,11 @@ export function updateGoldStar() {
   if (dangerCount > 0) {
     moveX = dangerX;
     moveY = dangerY;
-  } else if (nearest && minDist < 300) {
+  } else if (nearest && minDist < 450) {
     const dx = nearest.x - (gs.x || 0), dy = nearest.y - (gs.y || 0), mag = Math.hypot(dx, dy) || 1;
     moveX = dx / mag;
     moveY = dy / mag;
-    if (minDist < 25) {
+    if (minDist < 40) {
       gs.collecting = true;
       gs.targetPowerUp = nearest;
       gs.collectTimer = 0;
@@ -427,7 +243,7 @@ export function updateGoldStar() {
     }
   } else {
     const dx = (state.player.x || 0) - (gs.x || 0), dy = (state.player.y || 0) - (gs.y || 0), dist = Math.hypot(dx, dy);
-    if (dist > 100) {
+    if (dist > 45) {
       const mag = dist || 1;
       moveX = dx / mag * 0.7;
       moveY = dy / mag * 0.7;
@@ -440,12 +256,12 @@ export function updateGoldStar() {
     gs.y = (gs.y || 0) + (moveY / moveMag) * (gs.speed || 2);
   }
 
-  gs.x = Math.max(50, Math.min((state.canvas && state.canvas.width) ? state.canvas.width - 50 : (gs.x || 50), gs.x));
-  gs.y = Math.max(50, Math.min((state.canvas && state.canvas.height) ? state.canvas.height - 50 : (gs.y || 50), gs.y));
+  gs.x = Math.max(20, Math.min((state.canvas && state.canvas.width) ? state.canvas.width - 20 : (gs.x || 50), gs.x));
+  gs.y = Math.max(20, Math.min((state.canvas && state.canvas.height) ? state.canvas.height - 20 : (gs.y || 50), gs.y));
 
   // red punch auto-fire with charging animation
   if ((gs.redPunchLevel || 0) > 0) {
-    gs.punchCooldown = (gs.punchCooldown || 0) + (state.run.role === "Berserker" ? 2 : 1);
+    gs.punchCooldown = (gs.punchCooldown || 0) + (state.run.role === "Shockwave" ? 2 : 1);
     
     // Start charging animation 30 frames before firing
     if (gs.punchCooldown >= 270 && gs.punchCooldown < 300) {
@@ -466,7 +282,7 @@ export function updateGoldStar() {
 
   // blue cannon firing logic with turret deploy animation
   if ((gs.blueCannonLevel || 0) > 0) {
-    gs.cannonCooldown = (gs.cannonCooldown || 0) + (state.run.role === "Artillery" ? 1.5 : 1);
+    gs.cannonCooldown = (gs.cannonCooldown || 0) + (state.run.role === "Rapid fire" ? 1.5 : 1);
     
     // Deploy turret animation (quick deploy/retract)
     if (gs.cannonCooldown > 45 && gs.cannonCooldown <= 50) {

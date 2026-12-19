@@ -341,7 +341,7 @@ function renderDeathStarExplosion(ctx, width, height) {
     ctx.fillStyle = `rgba(255, 255, 255, ${textAlpha})`;
     ctx.font = "bold 32px Orbitron, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("DEATH STAR DESTROYED", width / 2, 60);
+    ctx.fillText("THE HOLLOW’S FLEET YARD FALLS", width / 2, 60);
     ctx.font = "20px Orbitron, monospace";
     ctx.fillText("Escaping to safety...", width / 2, 100);
   }
@@ -543,9 +543,9 @@ function renderPlanetfall(ctx, width, height) {
     ctx.fillStyle = `rgba(255, 255, 255, ${textAlpha})`;
     ctx.font = "bold 28px Orbitron, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("PLANETFALL COMPLETE", width / 2, height / 2);
+    ctx.fillText("NEW ZEALAND   /   HOMECOMING", width / 2, height / 2);
     ctx.font = "18px Orbitron, monospace";
-    ctx.fillText("Welcome to the desert world", width / 2, height / 2 + 35);
+    ctx.fillText("Track the Hollow to its core.", width / 2, height / 2 + 35);
   }
 }
 

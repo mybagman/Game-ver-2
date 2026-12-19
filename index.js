@@ -243,7 +243,7 @@ window.addEventListener('load', () => {
         cinematicModule.startOpeningCinematic();
         
         // Set player name from cinematic
-        stateModule.cinematic.playerName = "Ghost";
+        stateModule.cinematic.playerName = "Cheetah Man";
         
         // Initialize player and gold star but don't spawn wave yet
         respawnPlayer();

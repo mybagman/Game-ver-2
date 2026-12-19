@@ -1,7 +1,8 @@
+import { mask } from './ronin.js';
 import * as state from '../state.js';
 
 export function drawGoldStar() {
-  if (!state.goldStar.alive) return;
+  if (!state.goldStar.alive || state.goldStar.voltronMerged) return;
   
   const gs = state.goldStar;
   const ctx = state.ctx;
@@ -490,57 +491,9 @@ export function drawGoldStar() {
     ctx.rotate(-ringRotation); // Reset rotation for core
   }
   
-  // Main drone core (metallic hexagon)
-  ctx.fillStyle = "rgba(218, 165, 32, 1)";
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const angle = (i * Math.PI / 3) - Math.PI / 2;
-    const radius = effectiveSize / 2.5;
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-  
-  // Metallic sheen on core
-  const shineGradient = ctx.createLinearGradient(-effectiveSize/4, -effectiveSize/4, effectiveSize/4, effectiveSize/4);
-  shineGradient.addColorStop(0, "rgba(255, 245, 150, 0.6)");
-  shineGradient.addColorStop(0.5, "rgba(218, 165, 32, 0.3)");
-  shineGradient.addColorStop(1, "rgba(184, 134, 11, 0.6)");
-  ctx.fillStyle = shineGradient;
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const angle = (i * Math.PI / 3) - Math.PI / 2;
-    const radius = effectiveSize / 2.5;
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-  
-  // Central energy core (pulsing)
-  const glowIntensity = gs.redPunchCharging ? 0.8 + 0.2 * Math.sin(state.frameCount * 0.3) : 0.6;
-  const glowSize = gs.redPunchCharging ? 10 : 8;
-  const pulseSize = glowSize + Math.sin(state.frameCount * 0.1) * 2;
-  
-  // Outer glow
-  // shadowBlur removed for performance
-  const coreGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, pulseSize);
-  coreGradient.addColorStop(0, `rgba(255, 255, 255, ${glowIntensity})`);
-  coreGradient.addColorStop(0.3, `rgba(100, 200, 255, ${glowIntensity})`);
-  coreGradient.addColorStop(0.7, `rgba(255, 215, 0, ${glowIntensity * 0.5})`);
-  coreGradient.addColorStop(1, "rgba(255, 200, 50, 0)");
-  
-  ctx.fillStyle = coreGradient;
-  ctx.beginPath();
-  ctx.arc(0, 0, pulseSize, 0, Math.PI * 2);
-  ctx.fill();
-  // shadowBlur removed for performance
-  
+  // A remote image of Cheetah Man’s AI mask.
+  mask(ctx,0,0,effectiveSize);
+
   // Energy trails (4 directional trails)
   for (let i = 0; i < 4; i++) {
     const angle = (i * Math.PI / 2) + state.frameCount * 0.05;

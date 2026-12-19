@@ -1,3 +1,4 @@
+import { hollow } from './ronin.js';
 import * as state from '../state.js';
 
 export function drawEnemies() {
@@ -1553,8 +1554,8 @@ export function drawDiamonds() {
       state.ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
       state.ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
       state.ctx.lineWidth = 4;
-      state.ctx.strokeText("⬥ DEATH STAR CORE ⬥", d.x, barY - 10);
-      state.ctx.fillText("⬥ DEATH STAR CORE ⬥", d.x, barY - 10);
+      state.ctx.strokeText("⬥ FLEET YARD ⬥", d.x, barY - 10);
+      state.ctx.fillText("⬥ FLEET YARD ⬥", d.x, barY - 10);
     }
 
     // Draw enhanced barrier/shield formation with attached enemies
@@ -1735,6 +1736,7 @@ export function drawDiamonds() {
       state.ctx.restore();
       
       if (d.partType === "satellite") return;
+      hollow(state.ctx,d.x,d.y,d.size*.54,state.frameCount);
       state.ctx.save();
       // Boss health bar (molten variant)
       const barWidth = 300;
@@ -1788,8 +1790,8 @@ export function drawDiamonds() {
       state.ctx.fillStyle = "rgba(255, 200, 100, 0.98)";
       state.ctx.strokeStyle = "rgba(100, 20, 0, 0.95)";
       state.ctx.lineWidth = 5;
-      state.ctx.strokeText("◆ MOLTEN DIAMOND ◆", labelX, barY - 12);
-      state.ctx.fillText("◆ MOLTEN DIAMOND ◆", labelX, barY - 12);
+      state.ctx.strokeText("◆ THE HOLLOW ◆", labelX, barY - 12);
+      state.ctx.fillText("◆ THE HOLLOW ◆", labelX, barY - 12);
       
       // Phase text
       state.ctx.font = "12px Orbitron, monospace";
