@@ -11,7 +11,7 @@ const DASH_DURATION = 15; // frames (~250ms at 60fps)
 const DASH_COOLDOWN = 30; // frames (~500ms at 60fps)
 const DASH_SPEED_BASE = 2.5; // Base dash speed multiplier
 export const BOOST_SPEED_MULTIPLIER = 2.0; // 2x normal speed for boost
-export const BOOST_DEPLETION_RATE = 1.5; // Boost meter depletion per frame
+export const BOOST_COST = 12;
 export const BOOST_REGENERATION_RATE = 0.3; // Boost meter regeneration per frame
 const RAM_MODE_DURATION = 90; // frames (~1.5 seconds at 60fps)
 const RAM_MODE_BOOST_COST = 2.0; // Boost depletion per frame while in ram mode
@@ -87,7 +87,7 @@ export function setupInputHandlers() {
     
     if (normalizedFireKey && fireKeys.includes(normalizedFireKey)) {
       // Check for double-tap to fire EMP
-      if (state.player.lastFireKeyPress.key === normalizedFireKey && 
+      if (state.player.empLevel && state.player.lastFireKeyPress.key === normalizedFireKey &&
           (now - state.player.lastFireKeyPress.time) < DOUBLE_TAP_WINDOW &&
           state.player.empCooldown === 0 &&
           state.player.boostMeter >= 30) { // Require at least 30% boost
@@ -97,17 +97,25 @@ export function setupInputHandlers() {
       state.player.lastFireKeyPress = { key: normalizedFireKey, time: now };
     }
     
-    // Dash uses the current movement direction. Double-tap still boosts.
+    // Steering and firing never activate speed boost.
     const p = state.player;
-    if (key === "e" && !p.ramMode && !p.dashCooldown &&
-        (touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d)) {
+    const moving=touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d;
+    if(key==='b'){
+      if(p.speedLevel && moving && !p.boostCooldown && !p.ramMode && !p.dashing &&
+          !p.voltronMode && !state.waveTransition && p.boostMeter>=BOOST_COST){
+        p.boosting=true;p.boostTimer=24;p.boostCooldown=120;
+        p.boostMeter-=BOOST_COST;
+      }
+      return;
+    }
+    if (key === "e" && p.dashLevel && !p.boosting && !p.ramMode && !p.dashCooldown && moving) {
       p.dashing = true;
       p.dashTimer = DASH_DURATION;
       p.dashCooldown = DASH_COOLDOWN;
     }
 
     // Check for Ram Mode: Shift key
-    if (e.key === "Shift" &&
+    if (e.key === "Shift" && p.ramLevel && !p.boosting &&
         !state.player.ramMode && state.player.ramModeCooldown === 0 &&
         state.player.boostMeter >= 20) {
       // Trigger Ram Mode
@@ -123,7 +131,7 @@ export function setupInputHandlers() {
     if (e.key === "ArrowRight") state.keys["arrowright"] = true;
     
     // Check for Mega Cannon: x key - now with charging mechanic
-    if (key === "x" &&
+    if (key === "x" && p.megaCannonLevel &&
         state.player.megaShotCooldown === 0 &&
         state.player.boostMeter >= 25) {
       // Start charging
@@ -151,29 +159,7 @@ export function setupInputHandlers() {
       }
     }
 
-    // Detect double-tap for boost on WASD and arrow keys
-    const movementKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
-    const normalizedKey = e.key === 'ArrowUp' ? 'arrowup' : 
-                          e.key === 'ArrowDown' ? 'arrowdown' :
-                          e.key === 'ArrowLeft' ? 'arrowleft' :
-                          e.key === 'ArrowRight' ? 'arrowright' : key;
-    
-    if (movementKeys.includes(normalizedKey)) {
-      // Check for double-tap to activate boost
-      // Skip boost activation if EMP was just fired using the same key
-      if (state.player.lastKeyPress.key === normalizedKey && 
-          (now - state.player.lastKeyPress.time) < DOUBLE_TAP_WINDOW &&
-          state.player.boostMeter > 0 &&
-          !state.player.boosting &&
-          !state.player.firePlayerEMP) {
-        // Trigger boost
-        state.player.boosting = true;
-        state.player.boostKey = normalizedKey;
-      }
-      state.player.lastKeyPress = { key: normalizedKey, time: now };
-    }
-
-    state.keys[normalizedKey] = true;
+    state.keys[key] = true;
   }
 
   function keyUp(e){
@@ -189,7 +175,7 @@ export function setupInputHandlers() {
     if (e.key === "ArrowRight") state.keys["arrowright"] = false;
     
     // X key release - fire mega cannon
-    if (key === "x" && state.player.megaCannonCharging) {
+    if (key === "x" && state.player.megaCannonLevel && state.player.megaCannonCharging) {
       // Fire mega cannon based on charge time
       const chargeRatio = Math.min(1, state.player.megaCannonChargeTime / state.player.megaCannonMaxCharge);
       const megaCannonLevel = state.player.megaCannonLevel || 1;
@@ -287,12 +273,6 @@ export function setupInputHandlers() {
     // Space bar release
     if (e.key === " " || key === "space") {
       state.keys["space"] = false;
-    }
-
-    // End boost if the boost key is released
-    if (state.player.boosting && state.player.boostKey === normalizedKey) {
-      state.player.boosting = false;
-      state.player.boostKey = null;
     }
 
     state.keys[normalizedKey] = false;

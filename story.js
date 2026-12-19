@@ -37,8 +37,8 @@ export const pages=[
 ].map(([title,name,item,power,opening,line,hint,end],id)=>({id,title,name,item,power,opening,line,hint,end,
   color:['#ff7351','#61ecff','#ffcb52','#ea89ff','#5cfcbb'][id%5]}));
 
-import {ronin,shape} from './drawing/ronin.js';
-import {watch} from './pilots.js';
+import {shape} from './drawing/ronin.js';
+import {heirloom} from './drawing/heirlooms.js';
 import {admiral} from './openingCinematic.js';
 
 function portrait(c,{id,color},t){
@@ -92,44 +92,47 @@ function portrait(c,{id,color},t){
   }
   if(id%3===0)p('#932e47',-57,-54,-35,13,-21,49,-28,45);
   if(id%3===2)p(color+'88',-80,-32,86,-37,69,7,-75,10);
-  if(!id){
-    p(ink,92,182,102,2,152,-43,190,2,177,168);
-    watch(c,141,38,42,t,'#ffe393');
-  }
 }
 
 export function cutIn(c,w,h,page,t){
-  const {id,title,color,name,item,power,line,hint}=page;
-  c.save();c.scale(w/960,h/540);
+  const {color,name,item,power,line}=page;
   const ink='#08091b',slide=Math.max(0,1-t/21)**3;
+  c.save();c.scale(w/960,h/540);
   c.fillStyle=ink;c.fillRect(0,0,960,540);
-  for(const side of [-1,1]){
-    c.save();c.translate(side*slide*560,0);
-    c.beginPath();c.moveTo(side<0?0:960,65);c.lineTo(526,65);c.lineTo(375,375);c.lineTo(side<0?0:960,375);c.closePath();c.clip();
-    const tint=side<0?'#ffad31':color;
-    c.fillStyle=tint;c.fillRect(0,65,960,310);
-    c.fillStyle='#18133988';
-    for(let y=70;y<375;y+=10)for(let x=y%20;x<960;x+=16)c.fillRect(x,y,4,4);
-    for(let i=0;i<56;i++){
-      const y=70+i*5.5,d=160+(t*8+i*73)%300;
-      shape(c,ink,side<0?0:960,y,side<0?d:960-d,211+(y-211)*.55,side<0?0:960,y+5);
-    }
-    if(side<0)ronin(c,219,223,1.14+t*.0006,t);
-    else{c.translate(695,213);c.scale(1.22+t*.0006,1.22+t*.0006);portrait(c,page,t);}
-    c.restore();
+  c.save();c.translate(-slide*600,0);
+  c.beginPath();c.moveTo(0,0);c.lineTo(585,0);c.lineTo(433,441);c.lineTo(0,441);c.closePath();c.clip();
+  c.fillStyle=color;c.fillRect(0,0,590,441);
+  c.fillStyle='#18133977';
+  for(let y=0;y<441;y+=12)for(let x=y%24;x<585;x+=18)c.fillRect(x,y,5,5);
+  for(let i=0;i<48;i++){
+    const y=i*10;
+    shape(c,ink,0,y,160+(t*8+i*73)%260,205+(y-205)*.4,0,y+5);
   }
-  shape(c,'#fff9dc',519,65,539,65,381,375,360,375);
-  c.textAlign='left';
-  function caption(text,x,y,size,fill,max=890){
-    c.font='italic 900 '+size+'px sans-serif';c.fillStyle=fill;c.fillText(text,x,y,max);
+  c.translate(246,195);c.scale(1.31+t*.0006,1.31+t*.0006);portrait(c,page,t);
+  c.restore();
+  c.save();c.translate(739+slide*540,184);
+  const halo=c.createRadialGradient(0,0,15,0,0,209);
+  halo.addColorStop(0,color+'ab');halo.addColorStop(1,color+'00');
+  c.fillStyle=halo;c.fillRect(-210,-210,420,420);
+  c.save();c.rotate(t*.004);
+  for(let i=0;i<60;i++){
+    c.rotate(Math.PI/30);c.fillStyle=i%5?color+'66':color;
+    c.fillRect(-2,151,4,i%5?8:25);
   }
-  caption('PAGE '+String(id+1).padStart(2,'0')+'   /   '+title.toUpperCase(),29,45,32,'#fff');
+  c.restore();
+  const k=1+.04*Math.sin(t*.043);c.scale(k,k);
+  heirloom(c,page,t);c.restore();
+  shape(c,'#fff9dc',579,0,591,0,439,441,427,441);
   if(t>=15){
-    shape(c,color,410,305,960,305,960,375,377,375);
-    caption(name.toUpperCase(),430,355,49,ink,510);
-    caption('BIRTH AI    /    '+item.toUpperCase()+'     ×     '+power.toUpperCase(),30,410,24,color);
-    caption('“'+line+'”',30,463,34,'#fff');
-    caption('GLITCH    /    '+hint,30,512,24,'#91ffff');
+    shape(c,color,0,361,462,361,434,442,0,442);
+    c.textAlign='center';
+    function caption(text,x,y,size,fill,max){
+      c.font='italic 900 '+size+'px sans-serif';c.fillStyle=fill;c.fillText(text,x,y,max);
+    }
+    caption(name.toUpperCase(),215,419,48,ink,402);
+    caption(item.toUpperCase(),712,390,38,'#fff',445);
+    caption(power.toUpperCase(),712,428,27,color,435);
+    caption('“'+line+'”',480,507,32,'#fff',895);
   }
   c.restore();
 }

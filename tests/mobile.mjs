@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import {setupInputHandlers} from '../input.js';
 import {touch,touchFrame,viewport,aim} from '../touch.js';
 import {updatePlayerMovement,handleShooting} from '../updates.js';
-import {dockPointer} from '../campaign.js';
+import {dockPointer,select} from '../campaign.js';
 import * as s from '../state.js';
 
+const {applyPlayerDamage}=await import('../collisions.js');
 const nodes={},listeners={};
 const node=id=>nodes[id]??={
   style:{setProperty(){}},classList:{add(){},toggle(){}},dataset:{},
@@ -29,8 +30,37 @@ event('pointerdown',1,'move',85);
 event('pointerdown',2,'aim',50,13);
 updatePlayerMovement();handleShooting();
 assert(s.player.x>480&&s.bullets[0].dy<0);
-event('pointermove',1,'move',110);assert(s.player.boosting);
-event('pointerup',1,'move');assert(!s.player.boosting&&!touch.move&&touch.aim);
+const p=s.player;
+assert.deepEqual([p.dashLevel,p.ramLevel,p.speedLevel,p.chargeLevel,p.empLevel,p.megaCannonLevel],[0,0,0,0,0,0]);
+for(const id of ['cannon','ram','boost','emp','bomb'])assert(node(id).hidden);
+event('pointermove',1,'move',152);
+for(const key of ['b','e','Shift','x','emp']){
+  event('pointerdown',21,key);event('pointerup',21,key);
+}
+for(const key of ['d','d','ArrowUp','ArrowUp','Shift','e','x','b']){
+  listeners.windowkeydown({key});listeners.windowkeyup({key});
+}
+assert(!p.dashing&&!p.ramMode&&!p.megaCannonCharging&&!p.boosting&&!p.firePlayerEMP);
+assert.equal(p.boostMeter,100);
+event('pointerup',1,'move');event('pointerup',2,'aim');
+s.run.cleared=1;s.setWaveTransition(true);select('u');select('arrowright');s.run.cash=95;
+for(const i of [1,2,9,10]){s.run.cursor=i;select('enter');}
+assert.equal(s.run.cash,0);
+select('l');s.setWaveTransition(false);touchFrame();
+for(const id of ['cannon','ram','boost','emp'])assert(!node(id).hidden);
+event('pointerdown',1,'move',50);
+event('pointermove',1,'move',152);
+for(let i=0;i<35;i++)updatePlayerMovement();
+assert(!p.boosting);assert.equal(p.boostMeter,100);
+event('pointerdown',22,'b');event('pointerup',22,'b');
+assert(p.boosting);assert.equal(p.boostMeter,88);
+const hp=p.health;applyPlayerDamage(10);assert.equal(p.health,hp);
+for(let i=0;i<24;i++)updatePlayerMovement();
+assert.equal(p.boostMeter,88);assert.equal(p.vx,2*p.speed);
+updatePlayerMovement();assert(!p.boosting);assert(p.boostMeter>88);
+event('pointerup',1,'move');assert(!touch.move);
+applyPlayerDamage(10);assert.equal(p.health,hp-10);
+p.x=480;
 event('pointerdown',3,'move',84);assert(s.player.dashing);
 event('pointercancel',3,'move');event('pointercancel',2,'aim');
 assert(!touch.aim&&!touch.move);

@@ -98,16 +98,15 @@ export let player = {
   dashing: false,
   dashTimer: 0,
   dashCooldown: 0,
-  lastKeyPress: { key: null, time: 0 },
   // Boost meter system properties
   boosting: false,
-  boostMeter: 100, empLevel:1, speedLevel:1, chargeLevel:1,
+  boostMeter: 100, empLevel:0, speedLevel:0, chargeLevel:0,
   maxBoostMeter: 100,
-  boostKey: null, // Track which key activated boost
-  // Ability levels (1-3)
-  dashLevel: 1,
-  ramLevel: 1,
-  megaCannonLevel: 1,
+  boostTimer:0, boostCooldown:0,
+  // Rank zero is locked until purchased.
+  dashLevel: 0,
+  ramLevel: 0,
+  megaCannonLevel: 0,
   // Mega cannon charging system
   megaCannonCharging: false,
   megaCannonChargeTime: 0,
@@ -352,7 +351,7 @@ export function flushMinions() {
 // Call this to reset everything for a new run
 export function resetGame() {
   run = newRun();
-  Object.assign(player,{empLevel:1,speedLevel:1,chargeLevel:1,dashLevel:1,ramLevel:1,megaCannonLevel:1,voltronBoostDrainRate:.3,voltronAuraDrainRate:.01});
+  Object.assign(player,{empLevel:0,speedLevel:0,chargeLevel:0,dashLevel:0,ramLevel:0,megaCannonLevel:0,voltronBoostDrainRate:.3,voltronAuraDrainRate:.01});
   goldStar.voltronMerged=false;
   console.log('[resetGame] resetting game state for a new run');
 
@@ -427,11 +426,11 @@ export function resetGame() {
   player.dashing = false;
   player.dashTimer = 0;
   player.dashCooldown = 0;
-  player.lastKeyPress = { key: null, time: 0 };
+  player.megaCannonCharging=false;player.megaCannonChargeTime=0;
   player.boosting = false;
   player.boostMeter = 100;
   player.maxBoostMeter = 100;
-  player.boostKey = null;
+  player.boostTimer=0;player.boostCooldown=0;
   player.reflectorLevel = 0;
   player.reflectorCooldown = 0;
   player.fireMegatonneBomb=false;

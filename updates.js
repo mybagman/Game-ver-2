@@ -1,7 +1,7 @@
 import {touch,aim} from './touch.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
-import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, BOOST_DEPLETION_RATE, BOOST_REGENERATION_RATE } from './input.js';
+import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, BOOST_REGENERATION_RATE } from './input.js';
 import { triggerTunnelCollision } from './drawing/Effects.js';
 
 export function updatePlayerMovement() {
@@ -53,17 +53,14 @@ export function updatePlayerMovement() {
     }
   }
 
-  // Update boost meter
-  if (state.player.boosting) {
-    // Deplete boost meter while boosting
-    state.player.boostMeter -= BOOST_DEPLETION_RATE;
-    if (state.player.boostMeter <= 0) {
-      sfx("cannon");
-    state.player.boostMeter = 0;
-      state.player.boosting = false;
-      state.player.boostKey = null;
-    }
-  } else if (!state.player.ramMode && !state.player.voltronMode) {
+  // Fixed-cost, steerable burst. Holding a direction costs nothing.
+  const pilot=state.player;
+  if(pilot.boostCooldown>0)pilot.boostCooldown--;
+  if(pilot.boosting){
+    if(pilot.boostTimer>0)pilot.boostTimer--;
+    else pilot.boosting=false;
+  }
+  if (!pilot.boosting && !pilot.ramMode && !pilot.voltronMode) {
     // Regenerate boost meter when not boosting or in ram mode
     if (!state.run.drawingCharge && state.player.boostMeter < state.player.maxBoostMeter) {
       state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * state.run.regen);
@@ -86,15 +83,6 @@ export function updatePlayerMovement() {
   if (state.keys["a"]) dirX = -1;
   if (state.keys["d"]) dirX = 1;
   if(touch.move)({x:dirX,y:dirY}=touch.move);
-
-  // If boosting, override movement to continue in boost direction
-  if (state.player.boosting) {
-    // Force movement in the boost direction
-    if (state.player.boostKey === 'w' || state.player.boostKey === 'arrowup') dirY = -1;
-    else if (state.player.boostKey === 's' || state.player.boostKey === 'arrowdown') dirY = 1;
-    else if (state.player.boostKey === 'a' || state.player.boostKey === 'arrowleft') dirX = -1;
-    else if (state.player.boostKey === 'd' || state.player.boostKey === 'arrowright') dirX = 1;
-  }
 
   // Track if player is moving
   const isMoving = dirX !== 0 || dirY !== 0;
@@ -190,7 +178,7 @@ export function updatePlayerMovement() {
       }
       
       // Apply damage unless invulnerable
-      if (!state.player.invulnerable) {
+      if (!state.player.invulnerable && !state.player.boosting) {
         state.player.health -= damagePerFrame * (1 - state.run.armour) * (state.player.voltronMode ? .25 : 1);
         
         // Trigger visual damage effect every 10 frames
@@ -249,7 +237,7 @@ export function handleShooting() {
   }
   
   // Check if Player EMP should be fired (double-tap arrow key)
-  if (state.player.firePlayerEMP && state.player.empCooldown === 0 && state.player.boostMeter >= 30) {
+  if (state.player.empLevel && state.player.firePlayerEMP && state.player.empCooldown === 0 && state.player.boostMeter >= 30) {
     // Find nearest enemy for homing
     const allTargets = [
       ...state.enemies,

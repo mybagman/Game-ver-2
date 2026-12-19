@@ -4,7 +4,7 @@ import { createExplosion, spawnPowerUp, spawnRandomPowerUp } from './utils.js';
 
 // Helper function to apply damage to player with shield absorption
 function applyPlayerDamage(damage) {
-  if (state.player.invulnerable) return;
+  if (state.player.invulnerable || state.player.boosting) return;
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? .25 : 1);
   sfx('hit');
   

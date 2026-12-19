@@ -26,8 +26,8 @@ function ship(){
   const r=s.run,p=s.player;
   return [
     ['Hull plating',[30,55,85],r,'hull',()=>'+25 maximum HP and repair 25.',null,()=>{p.maxHealth+=25;p.health+=25;}],
-    ['Dash and ram',[0,35,65],p,'ramLevel',n=>'E dash + Shift ram. '+(20+20*n)+' ram damage.',null,()=>p.dashLevel++],
-    ['Mega cannon',[0,45,80],p,'megaCannonLevel',n=>'Hold X for a charged blast. Base damage '+(20+20*n)+'.'],
+    ['Dash and ram',[20,35,65],p,'ramLevel',n=>'E dash + Shift ram. '+(20+20*n)+' ram damage.',null,()=>p.dashLevel++],
+    ['Mega cannon',[30,45,80],p,'megaCannonLevel',n=>'Hold X for a charged blast. Base damage '+(20+20*n)+'.'],
     ['Charge recovery',[30,55,90],r,'recharge',()=>'+20% recovery speed.',null,()=>r.regen+=.2],
     ['Gun power',[30,60,95],r,'gun',n=>'+'+20*n+'% ship damage at any range.',null,()=>r.damage+=.2],
     ['Rapid fire',[35,60,95],r,'rapid',n=>'+'+15*n+'% firing speed at any range.',null,()=>r.rate+=.15],
@@ -36,9 +36,9 @@ function ship(){
       p.maxShieldHealth+=15;p.shieldHealth+=15;p.shieldActive=true;
     }],
     ['Rear guns',[35,65,100],r,'rear',n=>['','Single','Twin','Triple'][n]+' shot behind your aim while firing.'],
-    ['EMP blast',[0,35,65],p,'empLevel',n=>'Double tap fire. Slow '+(30+n*10)+'% for '+(1+n)+'s in '+(55+25*n)+'px.'],
-    ['Speed boost',[0,30,55],p,'speedLevel',n=>(touch.enabled?'Push past stick rim':'Double tap movement')+' for '+(1.75+.25*n)+'x speed.'],
-    ['Charge meter',[0,45,75,105],p,'chargeLevel',n=>(75+25*n)+' charge. '+(7.5+2.5*n)+'s aura. Longer fusion.',null,()=>{
+    ['EMP blast',[25,35,65],p,'empLevel',n=>'Double tap fire. Slow '+(30+n*10)+'% for '+(1+n)+'s in '+(55+25*n)+'px.'],
+    ['Speed boost',[20,30,55],p,'speedLevel',n=>(touch.enabled?'Tap Boost':'B')+' while moving. '+(1.75+.25*n)+'x speed, 0.4s protection, 12 charge.'],
+    ['Charge meter',[45,75,105],p,'chargeLevel',n=>(100+25*n)+' charge. '+(10+2.5*n)+'s aura. Longer fusion.',null,()=>{
       p.maxBoostMeter+=25;p.boostMeter+=25;
     }]
   ];
@@ -64,7 +64,7 @@ function openDock(){
   const r=s.run;
   Object.assign(r,{page:'dock',tab:0,cursor:0,message:''});
   for(const key of Object.keys(s.keys))s.keys[key]=false;
-  Object.assign(s.player,{boosting:false,boostKey:null,megaCannonCharging:false,megaCannonChargeTime:0});
+  Object.assign(s.player,{boosting:false,boostTimer:0,megaCannonCharging:false,megaCannonChargeTime:0});
   scene('dock');
 }
 export function cleared(){
@@ -177,8 +177,8 @@ function phoneDock(item,route){
   el('leaveDock').onclick=()=>select('l');
 }
 function touchDescription(desc){
-  desc=desc.replace('Double tap fire','Tap EMP');
-  return desc.replace('Hold X','Hold Cannon').replace('E dash + Shift ram','Dash + Ram').replace('Space burns','Bomb burns').replace('V at','Fuse at');
+  desc=desc.replace('Double tap fire','Tap EMP').replace('E dash + Shift ram','Double tap Move to dash. Tap Ram');
+  return desc.replace('Hold X','Hold Cannon').replace('Space burns','Bomb burns').replace('V at','Fuse at');
 }
 export function dock(c,w,h){
   const r=s.run,k=Math.min(w/1000,h/620),list=options(),item=list[r.cursor],route=r.page==='route';

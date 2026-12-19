@@ -538,80 +538,31 @@ export function drawUI() {
   ctx.restore();
 
   if(!touch.enabled){
-  // === BOTTOM-RIGHT: PLAYER ABILITIES PANEL ===
-  const abilitiesPanelX = width - 190;
-  const abilitiesPanelY = height - 130;
-  const abilitiesPanelW = 160;
-  const abilitiesPanelH = 100;
-  const abilitiesPanelTransparency = calculateRegionTransparency(abilitiesPanelX, abilitiesPanelY, abilitiesPanelW, abilitiesPanelH);
-  
-  drawAngularPanel(ctx, abilitiesPanelX, abilitiesPanelY, abilitiesPanelW, abilitiesPanelH);
-  
-  // Panel title
-  ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * abilitiesPanelTransparency})`;
-  ctx.font = '11px Orbitron, monospace';
-  ctx.textAlign = "left";
-  ctx.fillText('SHIP   /   ABILITIES', abilitiesPanelX + 10, abilitiesPanelY + 18);
-  
-  const p = state.player;
-  const hint = (key, cooldown, cost) => {
-    if (cooldown > 0) return "COOLING";
-    if (p.boostMeter < cost) return cost + " CHARGE";
-    return key;
-  };
-  ctx.font = "bold 11px monospace";
-  ctx.fillStyle = `rgba(225,245,255,${abilitiesPanelTransparency})`;
-  ctx.fillText(hint("WASD + E", p.dashCooldown, 0), abilitiesPanelX + 68, abilitiesPanelY + 38);
-  ctx.fillText(hint("SHIFT", p.ramModeCooldown, 20), abilitiesPanelX + 68, abilitiesPanelY + 56);
-  const cannonHint = p.megaCannonCharging ? "RELEASE X" : hint("HOLD X", p.megaShotCooldown, 25);
-  ctx.fillText(cannonHint, abilitiesPanelX + 68, abilitiesPanelY + 74);
-  // Ability readouts
-  let abilityY = abilitiesPanelY + 38;
-  const abilitySpacing = 18;
-  
-  // Dash
-  ctx.fillStyle = `rgba(100, 255, 200, ${0.9 * abilitiesPanelTransparency})`;
-  ctx.font = '9px Orbitron, monospace';
-  ctx.fillText('DASH', abilitiesPanelX + 10, abilityY);
-  ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * abilitiesPanelTransparency})`;
-  ctx.fillText(`LV ${state.player.dashLevel}`, abilitiesPanelX + 130, abilityY);
-  abilityY += abilitySpacing;
-  
-  // Ram Attack
-  ctx.fillStyle = `rgba(255, 150, 100, ${0.9 * abilitiesPanelTransparency})`;
-  ctx.fillText('RAM', abilitiesPanelX + 10, abilityY);
-  ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * abilitiesPanelTransparency})`;
-  ctx.fillText(`LV ${state.player.ramLevel}`, abilitiesPanelX + 130, abilityY);
-  abilityY += abilitySpacing;
-  
-  // Mega Cannon
-  ctx.fillStyle = `rgba(255, 200, 50, ${0.9 * abilitiesPanelTransparency})`;
-  ctx.fillText('M.CANNON', abilitiesPanelX + 10, abilityY);
-  ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * abilitiesPanelTransparency})`;
-  ctx.fillText(`LV ${state.player.megaCannonLevel}`, abilitiesPanelX + 130, abilityY);
-  
-  if (p.maxShieldHealth && !p.megaCannonCharging) {
-    ctx.fillStyle='#7edfff';ctx.font='bold 10px monospace';
-    ctx.fillText(p.megatonneBombCooldown?'BOMB   COOLING':p.shieldHealth && p.boostMeter?'SPACE   SHIELD BOMB':'BOMB   NEED SHIELD + CHARGE',abilitiesPanelX+10,abilitiesPanelY+92,140);
-  }
-  // Charging indicator for mega cannon
-  if (state.player.megaCannonCharging) {
-    const chargeRatio = state.player.megaCannonChargeTime / state.player.megaCannonMaxCharge;
-    const chargeBarW = 100;
-    const chargeBarH = 4;
-    const chargeBarX = abilitiesPanelX + 30;
-    const chargeBarY = abilityY + 5;
-    
-    // Charge bar background
-    ctx.fillStyle = `rgba(100, 100, 50, ${0.5 * abilitiesPanelTransparency})`;
-    ctx.fillRect(chargeBarX, chargeBarY, chargeBarW, chargeBarH);
-    
-    // Charge fill
-    const chargePulse = Math.sin(state.frameCount * 0.5) * 0.3 + 0.7;
-    ctx.fillStyle = `rgba(255, 200, 50, ${chargePulse * abilitiesPanelTransparency})`;
-    ctx.fillRect(chargeBarX, chargeBarY, chargeBarW * chargeRatio, chargeBarH);
-  }
-  
+    const p=state.player,x=width-191,y=height-168;
+    const rows=[
+      ['DASH',p.dashLevel,'MOVE + E',p.dashCooldown,0],
+      ['RAM',p.ramLevel,'SHIFT',p.ramModeCooldown,20],
+      ['CANNON',p.megaCannonLevel,p.megaCannonCharging?'RELEASE X':'HOLD X',p.megaShotCooldown,25],
+      ['EMP',p.empLevel,'2× ARROW',p.empCooldown,30],
+      ['BOOST',p.speedLevel,'MOVE + B',p.boostCooldown,12],
+      ['BOMB',state.run.shield,p.shieldHealth?'SPACE':'NO SHIELD',p.megatonneBombCooldown,1]
+    ];
+    ctx.save();drawAngularPanel(ctx,x,y,165,145);
+    ctx.globalAlpha=calculateRegionTransparency(x,y,165,145);
+    ctx.font='bold 11px monospace';ctx.textAlign='left';
+    ctx.fillStyle='#84ffe9';ctx.fillText('SHIP   /   ABILITIES',x+10,y+19);
+    rows.forEach(([name,level,key,cd,cost],i)=>{
+      const baseline=y+39+i*18;
+      ctx.fillStyle=level?'#ffdc80':'#96a4bd';
+      ctx.fillText(name,x+10,baseline);
+      const status=!level?'LOCKED':cd?'COOLING':p.boostMeter<cost?cost+' CHARGE':key;
+      ctx.fillText(status,x+64,baseline,62);
+      if(level)ctx.fillText('L'+level,x+137,baseline);
+    });
+    if(p.megaCannonCharging){
+      ctx.fillStyle='#ffcd68';ctx.fillRect(x+13,y+81,134*p.megaCannonChargeTime/p.megaCannonMaxCharge,3);
+    }
+    ctx.restore();
   }
   // === TOP-CENTER: SCORE/WAVE DISPLAY - Made smaller ===
   const scorePanelX = width / 2 - 125;

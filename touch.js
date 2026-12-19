@@ -4,7 +4,7 @@ import {unlock, nextTrack, toggleSound, engine} from './sound.js';
 
 export const touch={enabled:false,paused:false,move:null,aim:null,auto:true,size:1,opacity:.72,haptic:true};
 const held=new Map();
-let root, panel, lastTap=-Infinity, down, up, mode='', hp, outer=false;
+let root, panel, lastTap=-Infinity, down, up, mode='', hp;
 const el=id=>document.getElementById(id);
 function bounds(){
   const v=window.visualViewport;
@@ -98,9 +98,9 @@ export function aim(){
 }
 function buzz(ms){if(touch.haptic)navigator.vibrate?.(ms);}
 function stop(){
-  held.clear();touch.move=touch.aim=null;outer=false;lastTap=-Infinity;
+  held.clear();touch.move=touch.aim=null;lastTap=-Infinity;
   for(const k in s.keys)s.keys[k]=false;
-  Object.assign(s.player,{boosting:false,boostKey:null,megaCannonCharging:false,megaCannonChargeTime:0});
+  Object.assign(s.player,{boosting:false,boostTimer:0,megaCannonCharging:false,megaCannonChargeTime:0});
   root.querySelectorAll('i').forEach(n=>n.style.transform='');
 }
 function pause(on){
@@ -123,13 +123,6 @@ function drag(e){
   touch[h.stick]=d>h.r*.16?{x:x/d,y:y/d}:null;
   if(h.stick!=='move')return;
   if(h.dash&&touch.move){down('e');up('e');h.dash=false;}
-  if(d>h.r&&!outer&&s.player.boostMeter>0&&!s.player.ramMode){
-    s.player.boosting=true;s.player.boostKey='touch';outer=true;
-  }else if(d<h.r*.88)endBoost();
-}
-function endBoost(){
-  outer=false;
-  if(s.player.boostKey==='touch'){s.player.boosting=false;s.player.boostKey=null;}
 }
 function press(e){
   const b=e.target.closest('[data-action]');
@@ -148,7 +141,7 @@ function press(e){
   }
   buzz(12);
   if(key==='emp'){
-    if(!s.player.empCooldown&&s.player.boostMeter>=30)s.player.firePlayerEMP=true;
+    if(s.player.empLevel&&!s.player.empCooldown&&s.player.boostMeter>=30)s.player.firePlayerEMP=true;
   }else {down(key);if(key!=='x')up(key);}
 }
 function release(e){
@@ -156,7 +149,7 @@ function release(e){
   held.delete(e.pointerId);
   if(h.stick){
     touch[h.stick]=null;h.node.style.transform='';
-    if(h.stick==='move')endBoost();
+
   }else if(h.key==='x'){
     if(e.type!=='pointerup')s.player.megaCannonCharging=false;
     up('x');
@@ -204,6 +197,11 @@ export function touchFrame(){
   el('shop').hidden=!s.waveTransition;
   el('fusion').hidden=!s.run.fusion;
   el('fusion').classList.toggle('ready',canActivateVoltron());
+  el('boost').hidden=!p.speedLevel;
+  el('boost').classList.toggle('cool',p.boostCooldown>0||p.boostMeter<12||p.ramMode||p.dashing||p.voltronMode||s.waveTransition);
+  el('ram').hidden=!p.ramLevel;
+  el('emp').hidden=!p.empLevel;
+  el('cannon').hidden=!p.megaCannonLevel;
   el('bomb').hidden=!p.maxShieldHealth;
   el('guard').textContent=s.run.guard?'GUARD':'SCOUT';
   el('cannon').textContent=p.megaCannonCharging?Math.min(100,Math.round(100*p.megaCannonChargeTime/p.megaCannonMaxCharge))+'%':'CANNON';

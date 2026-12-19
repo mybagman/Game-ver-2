@@ -105,7 +105,7 @@ for(const type of ['overdrive','freeze','drone'])spawnPowerUp(s.goldStar.x,s.gol
 for(let i=0;i<=s.GOLD_STAR_PICKUP_FRAMES;i++)updateGoldStar();
 assert.equal(s.miniDrones.length,0);assert.equal(s.run.cash,21);
 assert.deepEqual(ranks(),[0,0,0,0,1,0,0,0,0]);
-assert.deepEqual([p.shieldHealth,p.maxShieldHealth,p.maxHealth,p.dashLevel,p.megaCannonLevel],[0,0,100,1,1]);
+assert.deepEqual([p.shieldHealth,p.maxShieldHealth,p.maxHealth,p.dashLevel,p.megaCannonLevel],[0,0,100,0,0]);
 Object.assign(s.goldStar,{x:220,y:200});
 updateGoldStarAura();s.keys.arrowup=true;handleShooting();assert.equal(s.bullets.length,1);
 s.pushLightning({x:220,y:110,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,230);

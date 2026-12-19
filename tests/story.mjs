@@ -24,7 +24,9 @@ for(const page of pages){
   assert.equal(s.run.chapter,page);
   const e=[...s.enemies,...s.diamonds].find(e=>e.page===page);
   assert(e?.stage===1&&e.pilot===page.name&&e.bond===page.item);
-  cutIn(c,960,540,page,120);
+  const labels=[];
+  cutIn(new Proxy(c,{get:(target,key)=>key==='fillText'?label=>labels.push(label):target[key]}),960,540,page,120);
+  assert.deepEqual(labels,[page.name.toUpperCase(),page.item.toUpperCase(),page.power.toUpperCase(),'“'+page.line+'”']);
   s.run.panel=352;renderCinematic(c,960,540);assert(!s.cinematic.playing);
   Object.assign(p,{x:480,y:409,health:99999});
   for(let frame=0;frame<220;frame++){
@@ -42,10 +44,10 @@ console.log('PASS 34 named pilot entrances, battle scripts, watch slowdown and f
 s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=1000;
 select('arrowright');
 for(const index of [1,2,9,10,11]){
-  s.run.cursor=index;select('enter');select('enter');
+  s.run.cursor=index;select('enter');select('enter');select('enter');
 }
 select('enter');
-assert.deepEqual([p.ramLevel,p.megaCannonLevel,p.empLevel,p.speedLevel,p.chargeLevel,p.maxBoostMeter],[3,3,3,3,4,175]);
+assert.deepEqual([p.ramLevel,p.megaCannonLevel,p.empLevel,p.speedLevel,p.chargeLevel,p.maxBoostMeter],[3,3,3,3,3,175]);
 select('l');s.setWaveTransition(false);
 Object.assign(p,{x:400,y:270});Object.assign(s.goldStar,{x:425,y:270});
 s.run.heal=1;s.run.slow=1;s.goldStarAura.level=1;
@@ -59,6 +61,7 @@ s.run.fusion=3;p.boostMeter=175;assert(activateVoltron());
 for(let i=0;i<132;i++)fusionFrame(c,960,540);
 assert.equal(p.voltronTimer,1050);assert.equal(p.boostMeter,0);
 s.resetGame();assert.equal(p.maxBoostMeter,100);
+assert.deepEqual([p.dashLevel,p.ramLevel,p.megaCannonLevel,p.empLevel,p.speedLevel,p.chargeLevel,p.boostMeter],[0,0,0,0,0,0,100]);
 for(const wave of [3,31]){
   s.setWave(wave);
   const escort={type:'reflector',x:510,y:270,serial:1};
