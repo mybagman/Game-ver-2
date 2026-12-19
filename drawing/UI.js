@@ -577,8 +577,21 @@ export function drawUI() {
   // Panel title
   ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * abilitiesPanelTransparency})`;
   ctx.font = '11px Orbitron, monospace';
+  ctx.textAlign = "left";
   ctx.fillText('ABILITIES', abilitiesPanelX + 10, abilitiesPanelY + 18);
   
+  const p = state.player;
+  const hint = (key, cooldown, cost) => {
+    if (cooldown > 0) return "COOLING";
+    if (p.boostMeter < cost) return cost + " BOOST";
+    return key;
+  };
+  ctx.font = "bold 11px monospace";
+  ctx.fillStyle = `rgba(225,245,255,${abilitiesPanelTransparency})`;
+  ctx.fillText(hint("WASD + E", p.dashCooldown, 0), abilitiesPanelX + 68, abilitiesPanelY + 38);
+  ctx.fillText(hint("SHIFT", p.ramModeCooldown, 20), abilitiesPanelX + 68, abilitiesPanelY + 56);
+  const cannonHint = p.megaCannonCharging ? "RELEASE X" : hint("HOLD X", p.megaShotCooldown, 25);
+  ctx.fillText(cannonHint, abilitiesPanelX + 68, abilitiesPanelY + 74);
   // Ability readouts
   let abilityY = abilitiesPanelY + 38;
   const abilitySpacing = 18;

@@ -79,7 +79,7 @@ function createSparkEffect(x, y, count = 6) {
 
 // Helper function to apply knockback from repulsor bullets
 function applyKnockback(entity, bullet, force = 8) {
-  if (!bullet.repulsor) return;
+  if (!bullet.repulsor || entity.type === "molten-diamond") return;
   
   const dx = entity.x - bullet.x;
   const dy = entity.y - bullet.y;
@@ -441,7 +441,10 @@ export function checkBulletCollisions() {
         state.bullets.splice(bi,1);
         if (d.health <= 0) { 
           createExplosion(d.x, d.y, "white"); 
-          d.attachments.forEach(a => state.pushEnemy(a)); 
+          for (const a of d.attachments) {
+            a.attachedTo = null;
+            if (!state.enemies.includes(a) && a.health > 0) state.pushEnemy(a);
+          } 
           state.diamonds.splice(di,1); 
           state.addScore(100); 
         }

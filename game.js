@@ -123,7 +123,8 @@ export function gameLoop(now) {
   try { updateVoltron(); } catch (e) { console.error('[gameLoop] updateVoltron error:', e); }
   try { checkBulletCollisions(); } catch (e) { console.error('[gameLoop] checkBulletCollisions error:', e); }
   try { checkRamModeCollisions(); } catch (e) { console.error('[gameLoop] checkRamModeCollisions error:', e); }
-  try { tryAdvanceWave(); } catch (e) { console.error('[gameLoop] tryAdvanceWave error:', e); }
+  let victory = false;
+  try { victory = tryAdvanceWave() === true; } catch (e) { console.error('[gameLoop] tryAdvanceWave error:', e); }
 
   // Player death handling
   if (state.player && typeof state.player.health === 'number' && state.player.health <= 0) {
@@ -188,6 +189,12 @@ export function gameLoop(now) {
     } catch (e) { console.error('[gameLoop] fallback drawPlayer error:', e); }
   }
 
+  if (victory && !state.gameOver) {
+    state.setGameOver(true);
+    saveHighScoresOnGameOver();
+  } else {
+    victory = false;
+  }
   // If gameOver, draw overlay on canvas
   const isGameOver = (typeof state.getGameOver === 'function') ? state.getGameOver() : Boolean(state.gameOver);
   if (isGameOver) {
@@ -199,7 +206,7 @@ export function gameLoop(now) {
         state.ctx.fillStyle = "white";
         state.ctx.font = "48px Arial";
         state.ctx.textAlign = "center";
-        state.ctx.fillText("GAME OVER", state.canvas.width / 2, state.canvas.height / 2 - 20);
+        state.ctx.fillText(victory ? "VICTORY" : "GAME OVER", state.canvas.width / 2, state.canvas.height / 2 - 20);
         state.ctx.font = "20px Arial";
         state.ctx.fillText("Press R to restart", state.canvas.width / 2, state.canvas.height / 2 + 30);
         state.ctx.restore();
@@ -439,84 +446,17 @@ export function loadHighScores() {
 }
 
 export function resetGame() {
-  // clear arrays defensively
-  const arrays = [
-    'cloudParticles', 'bullets', 'enemies', 'diamonds', 'tunnels',
-    'tanks', 'walkers', 'mechs', 'dropships', 'debris', 'explosions', 'lightning',
-    'powerUps', 'reflectionEffects', 'redPunchEffects', 'minionsToAdd'
-  ];
-  arrays.forEach(name => {
-    if (Array.isArray(state[name])) state[name].length = 0;
-    else state[name] = [];
-  });
-
-  // reset scores/wave via setters if present
-  if (typeof state.setScore === 'function') {
-    try { state.setScore(0); } catch (e) { state.score = 0; }
-  } else {
-    state.score = 0;
-  }
-
-  if (typeof state.setWave === 'function') {
-    try { state.setWave(0); } catch (e) { state.wave = 0; }
-  } else {
-    state.wave = 0;
-  }
-
-  if (typeof state.setWaveTransition === 'function') {
-    try { state.setWaveTransition(false); } catch (e) { state.waveTransition = false; }
-  } else {
-    state.waveTransition = false;
-  }
-
-  if (typeof state.setWaveTransitionTimer === 'function') {
-    try { state.setWaveTransitionTimer(0); } catch (e) { state.waveTransitionTimer = 0; }
-  } else {
-    state.waveTransitionTimer = 0;
-  }
-
-  if (typeof state.setGameOver === 'function') {
-    try { state.setGameOver(false); } catch (e) { state.gameOver = false; }
-  } else {
-    state.gameOver = false;
-  }
-
-  if (typeof state.setRecordedScoreThisRun === 'function') {
-    try { state.setRecordedScoreThisRun(false); } catch (e) { state.recordedScoreThisRun = false; }
-  } else {
-    state.recordedScoreThisRun = false;
-  }
-
-  // Reset player defaults
-  if (!state.player) state.player = {};
+  state.resetGame();
+  state.player.megaCannonCharging = false;
+  state.player.megaCannonChargeTime = 0;
   if (state.canvas) {
     state.player.x = state.canvas.width / 2;
     state.player.y = state.canvas.height / 2;
-  } else {
-    state.player.x = 0;
-    state.player.y = 0;
   }
-  state.player.size = 28;
-  state.player.speed = 4;
-  state.player.health = 100;
-  state.player.maxHealth = 100;
-  state.player.lives = 3;
-  state.player.invulnerable = false;
-  state.player.invulnerableTimer = 0;
-  state.player.reflectAvailable = false;
-  state.player.fireRateBoost = 1;
-  state.player.healAccumulator = 0;
-  state.player.rotation = -Math.PI / 2;
-  state.player.targetRotation = -Math.PI / 2;
-  state.player.vx = 0;
-  state.player.vy = 0;
-  if (!state.player.thrusterParticles) state.player.thrusterParticles = [];
-
   try { resetGoldStar(); } catch (e) {} // Full reset for new game
   try { resetAuraOnDeath(); } catch (e) {}
 
-  // Start wave 1
-  state.wave = 1;
+  // resetGame sets the first wave to index zero.
   try { spawnWave(state.wave); } catch (e) {}
   requestAnimationFrame(gameLoop);
 }

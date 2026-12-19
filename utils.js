@@ -357,7 +357,9 @@ export function spawnMoltenDiamond() {
     maxHealth: 1600, // Doubled total health
     damageReduction: 0.5, // Takes 50% less damage
     type: "molten-diamond",
-    partType: "core", // Core part
+    partType: "core",
+    angle: -Math.PI / 2,
+    pulse: 0,
     // Boss-specific properties
     phaseTimer: 0,
     currentPhase: 1,
@@ -388,6 +390,8 @@ export function spawnMoltenDiamond() {
       damageReduction: 0.5, // Takes 50% less damage
       type: "molten-diamond",
       partType: "satellite", // Satellite part
+      attachments: [],
+      pulse: 0,
       partIndex: i,
       orbitAngle: angle,
       orbitRadius: orbitRadius,

@@ -528,11 +528,8 @@ export function tryAdvanceWave() {
       return;
     }
 
-    if (state.wave >= waves.length-1) { 
-      state.setWaveTransition(true);
-      state.setWaveTransitionTimer(0);
-      return; 
-    }
+    // Signal victory instead of repeatedly advancing past the last wave.
+    if (state.wave === waves.length - 1) return true;
     state.setWaveTransition(true);
     state.setWaveTransitionTimer(0);
   }

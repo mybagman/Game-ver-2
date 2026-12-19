@@ -1,17 +1,23 @@
+import { waves } from './waves.js';
 import * as state from './state.js';
 import { createExplosion, spawnPowerUp, spawnRandomPowerUp, spawnDebris, handleTunnelCollisionForEntity, diamondReleaseAttachedEnemies } from './utils.js';
 import { applyPlayerDamage } from './collisions.js';
 
 // Helper function to constrain enemies to screen boundaries in the last stage
 function applyScreenBoundaryConstraints(enemy) {
-  // Only apply on the last stage (wave 31 in 0-indexed array, displayed as wave 32)
-  if (state.wave !== 31) return;
+  const molten = enemy.type === "molten-diamond";
+  if (!molten && state.wave !== waves.length - 1) return;
   
-  const margin = enemy.size / 2 + 10; // Keep some margin from edge
-  const minX = margin;
-  const maxX = state.canvas.width - margin;
-  const minY = margin;
-  const maxY = state.canvas.height - margin;
+  // Diamond bodies are drawn at 1.5x size. Leave room for live satellites.
+  const body = (enemy.size || 30) * (molten ? 0.75 : 0.5) + 10;
+  const orbiting = molten && enemy.parts?.some(p => !p.separated && p.health > 0);
+  const margin = orbiting ? Math.max(body, 120 + 55) : body;
+  const minX = Math.min(margin, state.canvas.width / 2);
+  const maxX = state.canvas.width - minX;
+  const minY = Math.min(margin, state.canvas.height / 2);
+  const maxY = state.canvas.height - minY;
+  if (!Number.isFinite(enemy.x)) enemy.x = state.canvas.width / 2;
+  if (!Number.isFinite(enemy.y)) enemy.y = state.canvas.height / 2;
   
   // Constrain position to screen bounds
   if (enemy.x < minX) enemy.x = minX;
@@ -231,7 +237,17 @@ export function updateDiamond(d) {
     const dist = Math.hypot(e.x-d.x, e.y-d.y);
     if (dist < nd) { nd = dist; nearest = e; }
   }
-  if (nearest && nd < 800) {
+  if (d.type === "molten-diamond") {
+    // Keep moving independently of fleeing adds. Steer instead of teleporting.
+    d.angle += 0.01;
+    const targetX = state.canvas.width * (0.5 + 0.26 * Math.cos(d.angle));
+    const targetY = state.canvas.height * (0.5 + 0.22 * Math.sin(d.angle));
+    const dx = targetX - d.x, dy = targetY - d.y;
+    const step = Math.min(1, roamSpeed / (Math.hypot(dx, dy) || 1));
+    d.x += dx * step;
+    d.y += dy * step;
+    applyScreenBoundaryConstraints(d);
+  } else if (nearest && nd < 800) {
     const dx = nearest.x-d.x, dy = nearest.y-d.y, mag = Math.hypot(dx,dy)||1;
     d.x += (dx/mag)*Math.min(roamSpeed, mag); d.y += (dy/mag)*Math.min(roamSpeed, mag);
   } else {
@@ -871,6 +887,10 @@ export function updateMechs() {
 export function updateMoltenDiamond(d) {
   // Multi-part boss system
   if (d.partType === "satellite") {
+    if (!d.separated && !(d.coreRef?.health > 0)) {
+      d.separated = true;
+      d.vx = d.vy = 0;
+    }
     // Update satellite parts
     if (!d.separated && d.coreRef && d.coreRef.health > 0) {
       // Orbit around core
@@ -1380,7 +1400,7 @@ export function updateEnemies() {
         a.canReattach = false;
         // 10 seconds cooldown at ~60 FPS = 600 frames
         a.reattachCooldown = 600;
-        state.pushEnemy(a);
+        if (!state.enemies.includes(a) && a.health > 0) state.pushEnemy(a);
       });
       state.diamonds.splice(di,1);
       state.addScore(d.type === "molten-diamond" ? 500 : 200); // Higher score for boss

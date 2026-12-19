@@ -1734,11 +1734,14 @@ export function drawDiamonds() {
       
       state.ctx.restore();
       
+      if (d.partType === "satellite") return;
+      state.ctx.save();
       // Boss health bar (molten variant)
       const barWidth = 300;
       const barHeight = 20;
-      const barX = d.x - barWidth/2;
-      const barY = d.y - (d.size * 1.5) - 60;
+      const labelX = Math.max(barWidth / 2 + 5, Math.min(state.canvas.width - barWidth / 2 - 5, d.x));
+      const barX = labelX - barWidth/2;
+      const barY = Math.max(42, d.y - 145);
       
       // Background
       state.ctx.fillStyle = "rgba(20, 10, 0, 0.95)";
@@ -1785,13 +1788,14 @@ export function drawDiamonds() {
       state.ctx.fillStyle = "rgba(255, 200, 100, 0.98)";
       state.ctx.strokeStyle = "rgba(100, 20, 0, 0.95)";
       state.ctx.lineWidth = 5;
-      state.ctx.strokeText("◆ MOLTEN DIAMOND ◆", d.x, barY - 12);
-      state.ctx.fillText("◆ MOLTEN DIAMOND ◆", d.x, barY - 12);
+      state.ctx.strokeText("◆ MOLTEN DIAMOND ◆", labelX, barY - 12);
+      state.ctx.fillText("◆ MOLTEN DIAMOND ◆", labelX, barY - 12);
       
       // Phase text
       state.ctx.font = "12px Orbitron, monospace";
       state.ctx.fillStyle = "rgba(255, 150, 50, 0.9)";
-      state.ctx.fillText(`PHASE ${phase}/3`, d.x, barY + barHeight + 18);
+      state.ctx.fillText(`PHASE ${phase}/3`, labelX, barY + barHeight + 18);
+      state.ctx.restore();
     }
   });
 }

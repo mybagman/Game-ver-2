@@ -63,9 +63,18 @@ export function setupInputHandlers() {
       state.player.lastFireKeyPress = { key: normalizedFireKey, time: now };
     }
     
+    // Dash uses the current movement direction. Double-tap still boosts.
+    const p = state.player;
+    if (key === "e" && !p.ramMode && !p.dashCooldown &&
+        (state.keys.w || state.keys.a || state.keys.s || state.keys.d)) {
+      p.dashing = true;
+      p.dashTimer = DASH_DURATION;
+      p.dashCooldown = DASH_COOLDOWN;
+    }
+
     // Check for Ram Mode: Shift key
     if (e.key === "Shift" &&
-        state.player.ramModeCooldown === 0 &&
+        !state.player.ramMode && state.player.ramModeCooldown === 0 &&
         state.player.boostMeter >= 20) {
       // Trigger Ram Mode
       state.player.ramMode = true;
@@ -80,7 +89,7 @@ export function setupInputHandlers() {
     if (e.key === "ArrowRight") state.keys["arrowright"] = true;
     
     // Check for Mega Cannon: x key - now with charging mechanic
-    if (e.key === "x" &&
+    if (key === "x" &&
         state.player.megaShotCooldown === 0 &&
         state.player.boostMeter >= 25) {
       // Start charging
@@ -147,7 +156,7 @@ export function setupInputHandlers() {
     if (e.key === "ArrowRight") state.keys["arrowright"] = false;
     
     // X key release - fire mega cannon
-    if (e.key === "x" && state.player.megaCannonCharging) {
+    if (key === "x" && state.player.megaCannonCharging) {
       // Fire mega cannon based on charge time
       const chargeRatio = Math.min(1, state.player.megaCannonChargeTime / state.player.megaCannonMaxCharge);
       const megaCannonLevel = state.player.megaCannonLevel || 1;
