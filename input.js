@@ -1,3 +1,5 @@
+import { select } from './campaign.js';
+import { unlock, toggleSound, sfx } from './sound.js';
 import * as state from './state.js';
 import { resetGame } from './game.js';
 import { skipOpeningCinematic } from './openingCinematic.js';
@@ -24,6 +26,7 @@ export function getRamSpeedMultiplier(level) {
 }
 
 export function setupInputHandlers() {
+  window.addEventListener('pointerdown', unlock);
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
     const now = Date.now(); // Get timestamp early for double-tap detection
@@ -33,12 +36,15 @@ export function setupInputHandlers() {
       return;
     }
     
-    // ESC key to skip cinematic
-    if (e.key === "Escape" && state.cinematic && state.cinematic.playing) {
-      skipOpeningCinematic();
+    if (e.target?.tagName === 'INPUT') return;
+    if (key === 'm') { toggleSound(); return; }
+    unlock();
+    if (select(key)) { e.preventDefault(); return; }
+    if (state.cinematic.playing) {
+      if (!state.cinematic.openingPlayed && ['escape','enter',' '].includes(key)) skipOpeningCinematic();
       return;
     }
-    
+    if (state.gameOver && key !== 'r') return;
     if (key === "r") {
       if (state.gameOver) {
         resetGame();
@@ -67,6 +73,7 @@ export function setupInputHandlers() {
     const p = state.player;
     if (key === "e" && !p.ramMode && !p.dashCooldown &&
         (state.keys.w || state.keys.a || state.keys.s || state.keys.d)) {
+      sfx('boost');
       p.dashing = true;
       p.dashTimer = DASH_DURATION;
       p.dashCooldown = DASH_COOLDOWN;
@@ -77,6 +84,7 @@ export function setupInputHandlers() {
         !state.player.ramMode && state.player.ramModeCooldown === 0 &&
         state.player.boostMeter >= 20) {
       // Trigger Ram Mode
+      sfx('boost');
       state.player.ramMode = true;
       state.player.ramModeTimer = 90; // 1.5 seconds at 60fps
       state.player.invulnerable = true;

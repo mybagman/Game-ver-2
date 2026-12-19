@@ -1,4 +1,4 @@
-import { loadHighScores, ensureCanvas, gameLoop } from './game.js';
+import { continueFromCurrentWave, resetGame, loadHighScores, ensureCanvas, gameLoop } from './game.js';
 import { respawnPlayer, respawnGoldStar, resetGoldStar } from './utils.js';
 import { spawnWave } from './waveManager.js';
 import { setupInputHandlers } from './input.js';
@@ -174,55 +174,15 @@ function wireOverlayButtons() {
   if (continueBtn) {
     continueBtn.addEventListener('click', () => {
       hideOverlay();
-      // Reset game over state
-      if (typeof state.setGameOver === 'function') {
-        state.setGameOver(false);
-      } else {
-        state.gameOver = false;
-      }
-      // Ensure cinematic is not playing
-      if (state.cinematic) {
-        state.cinematic.playing = false;
-      }
-      // Reset player lives and health
-      state.player.lives = 3;
-      state.player.health = state.player.maxHealth || 100;
-      state.player.invulnerable = true;
-      state.player.invulnerableTimer = 180; // 3 seconds at 60fps
-      respawnPlayer();
-      respawnGoldStar(); // Preserve Gold Star levels on continue
-      spawnWave(currentWave);
-      // Restart game loop in case it stopped
-      requestAnimationFrame(gameLoop);
+      respawnGoldStar();
+      continueFromCurrentWave();
     });
   }
 
   if (restartBtn) {
     restartBtn.addEventListener('click', () => {
       hideOverlay();
-      // Reset game over state
-      if (typeof state.setGameOver === 'function') {
-        state.setGameOver(false);
-      } else {
-        state.gameOver = false;
-      }
-      // Use the state's resetGame function for proper full reset
-      if (typeof state.resetGame === 'function') {
-        state.resetGame();
-      } else {
-        // Fallback manual reset
-        state.player.lives = 3;
-        state.player.health = state.player.maxHealth || 100;
-        if (typeof state.setScore === 'function') {
-          state.setScore(0);
-        } else {
-          state.score = 0;
-        }
-      }
-      currentWave = 0;
-      respawnPlayer();
-      resetGoldStar(); // Full reset for new game
-      spawnWave(0);
+      resetGame();
     });
   }
 

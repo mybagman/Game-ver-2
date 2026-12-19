@@ -1,3 +1,5 @@
+import { dock, status, targets } from './campaign.js';
+import { scene, engine, sfx } from './sound.js';
 import * as state from './state.js';
 import {
   updatePlayerMovement,
@@ -49,7 +51,20 @@ import { respawnPlayer, respawnGoldStar, resetGoldStar } from './utils.js';
 
 // --- Game loop and integration with high-score UI ---
 
+let lastTick;
 export function gameLoop(now) {
+  // Pace the frame-based simulation on 90/120/144 Hz monitors.
+  const interval = 1000/60;
+  if (Number.isFinite(lastTick) && now >= lastTick && now-lastTick < interval-.05) {
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+  lastTick = !Number.isFinite(lastTick) || now-lastTick>100 || now<lastTick ? now : lastTick+interval;
+  if (state.run.page) {
+    if (ensureCanvas()) dock(state.ctx,state.canvas.width,state.canvas.height);
+    requestAnimationFrame(gameLoop);
+    return;
+  }
   // If cinematic is playing, render it instead of game
   if (state.cinematic && state.cinematic.playing) {
     if (!ensureCanvas()) return;
@@ -195,9 +210,17 @@ export function gameLoop(now) {
   } else {
     victory = false;
   }
+  if (state.ctx && state.canvas) {
+    targets(state.ctx,state.canvas.width,state.canvas.height);
+    status(state.ctx,state.canvas.width,state.canvas.height);
+  }
+  if (!state.run.page && !state.cinematic.playing) {
+    engine(state.player.vx || state.player.vy, state.player.dashing || state.player.boosting || state.player.ramMode);
+  }
   // If gameOver, draw overlay on canvas
   const isGameOver = (typeof state.getGameOver === 'function') ? state.getGameOver() : Boolean(state.gameOver);
   if (isGameOver) {
+    scene('end'); sfx(victory?'win':'loss');
     try {
       if (state.ctx && state.canvas) {
         state.ctx.save();
@@ -446,6 +469,7 @@ export function loadHighScores() {
 }
 
 export function resetGame() {
+  hideGameOverUI();
   state.resetGame();
   state.player.megaCannonCharging = false;
   state.player.megaCannonChargeTime = 0;
@@ -543,7 +567,7 @@ function hideGameOverUI() {
 }
 
 // Continue from current wave with new lives (maps to example continueFromCurrentWave)
-function continueFromCurrentWave() {
+export function continueFromCurrentWave() {
   if (!state.player) state.player = {};
   state.player.lives = 3;
   state.player.health = state.player.maxHealth || 100;
@@ -559,6 +583,7 @@ function continueFromCurrentWave() {
 
   hideGameOverUI();
 
+  scene('battle');
   // Don't respawn enemies - keep existing ones alive
   // This makes continuing feel like gaining an extra life
   requestAnimationFrame(gameLoop);
@@ -566,21 +591,7 @@ function continueFromCurrentWave() {
 
 // Start a fresh new game (maps to example startNewGame)
 function startNewGame() {
-  try { resetGame(); } catch (e) { }
-  
-  // Clear enemies that were spawned by resetGame (which spawns wave 1)
-  if (Array.isArray(state.enemies)) state.enemies.length = 0;
-  
-  // Set wave to 0 (displays as WAVE: 1) since opening cinematic was already shown
-  if (typeof state.setWave === 'function') {
-    try { state.setWave(0); } catch (e) { state.wave = 0; }
-  } else {
-    state.wave = 0;
-  }
-  
-  try { spawnWave(0); } catch (e) {}
-  hideGameOverUI();
-  requestAnimationFrame(gameLoop);
+  resetGame();
 }
 
 // Hook up DOM buttons if they exist - queries elements lazily

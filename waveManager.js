@@ -1,3 +1,5 @@
+import { launch, cleared } from './campaign.js';
+import { scene, sfx } from './sound.js';
 import * as state from './state.js';
 import { waves } from './waves.js';
 import * as spawns from './utils.js';
@@ -55,27 +57,72 @@ export function spawnWave(waveIndex) {
   
   // Ground object spawning removed - city themes no longer used
 
-  if (waveData.enemies && Array.isArray(waveData.enemies)) {
-    waveData.enemies.forEach(group => {
-      if (!group || !group.type) {
-        console.warn('[spawnWave] skipping invalid group:', group);
-        return;
-      }
-
-      const handler = spawnHandlers[group.type];
-
-      if (handler) {
-        try {
-          handler(group);
-          console.log('[spawnWave] spawned', group.type, 'count:', group.count);
-        } catch (err) {
-          console.error('[spawnWave] error while spawning group', group, err);
-        }
-      } else {
-        console.warn('[spawnWave] no spawn handler for type:', group.type);
-      }
-    });
+  const r=state.run;
+  r.pending=[];
+  r.objective=null;
+  launch();
+  const boss=waveData.enemies.some(g=>/boss|core|diamond/.test(g.type));
+  scene(boss?'boss':'battle');
+  if (r.hard) {
+    spawns.spawnTriangles(1);
+    const elite=state.enemies.at(-1);
+    Object.assign(elite,{elite:true,health:180,speed:2.25,size:45});
   }
+  const queue=(delay,group)=>r.pending.push({at:state.frameCount+delay,group});
+  if(waveData.theme==='siege-defense'){
+    r.objective={hp:100};
+    for(let i=0;i<5;i++)queue(i*300,{type:i%2?'triangle':'red-square',count:5});
+  }
+  for (const group of waveData.enemies) {
+    // Split larger formations across several arrivals. Never queue a boss.
+    const units=group.count || 1;
+    const count=waveIndex<2 || boss || units<3 ? 1 : Math.min(units, waveIndex<8?2:3);
+    for(let i=0;i<count;i++){
+      queue(i*(waveIndex<8?240:330),{type:group.type,count:Math.floor(units/count)+(i<units%count?1:0)});
+    }
+  }
+  r.pending.sort((a,b)=>a.at-b.at);
+  sendFormations();
+  r.notice=r.objective?'DEFEND THE RELAY   /   +80 SALVAGE':waveData.theme==='molten-core'?
+    'DESTROY FOUR SATELLITES TO EXPOSE THE CORE':r.hard?'INTERCEPT   /   ELITE INBOUND':
+    waveIndex===0?'WASD MOVE    ARROWS FIRE    E DASH':'WAVE '+(waveIndex+1)+'   /   '+(waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
+  r.until=state.frameCount+180;
+}
+
+function sendFormations(){
+  const r=state.run;
+  while(r.pending.length && r.pending[0].at<=state.frameCount){
+    const {group}=r.pending.shift();
+    spawnHandlers[group.type](group);
+  }
+}
+
+function missionTick(){
+  const r=state.run;
+  if(r.objective?.hp>0){
+    for (const e of state.enemies){
+      const dx=state.canvas.width/2-e.x, dy=state.canvas.height/2-e.y;
+      const dist=Math.hypot(dx,dy);
+      if(dist<34){
+        r.objective.hp=Math.max(0,r.objective.hp-10);
+        spawns.createExplosion(e.x,e.y,'orange');
+        e.health=0;
+      }else{
+        e.x+=dx/dist*2.6;e.y+=dy/dist*2.6;
+      }
+    }
+    state.filterEnemies(e=>e.health>0);
+  }
+  if(!r.pending.length)return false;
+  const remaining=r.pending[0].at-state.frameCount;
+  if(remaining<=0){
+    sendFormations();
+    sfx('alarm');
+  }else if(remaining<=150 || !state.enemies.length && !state.tanks.length && !state.walkers.length && !state.mechs.length){
+    r.notice='REINFORCEMENTS   /   '+Math.ceil(remaining/60)+'s';
+    r.until=state.frameCount+2;
+  }
+  return r.pending.length>0;
 }
 
 // Cinematic state tracking
@@ -508,10 +555,15 @@ export function tryAdvanceWave() {
     return;
   }
   
+  if (state.run.page || missionTick()) return;
   const allEnemiesClear = state.enemies.length === 0 && state.diamonds.length === 0 && state.tunnels.length === 0 && 
                           state.tanks.length === 0 && state.walkers.length === 0 && state.mechs.length === 0;
 
   if (allEnemiesClear && !state.waveTransition) {
+    if (state.player.health<=0) return;
+    if (state.run.objective?.hp>0) state.run.cash+=80;
+    state.run.objective=null;
+    cleared();
     state.clearBullets();
     state.clearLightning();
     // Clear ground objects from previous wave
@@ -547,22 +599,8 @@ export function tryAdvanceWave() {
           state.player.x += (state.canvas.width/2 - state.player.x) * 0.06;
         }
         
-        // Spawn power-ups every 2 levels (wave+1 to match displayed wave number)
-        const displayedWave = state.wave + 1;
-        if (displayedWave % 2 === 0) {
-          // Spawn power-ups for the gold star to collect
-          const centerX = state.canvas.width / 2;
-          const centerY = state.canvas.height / 2;
-          const spreadRadius = 80;
-          
-          // Spawn 3 power-ups in a cluster
-          for (let i = 0; i < 3; i++) {
-            const angle = (i / 3) * Math.PI * 2;
-            const x = centerX + Math.cos(angle) * spreadRadius;
-            const y = centerY + Math.sin(angle) * spreadRadius;
-            spawns.spawnRandomPowerUp(x, y);
-          }
-        }
+        // A single supply drop complements the player's chosen build.
+        if ((state.wave+1)%2===0) spawns.spawnRandomPowerUp(state.canvas.width/2,state.canvas.height/2);
       }
       state.setWaveTransition(false);
       state.setWaveTransitionTimer(0);

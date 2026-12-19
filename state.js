@@ -1,3 +1,4 @@
+import { sfx } from './sound.js';
 // == Globals and initial state ==
 export let canvas, ctx;
 
@@ -43,7 +44,13 @@ export let score = 0;
 export let wave = 0;
 export let waveTransition = false;
 export let waveTransitionTimer = 0;
-export const WAVE_BREAK_MS = 3000;
+export const WAVE_BREAK_MS = 4200;
+function newRun() {
+  return { cash:0, role:null, build:[], page:null, options:[], cleared:0, launched:-1,
+    hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0, repair:0, bonus:0,
+    pending:[], notice:'', until:0, objective:null };
+}
+export let run = newRun();
 
 // Perspective tracking - side view starts at wave 11
 export function isSideView() {
@@ -206,7 +213,7 @@ export function incrementWave() { wave++; }
 export function setGameOver(val) { gameOver = val; }
 export function setRecordedScoreThisRun(val) { recordedScoreThisRun = val; }
 export function setLastDeathWave(val) { lastDeathWave = val; }
-export function addScore(val) { score += val; }
+export function addScore(val) { score += val; run.cash += Math.min(12, Math.floor(val / 10)); }
 export function setHighScore(val) { highScore = val; }
 export function addHighScore(entry) { highScores.push(entry); }
 export function setAuraSparks(val) { auraSparks = val; }
@@ -259,7 +266,13 @@ export function pushEnemy(e) {
   console.log('[pushEnemy] adding enemy:', e && e.type, 'at', e && e.x, e && e.y);
   enemies.push(e);
 }
-export function pushBullet(b) { bullets.push(b); }
+export function pushBullet(b) {
+  if (b.owner === 'player') {
+    b.damage = (b.damage ?? 10) * run.damage;
+    sfx(b.megaCannon ? 'cannon' : 'shot');
+  }
+  bullets.push(b);
+}
 export function pushLightning(l) { lightning.push(l); }
 export function pushExplosion(e) { explosions.push(e); }
 export function pushPowerUp(p) { powerUps.push(p); }
@@ -320,6 +333,9 @@ export function flushMinions() {
 
 // Call this to reset everything for a new run
 export function resetGame() {
+  run = newRun();
+  Object.assign(player,{dashLevel:1,ramLevel:1,megaCannonLevel:1,voltronBoostDrainRate:.3,voltronAuraDrainRate:.01});
+  goldStar.voltronMerged=false;
   console.log('[resetGame] resetting game state for a new run');
 
   // clear collections

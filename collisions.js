@@ -1,9 +1,12 @@
+import { sfx } from './sound.js';
 import * as state from './state.js';
 import { createExplosion, spawnPowerUp, spawnRandomPowerUp } from './utils.js';
 
 // Helper function to apply damage to player with shield absorption
 function applyPlayerDamage(damage) {
   if (state.player.invulnerable) return;
+  damage *= 1 - state.run.armour;
+  sfx('hit');
   
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
     state.player.shieldHealth -= damage;
@@ -427,7 +430,8 @@ export function checkBulletCollisions() {
         }
       }
       if (bi >= 0 && bi < state.bullets.length && Math.hypot(state.bullets[bi].x-d.x, state.bullets[bi].y-d.y) < d.size/2) {
-        const damageMultiplier = d.vulnerable ? 1 : 0.3;
+        const exposed = d.partType === 'core' && d.parts.every(part => part.health <= 0);
+        const damageMultiplier = d.vulnerable || exposed ? 1 : 0.3;
         const bulletDamage = getBulletDamage(state.bullets[bi]);
         let totalDamage = (state.bullets[bi].owner === "player" ? bulletDamage * 1.2 : 6) * damageMultiplier;
         

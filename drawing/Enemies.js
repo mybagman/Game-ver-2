@@ -1794,7 +1794,9 @@ export function drawDiamonds() {
       // Phase text
       state.ctx.font = "12px Orbitron, monospace";
       state.ctx.fillStyle = "rgba(255, 150, 50, 0.9)";
-      state.ctx.fillText(`PHASE ${phase}/3`, labelX, barY + barHeight + 18);
+      const shields = d.parts.filter(part => part.health > 0).length;
+      const defence = shields ? 'SATELLITES ' + shields + '/4' : 'CORE EXPOSED';
+      state.ctx.fillText(`PHASE ${phase}/3   /   ${defence}`, labelX, barY + barHeight + 18);
       state.ctx.restore();
     }
   });

@@ -12,6 +12,17 @@ function drawPlayer8Bit(ctx, player) {
   ctx.translate(player.x, player.y);
   ctx.rotate(player.rotation + Math.PI / 2);
   
+  // Stepped twin exhaust, aligned with the moving fighter.
+  if (player.vx || player.vy) {
+    const boost = player.dashing || player.boosting || player.ramMode;
+    const length = (boost ? 18 : 8) + 2 * (state.frameCount % 3);
+    for (const x of [-4, 4]) {
+      ctx.fillStyle = boost ? '#ff6535' : '#117eff';
+      ctx.fillRect(x - 2, size * .29, 4, length);
+      ctx.fillStyle = boost ? '#fff5a3' : '#82ffff';
+      ctx.fillRect(x - 1, size * .29, 2, length * .72);
+    }
+  }
   // Main fuselage (metallic blue-gray)
   ctx.fillStyle = "#4a6e8a";
   ctx.fillRect(-size/6, -size/2, size/3, size*0.8);
@@ -119,7 +130,6 @@ function drawThrusterParticles(ctx, player) {
 
 // replace drawPlayer rectangle with an 8-bit craft
 export function drawPlayer() {
-  console.log('[drawPlayer] called at wave', state.wave, 'player pos:', state.player.x, state.player.y);
   // ensure any lingering canvas state is reset before drawing player
   state.ctx.save();
   state.ctx.filter = 'none';

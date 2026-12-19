@@ -325,6 +325,18 @@ export function drawBullets() {
       drawBossBullet(state.ctx, b);
     } else if (isMiniBoss) {
       drawMiniBossBullet(state.ctx, b);
+    } else if (owner === 'player' && !b.color) {
+      const ctx = state.ctx;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.atan2(b.dy, b.dx));
+      ctx.fillStyle = '#117fff70';
+      ctx.fillRect(-17, -2, 16, 4);
+      ctx.fillStyle = '#38ddff';
+      ctx.fillRect(-9, -3, 12, 6);
+      ctx.fillStyle = '#f4ffff';
+      ctx.fillRect(-6, -1, 10, 2);
+      ctx.restore();
     } else {
       // Default regular bullet (backwards-compatible)
       state.ctx.save();

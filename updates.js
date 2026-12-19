@@ -1,3 +1,4 @@
+import { sfx } from './sound.js';
 import * as state from './state.js';
 import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, BOOST_DEPLETION_RATE, BOOST_REGENERATION_RATE } from './input.js';
 import { triggerTunnelCollision } from './drawing/Effects.js';
@@ -56,14 +57,15 @@ export function updatePlayerMovement() {
     // Deplete boost meter while boosting
     state.player.boostMeter -= BOOST_DEPLETION_RATE;
     if (state.player.boostMeter <= 0) {
-      state.player.boostMeter = 0;
+      sfx("cannon");
+    state.player.boostMeter = 0;
       state.player.boosting = false;
       state.player.boostKey = null;
     }
-  } else if (!state.player.ramMode) {
+  } else if (!state.player.ramMode && !state.player.voltronMode) {
     // Regenerate boost meter when not boosting or in ram mode
     if (state.player.boostMeter < state.player.maxBoostMeter) {
-      state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE);
+      state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * state.run.regen);
     }
   }
 
@@ -193,7 +195,7 @@ export function updatePlayerMovement() {
       
       // Apply damage unless invulnerable
       if (!state.player.invulnerable) {
-        state.player.health -= damagePerFrame;
+        state.player.health -= damagePerFrame * (1 - state.run.armour);
         
         // Trigger visual damage effect every 10 frames
         if (state.frameCount % 10 === 0) {
@@ -512,7 +514,7 @@ export function handleShooting() {
       state.pushBullet({x: state.player.x, y: state.player.y, dx: (dirX/mag)*10, dy: (dirY/mag)*10, size: 6, owner: "player"});
     }
     
-    state.setShootCooldown(Math.max(5, Math.floor(10 / state.player.fireRateBoost)));
+    state.setShootCooldown(Math.max(3, Math.round(10 / (Math.min(2,state.player.fireRateBoost) * state.run.rate))));
 
     state.setFireIndicatorAngle(state.firingIndicatorAngle + Math.PI / 2);
   }

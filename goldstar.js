@@ -445,7 +445,7 @@ export function updateGoldStar() {
 
   // red punch auto-fire with charging animation
   if ((gs.redPunchLevel || 0) > 0) {
-    gs.punchCooldown = (gs.punchCooldown || 0) + 1;
+    gs.punchCooldown = (gs.punchCooldown || 0) + (state.run.role === "Berserker" ? 2 : 1);
     
     // Start charging animation 30 frames before firing
     if (gs.punchCooldown >= 270 && gs.punchCooldown < 300) {
@@ -466,7 +466,7 @@ export function updateGoldStar() {
 
   // blue cannon firing logic with turret deploy animation
   if ((gs.blueCannonLevel || 0) > 0) {
-    gs.cannonCooldown = (gs.cannonCooldown || 0) + 1;
+    gs.cannonCooldown = (gs.cannonCooldown || 0) + (state.run.role === "Artillery" ? 1.5 : 1);
     
     // Deploy turret animation (quick deploy/retract)
     if (gs.cannonCooldown > 45 && gs.cannonCooldown <= 50) {

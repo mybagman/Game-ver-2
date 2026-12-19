@@ -1,6 +1,8 @@
+import { sfx } from './sound.js';
 import * as state from './state.js';
 
-export function createExplosion(x,y,color="red"){ 
+export function createExplosion(x,y,color="red"){
+  sfx("blast");
   for (let i=0;i<20;i++) state.pushExplosion({x, y, dx:(Math.random()-0.5)*6, dy:(Math.random()-0.5)*6, radius:Math.random()*4+2, color, life:30}); 
 }
 
