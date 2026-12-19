@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import {setupInputHandlers} from '../input.js';
+import {touch,touchFrame,viewport,aim} from '../touch.js';
+import {updatePlayerMovement,handleShooting} from '../updates.js';
+import {dockPointer} from '../campaign.js';
+import * as s from '../state.js';
+
+const nodes={},listeners={};
+const node=id=>nodes[id]??={
+  style:{setProperty(){}},classList:{add(){},toggle(){}},dataset:{},
+  querySelector:()=>node('nub'),querySelectorAll:()=>[],
+  getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),
+  addEventListener:(name,fn)=>listeners[name]=fn
+};
+globalThis.window=globalThis;
+globalThis.document={body:node('body'),getElementById:node,addEventListener:node('body').addEventListener};
+Object.assign(window,{innerWidth:844,innerHeight:390,addEventListener(name,fn){listeners['window'+name]=fn;}});
+Object.defineProperty(navigator,'maxTouchPoints',{value:5});
+s.resetGame();
+s.setCanvas({width:1000,height:620,getBoundingClientRect:()=>({width:1000,height:620,left:0,top:0})});
+Object.assign(s.player,{x:480,y:230});
+setupInputHandlers();touchFrame();
+assert.deepEqual(viewport(),[1000,462]);
+function event(type,id,key,x=50,y=50){
+  const button={...node(key),dataset:{action:key},setPointerCapture(){}};
+  listeners[type]({type,pointerId:id,target:{closest:()=>button},clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
+}
+event('pointerdown',1,'move',85);
+event('pointerdown',2,'aim',50,13);
+updatePlayerMovement();handleShooting();
+assert(s.player.x>480&&s.bullets[0].dy<0);
+event('pointermove',1,'move',110);assert(s.player.boosting);
+event('pointerup',1,'move');assert(!s.player.boosting&&!touch.move&&touch.aim);
+event('pointerdown',3,'move',84);assert(s.player.dashing);
+event('pointercancel',3,'move');event('pointercancel',2,'aim');
+assert(!touch.aim&&!touch.move);
+node('assist').onclick();
+s.enemies.push({health:1,x:610,y:230},{health:1,x:420,y:230});
+assert(aim().x<0);
+event('pointerdown',4,'aim',85);assert(aim().x>0);
+event('pointerdown',5,'x');assert(s.player.megaCannonCharging);
+event('pointercancel',5,'x');assert(!s.player.megaCannonCharging&&!s.bullets.some(b=>b.megaCannon));
+event('pointerdown',6,'x');event('pointerup',6,'x');assert(s.bullets.some(b=>b.megaCannon));
+event('pointerdown',7,'q');assert(s.run.guard);
+event('pointerdown',8,'emp');assert(s.player.firePlayerEMP);
+document.hidden=true;listeners.visibilitychange();assert(touchFrame()&&!touch.aim);
+document.hidden=false;node('resume').onclick();assert(!touchFrame());
+s.setWaveTransition(true);event('pointerdown',9,'u');assert.equal(s.run.page,'dock');
+s.run.cash=120;
+const tap=(clientX,clientY)=>dockPointer({clientX,clientY},true);
+tap(150,496);assert.equal(s.run.cursor,8);
+tap(632,571);assert.equal(s.run.fusion,1);assert.equal(s.run.cash,10);
+tap(283,94);assert.equal(s.run.tab,1);
+tap(368,223);assert.equal(s.run.cursor,3);
+console.log('PASS twin sticks, dash, boost, auto and manual aim, cannon, guard, EMP, pause and touch workshop');
+
+// Demo inputs must dismiss the preview without starting a run or buying anything.
+const intro=await import('../openingCinematic.js');
+const seq=intro.openingCinematicState;
+const ctx=new Proxy(()=>ctx,{get:(_,k)=>k===Symbol.toPrimitive?()=>1:ctx});
+const parts=new Set();
+document.createElement=()=>({contentWindow:{drawShowcase:(part,t)=>{parts.add(part);return {};}}});
+document.body.append=()=>{};
+intro.startOpeningCinematic();
+const frame=()=>intro.renderOpeningCinematic(ctx,960,540);
+for(let i=0;i<540;i++)frame();
+assert.equal(seq.demo,-1);
+for(let i=0;i<900;i++)frame();
+assert.deepEqual([...parts],[0,1,2]);assert.equal(seq.demo,-1);
+seq.idle=540;frame();intro.titleKey('enter');
+assert.equal(seq.menu,'main');assert.equal(seq.demo,-1);
+assert.equal(s.run.cash,10);
+console.log('PASS idle timing, three showcases, return to menu and first key dismissal');

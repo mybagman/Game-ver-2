@@ -1,3 +1,4 @@
+import {touch,aim} from './touch.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
 import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, BOOST_DEPLETION_RATE, BOOST_REGENERATION_RATE } from './input.js';
@@ -84,6 +85,7 @@ export function updatePlayerMovement() {
   if (state.keys["s"]) dirY = 1;
   if (state.keys["a"]) dirX = -1;
   if (state.keys["d"]) dirX = 1;
+  if(touch.move)({x:dirX,y:dirY}=touch.move);
 
   // If boosting, override movement to continue in boost direction
   if (state.player.boosting) {
@@ -316,6 +318,8 @@ export function handleShooting() {
   if (state.keys["arrowdown"]) dirY = 1;
   if (state.keys["arrowleft"]) dirX = -1; 
   if (state.keys["arrowright"]) dirX = 1;
+  const vector=aim();
+  if(vector)({x:dirX,y:dirY}=vector);
   if ((dirX !== 0 || dirY !== 0) && state.shootCooldown === 0) {
     const mag = Math.hypot(dirX, dirY) || 1;
     const baseAngle = Math.atan2(dirY, dirX);

@@ -1,0 +1,58 @@
+// Update the version with each release. Keep the current build together
+// until all old tabs close, including when a new install fails offline.
+const prefix='soul-circuit-'+self.registration.scope+'-';
+const version=prefix+'1';
+const files=[
+  './aura.js',
+  './campaign.js',
+  './collisions.js',
+  './command.js',
+  './drawing/Effects.js',
+  './drawing/Enemies.js',
+  './drawing/UI.js',
+  './drawing/armada.js',
+  './drawing/background.js',
+  './drawing/bullets.js',
+  './drawing/goldstar.js',
+  './drawing/player.js',
+  './drawing/powerups.js',
+  './drawing/ronin.js',
+  './enemies.js',
+  './fleet.js',
+  './flight.css',
+  './game.js',
+  './goldstar.js',
+  './homingMissiles.js',
+  './icon192.png',
+  './icon512.png',
+  './index.html',
+  './index.js',
+  './input.js',
+  './manifest.webmanifest',
+  './minidrones.js',
+  './openingCinematic.js',
+  './railgun.js',
+  './showcase.js',
+  './sound.js',
+  './state.js',
+  './touch.js',
+  './updates.js',
+  './utils.js',
+  './voltron.js',
+  './waveManager.js',
+  './waves.js',
+];
+self.addEventListener('install',e=>e.waitUntil(
+  caches.open(version).then(cache=>cache.addAll(files.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'}))))
+));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==version)await caches.delete(key);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',e=>{
+  const url=new URL(e.request.url);
+  if(e.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return;
+  if(e.request.mode==='navigate'&&url.pathname===new URL(self.registration.scope).pathname)
+    url.pathname+='index.html';
+  e.respondWith(caches.open(version).then(async cache=>(await cache.match(url.href,{ignoreSearch:true}))||fetch(e.request)));
+});

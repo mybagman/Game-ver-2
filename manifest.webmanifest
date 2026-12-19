@@ -1,0 +1,15 @@
+{
+  "name": "Soul // Circuit",
+  "short_name": "Soul Circuit",
+  "description": "Pilot with Glitch in a twin-stick arcade pursuit across 34 waves.",
+  "start_url": "./",
+  "scope": "./",
+  "orientation": "landscape",
+  "display": "standalone",
+  "background_color": "#020513",
+  "theme_color": "#06091a",
+  "icons": [
+    {"src":"./icon192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
+    {"src":"./icon512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

@@ -1,3 +1,4 @@
+import {touch} from '../touch.js';
 import * as state from '../state.js';
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -493,6 +494,7 @@ export function drawUI() {
     ctx.stroke();
   }
 
+  if(!touch.enabled){
   // === BOTTOM-LEFT: RADAR - Made smaller ===
   const radarX = 70;
   const radarY = height - 85;
@@ -507,6 +509,7 @@ export function drawUI() {
   ctx.font = '9px Orbitron, monospace';
   ctx.fillText('RADAR', radarX - 18, radarY + radarRadius + 13);
   
+  }
   // === TOP-RIGHT: WEAPONS SYSTEM PANEL - Made smaller ===
   const weaponPanelX = width - 190;
   const weaponPanelY = 30;
@@ -534,6 +537,7 @@ export function drawUI() {
   ctx.fillText(state.run.fusion?'V  NEAR + FULL BOOST':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
   ctx.restore();
 
+  if(!touch.enabled){
   // === BOTTOM-RIGHT: PLAYER ABILITIES PANEL ===
   const abilitiesPanelX = width - 190;
   const abilitiesPanelY = height - 130;
@@ -608,6 +612,7 @@ export function drawUI() {
     ctx.fillRect(chargeBarX, chargeBarY, chargeBarW * chargeRatio, chargeBarH);
   }
   
+  }
   // === TOP-CENTER: SCORE/WAVE DISPLAY - Made smaller ===
   const scorePanelX = width / 2 - 125;
   const scorePanelY = 20;

@@ -278,3 +278,8 @@ window.MyBagman.showGameOverOverlay = showGameOverOverlay;
 window.MyBagman.getHighScores = hs_loadScores;
 window.MyBagman.addHighScore = hs_addScore;
 window.MyBagman.clearHighScores = hs_clearScores;
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'})
+    .catch(error=>console.warn('Offline play unavailable',error));
+}

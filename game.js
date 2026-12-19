@@ -1,3 +1,5 @@
+import {touch,viewport,touchFrame} from './touch.js';
+import {openingCinematicState} from './openingCinematic.js';
 import { dock, status, targets } from './campaign.js';
 import { scene, engine, sfx } from './sound.js';
 import * as state from './state.js';
@@ -61,6 +63,8 @@ export function gameLoop(now) {
     return;
   }
   lastTick = !Number.isFinite(lastTick) || now-lastTick>100 || now<lastTick ? now : lastTick+interval;
+  state.cinematic.menuOpen=!!openingCinematicState.menu;
+  if(touchFrame()){requestAnimationFrame(gameLoop);return;}
   if(state.run.transform){
     if(ensureCanvas()) fusionFrame(state.ctx,state.canvas.width,state.canvas.height);
     requestAnimationFrame(gameLoop);
@@ -219,6 +223,7 @@ export function gameLoop(now) {
   // If gameOver, draw overlay on canvas
   const isGameOver = (typeof state.getGameOver === 'function') ? state.getGameOver() : Boolean(state.gameOver);
   if (isGameOver) {
+    touchFrame();
     scene('end'); sfx(victory?'win':'loss');
     try {
       if (state.ctx && state.canvas) {
@@ -231,7 +236,7 @@ export function gameLoop(now) {
         state.ctx.fillText(victory ? "VICTORY" : "GAME OVER", state.canvas.width / 2, state.canvas.height / 2 - 20);
         state.ctx.font = "20px Arial";
         if (victory) state.ctx.fillText("Kestrel stands down. The Hollow fleet is pulling back.", state.canvas.width / 2, state.canvas.height / 2 - 85, state.canvas.width * .9);
-        state.ctx.fillText("Press R to restart", state.canvas.width / 2, state.canvas.height / 2 + 30);
+        state.ctx.fillText(touch.enabled?'Tap to restart':"Press R to restart" , state.canvas.width / 2, state.canvas.height / 2 + 30);
         state.ctx.restore();
       }
     } catch (e) {}
@@ -391,9 +396,10 @@ export function ensureCanvas() {
   }
 
   // Match canvas to window size
-  if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+  const [width,height]=viewport();
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
   }
 
   // Initialize player/goldStar positions if missing

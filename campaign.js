@@ -1,3 +1,4 @@
+import {touch} from './touch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import * as s from './state.js';
 import { mask, shape } from './drawing/ronin.js';
@@ -131,8 +132,8 @@ export function dockPointer(event,click){
   if(!r.page)return;
   const box=s.canvas.getBoundingClientRect(),k=Math.min(box.width/1000,box.height/620);
   const x=(event.clientX-box.left-box.width/2)/k+500,y=(event.clientY-box.top-box.height/2)/k+310;
-  if(y>=80&&y<120&&x>=30&&x<510&&r.page==='dock'&&click)tab(Math.floor((x-30)/160));
-  const i=Math.floor((y-130)/46),list=options();
+  if(y>=(touch.enabled?63:80)&&y<124&&x>=30&&x<510&&r.page==='dock'&&click)tab(Math.floor((x-30)/160));
+  const i=touch.enabled?(y<130||y>=550?-1:Math.floor((y-130)/84)*2+Number(x>=270)):Math.floor((y-130)/46),list=options();
   if(x>=30&&x<=510&&i>=0&&i<list.length)focus(i);
   if(r.tab===0&&r.page==='dock')list.forEach(({point:[a,b]},j)=>{
     if(Math.hypot(x-750-a*1.6,y-288-b*1.6)<23)focus(j);
@@ -140,7 +141,7 @@ export function dockPointer(event,click){
   if(r.tab===1&&r.page==='dock')shipParts.forEach(([a,b],j)=>{
     if(Math.hypot(x-750-a,y-288-b)<18)focus(j);
   });
-  if(click&&y>=550&&y<=597){
+  if(click&&y>=(touch.enabled?537:550)&&y<=(touch.enabled?615:597)){
     if(x>=530&&x<775)purchase();
     else if(x>=790&&x<=970&&r.page==='dock')leave();
   }
@@ -157,10 +158,22 @@ export function dock(c,w,h){
   text(route?'CHOOSE A ROUTE':'GOLD STAR   /   WORKSHOP',30,48,28);
   text('WAVE '+r.cleared,550,47,18,dim);text(r.cash+' SALVAGE',775,48,23,gold,195);
   if(!route)tabs.forEach((t,i)=>{
-    box(30+i*160,80,158,38,i===r.tab?'#225060':'#111c33');text(t,48+i*160,105,18,i===r.tab?mint:dim);
+    box(30+i*160,touch.enabled?63:80,158,touch.enabled?60:38,i===r.tab?'#225060':'#111c33');text(t,48+i*160,105,18,i===r.tab?mint:dim);
   });
   list.forEach(({name,rank,max,cost},i)=>{
     const y=130+46*i,active=i===r.cursor;
+    if(touch.enabled){
+      const x=30+240*(i%2),top=130+84*Math.floor(i/2);
+      box(x,top,235,79,active?'#25495b':'#101c31');
+      if(active)box(x,top,5,79,mint);
+      text(name,x+12,top+28,21,active?mint:pale,210);
+      if(max){
+        text(rank+'/'+max,x+12,top+56,18,pale);
+        for(let j=0;j<max;j++)box(x+12+j*135/max,top+64,135/max-3,6,j<rank?gold:'#466077');
+      }
+      text(cost===undefined?'MAX':cost||'GO',x+175,top+59,20,cost>r.cash?dim:gold);
+      return;
+    }
     box(30,y,480,42,active?'#254055':'#101c31');
     if(active)box(30,y,5,42,mint);
     text(i+1,44,y+26,15,dim);text(name,70,y+26,17,active?mint:pale,185);
@@ -173,7 +186,7 @@ export function dock(c,w,h){
   box(530,80,440,455,'#10162c');
   text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    MASK '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,109,16,dim,400);
   const shipView=!route && r.tab===1;
-  text(route?'NEXT SIX WAVES':shipView?'SHIP   /   Works even if the mask goes down':r.tab===0?'MASK   /   Q switches Scout / Guard':'SUPPLIES   /   One-time purchases',550,139,15,shipView?'#71dfff':gold,400);
+  text(route?'NEXT SIX WAVES':shipView?'SHIP   /   Works even if the mask goes down':r.tab===0?(touch.enabled?'MASK   /   Scout or Guard':'MASK   /   Q switches Scout / Guard'):'SUPPLIES   /   One-time purchases',550,139,15,shipView?'#71dfff':gold,400);
   c.save();c.translate(750,288);
   if(shipView){
     drawPlayer8Bit(c,{x:0,y:0,rotation:-Math.PI/2,size:210});
@@ -204,13 +217,20 @@ export function dock(c,w,h){
   }
   c.restore();
   text(item.name,550,456,23,shipView?mint:gold,400);
-  text(item.desc,550,485,16,pale,400);
+  text(touch.enabled?item.desc.replace('Hold X','Hold Cannon').replace('E dash + Shift ram','Dash + Ram').replace('Space burns','Bomb burns').replace('V at','Fuse at'):item.desc,550,485,touch.enabled?19:16,pale,400);
   text(r.message||(item.max?(item.rank===item.max?'Fully upgraded':'Next rank   '+(item.rank+1)+' / '+item.max):''),550,515,16,mint,400);
+  if(touch.enabled){
+    box(530,539,245,70,mint);
+    text(route?'CONFIRM':item.cost===undefined?'MAX RANK':'BUY  '+item.cost,558,582,23,'#061728',210);
+    if(!route){box(790,539,180,70,'#a52c40');text('LAUNCH',833,582,23);}
+    text('Tap a part, then confirm.',30,590,21);
+    c.restore();return;
+  }
   box(530,550,245,47,mint);
   text(route?'ENTER   CONFIRM':item.cost===undefined?'MAX RANK':'ENTER   BUY  '+item.cost,549,581,18,'#061728',210);
   if(!route){box(790,550,180,47,'#a52c40');text('L   LAUNCH',820,581,18);}
   text('1–9 or ↑ ↓   Select     Enter   Confirm',30,573,16);
-  if(!route)text('← →   Switch tab     Esc   Leave',30,598,15,dim);
+  if(!route&&!touch.enabled)text('← →   Switch tab     Esc   Leave',30,598,15,dim);
   c.restore();
 }
 export function status(ctx,w,h) {
@@ -218,7 +238,7 @@ export function status(ctx,w,h) {
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
   ctx.fillStyle='#ffd374';
-  ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'U WORKSHOP':r.guard?'Q GUARD':'Q SCOUT')+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
+  ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.guard?'GUARD':'SCOUT'))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.radioUntil>s.frameCount && !s.waveTransition){
     const span=Math.min(475,w*.55);
@@ -227,7 +247,7 @@ export function status(ctx,w,h) {
     ctx.fillStyle='#bdecff';
   }
   if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-32,300);
-  ctx.fillText(soundLabel(),w/2,h-9,290);
+  if(!touch.enabled)ctx.fillText(soundLabel(),w/2,h-9,290);
   if(r.notice && s.frameCount<r.until){
     ctx.fillStyle='#041024df';ctx.fillRect(w/2-175,87,350,24);
     ctx.fillStyle='#73ffed';ctx.fillText(r.notice,w/2,104,340);

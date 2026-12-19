@@ -2,27 +2,49 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cheetah Man — Gold Star</title>
-  <style>
-    body {
-      margin: 0;
-      overflow: hidden;
-      background: #000;
-      font-family: 'Orbitron', monospace;
-    }
-    
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
-  </style>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06091a">
+  <title>Soul // Circuit</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon192.png">
+  <link rel="icon" href="./icon192.png">
+  <link rel="stylesheet" href="./flight.css">
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+  <div id="controls">
+    <button id="config" class="menu">CONTROLS</button>
+    <button class="intro" data-action="Escape">SKIP ›</button>
+    <button class="end" data-action="r">RESTART</button>
+    <div class="play">
+      <button data-action="pause" id="pause" aria-label="Pause and controls">Ⅱ</button>
+      <button data-action="u" id="shop">WORKSHOP</button>
+      <button data-action="move" class="stick"><i></i><span>MOVE</span></button>
+      <button data-action="aim" class="stick"><i></i><span id="aimLabel">FIRE</span></button>
+      <div class="bank left">
+        <button data-action="Shift" id="ram">RAM</button>
+        <button data-action="q" id="mask"><b>◆</b> <span id="guard"></span></button>
+        <button data-action="v" id="fusion">FUSION</button>
+      </div>
+      <div class="bank right">
+        <button data-action="x" id="cannon">CANNON</button>
+        <button data-action="emp" id="emp">EMP</button>
+        <button data-action=" " id="bomb">BOMB</button>
+      </div>
+    </div>
+  </div>
+  <section id="settings" hidden>
+    <div>
+      <strong>SOUL // CIRCUIT &nbsp; · &nbsp; CONTROLS</strong>
+      <p>Double-tap and drag to dash. Push past the ring to boost. Hold Cannon to charge.</p>
+      <label>Stick size <input id="size" type="range" min=".8" max="1.2" step=".05"></label>
+      <label>Opacity <input id="opacity" type="range" min=".35" max="1" step=".05"></label>
+      <button id="assist"></button><button id="rumble"></button>
+      <button id="sound">Mute / unmute</button><button id="track">Next song</button>
+      <button id="wide">Fullscreen</button><button id="resume">Return to game</button>
+    </div>
+  </section>
+  <aside>SOUL // CIRCUIT<br>Rotate your device to landscape</aside>
   <script type="module" src="./index.js"></script>
 </body>
 </html>

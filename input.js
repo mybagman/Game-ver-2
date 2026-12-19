@@ -1,3 +1,4 @@
+import { installTouch, touch } from './touch.js';
 import { activateVoltron } from './voltron.js';
 import { select, dockPointer } from './campaign.js';
 import { unlock, toggleSound, nextTrack, waitingForAudio } from './sound.js';
@@ -29,9 +30,15 @@ export function getRamSpeedMultiplier(level) {
 export function setupInputHandlers() {
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('pointerup', unlock);
-  window.addEventListener("pointermove", e => titlePointer(e,false)||dockPointer(e,false));
-  window.addEventListener("click", e => titlePointer(e,true)||dockPointer(e,true));
-  window.addEventListener("keydown", (e) => {
+  installTouch(key=>keyDown({key,preventDefault(){}}),key=>keyUp({key}));
+  window.addEventListener("pointermove", e => {
+    if(e.target===state.canvas&&e.pointerType!=='touch')titlePointer(e,false)||dockPointer(e,false);
+  });
+  window.addEventListener("click", e => e.target===state.canvas&&!touch.paused&&(titlePointer(e,true)||dockPointer(e,true)));
+  window.addEventListener('keydown',keyDown);
+  window.addEventListener('keyup',keyUp);
+  function keyDown(e){
+    if(touch.paused)return;
     const key = e.key.toLowerCase();
     const now = Date.now(); // Get timestamp early for double-tap detection
     
@@ -81,7 +88,7 @@ export function setupInputHandlers() {
     // Dash uses the current movement direction. Double-tap still boosts.
     const p = state.player;
     if (key === "e" && !p.ramMode && !p.dashCooldown &&
-        (state.keys.w || state.keys.a || state.keys.s || state.keys.d)) {
+        (touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d)) {
       p.dashing = true;
       p.dashTimer = DASH_DURATION;
       p.dashCooldown = DASH_COOLDOWN;
@@ -155,9 +162,9 @@ export function setupInputHandlers() {
     }
 
     state.keys[normalizedKey] = true;
-  });
+  }
 
-  window.addEventListener("keyup", (e) => {
+  function keyUp(e){
     const key = e.key.toLowerCase();
     const normalizedKey = e.key === 'ArrowUp' ? 'arrowup' : 
                           e.key === 'ArrowDown' ? 'arrowdown' :
@@ -277,9 +284,10 @@ export function setupInputHandlers() {
     }
 
     state.keys[normalizedKey] = false;
-  });
+  }
 
   window.addEventListener("resize", () => {
+    if(touch.enabled)return;
     if (!state.canvas) return;
     state.canvas.width = window.innerWidth;
     state.canvas.height = window.innerHeight;

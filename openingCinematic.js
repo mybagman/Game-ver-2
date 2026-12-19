@@ -1,3 +1,4 @@
+import {touch} from './touch.js';
 import {carrier,approach,ring} from './drawing/armada.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import { ronin, mask } from './drawing/ronin.js';
@@ -20,8 +21,8 @@ export const openingCinematicState={active:false,sceneIndex:0,sceneFrame:0,menu:
 const seq=openingCinematicState;
 let showStory=true;
 export function startOpeningCinematic(){
-  Object.assign(seq,{active:true,sceneIndex:0,sceneFrame:0,menu:'main',cursor:0,tick:0});
-  beginTitle();
+  Object.assign(seq,{active:true,sceneIndex:0,sceneFrame:0,menu:'main',cursor:0,tick:0,idle:0,demo:-1});
+  loadReel();beginTitle();
 }
 export function skipOpeningCinematic(){
   if(seq.active)endPrologue();
@@ -37,6 +38,7 @@ function choices(){
 function openPage(page){seq.menu=page;seq.cursor=0;}
 export function titleKey(key){
   if(!seq.menu)return false;
+  if(dismiss())return true;
   const count=choices().length;
   if(key==='escape')openPage('main');
   if(['arrowup','w','arrowdown','s'].includes(key)){
@@ -48,7 +50,7 @@ export function titleKey(key){
     if(seq.menu==='main'){
       if(seq.cursor)openPage(seq.cursor===1?'options':'manual');
       else{
-        seq.menu=null;
+        seq.menu=null;reel?.remove();reel=null;
         if(showStory)beginPrologue();else skipOpeningCinematic();
       }
     }else if(seq.cursor===count-1)openPage('main');
@@ -60,6 +62,8 @@ export function titleKey(key){
 function rowTop(){return seq.menu==='options'?207:seq.menu==='manual'?415:321;}
 export function titlePointer(event,click){
   if(!seq.menu)return false;
+  if(seq.demo>=0){if(click)dismiss();return true;}
+  seq.idle=0;
   const b=document.getElementById('gameCanvas').getBoundingClientRect();
   const k=Math.min(b.width/960,b.height/540);
   const x=(event.clientX-b.left-b.width/2)/k+480,y=(event.clientY-b.top-b.height/2)/k+270;
@@ -166,6 +170,10 @@ function peace(c,t){
   valley(c,t);
   const u=ease(t/211);
   c.save();c.translate(221-38*u,278+9*u);c.scale(.76+u*.13,.76+u*.13);
+  backView(c,t);c.restore();
+  rect(c,'rgba(10,8,34,'+(.55*ease((t-157)/54))+')',0,0,960,440);
+}
+function backView(c,t){
   // Back view with a windblown scarf and a sheathed sword.
   poly(c,'#111225',-92,169,-50,45,50,45,95,177);
   poly(c,'#060916',-109,184,-60,49,52,41,80,162);
@@ -187,8 +195,6 @@ function peace(c,t){
   poly(c,'#0c0e21',-104,208,109,-79,121,-71,-82,219);
   poly(c,'#ffb542',63,-36,105,-7,99,0,56,-28);
   for(let j=0;j<6;j++)rect(c,'#f5a747',81+5*j,-32-7*j,7,4);
-  c.restore();
-  rect(c,'rgba(10,8,34,'+(.55*ease((t-157)/54))+')',0,0,960,440);
 }
 function attack(c,t){
   valley(c,212+t);
@@ -565,30 +571,88 @@ function handoff(c,w,h,t){
   if(t>66)mask(c,w/2-(w/4)*ease((t-66)/60),h/2,36*ease((t-66)/36));
   rect(c,'rgba(215,252,255,'+(1-ease(t/24))+')',0,0,w,h);
 }
-function menu(c,t){
-  sky(c,t,3);
-  glow(c,721,236,339,'#bf193d');disk(c,735,236,187,'#df3a35');
-  for(let i=0;i<10;i++)rect(c,'#1d1129',536,240+20*i,398,2+i*.66);
-  ronin(c,725,272+Math.sin(t*.035)*5,1.32,t);
-  poly(c,'#090c21',0,0,565,0,437,540,0,540);
-  poly(c,'#e33346',557,0,565,0,437,540,429,540);
-  const main=seq.menu==='main';
-  label(c,'R O N I N   /   G O L D   S T A R',39,58,18,'#ffcb64');
-  if(main){
-    poly(c,'#bf2634',0,266,479,232,459,253,0,280);
-    for(const [line,y] of [['CHEETAH',159],['MAN',249]]){
-      c.font='italic 900 99px sans-serif';c.textAlign='left';
-      c.fillStyle='#892243';c.fillText(line,33,y+8,446);
-      const metal=c.createLinearGradient(0,y-77,0,y);
-      metal.addColorStop(0,'#75eaff');metal.addColorStop(.48,'#fff');
-      metal.addColorStop(.5,'#736eb5');metal.addColorStop(1,'#ffce9c');
-      c.fillStyle=metal;c.fillText(line,37,y,446);
+let reel;
+function loadReel(){
+  if(reel||!globalThis.document?.createElement||!document.body)return;
+  reel=document.createElement('iframe');
+  reel.hidden=true;reel.title='Arcade demonstration';
+  reel.srcdoc='<script type="module" src="./showcase.js"></script>';
+  document.body.append(reel);
+}
+function dismiss(){
+  const showing=seq.demo>=0;
+  seq.idle=0;seq.demo=-1;
+  return showing;
+}
+function showcase(c){
+  const f=seq.demo,i=Math.min(2,Math.floor(f/270)),t=f-i*270;
+  const frame=reel.contentWindow.drawShowcase(i,t);
+  c.save();c.globalAlpha=ease(f/40)*ease((900-f)/40);
+  c.drawImage(frame,0,0);
+  if(i!==2||t>=132){
+    rect(c,'#040920ef',0,0,960,57);
+    label(c,['01   /   GLITCH GUARD  +  SEEKER  +  DRONES','02   /   EMP  +  REAR GUNS  +  QUAD SHOT','03   /   FULL BOOST  +  GLITCH  =  APEX FUSION'][i],35,37,22,'#ffda73');
+    rect(c,'#040920ef',0,479,960,61);
+    label(c,['Hold the gold ring to guide one round per volley.','Stun the lead ship. Fire both ways through the ambush.','Close the gap to Glitch and unleash the five-shot fan.'][i],30,517,18,'#fff',635);
+    label(c,'TAP / KEY   •   MENU',705,517,17,'#83faff');
+  }
+  if(t<14&&i>0)rect(c,'rgba(124,211,255,'+(.4*(1-t/14))+')',0,0,960,540);
+  c.restore();
+  if(++seq.demo>=900)dismiss();
+}
+function starwatch(c,t){
+  sky(c,t,.08);
+  glow(c,726,226,365,'#245ba4');
+  glow(c,627,360,302,'#d53c63');
+  for(let j=0;j<620;j++){
+    const x=rand(j)*960,y=rand(j+822)*540;
+    const v=.5+.5*Math.cos(j+t*.022);
+    rect(c,j%4?'#adc5fb':'#ffe7b6',x,y,v*1.7,v*1.7);
+    if(j%69===0){rect(c,'#fff',x-4*v,y,8*v,1);rect(c,'#fff',x,y-4*v,1,8*v);}
+  }
+  c.save();c.translate(724,161);c.rotate(-.36);
+  for(let n=0;n<2;n++){
+    for(let j=0;j<12;j++){
+      c.strokeStyle=j%4?'#77d7ff80':'#fcddaca0';c.lineWidth=j%4?1:2;
+      c.beginPath();c.ellipse(0,0,189+j*3,22+j*.6,0,(n+1)*Math.PI,(n+2)*Math.PI);c.stroke();
     }
-    label(c,'01   /   PURSUIT OF THE VESPER',40,298,17,'#ed985e');
+    if(!n){
+      const g=c.createRadialGradient(-61,-85,2,-20,-26,123);
+      ['#e0ffff','#64c7fa','#364b99','#171536','#080d25'].forEach((v,i)=>g.addColorStop(i/4,v));
+      disk(c,0,0,96,g);ring(c,0,0,96,'#a1edff',1);
+    }
+  }
+  c.restore();
+  const m=(t*4)%1500;
+  poly(c,'#a1ffff',960-m,10+m*.28,1032-m,-12+m*.28,962-m,12+m*.28);
+  poly(c,'#0d112b',0,466,408,346,473,376,529,358,628,413,934,300,960,316,960,540,0,540);
+  poly(c,'#080d21',395,540,555,442,626,455,734,390,881,436,960,414,960,540);
+  c.save();c.translate(732,398);c.scale(1.18,1.18);backView(c,t);c.restore();
+  const y=291+6*Math.sin(t*.043);
+  glow(c,563,y,71,'#ec9339');mask(c,563,y,62,true);
+  const g=c.createLinearGradient(180,0,571,0);
+  g.addColorStop(0,'#050921');g.addColorStop(1,'#05092100');rect(c,g,0,0,571,540);
+}
+function menu(c,t){
+  const main=seq.menu==='main';
+  if(main&&++seq.idle>540&&reel?.contentWindow?.drawShowcase&&seq.demo<0)seq.demo=0;
+  if(seq.demo>=40&&seq.demo<860){showcase(c);return;}
+  starwatch(c,t);
+  if(main){
+    label(c,'C H E E T A H   M A N    ×    G L I T C H',39,52,16,'#ffdf90');
+    for(const [line,y,color,edge] of [['SOUL',157,'#ffac4e','#922139'],['CIRCUIT',244,'#4edbff','#334ba4']]){
+      c.font='italic 900 107px sans-serif';c.textAlign='left';
+      c.fillStyle=edge;c.fillText(line,32,y+7,y===157?318:445);
+      const metal=c.createLinearGradient(0,y-83,0,y);
+      metal.addColorStop(0,color);metal.addColorStop(.42,'#fff');metal.addColorStop(.52,'#fff');metal.addColorStop(1,color);
+      c.fillStyle=metal;c.fillText(line,36,y,y===157?318:445);
+    }
+    for(const x of [365,398])poly(c,'#ff5250',x,157,x+38,80,x+58,80,x+20,157);
+    label(c,'ONE HUMAN.  ONE AI.  ONE CHANCE.',40,293,18,'#abdeff');
   }else{
     label(c,seq.menu==='manual'?'FLIGHT MANUAL':'OPTIONS',36,130,44);
     if(seq.menu==='manual'){
-      const lines=['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','Every child is born with an AI item.','Glitch is yours. Stay inside its gold','ring to use your purchased auras.'];
+      const lines=touch.enabled?['LEFT     Steer • drag past rim to boost','Double-tap + drag to dash','RIGHT    Aim and fire • overrides Auto','CANNON   Hold to charge, lift to fire','SCOUT    Tap to keep Glitch close','Guard enables your purchased auras.','Fusion needs full boost near Glitch.','Pause to adjust sticks or auto-fire.']:['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','Every child is born with an AI item.','Glitch is yours. Stay inside its gold','ring to use your purchased auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
     }else label(c,'Applies to this session',40,170,16,'#94c2cf');
   }
@@ -599,8 +663,9 @@ function menu(c,t){
     label(c,word,79,y+28,21,active?'#13142e':'#d3eeff');
   });
   rect(c,'#060b1df2',0,485,960,55);
-  label(c,'↑ ↓   SELECT     ENTER   CONFIRM',36,519,16,'#c3dbed');
+  label(c,touch.enabled?'TAP TO SELECT    /    LANDSCAPE':'↑ ↓   SELECT     ENTER   CONFIRM',36,519,16,'#c3dbed');
   label(c,waitingForAudio()?'TAP OR PRESS A KEY FOR SOUND':soundLabel(),592,519,16,'#ffc863',334);
+  if(seq.demo>=0)showcase(c);
 }
 const scenes=[peace,attack,revenge,kneel,call,base,sprint,intel,ignition,launch,handoff];
 export function renderOpeningCinematic(c,w,h){
@@ -617,7 +682,7 @@ export function renderOpeningCinematic(c,w,h){
     if(!waiting&&t===cue&&line)dialogue(name,line);
     rect(c,'#05071a',0,0,960,40);rect(c,'#05071a',0,438,960,102);
     label(c,soundLabel(),30,26,15,'#badaff');
-    label(c,'ENTER / ESC   SKIP',754,26,15,'#badaff');
+    label(c,touch.enabled?'':'ENTER / ESC   SKIP',754,26,15,'#badaff');
     const sub=t>=cue?line:i===2?'[Maniacal laughter]':'';
     label(c,name,42,sub?469:496,sub?17:22,i===2?'#ff7069':i===7?'#67fff2':'#ffcb65');
     if(sub)label(c,sub,42,509,23);
