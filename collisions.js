@@ -455,8 +455,7 @@ export function checkBulletCollisions() {
 export function updateLightningStrikes() {
   // Create new lightning strikes if triggered
   if (state.fireLightningStrike) {
-    state.fireLightningStrike = false;
-    createLightningStrike(state.lightningStrikeLevel);
+    createLightningStrike(state.consumeLightningStrike());
   }
   
   // Update existing lightning strikes

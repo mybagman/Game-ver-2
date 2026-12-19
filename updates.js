@@ -328,11 +328,6 @@ export function handleShooting() {
     const auraActive = state.goldStarAura && state.goldStarAura.active;
     const auraLevel = state.goldStarAura ? state.goldStarAura.level : 0;
     
-    // Initialize wave rotation angle if not present
-    if (state.waveFireRotation === undefined) {
-      state.waveFireRotation = 0;
-    }
-    
     if (auraActive && auraLevel >= 11) {
       // Level 11+: Repulsor Fire + Lightning Strike
       // Keep repulsor, add lightning (replaces plasma)
@@ -370,16 +365,7 @@ export function handleShooting() {
         });
       }
       
-      // Lightning strikes (continuous arcs that chain between enemies)
-      // Create lightning strike targeting system
-      state.lightningStrikeCooldown = (state.lightningStrikeCooldown || 0) + 1;
-      if (state.lightningStrikeCooldown >= 15) { // Fire lightning every 15 frames
-        state.lightningStrikeCooldown = 0;
-        // Flag to create lightning in collision detection
-        state.fireLightningStrike = true;
-        state.lightningStrikeLevel = auraLevel;
-      }
-      
+      state.chargeLightningStrike(auraLevel);
     } else if (auraActive && auraLevel >= 10) {
       // Level 10: Repulsor Fire + Plasma Cannons
       // Remove wave, keep repulsor, add plasma with AOE

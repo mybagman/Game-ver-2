@@ -22,10 +22,6 @@ export function spawnMiniDrone(goldStarX, goldStarY) {
     orbitRadius: 60
   };
   
-  if (!state.miniDrones) {
-    state.miniDrones = [];
-  }
-  
   state.miniDrones.push(drone);
   
   // Visual spawn effect
@@ -44,11 +40,6 @@ export function spawnMiniDrone(goldStarX, goldStarY) {
 }
 
 export function updateMiniDrones() {
-  if (!state.miniDrones) {
-    state.miniDrones = [];
-    return;
-  }
-  
   // Remove drones if gold star is dead
   if (!state.goldStar.alive) {
     state.miniDrones.forEach(drone => {
@@ -57,11 +48,11 @@ export function updateMiniDrones() {
         drone.alive = false;
       }
     });
-    state.miniDrones = state.miniDrones.filter(d => false); // Clear all
+    state.miniDrones.length = 0;
     return;
   }
   
-  state.miniDrones = state.miniDrones.filter(drone => {
+  state.filterMiniDrones(drone => {
     if (!drone.alive) return false;
     
     // Find nearest enemy for autonomous behavior
