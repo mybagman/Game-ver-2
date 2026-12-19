@@ -1,6 +1,7 @@
 // goldstar.js
 import * as state from './state.js';
 import { createExplosion, spawnPowerUp, spawnRandomPowerUp, respawnGoldStar } from './utils.js';
+import { spawnMiniDrone } from './minidrones.js';
 import { sfx } from './sound.js';
 
 function safeCall(fn, ...args) {
@@ -12,10 +13,19 @@ function safeCall(fn, ...args) {
 function collect(items, mask) {
   if (!items.length) return;
   const p=state.player, r=state.run;
-  const rewards=new Set();
+  const rewards=new Set(), before=r.cash;
   for (const item of items) {
     let label;
-    if (item.type==='health' && (p.health<p.maxHealth || mask.health<mask.maxHealth)) {
+    r.cash+=2;
+    if(item.type==='overdrive'){
+      r.fireUntil=state.frameCount+480;label='FIRE BOOST 8s';
+    }else if(item.type==='freeze'){
+      r.freezeUntil=state.frameCount+480;label='SLOW FIELD 8s';
+    }else if(item.type==='drone' && state.miniDrones.length<r.escorts+2){
+      spawnMiniDrone(mask.x,mask.y);
+      state.miniDrones.at(-1).expires=state.frameCount+600;
+      label='DRONE 10s';
+    }else if (item.type==='health' && (p.health<p.maxHealth || mask.health<mask.maxHealth)) {
       p.health=Math.min(p.maxHealth,p.health+25);
       mask.health=Math.min(mask.maxHealth,mask.health+25);
       label='REPAIR';
@@ -28,7 +38,7 @@ function collect(items, mask) {
       p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+35);
       label='BOOST';
     } else {
-      r.cash+=5;
+      r.cash+=3;
       label='SALVAGE';
     }
     rewards.add(label);
@@ -38,7 +48,7 @@ function collect(items, mask) {
         radius:2,life:15,color:'#7dffed'});
     }
   }
-  r.pickup='MASK   /   '+[...rewards].join(' + ');
+  r.pickup='MASK   /   '+[...rewards].join(' + ')+'   +'+(r.cash-before)+' salvage';
   r.pickupUntil=state.frameCount+85;
   sfx('pickup');
 }
@@ -261,7 +271,7 @@ export function updateGoldStar() {
 
   // red punch auto-fire with charging animation
   if ((gs.redPunchLevel || 0) > 0) {
-    gs.punchCooldown = (gs.punchCooldown || 0) + (state.run.role === "Shockwave" ? 2 : 1);
+    gs.punchCooldown = (gs.punchCooldown || 0) + 1;
     
     // Start charging animation 30 frames before firing
     if (gs.punchCooldown >= 270 && gs.punchCooldown < 300) {
@@ -282,7 +292,7 @@ export function updateGoldStar() {
 
   // blue cannon firing logic with turret deploy animation
   if ((gs.blueCannonLevel || 0) > 0) {
-    gs.cannonCooldown = (gs.cannonCooldown || 0) + (state.run.role === "Rapid fire" ? 1.5 : 1);
+    gs.cannonCooldown = (gs.cannonCooldown || 0) + 1;
     
     // Deploy turret animation (quick deploy/retract)
     if (gs.cannonCooldown > 45 && gs.cannonCooldown <= 50) {

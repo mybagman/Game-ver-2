@@ -13,7 +13,7 @@ export function spawnPowerUp(x, y, type) {
 
 export function spawnRandomPowerUp(x, y) {
   // Spawn random power-up from available types
-  const powerUpTypes = ["health", "reflect", "boost", "salvage"];
+  const powerUpTypes = ["health", "reflect", "boost", "salvage", "overdrive", "freeze", "drone"];
   const randomType = powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)];
   spawnPowerUp(x, y, randomType);
 }

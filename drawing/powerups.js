@@ -1,6 +1,7 @@
 import * as state from '../state.js';
 
 const supplies={
+  overdrive:['F','#ff5672'],freeze:['T','#68faff'],drone:['D','#edabff'],
   health:['+','#74ffb6'],reflect:['S','#6abaff'],boost:['B','#fc9347'],salvage:['$','#ffdc5e']
 };
 export function drawPowerUps(){

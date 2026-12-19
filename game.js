@@ -22,7 +22,7 @@ import { updateMiniDrones, drawMiniDrones } from './minidrones.js';
 import { tryAdvanceWave, spawnWave, renderCinematic } from './waveManager.js';
 import { updateReflectorSystem, updateHomingMissiles, drawHomingMissiles } from './homingMissiles.js';
 import { updateRailGunSystem, updateRailGunShots, drawRailGunShots } from './railgun.js';
-import { updateVoltron, drawVoltronUI } from './voltron.js';
+import { updateVoltron, drawVoltronUI, fusionFrame } from './voltron.js';
 import { renderOpeningCinematic, isOpeningCinematicComplete } from './openingCinematic.js';
 /* patched imports: consolidated drawing helpers from drawing.js */
 // Replace the single `from './drawing.js'` import with these direct imports:
@@ -60,6 +60,11 @@ export function gameLoop(now) {
     return;
   }
   lastTick = !Number.isFinite(lastTick) || now-lastTick>100 || now<lastTick ? now : lastTick+interval;
+  if(state.run.transform){
+    if(ensureCanvas()) fusionFrame(state.ctx,state.canvas.width,state.canvas.height);
+    requestAnimationFrame(gameLoop);
+    return;
+  }
   if (state.run.page) {
     if (ensureCanvas()) dock(state.ctx,state.canvas.width,state.canvas.height);
     requestAnimationFrame(gameLoop);
@@ -106,6 +111,7 @@ export function gameLoop(now) {
 
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
+  try { updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
   try { handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
   try { updateBullets(); } catch (e) { console.error('[gameLoop] updateBullets error:', e); }
   try { updateEmpProjectiles(); } catch (e) { console.error('[gameLoop] updateEmpProjectiles error:', e); }
@@ -116,7 +122,6 @@ export function gameLoop(now) {
   try { updatePowerUps(); } catch (e) { console.error('[gameLoop] updatePowerUps error:', e); }
   try { updateTunnels(); } catch (e) { console.error('[gameLoop] updateTunnels error:', e); }
   try { updateRedPunchEffects(); } catch (e) { console.error('[gameLoop] updateRedPunchEffects error:', e); }
-  try { updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
   try { updateGoldStar(); } catch (e) { console.error('[gameLoop] updateGoldStar error:', e); }
   try { updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
   try { updateEnemies(); } catch (e) { console.error('[gameLoop] updateEnemies error:', e); }

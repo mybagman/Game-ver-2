@@ -5,7 +5,7 @@ import { createExplosion, spawnPowerUp, spawnRandomPowerUp } from './utils.js';
 // Helper function to apply damage to player with shield absorption
 function applyPlayerDamage(damage) {
   if (state.player.invulnerable) return;
-  damage *= 1 - state.run.armour;
+  damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? .25 : 1);
   sfx('hit');
   
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
@@ -25,7 +25,11 @@ export { applyPlayerDamage };
 
 export function updateLightning() {
   state.filterLightning(l => {
-    l.x += l.dx; l.y += l.dy;
+    // Scale displacement only, so homing rounds keep their own velocity.
+    const {run:r,goldStar:g,goldStarAura:a}=state;
+    const slow=Math.max(r.slow, r.freezeUntil>state.frameCount ? 3 : 0);
+    const factor=slow && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
+    l.x += l.dx*factor; l.y += l.dy*factor;
 
     if (Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2) {
       if (state.player.reflectAvailable) {
@@ -40,7 +44,7 @@ export function updateLightning() {
       }
     }
 
-    if (state.goldStar.alive && Math.hypot(l.x-state.goldStar.x, l.y-state.goldStar.y) < state.goldStar.size/2) {
+    if (state.goldStar.alive && !state.player.voltronMode && Math.hypot(l.x-state.goldStar.x, l.y-state.goldStar.y) < state.goldStar.size/2) {
       if (state.goldStar.reflectAvailable) {
         state.pushLightning({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, size: l.size || 6, damage: l.damage || 15});
         state.pushReflectionEffect({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, life: 18, maxLife: 18});
@@ -49,7 +53,7 @@ export function updateLightning() {
         return false;
       } else {
         state.goldStar.health -= l.damage;
-        if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; state.player.reflectorLevel = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
+        if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
         return false;
       }
     }

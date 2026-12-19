@@ -1,4 +1,5 @@
-import { shape, mask } from './ronin.js';
+import { apex } from '../voltron.js';
+import { shape } from './ronin.js';
 import * as state from '../state.js';
 
 // Cheetah Man fighter
@@ -38,7 +39,7 @@ function drawPlayer8Bit(ctx, player) {
     shape(ctx,'#63ffff',0,-7,2,-3,0,3);
     ctx.restore();
   }
-  if(player.voltronMode)mask(ctx,0,0,22);
+
 
   // invulnerability flicker overlay
   if (player.invulnerable) {
@@ -95,7 +96,13 @@ export function drawPlayer() {
   drawThrusterParticles(state.ctx, state.player);
 
   // draw 8-bit sprite centered on player.x, player.y
-  drawPlayer8Bit(state.ctx, state.player);
+  if(state.player.voltronMode){
+    state.ctx.save();
+    state.ctx.translate(state.player.x,state.player.y);
+    state.ctx.rotate(state.player.rotation+Math.PI/2);
+    apex(state.ctx,0,0,.9,state.frameCount);
+    state.ctx.restore();
+  } else drawPlayer8Bit(state.ctx, state.player);
   
   // Ram Mode visual effect - energy aura around player
   if (state.player.ramMode) {

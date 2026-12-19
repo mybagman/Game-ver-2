@@ -103,18 +103,62 @@ function blackout(i,time) {
     hit('sine',f*.93,f,.54,.13);
   }
 }
+// Fate Engine. Original arcade arrangement of the public-domain opening
+// of Beethoven's Symphony No. 5 in C minor. Durations are eighth notes.
+const fate = [
+  [[1,79,1],[2,79,1],[3,79,1],[4,75,4]],[],
+  [[1,77,1],[2,77,1],[3,77,1],[4,74,4]],[],
+  [[1,79,1],[2,79,1],[3,79,1],[4,75,3],[7,72,1]],
+  [[0,80,2],[2,80,1],[3,80,1],[4,77,3],[7,74,1]],
+  [[0,82,2],[2,82,1],[3,82,1],[4,79,3],[7,75,1]],
+  [[0,84,2],[2,83,1],[3,80,1],[4,79,4]],
+  [[1,72,1],[2,75,1],[3,79,1],[4,84,2],[6,82,2]],
+  [[0,80,3],[3,75,1],[4,72,1],[5,75,1],[6,80,2]],
+  [[0,77,1],[1,80,1],[2,84,1],[3,87,1],[4,86,2],[6,84,2]],
+  [[0,83,4],[5,74,1],[6,77,1],[7,79,1]],
+  [[0,75,4],[5,79,1],[6,79,1],[7,79,1]],
+  [[0,80,4],[5,77,1],[6,77,1],[7,77,1]],
+  [[0,74,2],[2,71,2],[4,67,1],[5,71,1],[6,74,1],[7,77,1]],
+  [[0,72,7]]
+];
+const eighth=30/134;
+function symphony(i,t){
+  const bar=Math.floor(i/8)%16,k=i%8;
+  const root=[36,36,31,31,36,41,39,31,36,32,41,31,36,32,31,36][bar];
+  const tone=(n,len,vol,shape='triangle',delay=0)=>voice(band,shape,hz(n),hz(n),t+delay,eighth*len,vol);
+  for(const [at,n,len] of fate[bar])if(k===at){
+    tone(n,len*1.55,.135,'sawtooth');tone(n-12,len*1.8,.26);
+    tone(n+.08,len*1.3,.075,'square',.012);
+    if(bar<4)tone(n-24,len*1.4,.31);
+    if(i>=128)tone(n+12,len,.065,'sine',.024);
+  }
+  if(bar<4 && i<128){
+    if(k===4 && bar%2===0)voice(band,'sine',162,33,t,.68,.58);
+    return;
+  }
+  tone(root+(k%2?12:0),1.62,.38);
+  if(k%2===0)tone(root+19,1.25,.089,'sawtooth');
+  if(k%4===0||k===5)voice(band,'sine',173,36,t,.24,.58);
+  if(k%4===2 || (bar%4===3&&k>5))voice(band,'noise',0,0,t,.16,.23);
+  voice(band,'noise',0,0,t+eighth/2,.061,.06);
+}
+const tracks=[
+  ['AFTERBURN',playStep,step,512],
+  ['BLACKOUT SIGNAL',blackout,pocket,256],
+  ['FATE ENGINE',symphony,eighth,256]
+];
 export function nextTrack() {
-  track=1-track;beat=0;
+  track=(track+1)%tracks.length;beat=0;
   if(ac)next=ac.currentTime+.15;
 }
 function schedule() {
   if (ac.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
   while (next<ac.currentTime+.14) {
-    if(track)blackout(beat,next);
-    else playStep(beat,next);
-    next+=track?pocket:step;
-    if(++beat===(track?256:512)){beat=0;track=1-track;}
+    const [,play,interval,length]=tracks[track];
+    play(beat,next);
+    next+=interval;
+    if(++beat===length){beat=0;track=(track+1)%tracks.length;}
   }
 }
 export function unlock() {
@@ -146,7 +190,7 @@ export function toggleSound() {
   if(!muted) unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':ac?(track?'BLACKOUT SIGNAL':'AFTERBURN')+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
   mode=name; mix(); engine(false);

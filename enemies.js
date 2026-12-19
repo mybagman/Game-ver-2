@@ -453,10 +453,10 @@ export function updateDiamond(d) {
   }
 
   const distToGoldStar = Math.hypot(d.x-state.goldStar.x, d.y-state.goldStar.y);
-  if (state.goldStar.alive && distToGoldStar < (d.size/2 + state.goldStar.size/2)) {
+  if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < (d.size/2 + state.goldStar.size/2)) {
     state.goldStar.health -= 25;
     createExplosion(d.x, d.y, "white");
-    if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; state.player.reflectorLevel = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
+    if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
   }
 }
 
@@ -516,7 +516,7 @@ export function updateTanks() {
     }
 
     // Collision with gold star
-    if (state.goldStar.alive) {
+    if (!state.goldStar.voltronMerged && state.goldStar.alive) {
       const distToGoldStar = Math.hypot(tank.x - state.goldStar.x, tank.y - state.goldStar.y);
       const gsCollisionDist = (tank.width / 2 || 25) + (state.goldStar.size / 2);
       if (distToGoldStar < gsCollisionDist) {
@@ -599,7 +599,7 @@ export function updateWalkers() {
     }
 
     // Collision with gold star
-    if (state.goldStar.alive) {
+    if (!state.goldStar.voltronMerged && state.goldStar.alive) {
       const distToGoldStar = Math.hypot(walker.x - state.goldStar.x, walker.y - state.goldStar.y);
       const gsCollisionDist = (walker.width / 2 || 20) + (state.goldStar.size / 2);
       if (distToGoldStar < gsCollisionDist) {
@@ -839,7 +839,7 @@ export function updateMechs() {
     }
 
     // Collision with gold star
-    if (state.goldStar.alive) {
+    if (!state.goldStar.voltronMerged && state.goldStar.alive) {
       const distToGoldStar = Math.hypot(mech.x - state.goldStar.x, mech.y - state.goldStar.y);
       const gsCollisionDist = (mech.size / 2) + (state.goldStar.size / 2);
       if (distToGoldStar < gsCollisionDist) {
@@ -1570,10 +1570,10 @@ export function updateEnemies() {
         }
       }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
-      if (state.goldStar.alive && distToGoldStar < (e.size/2 + state.goldStar.size/2)) {
+      if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < (e.size/2 + state.goldStar.size/2)) {
         state.goldStar.health -= (e.type === "triangle" ? 20 : 12);
         createExplosion(e.x, e.y, "orange");
-        if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; state.player.reflectorLevel = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
+        if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
       }
       if (e.health <= 0) {
         if (!e.fromBoss) {
@@ -1650,9 +1650,9 @@ export function updateEnemies() {
       const distToPlayer = Math.hypot(e.x-state.player.x, e.y-state.player.y);
       if (distToPlayer < 30) { applyPlayerDamage(15); createExplosion(e.x, e.y, "magenta"); e.health -= 50; }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
-      if (state.goldStar.alive && distToGoldStar < 30) {
+      if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < 30) {
         state.goldStar.health -= 15; createExplosion(e.x, e.y, "magenta");
-        if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; state.player.reflectorLevel = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
+        if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
       }
 
       return true;

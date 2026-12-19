@@ -47,7 +47,8 @@ for(let i=0;i<4000;i++){
   schedule();
   if(i===2100)assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
 }
-assert(audio.soundLabel().includes('AFTERBURN'));
+assert(audio.soundLabel().includes('FATE ENGINE'));
+audio.nextTrack();assert(audio.soundLabel().includes('AFTERBURN'));
 audio.nextTrack();assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
 audio.toggleSound();
 const count=events.length;

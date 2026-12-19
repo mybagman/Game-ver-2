@@ -3,10 +3,11 @@ import { scene, sfx, soundLabel } from './sound.js';
 
 // Original arcade prologue, in a 960 x 540 virtual frame.
 const shots=[
-  ['AOTEAROA   /   AFTER THE BLACKOUT','I’m Cheetah Man. My mask and I have shared a mind since birth.',285],
-  ['GOLD STAR   /   MY MASK’S AI','The Hollow sent these ships. It devours worlds. Earth is next.',315],
-  ['SOUTH ISLAND   /   DISTRESS SIGNAL','I caught a voice on resistance radio. It might be your family.',285],
-  ['CHEETAH MAN   /   LAUNCH','Gold Star, gather supplies. I’ll cut through to the Hollow.',270],
+  ['AOTEAROA   /   THE LAST RONIN','They wired Gold Star into my skull the day I was born.',240],
+  ['GOLD STAR   /   MASK AI','The Hollow eats planets. Those ships are its teeth.',225],
+  ['GOLD STAR   /   INTERCEPTED TRANSMISSION','One voice on the South Island, still calling your name. Your family.',255],
+  ['CHEETAH MAN   /   WEAPONS FREE','Tell them I’m coming home. Tell the Hollow to duck.',168],
+  ['GOLD STAR   /   LAUNCH','A thousand ships, chief.    “Good. I hate a fair fight.”',240],
   ['','',180]
 ];
 export const openingCinematicState={active:false,sceneIndex:0,sceneFrame:0};
@@ -88,7 +89,12 @@ function orbit(c,t,attack){
         poly(c,j?'#786082':'#ffe5b2',px-51,py+73,px,py,px+58,py+69,px,py+26,px-13,py+46);
       }
     }
-    ronin(c,341+t*.12,236,.96+t*.0006,t);
+    const close=t>148;
+    ronin(c,close?465:341+t*.17,close?274:236,close?2.65+t*.001:.96+t*.001,t);
+    if(close) {
+      c.fillStyle='#140c21';c.fillRect(0,40,960,65);c.fillRect(0,352,960,58);
+      glow(c,352+Math.sin(t*.09)*13,224,38,'#81ffff');
+    }
   }else{
     glow(c,480,176,226,'#fe2159');
     hollow(c,480,166,94+t*.052,t);
@@ -124,13 +130,57 @@ function flight(c,t,launch){
   fighter(c,x,y,launch?1.45:2.3,t);
   if(launch)companion(c,x-145,y-131+15*Math.sin(t*.05),t);
 }
+// Low-angle full-body silhouette. Sword, legs, scarf and shoulders are
+// separate layers so the draw and the final stance have distinct poses.
+function lastStand(c,t){
+  sky(c,t,.42);
+  const u=Math.min(1,Math.max(0,(t-32)/60)),swing=u*u*(3-2*u);
+  glow(c,495,246,345,'#fc4234');disk(c,492,250,184,'#ff8544');
+  for(let j=0;j<12;j++){
+    c.fillStyle='#4d1833';c.fillRect(210,246+j*14,600,1+j*.64);
+  }
+  for(let i=0;i<37;i++){
+    const x=i*29-45,y=215+rand(i)*171;
+    c.fillStyle='#17132a';c.fillRect(x,y,34,440-y);
+    c.fillStyle='#d45540';c.fillRect(x,y,27,3);
+    for(let j=0;j<6;j++)c.fillRect(x+6,y+14+j*15,4,5);
+  }
+  poly(c,'#070b19',0,371,340,347,672,369,960,340,960,480,0,480);
+  c.save();c.translate(470,172);c.scale(.88+t*.00075,.88+t*.00075);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);c.translate(swing*11,0);
+    poly(c,'#0a0919',-8,79,54,80,102,174,131,226,159,245,77,244,54,176,0,142);
+    poly(c,'#443448',8,133,54,100,91,171,56,158);
+    poly(c,'#a32c37',55,156,95,170,114,222,79,211);
+    poly(c,'#ffaf33',63,162,97,177,99,183,66,170);
+    poly(c,'#120e22',42,28,100,53,139,123,113,148,75,101);
+    poly(c,'#a42238',73,51,100,58,122,99,98,114);
+    poly(c,'#ffd68a',100,111,128,99,132,107,104,119);
+    c.restore();
+  }
+  poly(c,'#701631',-56,80,57,80,87,167,36,148,0,175,-64,150,-97,182);
+  ronin(c,0,-18,.49,t);
+  poly(c,'#ffb138',-53,95,58,95,54,106,-58,108);
+  c.save();c.translate(121,128);c.rotate(.36-swing*1.08);
+  poly(c,'#171128',-62,-10,215,-17,265,-33,245,0,194,10,-64,10);
+  poly(c,'#9dbacf',12,-6,215,-11,253,-26,228,1,11,6);
+  poly(c,'#fffdda',10,4,220,-4,251,-24,230,2,12,9);
+  c.fillStyle='#ffb232';c.fillRect(9,-24,7,48);
+  if(t>=83 && t<120)glow(c,218,-8,60*Math.sin((t-83)/37*Math.PI),'#fff');
+  c.restore();c.restore();
+  for(let i=0;i<43;i++){
+    c.fillStyle=i%2?'#ffbd50':'#ff6947';
+    c.fillRect(960*fract(rand(i)-t*.0008),420*fract(rand(i+71)-t*.002),2+i%5,2);
+  }
+}
 export function renderOpeningCinematic(c,w,h){
   if(!seq.active)return false;
   const i=seq.sceneIndex,t=seq.sceneFrame,[place,text,length]=shots[i];
   if(i===1 && [72,126,185].includes(t))sfx('blast');
   if(i===2 && t===30)sfx('clear');
-  if(i===3 && t===0)sfx('launch');
-  if(i===4 && t===0)sfx('win');
+  if(i===3 && t===44)sfx('boost');
+  if(i===4 && t===0)sfx('launch');
+  if(i===5 && t===0)sfx('win');
   c.save();
   c.fillStyle='#020513';c.fillRect(0,0,w,h);
   const scale=Math.min(w/960,h/540);
@@ -146,7 +196,8 @@ export function renderOpeningCinematic(c,w,h){
       const a=4+Math.abs(Math.sin(t*.1+k*.7)*Math.cos(t*.04+k*.14))*42;
       c.fillStyle='#56f9ef';c.fillRect(32+k*5,332-a/2,3,a);
     }
-  }else if(i===3)flight(c,t,true);
+  }else if(i===3)lastStand(c,t);
+  else if(i===4)flight(c,t,true);
   else{
     sky(c,t,6); glow(c,740,197,318,'#bf193d');
     disk(c,735,218,172,'#dc343c');
@@ -156,24 +207,29 @@ export function renderOpeningCinematic(c,w,h){
     c.textAlign='left';c.font='italic 900 91px sans-serif';
     for(const [str,y] of [['CHEETAH',219],['MAN',305]]){
       c.fillStyle='#c82635';c.fillText(str,29,y+6,442);
-      c.fillStyle='#fff2d3';c.fillText(str,33,y,442);
+      const metal=c.createLinearGradient(0,y-70,0,y);
+      metal.addColorStop(0,'#a5faff');metal.addColorStop(.48,'#ffffff');
+      metal.addColorStop(.5,'#8362bb');metal.addColorStop(1,'#ffc8ac');
+      c.fillStyle=metal;c.fillText(str,33,y,442);
     }
     c.font='bold 20px monospace';c.fillStyle='#ffcc62';c.fillText('R O N I N   /   G O L D   S T A R',36,119);
     c.fillStyle='#c8ecff';c.font='bold 17px monospace';c.fillText('WASD  MOVE    ARROWS  FIRE    E  DASH',36,405);
     c.fillText('MASK  AUTO-COLLECT    DOCK  UPGRADES',36,435);
   }
   c.fillStyle='#02061444';for(let j=0;j<540;j+=4)c.fillRect(0,j,960,1);
-  if(i<4){
+  if(i<5){
     c.fillStyle='#040c1ef5';c.fillRect(0,410,960,130);
     c.textAlign='left';c.font='bold 17px monospace';c.fillStyle='#58f7d8';
     c.fillText(place,44,445);
     c.font='bold 22px monospace';c.fillStyle='#f4faff';
-    c.fillText(text.slice(0,Math.floor(t*.9)),44,486,870);
+    const line=i===4 && t>=105?'“Good. I hate a fair fight.”':i===4?'A thousand ships, chief.':text;
+    if(i===4 && t>=105){c.fillStyle='#ffce65';c.fillRect(40,423,435,28);c.fillStyle='#0d1525';c.fillText('CHEETAH MAN',48,445);c.fillStyle='#fff';}
+    c.fillText(line.slice(0,Math.floor(t*.9)),44,486,870);
   }
   c.fillStyle='#04091b';c.fillRect(0,0,960,40);
   c.fillStyle='#bfdaff';c.textAlign='left';c.font='bold 15px monospace';
   c.fillText(soundLabel(),30,26);c.textAlign='right';c.fillText('ENTER / ESC   SKIP',930,26);
-  c.fillStyle='#ffbe52';c.fillRect(0,536,192*(i+t/length),4);
+  c.fillStyle='#ffbe52';c.fillRect(0,536,960/shots.length*(i+t/length),4);
   c.globalAlpha=Math.max(0,1-Math.min(t,length-t)/16);
   c.fillStyle='#020513';c.fillRect(0,0,960,540);
   c.restore();

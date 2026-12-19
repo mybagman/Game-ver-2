@@ -53,7 +53,7 @@ export function updateMiniDrones() {
   }
   
   state.filterMiniDrones(drone => {
-    if (!drone.alive) return false;
+    if (!drone.alive || drone.expires<=state.frameCount) return false;
     
     // Find nearest enemy for autonomous behavior
     let closestEnemy = null;

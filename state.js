@@ -46,7 +46,7 @@ export let waveTransition = false;
 export let waveTransitionTimer = 0;
 export const WAVE_BREAK_MS = 4200;
 function newRun() {
-  return { cash:0, role:null, build:[], page:null, options:[], cleared:0, launched:-1,
+  return { cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,medic:0,salvager:0,page:null, cleared:0, launched:-1,
     hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0, repair:0, bonus:0,
     pending:[], notice:'', until:0, objective:null };
 }

@@ -1,4 +1,5 @@
-import { select } from './campaign.js';
+import { activateVoltron } from './voltron.js';
+import { select, dockPointer } from './campaign.js';
 import { unlock, toggleSound, nextTrack } from './sound.js';
 import * as state from './state.js';
 import { resetGame } from './game.js';
@@ -27,6 +28,8 @@ export function getRamSpeedMultiplier(level) {
 
 export function setupInputHandlers() {
   window.addEventListener('pointerdown', unlock);
+  window.addEventListener("pointermove", e => dockPointer(e,false));
+  window.addEventListener("click", e => dockPointer(e,true));
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
     const now = Date.now(); // Get timestamp early for double-tap detection
@@ -40,6 +43,7 @@ export function setupInputHandlers() {
     if (key === 'm') { toggleSound(); return; }
     unlock();
     if (key === "n") { nextTrack(); return; }
+    if (state.run.transform) return;
     if (select(key)) { e.preventDefault(); return; }
     if (state.cinematic.playing) {
       if (!state.cinematic.openingPlayed && ['escape','enter',' '].includes(key)) skipOpeningCinematic();
@@ -104,16 +108,8 @@ export function setupInputHandlers() {
       state.player.megaCannonChargeTime = 0;
     }
 
-    // V key for Voltron Mode activation
-    if (key === "v") {
-      // Import activateVoltron from voltron.js
-      import('./voltron.js').then(module => {
-        if (module.canActivateVoltron()) {
-          module.activateVoltron();
-        }
-      });
-    }
-    
+    if(key==='v'){activateVoltron();return;}
+
     // Space bar for Megatonne Bomb
     if (e.key === " " || key === "space") {
       state.keys["space"] = true;

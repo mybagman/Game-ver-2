@@ -531,7 +531,7 @@ export function drawUI() {
     ctx.fillText(lv?'LV '+lv:'—',weaponPanelX+116,weaponPanelY+42+i*19);
   });
   ctx.fillStyle='#70eee3';
-  ctx.fillText(state.goldStarAura.level?'V  NEAR + FULL BOOST':'SYNC AFTER WAVE 3',weaponPanelX+9,weaponPanelY+119);
+  ctx.fillText(state.run.fusion?'V  NEAR + FULL BOOST':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
   ctx.restore();
 
   // === BOTTOM-RIGHT: PLAYER ABILITIES PANEL ===
@@ -625,7 +625,7 @@ export function drawUI() {
   if (state.goldStarAura.level > 0) {
     ctx.fillStyle = `rgba(255, 200, 50, ${0.9 * scorePanelTransparency})`;
     ctx.font = '9px Orbitron, monospace';
-    ctx.fillText(`LINK LV ${state.goldStarAura.level}`, scorePanelX + 95, scorePanelY + 34);
+    ctx.fillText(`FIRE LV ${state.goldStarAura.level}`, scorePanelX + 95, scorePanelY + 34);
   }
 
   // === WAVE TRANSITION BANNER ===

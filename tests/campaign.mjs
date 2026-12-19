@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as s from '../state.js';
 import {spawnWave,tryAdvanceWave,renderCinematic} from '../waveManager.js';
 import {waves} from '../waves.js';
-import {select,dock,launch} from '../campaign.js';
+import {select,dock,launch,dockPointer} from '../campaign.js';
 import {startOpeningCinematic,renderOpeningCinematic,isOpeningCinematicComplete} from '../openingCinematic.js';
 import {updateEnemies} from '../enemies.js';
 import {checkBulletCollisions} from '../collisions.js';
@@ -14,7 +14,7 @@ const p=s.player;
 startOpeningCinematic();
 let ticks=0;
 while(!isOpeningCinematicComplete() && ticks++<2000)renderOpeningCinematic(dummy,960,540);
-assert.equal(ticks,1335);
+assert.equal(ticks,1308);
 s.resetGame();
 spawnWave(0);
 const visited=new Set();
@@ -24,21 +24,15 @@ for(let i=0;i<50000&&!victory;i++){
   visited.add(s.wave);
   if(r.page){
     dock(dummy,960,540);
-    if(r.page==='shop'){shops++;select('enter');}
-    else if(r.page==='route'){routes++;select(routes%2?'2':'1');}
-    else if(r.page==='role')select('4');
-    else{
-      assert.equal(new Set(r.options).size,3);
-      if(!shops){
-        const before=r.cash;
-        select('r');assert.equal(r.cash,before-20);
-      }
-      select('1');
-    }
+    if(r.page==='dock'){
+      shops++;
+      if(shops===1){select('4');select('enter');assert.equal(r.escorts,1);}
+      select('l');
+    }else{assert.equal(r.page,'route');routes++;select(routes%2?'2':'1');select('enter');}
     continue;
   }
   if(s.cinematic.playing){renderCinematic(dummy,960,540);continue;}
-  if(s.wave===3)assert(s.miniDrones.length>=2);
+  if(s.wave===3)assert(s.miniDrones.length>=1);
   // Simulate immediate kills to verify pending spawns block premature clears.
   for(const group of [s.enemies,s.diamonds,s.tunnels,s.tanks,s.walkers,s.mechs])group.length=0;
   s.incrementFrameCount();
@@ -46,22 +40,29 @@ for(let i=0;i<50000&&!victory;i++){
   if(r.pending.length)assert(!s.waveTransition);
 }
 assert(victory);assert.equal(visited.size,waves.length);
-assert.equal(shops,11);assert.equal(routes,5);assert.equal(s.run.build.length,11);
-assert.equal(s.run.role,'Drone escort');
-s.resetGame();assert.equal(s.run.cash,0);assert.equal(s.run.role,null);
-assert.equal(s.run.build.length,0);assert.equal(p.maxHealth,100);
-for(let i=1;i<=5;i++){
-  s.resetGame();s.setWave(2);tryAdvanceWave();assert.equal(s.run.page,'role');
-  select(String(i));assert(s.run.role);select('1');assert.equal(s.run.page,'shop');
-  s.run.cash=0;select('3');assert.equal(p.lives,3);
-  s.run.cash=90;select('3');assert.equal(p.lives,4);assert.equal(s.run.cash,0);
-  select('enter');s.setWave(3);launch();
-  if(i===1)assert(s.goldStar.redPunchLevel);
-  if(i===2)assert(s.goldStar.blueCannonLevel);
-  if(i===3)assert(p.shieldHealth>0);
-  if(i===4)assert(s.miniDrones.length>=2);
-  if(i===5)assert(p.voltronBoostDrainRate<.3);
+assert.equal(shops,11);assert.equal(routes,5);
+s.resetGame();assert.equal(s.run.cash,0);assert.equal(p.maxHealth,100);
+s.setWave(2);tryAdvanceWave();assert.equal(s.run.page,'dock');
+s.run.cash=0;select('enter');assert.equal(s.goldStarAura.level,0);
+s.canvas.getBoundingClientRect=()=>({left:0,top:0,width:1000,height:620});
+dockPointer({clientX:750,clientY:184},false);assert.equal(s.run.cursor,8);
+dockPointer({clientX:99,clientY:140},false);assert.equal(s.run.cursor,0);
+s.run.cash=10000;
+const ranks=()=>[s.goldStarAura.level,s.run.slow,s.run.heal,s.run.escorts,s.goldStar.blueCannonLevel,
+  s.goldStar.redPunchLevel,s.goldStar.railGunLevel,p.reflectorLevel,s.run.fusion];
+for(const [i,max] of [11,5,5,3,5,5,3,10,3].entries()){
+  select(String(i+1));dock(dummy,960,540);
+  for(let j=ranks()[i];j<max;j++){
+    select('enter');assert.equal(ranks()[i],j+1);
+  }
+  const cash=s.run.cash;select('enter');assert.equal(s.run.cash,cash);
 }
+s.goldStar.alive=false;s.goldStar.respawnTimer=299;
+(await import('../goldstar.js')).updateGoldStar();
+assert(s.goldStar.alive);assert.deepEqual(ranks(),[11,5,5,3,5,5,3,10,3]);
+select('tab');select('enter');assert.equal(p.maxHealth,125);
+select('tab');select('3');select('enter');assert.equal(p.lives,4);
+select('l');s.setWave(3);launch();assert.equal(s.miniDrones.length,3);
 s.resetGame();s.setWave(15);spawnWave(15);
 assert.equal(s.run.objective.hp,100);
 s.enemies[0].x=480;s.enemies[0].y=270;tryAdvanceWave();
@@ -81,7 +82,7 @@ for(const part of core.parts) {
   part.health=1;hit(part);assert(part.health<=0);
 }
 const before=core.health;hit(core);assert(before-core.health>first*3);
-console.log('PASS intro, all waves, dock, routes, roles, shop, reset, relay, final boss');
+console.log('PASS intro, all waves, dock, routes, ranks, shop, reset, relay, final boss');
 
 // Pickup clusters restore consumables, never selecting a loadout for the player.
 const {updateGoldStar}=await import('../goldstar.js');
@@ -91,15 +92,40 @@ Object.assign(s.goldStar,{x:220,y:200,health:100});
 Object.assign(p,{x:240,y:200,health:40,boostMeter:50});
 for(const type of ['health','reflect','boost','salvage'])spawnPowerUp(220,200,type);
 for(let i=0;i<=s.GOLD_STAR_PICKUP_FRAMES;i++)updateGoldStar();
-assert.deepEqual([p.health,p.shieldHealth,p.boostMeter,s.run.cash],[65,25,85,5]);
+assert.deepEqual([p.health,p.shieldHealth,p.boostMeter,s.run.cash],[65,25,85,11]);
 assert.equal(s.powerUps.length,0);
 assert.deepEqual([s.goldStar.redPunchLevel,s.goldStar.blueCannonLevel,s.goldStar.railGunLevel,p.reflectorLevel],[0,1,0,0]);
-s.setWave(2);tryAdvanceWave();select('3');
-assert(s.run.options[2][0].startsWith('Mask'));
-select('3');select('enter');
-assert.equal(s.goldStar.redPunchLevel+s.goldStar.blueCannonLevel+s.goldStar.railGunLevel+p.reflectorLevel,2);
 const sync=await import('../voltron.js');
+const {updateGoldStarAura}=await import('../aura.js');
+const {handleShooting}=await import('../updates.js');
+const {updateLightning}=await import('../collisions.js');
+p.boostMeter=100;assert(!sync.activateVoltron());
+for(const type of ['overdrive','freeze','drone'])spawnPowerUp(s.goldStar.x,s.goldStar.y,type);
+for(let i=0;i<=s.GOLD_STAR_PICKUP_FRAMES;i++)updateGoldStar();
+assert(s.miniDrones[0].expires>0);
+Object.assign(s.goldStar,{x:220,y:200});
+updateGoldStarAura();s.keys.arrowup=true;handleShooting();assert.equal(s.bullets.length,3);
+s.pushLightning({x:220,y:110,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,226.4);
+s.setWave(2);tryAdvanceWave();s.run.cash=110;select('9');select('enter');assert.equal(s.run.cash,0);
+select('l');s.setWaveTransition(false);
+p.x=600;assert(!sync.activateVoltron());p.x=240;p.boostMeter=99;assert(!sync.activateVoltron());
 p.boostMeter=100;assert(sync.activateVoltron());
-for(let i=0;i<400;i++)sync.updateVoltron();
-assert(!p.voltronMode);assert.equal(s.goldStarAura.level,1);
-console.log('PASS supplies, chosen mask upgrade, sync and retained link');
+for(let i=0;i<132;i++)sync.fusionFrame(dummy,960,540);
+assert(p.voltronMode);assert.equal(s.lightning.length,0);
+s.setShootCooldown(0);s.keys.arrowup=true;handleShooting();assert.equal(s.bullets.filter(b=>b.homing).length,5);
+for(let i=0;i<360;i++)sync.updateVoltron();
+assert(!p.voltronMode);assert.equal(s.run.cooldown,2700);
+s.resetGame();assert.deepEqual(ranks(),[0,0,0,0,1,0,0,0,0]);
+Object.assign(s.goldStar,{x:220,y:200});
+Object.assign(p,{x:240,y:200,health:40});s.run.heal=3;
+for(let i=0;i<61;i++)updateGoldStarAura();assert.equal(p.health,43);
+s.keys.arrowup=true;
+let previous=0;
+for(let rank=0;rank<=11;rank++){
+  s.goldStarAura.level=rank;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);
+  for(let i=0;i<300;i++)handleShooting();
+  const total=s.bullets.reduce((sum,b)=>sum+b.damage,0);
+  assert(total>previous,'Firepower '+rank);previous=total;
+}
+p.x=600;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);handleShooting();assert.equal(s.bullets.length,1);
+console.log('PASS pickups, fusion, cooldown, repair, slowing, proximity and increasing firepower');

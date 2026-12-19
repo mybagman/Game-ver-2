@@ -189,7 +189,7 @@ export function updatePlayerMovement() {
       
       // Apply damage unless invulnerable
       if (!state.player.invulnerable) {
-        state.player.health -= damagePerFrame * (1 - state.run.armour);
+        state.player.health -= damagePerFrame * (1 - state.run.armour) * (state.player.voltronMode ? .25 : 1);
         
         // Trigger visual damage effect every 10 frames
         if (state.frameCount % 10 === 0) {
@@ -322,161 +322,29 @@ export function handleShooting() {
     
     // Multi-shot based on aura level and active state
     const auraActive = state.goldStarAura && state.goldStarAura.active;
-    const auraLevel = state.goldStarAura ? state.goldStarAura.level : 0;
-    
-    if (auraActive && auraLevel >= 11) {
-      // Level 11+: Repulsor Fire + Lightning Strike
-      // Keep repulsor, add lightning (replaces plasma)
-      
-      // Repulsor blasts (short range knockback)
-      const repulsorSpread = 0.25;
-      for (let i = -1; i <= 1; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * repulsorSpread) * 9, 
-          dy: Math.sin(baseAngle + i * repulsorSpread) * 9, 
-          size: 7, 
-          owner: "player",
-          damage: 15,
-          color: "repulsor",
-          repulsor: true,
-          range: 180  // Short range
-        });
+    const auraLevel = Math.max(state.goldStarAura.level,state.run.fireUntil>state.frameCount ? 2 : 0);
+    if (state.player.voltronMode) {
+      for(let i=-2;i<=2;i++){
+        const angle=baseAngle+i*.105;
+        state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
+          size:8,owner:'player',color:i===0?'#fff':'#ffbf38',damage:32,homing:true,homingStrength:.045,missedEnemies:[]});
       }
-      
-      // Add 2 plasma cannons to short range aura
-      for (let i = -0.5; i <= 0.5; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * 0.3) * 7, 
-          dy: Math.sin(baseAngle + i * 0.3) * 7, 
-          size: 12, 
-          owner: "player",
-          damage: 25,
-          color: "plasma",
-          plasma: true,
-          aoeRadius: 120  // AOE explosion on impact
-        });
-      }
-      
-      state.chargeLightningStrike(auraLevel);
-    } else if (auraActive && auraLevel >= 10) {
-      // Level 10: Repulsor Fire + Plasma Cannons
-      // Remove wave, keep repulsor, add plasma with AOE
-      
-      // Repulsor blasts (short range knockback)
-      const repulsorSpread = 0.25;
-      for (let i = -1; i <= 1; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * repulsorSpread) * 9, 
-          dy: Math.sin(baseAngle + i * repulsorSpread) * 9, 
-          size: 7, 
-          owner: "player",
-          damage: 15,
-          color: "repulsor",
-          repulsor: true,
-          range: 180  // Short range
-        });
-      }
-      
-      // Plasma cannons (large AOE projectiles)
-      const plasmaSpread = 0.3;
-      for (let i = -1; i <= 1; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * plasmaSpread) * 7, 
-          dy: Math.sin(baseAngle + i * plasmaSpread) * 7, 
-          size: 12, 
-          owner: "player",
-          damage: 25,
-          color: "plasma",
-          plasma: true,
-          aoeRadius: 120  // AOE explosion on impact
-        });
-      }
-      
-    } else if (auraActive && auraLevel >= 8) {
-      // Level 8: Homing Shots + Repulsor Fire
-      
-      // Homing Shots (rapid fire normal shots that home in on enemies)
-      const homingBulletCount = 8; // Number of homing bullets
-      for (let i = 0; i < homingBulletCount; i++) {
-        // Spread bullets in a cone based on base angle
-        const spreadAngle = 0.4;
-        const angle = baseAngle + (i - homingBulletCount / 2) * (spreadAngle / homingBulletCount);
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(angle) * 10, 
-          dy: Math.sin(angle) * 10, 
-          size: 6, 
-          owner: "player",
-          damage: 12,
-          homing: true,
-          homingStrength: 0.06,
-          missedEnemies: [] // Track which enemies this bullet has missed
-        });
-      }
-      
-      // Repulsor blasts (short range knockback)
-      const repulsorSpread = 0.25;
-      for (let i = -1; i <= 1; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * repulsorSpread) * 9, 
-          dy: Math.sin(baseAngle + i * repulsorSpread) * 9, 
-          size: 7, 
-          owner: "player",
-          damage: 15,
-          color: "repulsor",
-          repulsor: true,
-          range: 180  // Short range
-        });
-      }
-      
-      // Add 2 plasma cannons to short range aura
-      for (let i = -0.5; i <= 0.5; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * 0.3) * 7, 
-          dy: Math.sin(baseAngle + i * 0.3) * 7, 
-          size: 12, 
-          owner: "player",
-          damage: 25,
-          color: "plasma",
-          plasma: true,
-          aoeRadius: 120  // AOE explosion on impact
-        });
-      }
-      
-    } else if (auraActive && auraLevel >= 6) {
-      // Level 6: Homing Shots (rapid fire normal shots that home in on enemies)
-      const homingBulletCount = 6; // Number of homing bullets
-      for (let i = 0; i < homingBulletCount; i++) {
-        // Spread bullets in a cone based on base angle
-        const spreadAngle = 0.3;
-        const angle = baseAngle + (i - homingBulletCount / 2) * (spreadAngle / homingBulletCount);
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(angle) * 10, 
-          dy: Math.sin(angle) * 10, 
-          size: 6, 
-          owner: "player",
-          damage: 12,
-          homing: true,
-          homingStrength: 0.06,
-          missedEnemies: [] // Track which enemies this bullet has missed
-        });
-      }
-      
+      state.setShootCooldown(4);
+      return;
+    }
+
+    if (auraActive && auraLevel >= 6) {
+      const volley=(count,spacing,speed,size,damage,props)=>{
+        for(let i=0;i<count;i++){
+          const angle=baseAngle+(i-(count-1)/2)*spacing;
+          state.pushBullet({x:state.player.x,y:state.player.y,owner:'player',
+            dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,size,damage,missedEnemies:[],...props});
+        }
+      };
+      volley(4,.13,10,6,12,{homing:true,homingStrength:.06});
+      if(auraLevel>=8)volley(3,.25,9,7,15,{color:'repulsor',repulsor:true,range:180});
+      if(auraLevel>=10)volley(3,.3,7,12,25,{color:'plasma',plasma:true,aoeRadius:120});
+      if(auraLevel>=11)state.chargeLightningStrike(auraLevel);
     } else if (auraActive && auraLevel >= 4) {
       // Quad shot at level 4+
       const spreadAngle = 0.15;
@@ -508,7 +376,10 @@ export function handleShooting() {
       state.pushBullet({x: state.player.x, y: state.player.y, dx: (dirX/mag)*10, dy: (dirY/mag)*10, size: 6, owner: "player"});
     }
     
-    state.setShootCooldown(Math.max(3, Math.round(10 / (Math.min(2,state.player.fireRateBoost) * state.run.rate))));
+    // Carry fractional frames so each fire-rate rank matters.
+    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate))+(state.run.shotFraction||0);
+    state.run.shotFraction=period%1;
+    state.setShootCooldown(Math.floor(period));
 
     state.setFireIndicatorAngle(state.firingIndicatorAngle + Math.PI / 2);
   }

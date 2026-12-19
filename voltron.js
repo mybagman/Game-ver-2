@@ -1,195 +1,106 @@
-// voltron.js - Voltron Ultimate Mode system
-import * as state from './state.js';
-import { createExplosion } from './utils.js';
+// Gold Star ultimate. Player and mask become one original winged strike craft.
+import * as s from './state.js';
+import {sfx,engine} from './sound.js';
+import {mask,shape,ronin} from './drawing/ronin.js';
 
-// Voltron activation requires:
-// 1. Gold Star must be alive
-// 2. Aura level must be > 0
-// 3. Player and Gold Star must be close together
-// 4. Boost meter must be full (100)
-export function canActivateVoltron() {
-  if (state.player.voltronMode || !state.goldStar.alive) return false;
-  if (state.goldStarAura.level <= 0) return false;
-  if (state.player.boostMeter < 100) return false;
-  
-  // Check if player and Gold Star are close enough to merge
-  const dx = state.player.x - state.goldStar.x;
-  const dy = state.player.y - state.goldStar.y;
-  const dist = Math.hypot(dx, dy);
-  const mergeRadius = 80;
-  
-  return dist < mergeRadius;
+const sequence=132;
+function blocked(){
+  const {run:r,player:p,goldStar:g}=s;
+  if(!r.fusion)return 'Unlock Ultimate fusion in the workshop';
+  if(r.cooldown)return 'Recharging   '+Math.ceil(r.cooldown/60)+'s';
+  if(!g.alive)return 'Waiting for mask reboot';
+  if(p.boostMeter<100)return 'Need full boost';
+  if(Math.hypot(p.x-g.x,p.y-g.y)>90)return 'Move closer to Gold Star';
+  if(s.waveTransition||s.cinematic.playing||s.gameOver||r.page||p.voltronMode||r.transform)return 'Wait for combat';
+  return '';
 }
-
-// Activate Voltron mode
-export function activateVoltron() {
-  if (!canActivateVoltron()) return false;
-  
-  // Store pre-Voltron state
-  state.player.preVoltronX = state.player.x;
-  state.player.preVoltronY = state.player.y;
-  state.goldStar.preVoltronX = state.goldStar.x;
-  state.goldStar.preVoltronY = state.goldStar.y;
-  
-  // Activate Voltron mode
-  state.player.voltronMode = true;
-  state.player.voltronTimer = 0;
-  
-  // Power multiplier scales with aura level (1.0 to 3.0)
-  state.player.voltronPowerMultiplier = 1 + Math.min(2,state.goldStarAura.level * .4);
-  
-  // Position Voltron at midpoint between player and Gold Star
-  state.player.x = (state.player.x + state.goldStar.x) / 2;
-  state.player.y = (state.player.y + state.goldStar.y) / 2;
-  
-  // Hide Gold Star (it's merged with player)
-  state.goldStar.voltronMerged = true;
-  
-  // Visual effect
-  for (let i = 0; i < 50; i++) {
-    const angle = (i / 50) * Math.PI * 2;
-    state.pushExplosion({
-      x: state.player.x,
-      y: state.player.y,
-      dx: Math.cos(angle) * 8,
-      dy: Math.sin(angle) * 8,
-      radius: 6 + Math.random() * 4,
-      color: "rgba(255, 200, 50, 0.95)",
-      life: 40
-    });
+export function canActivateVoltron(){return !blocked();}
+export function activateVoltron(){
+  const reason=blocked(),r=s.run;
+  if(reason){
+    r.notice=reason;r.until=s.frameCount+95;return false;
   }
-  
+  r.transform=sequence;
+  Object.assign(s.player,{boosting:false,ramMode:false,dashing:false,megaCannonCharging:false});
+  engine(false);sfx('launch');
   return true;
 }
-
-// Deactivate Voltron mode
-export function deactivateVoltron() {
-  if (!state.player.voltronMode) return;
-  
-  state.player.voltronMode = false;
-  state.player.voltronTimer = 0;
-  state.player.voltronPowerMultiplier = 1.0;
-  
-  // Restore Gold Star position (near player)
-  state.goldStar.x = state.player.x + 50;
-  state.goldStar.y = state.player.y;
-  state.goldStar.voltronMerged = false;
-  
-  // The installed link rank survives sync. Only boost is consumed.
-  // Visual effect
-  for (let i = 0; i < 40; i++) {
-    const angle = (i / 40) * Math.PI * 2;
-    state.pushExplosion({
-      x: state.player.x,
-      y: state.player.y,
-      dx: Math.cos(angle) * 6,
-      dy: Math.sin(angle) * 6,
-      radius: 5 + Math.random() * 3,
-      color: "rgba(100, 150, 255, 0.9)",
-      life: 35
-    });
-  }
+function ignite(){
+  const p=s.player,r=s.run;
+  r.transform=0;
+  p.voltronMode=true;p.voltronTimer=(4+2*r.fusion)*60;
+  p.voltronPowerMultiplier=1.45+.2*r.fusion;
+  p.boostMeter=0;
+  Object.assign(s.goldStar,{voltronMerged:true,x:p.x,y:p.y});
+  s.clearLightning();sfx('cannon');
+}
+export function deactivateVoltron(){
+  if(!s.player.voltronMode)return;
+  Object.assign(s.player,{voltronMode:false,voltronTimer:0,voltronPowerMultiplier:1});
+  Object.assign(s.goldStar,{voltronMerged:false,x:Math.min(s.canvas.width-20,s.player.x+45),y:s.player.y});
+  s.run.cooldown=45*60;
+}
+export function updateVoltron(){
+  const p=s.player;
+  if(s.run.cooldown>0&&!s.waveTransition)s.run.cooldown--;
+  if(!p.voltronMode || s.waveTransition)return;
+  if(!s.goldStar.alive||p.health<=0||--p.voltronTimer<=0){deactivateVoltron();return;}
+  s.goldStar.x=p.x;s.goldStar.y=p.y;
+}
+export function drawVoltronUI(c){
+  if(!s.run.fusion)return;
+  c.save();c.textAlign='center';c.font='bold 14px monospace';
+  const active=s.player.voltronMode;
+  c.fillStyle=active?'#fff8a2':'#71f9ff';
+  c.fillText(active?'GOLD STAR   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'V   /   FUSION READY',s.canvas.width/2,133,s.canvas.width*.56);
+  c.restore();
 }
 
-// Update Voltron mode state
-export function updateVoltron() {
-  if (!state.player.voltronMode) return;
-  
-  state.player.voltronTimer++;
-  
-  // Drain boost meter
-  state.player.boostMeter -= state.player.voltronBoostDrainRate;
-  if (state.player.boostMeter < 0) {
-    state.player.boostMeter = 0;
-  }
-  
-  // Force deactivation if boost meter is empty
-  if (state.player.boostMeter <= 0) {
-    deactivateVoltron();
-    return;
-  }
-  
-  // Force deactivation if aura level reaches 0
-  if (!state.goldStar.alive || state.goldStarAura.level <= 0) {
-    deactivateVoltron();
-    return;
-  }
-  
-  // Keep Gold Star position synced with player while in Voltron mode
-  state.goldStar.x = state.player.x;
-  state.goldStar.y = state.player.y;
-}
-
-// Enhanced stats while in Voltron mode
-export function getVoltronFireRateBoost() {
-  if (!state.player.voltronMode) return 1.0;
-  return 1.0 + (state.player.voltronPowerMultiplier * 0.5); // Up to 2.5x fire rate
-}
-
-export function getVoltronDamageMultiplier() {
-  if (!state.player.voltronMode) return 1.0;
-  return state.player.voltronPowerMultiplier; // Up to 3x damage
-}
-
-export function getVoltronSpeedBoost() {
-  if (!state.player.voltronMode) return 1.0;
-  return 1.0 + (state.player.voltronPowerMultiplier * 0.2); // Up to 1.6x speed
-}
-
-export function isVoltronActive() {
-  return state.player.voltronMode === true;
-}
-
-// Draw Voltron mode UI indicators
-export function drawVoltronUI(ctx) {
-  if (!state.player.voltronMode) {
-    // Show activation hint if conditions are met
-    if (canActivateVoltron()) {
-      ctx.save();
-      ctx.fillStyle = "rgba(255, 200, 50, 0.9)";
-      ctx.font = "bold 16px Orbitron, monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("V   /   MASK SYNC   +SPEED +DAMAGE", state.canvas.width / 2, 132, state.canvas.width * .65);
-      ctx.restore();
+export function apex(c,x,y,size,t,spread=1){
+  c.save();c.translate(x,y);c.scale(size,size);
+  const p=(color,...args)=>shape(c,color,...args);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    c.save();c.translate(6,1);c.rotate((1-spread)*1.34);
+    for(let j=2;j>=0;j--){
+      const d=39-j*7,h=-25+j*23;
+      p('#170d23',0,-10,d+4,h-5,d-6,h+14,1,18);
+      p('#ff8226',0,-7,d,h,d-7,h+10,0,16);
+      p('#fff3a0',2,-6,d,h,d-9,h+5);
+      p('#d62945',5,1,d-8,h+8,3,14);
     }
-    return;
+    c.restore();
+    p('#28dffc',5,12,16,9,9,39+Math.sin(t*.4)*5);
+    p('#fff',8,12,13,11,9,31);
+    p('#170d23',0,-34,15,-7,12,20,0,14);
+    p('#fff6d3',0,-31,11,-7,8,15,0,10);
+    p('#f44c21',1,-18,5,-5,4,11,0,13);
+    c.restore();
   }
-  
-  // Draw Voltron mode active indicator
-  ctx.save();
-  
-  // Power level bar
-  const barWidth = 200;
-  const barHeight = 20;
-  const barX = state.canvas.width / 2 - barWidth / 2;
-  const barY = 50;
-  
-  // Background
-  ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-  ctx.fillRect(barX - 5, barY - 5, barWidth + 10, barHeight + 30);
-  
-  // Title
-  ctx.fillStyle = "rgba(255, 200, 50, 1)";
-  ctx.font = "bold 14px Orbitron, monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("MASK SYNC", state.canvas.width / 2, barY + 12);
-  
-  // Power multiplier bar
-  const powerPercent = state.player.voltronPowerMultiplier / 3.0; // Max is 3.0
-  ctx.fillStyle = "rgba(100, 100, 100, 0.8)";
-  ctx.fillRect(barX, barY + 18, barWidth, 8);
-  
-  const gradient = ctx.createLinearGradient(barX, 0, barX + barWidth, 0);
-  gradient.addColorStop(0, "rgba(255, 200, 50, 0.9)");
-  gradient.addColorStop(1, "rgba(255, 100, 0, 0.9)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(barX, barY + 18, barWidth * powerPercent, 8);
-  
-  // Aura level indicator
-  ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-  ctx.font = "12px Orbitron, monospace";
-  ctx.textAlign = "center";
-  ctx.fillText(`POWER: ${state.goldStarAura.level}`, state.canvas.width / 2, barY + 40);
-  
-  ctx.restore();
+  mask(c,0,0,27);c.restore();
+}
+export function fusionFrame(c,w,h){
+  const t=sequence-s.run.transform,k=Math.min(w/960,h/540);
+  c.save();c.fillStyle='#080719';c.fillRect(0,0,w,h);
+  c.translate((w-960*k)/2,(h-540*k)/2);c.scale(k,k);
+  c.beginPath();c.rect(0,0,960,540);c.clip();
+  for(let i=0;i<64;i++){
+    const a=i*2.4,d=(i*147+t*11)%600;
+    c.save();c.translate(480,258);c.rotate(a);
+    c.fillStyle=i%3?'#392646':'#9d3a34';c.fillRect(d,0,110,i%5+1);c.restore();
+  }
+  if(t<50){
+    ronin(c,230+t*3,264,1.35,t);
+    mask(c,790-t*4,252,280+t,true);
+  }else{
+    if(t===50)sfx('win');
+    c.fillStyle='#e13a26';c.beginPath();c.arc(480,250,159,0,Math.PI*2);c.fill();
+    apex(c,480,257,4+Math.min(1,(t-50)/27),t,Math.min(1,(t-50)/30));
+    if(t<65){c.fillStyle='rgba(255,236,150,'+((65-t)/15)+')';c.fillRect(0,0,960,540);}
+  }
+  c.fillStyle='#060617';c.fillRect(0,0,960,48);c.fillRect(0,450,960,90);
+  c.textAlign='center';c.font='italic 900 39px sans-serif';c.fillStyle='#ffe895';
+  c.fillText(t<50?'TWO MINDS. ONE TARGET.':'GOLD STAR   //   APEX FUSION',480,501);
+  c.restore();
+  if(--s.run.transform===0)ignite();
 }
