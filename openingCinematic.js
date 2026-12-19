@@ -3,14 +3,14 @@ import { sfx, soundLabel, beginPrologue, endPrologue, dialogue, waitingForAudio 
 
 const shots=[
   [210,'EARTH   /   LOW ORBIT',''],
-  [237,'THE HOLLOW','Finally, I have my revenge!',94],
-  [207,'CHEETAH MAN','Not today, Hollow.',93],
+  [306,'ADMIRAL ELIAS KESTREL   /   THE HOLLOW','Earth left my daughter to die at Dock Nine. Now it’s my turn.',75],
+  [207,'CHEETAH MAN','Not today, Elias.',93],
   [156,'CHEETAH MAN','To me, my Glitch.',20],
   [165,'STARBASE   /   LAUNCH BAY 01',''],
   [268,'CHEETAH MAN','We have to get to the ship before the Hollow finishes us all.',4],
   [240,'GLITCH','Second salvo inbound. Bay One is clear. I’ve marked the launch path.',3],
   [166,'FLIGHT COMPUTER',''],
-  [119,'CHEETAH MAN','IKIMUS!',9],
+  [119,'CHEETAH MAN','This is for you.',1],
   [112,'MISSION 01   /   DEFEND EARTH','']
 ];
 export const openingCinematicState={active:false,sceneIndex:0,sceneFrame:0};
@@ -140,20 +140,85 @@ function ruins(c,t){
   }
   for(let i=0;i<70;i++)rect(c,'#ffbd59',965*fract(rand(i)-t*.001),430*fract(rand(i+61)-t*.003),2+i%5,2);
 }
+// Human commander aboard the Hollow flagship.
+function admiral(c,t){
+  c.save();c.translate(480,215);const k=.92+.12*ease(t/195);c.scale(k,k);
+  const ink='#100e20',gold='#ffc069';
+  poly(c,ink,-251,238,-213,136,-91,86,-61,32,62,32,97,89,222,144,268,241);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    poly(c,'#26314b',11,225,84,91,210,143,253,239);
+    poly(c,gold,89,98,198,138,170,148,90,117);
+    poly(c,'#841c36',0,147,109,49,92,126,0,193);
+    poly(c,gold,3,150,109,49,105,61,3,159);
+    c.restore();
+  }
+  disk(c,0,185,13,gold);disk(c,0,185,8,'#98192e');
+  poly(c,ink,-97,-86,-67,-143,74,-129,101,-61,70,63,25,119,-18,119,-74,64);
+  poly(c,'#b36a59',-78,-73,75,-78,65,57,20,107,-15,106,-64,56);
+  poly(c,'#f3ad85',-75,-69,-2,-77,-10,26,-31,47,-20,88,-58,52);
+  poly(c,'#753946',0,-55,78,-74,64,18,31,56,48,15,3,-4);
+  poly(c,'#713444',0,-8,16,35,-3,43,-15,36);
+  poly(c,'#ffd19e',-1,-13,1,31,-12,35);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    poly(c,ink,7,-15,67,-41,49,-18,13,-7);
+    poly(c,ink,10,-4,57,-17,43,7,21,5);
+    poly(c,'#fff2cf',16,-3,53,-13,42,1,26,3);
+    disk(c,32,-3,5,'#28425b');disk(c,32,-3,3,ink);
+    poly(c,'#823745',26,12,53,6,38,14);
+    poly(c,'#713044',24,38,42,58,46,79,36,58);
+    c.restore();
+  }
+  const jaw=t<75?13+10*Math.sin(t*.51):t<266?6+5*Math.sin(t*.43):1;
+  poly(c,ink,-33,57,6,62,34,53,13,62+jaw,-10,64+jaw);
+  poly(c,'#fff2dd',-28,59,5,62,30,55,9,66,-9,66);
+  poly(c,'#6e3440',-18,86,12,84,0,90);
+  poly(c,ink,-86,9,-112,-71,-86,-136,15,-177,120,-153,89,-132,135,-113,92,-75,78,14,55,-70,6,-86,-54,-53,-24,-89,-77,-44);
+  poly(c,'#b6b7c8',-84,-10,-100,-84,-76,-130,21,-164,104,-148,52,-122,117,-112,83,-88,75,-40,57,-81,2,-96,-35,-74,4,-120,-67,-66);
+  poly(c,'#fff3db',-90,-98,-58,-133,23,-160,69,-152,-7,-135,-54,-97,-40,-122);
+  poly(c,'#6c6382',-28,-111,30,-140,83,-145,36,-117,80,-99,1,-108);
+  rect(c,'#191427',-88,-23,17,56);rect(c,'#fe344b',-86,-14,7,32);
+  c.restore();
+}
+function throttle(c,t){
+  const thrust=ease((t-36)/15);
+  rect(c,'#11162c',0,0,960,540);
+  poly(c,'#303752',40,435,200,75,897,75,792,435);
+  poly(c,'#050819',99,402,259,138,796,138,670,402);
+  for(let j=0;j<11;j++)rect(c,j<=thrust*10?'#6affee':'#354664',210+j*47,362,29,22);
+  label(c,'THRUST   '+Math.round(thrust*100)+'%',361,119,28,'#afffff');
+  rect(c,'#54657a',206,307,468,16);
+  const x=227+384*thrust,y=242-58*thrust;
+  poly(c,'#a1aed0',397,330,x-14,y,x+25,y,455,330);
+  rect(c,'#030915',x-48,y-71,85,136);rect(c,'#fc492e',x+12,y-58,18,114);
+  c.save();c.translate(x,y);
+  poly(c,'#090f24',-622,210,-187,38,-90,-54,-8,-65,6,-45,0,50,-128,93,-612,345);
+  poly(c,'#941c36',-565,225,-188,44,-134,94,-513,254);
+  poly(c,'#ffc563',-222,48,-197,39,-147,106,-167,114);
+  for(let j=0;j<4;j++){
+    rect(c,'#62223b',-78-j*6,-55+j*26,90,23);
+    rect(c,'#e25238',-68-j*6,-55+j*26,80,7);
+  }
+  poly(c,'#9c2840',-159,21,-98,-47,-31,-32,-60,-5,-111,40);
+  c.restore();
+  if(t===51){sfx('switch');sfx('boost');}
+}
 function revenge(c,t){
   ruins(c,t);
   const shake=t<94?Math.sin(t*.35)*6:0;
   glow(c,480,188,284,'#e01644');hollow(c,480,182+shake,112+t*.32,t);
+  admiral(c,t);
   if(t===1)sfx('laugh');
   for(let i=0;i<6;i++){
     const a=t-i*29;
     if(a===15)sfx('blast');
     fire(c,i%2?840-i*35:75+i*36,368,a,108);
   }
-  smoke(c,t,ease((t-155)/80));
+  smoke(c,t,ease((t-224)/80));
 }
 function kneel(c,t){
-  ruins(c,t+237);
+  ruins(c,t+306);
   const lift=ease((t-42)/58);
   c.save();c.translate(465,219-lift*24);c.scale(1+t*.00084,1+t*.00084);
   // Folded back leg, planted right boot and sword braced in the rubble.
@@ -168,7 +233,7 @@ function kneel(c,t){
   poly(c,'#ffb634',-106,96,-78,111,-87,119,-115,105);
   poly(c,'#ddeaff',-129,116,-117,120,-150,197);
   rect(c,'#e8a83e',-157,116,67,7);disk(c,-120,108,13,'#432739');
-  c.restore();smoke(c,t+237,1-ease(t/65));
+  c.restore();smoke(c,t+306,1-ease(t/65));
 }
 function call(c,t){
   ruins(c,t);ronin(c,484,229,2.27+t*.003,t,true,1,t>20&&t<103);
@@ -289,16 +354,17 @@ function ignition(c,t){
   label(c,t>=120?'ALL SYSTEMS GO':'STARTUP   /   '+Math.min(99,Math.floor(t/1.2))+'%',353,133,28,'#8cfff3');
 }
 function launch(c,t){
-  if(t<43){
+  if(t<27){
     sky(c,t,3);
     const fit=ease(t/21);
     ronin(c,480,247,1.54,t,true,1,true);
     mask(c,480,230,820-514*fit,true);
     if(t===21)sfx('switch');
     poly(c,'#0a1329',0,38,200,38,45,441,0,441);poly(c,'#0a1329',960,38,760,38,915,441,960,441);
-  }else{
-    sky(c,t,18);const d=t-43;
-    fighter(c,160+d*d*.19,308-d*1.5,1.7,t);
+  }else if(t<59)throttle(c,t);
+  else{
+    sky(c,t,18);const d=t-59;
+    fighter(c,160+d*d*.27,308-d*1.5,1.7,t);
     if(!d)sfx('launch');
   }
 }
@@ -326,7 +392,7 @@ export function renderOpeningCinematic(c,w,h){
   c.save();rect(c,'#020513',0,0,w,h);c.translate((w-960*k)/2,(h-540*k)/2);c.scale(k,k);
   c.beginPath();c.rect(0,0,960,540);c.clip();
   scenes[i](c,t);
-  if(!waiting&&t===cue&&line)dialogue(name,i===8?'Ee kee mass!':line);
+  if(!waiting&&t===cue&&line)dialogue(name,line);
   rect(c,'#05071a',0,0,960,40);rect(c,'#05071a',0,438,960,102);
   label(c,soundLabel(),30,26,15,'#badaff');
   if(!waiting)label(c,'ENTER / ESC   SKIP',754,26,15,'#badaff');

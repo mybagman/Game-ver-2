@@ -347,9 +347,11 @@ export function handleShooting() {
             dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,size,damage,missedEnemies:[],...props});
         }
       };
-      volley(4,.13,10,6,12,{homing:true,homingStrength:.06});
-      if(auraLevel>=8)volley(3,.25,9,7,15,{color:'repulsor',repulsor:true,range:180});
-      if(auraLevel>=10)volley(3,.3,7,12,25,{color:'plasma',plasma:true,aoeRadius:120});
+      // Keep manual aim important. Only one seeker steers.
+      volley(3,.15,10,6,10,{});
+      volley(1,0,11,5,10,{homing:true,homingStrength:.048});
+      if(auraLevel>=8)volley(2,.51,9,7,4,{color:'repulsor',repulsor:true,range:180});
+      if(auraLevel>=10)volley(1,0,7,9,7,{color:'plasma',plasma:true,aoeRadius:66});
       if(auraLevel>=11)state.chargeLightningStrike(auraLevel);
     } else if (auraActive && auraLevel >= 4) {
       // Quad shot at level 4+
@@ -412,7 +414,7 @@ export function updateBullets() {
       
       // Filter out enemies this bullet has already missed
       const validTargets = allTargets.filter(e => 
-        e && e.health > 0 && !b.missedEnemies.includes(e)
+        e && e.health > 0 && (e.type!=='diamond'||e.vulnerable) && !b.missedEnemies.includes(e)
       );
       
       if (validTargets.length > 0) {
@@ -700,7 +702,7 @@ function createMegatonneExplosion(x, y) {
   ];
   
   for (const target of allTargets) {
-    if (!target || target.health === undefined) continue;
+    if (!target || target.health === undefined || (target.type==='diamond'&&!target.vulnerable)) continue;
     const dist = Math.hypot((target.x || 0) - x, (target.y || 0) - y);
     if (dist < AOE_RADIUS) {
       // DEVASTATING damage scales with distance (increased from 50 to 200)

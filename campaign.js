@@ -5,7 +5,7 @@ import { spawnMiniDrone } from './minidrones.js';
 import { respawnGoldStar } from './utils.js';
 import { scene, sfx, soundLabel } from './sound.js';
 
-const shots=['Single','Faster single','Triple','Faster triple','Quad','Faster quad','Homing','Faster homing','Repulsor','Faster repulsor','Plasma','Lightning'];
+const shots=['Single','Faster single','Triple','Faster triple','Quad','Faster quad','Triple + 1 seeker','Faster triple + 1 seeker','1 seeker + push','Faster push + 1 seeker','Plasma + 1 seeker','Lightning + 1 seeker'];
 // Price ladder, live rank, purchase action, description and corresponding mask facet.
 function parts(){
   const r=s.run,p=s.player,g=s.goldStar,a=s.goldStarAura;
@@ -220,6 +220,12 @@ export function status(ctx,w,h) {
   ctx.fillStyle='#ffd374';
   ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'U WORKSHOP':r.guard?'Q GUARD':'Q SCOUT')+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
+  if(r.radioUntil>s.frameCount && !s.waveTransition){
+    const span=Math.min(475,w*.55);
+    ctx.fillStyle='#0b1022ed';ctx.fillRect((w-span)/2,h-66,span,23);
+    ctx.fillStyle='#f6c79c';ctx.fillText(r.radio,w/2,h-50,span-10);
+    ctx.fillStyle='#bdecff';
+  }
   if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-32,300);
   ctx.fillText(soundLabel(),w/2,h-9,290);
   if(r.notice && s.frameCount<r.until){

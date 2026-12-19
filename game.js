@@ -26,9 +26,9 @@ import { updateVoltron, drawVoltronUI, fusionFrame } from './voltron.js';
 import { renderOpeningCinematic, isOpeningCinematicComplete } from './openingCinematic.js';
 /* patched imports: consolidated drawing helpers from drawing.js */
 // Replace the single `from './drawing.js'` import with these direct imports:
-import { drawBackground, drawPlanetBackground, drawClouds, drawGroundObjects } from './drawing/background.js';
+import { drawBackground, drawClouds, drawGroundObjects } from './drawing/background.js';
 import { drawBullets, drawEmpProjectiles, drawMegatonneBombs, drawLightningStrikes } from './drawing/bullets.js';
-import { drawDiamonds, drawEnemies, drawDropship, drawDropships, drawTanks, drawWalkers, drawMechs } from './drawing/Enemies.js';
+import { flightSignals, drawDiamonds, drawEnemies, drawDropship, drawDropships, drawTanks, drawWalkers, drawMechs } from './drawing/Enemies.js';
 import { drawGoldStarAura, drawGoldStar } from './drawing/goldstar.js';
 import { drawUI } from './drawing/UI.js';
 import { drawPlayer } from './drawing/player.js';
@@ -208,6 +208,7 @@ export function gameLoop(now) {
     victory = false;
   }
   if (state.ctx && state.canvas) {
+    flightSignals(state.ctx);
     targets(state.ctx,state.canvas.width,state.canvas.height);
     status(state.ctx,state.canvas.width,state.canvas.height);
   }
@@ -228,7 +229,7 @@ export function gameLoop(now) {
         state.ctx.textAlign = "center";
         state.ctx.fillText(victory ? "VICTORY" : "GAME OVER", state.canvas.width / 2, state.canvas.height / 2 - 20);
         state.ctx.font = "20px Arial";
-        if (victory) state.ctx.fillText("The Hollow falls. The resistance signal is clear.", state.canvas.width / 2, state.canvas.height / 2 - 85, state.canvas.width * .9);
+        if (victory) state.ctx.fillText("Kestrel stands down. The Hollow fleet is pulling back.", state.canvas.width / 2, state.canvas.height / 2 - 85, state.canvas.width * .9);
         state.ctx.fillText("Press R to restart", state.canvas.width / 2, state.canvas.height / 2 + 30);
         state.ctx.restore();
       }
@@ -253,10 +254,7 @@ export function renderFrame() {
     try { drawBackground(state.wave); } catch (e) { console.error('[renderFrame] drawBackground error:', e); }
   }
 
-  // 2) Special planet / re-entry layers (if applicable)
-  if (typeof drawPlanetBackground === 'function') {
-    try { drawPlanetBackground(); } catch (e) { console.error('[renderFrame] drawPlanetBackground error:', e); }
-  }
+  // The stage renderer already provides the orbital and surface backdrops.
   if (typeof drawReentryEffects === 'function') {
     try { drawReentryEffects(); } catch (e) { console.error('[renderFrame] drawReentryEffects error:', e); }
   }

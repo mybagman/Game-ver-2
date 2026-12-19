@@ -46,7 +46,7 @@ export let waveTransition = false;
 export let waveTransitionTimer = 0;
 export const WAVE_BREAK_MS = 4200;
 function newRun() {
-  return { cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
+  return { crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
     hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0,
     pending:[], notice:'', until:0, objective:null };
 }
@@ -261,7 +261,15 @@ export function filterEnemies(fn) {
   }
 }
 
+const names=['Ren','Mika','Tala','Luca','Hana','Teo','Nia','Rui','Ari','Cleo','Sora','Jin','Emi'];
+const families=['Park','Rao','Chen','Silva','Kade','Voss','Bennett','West','Ito','Torres','Khan','Singh','Reed','Lee','Costa','Ward','Fox'];
+function assignPilot(e){
+  if(!['red-square','triangle','reflector','boss','mini-boss','mother-core'].includes(e.type))return;
+  e.serial=run.crew++;
+  e.pilot=names[e.serial%names.length]+' '+families[(e.serial*7)%families.length];
+}
 export function pushEnemy(e) {
+  assignPilot(e);
   // keep minimal logging; useful during debugging
   console.log('[pushEnemy] adding enemy:', e && e.type, 'at', e && e.x, e && e.y);
   enemies.push(e);
@@ -326,6 +334,7 @@ export function filterLightningStrikes(fn) {
 export function pushMinion(m) { minionsToAdd.push(m); }
 export function flushMinions() {
   if (minionsToAdd.length) {
+    minionsToAdd.forEach(assignPilot);
     enemies.push(...minionsToAdd);
     minionsToAdd.length = 0;
   }

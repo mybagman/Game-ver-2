@@ -84,10 +84,10 @@ let frames=0;
 while(!intro.isOpeningCinematicComplete() && frames++<2000){
   clock.currentTime+=1/60;schedule();frame();
 }
-assert.equal(frames,1880);
+assert.equal(frames,1949);
 assert.equal(spoken.length,6);
-assert(spoken[0].includes('revenge'));assert(spoken[2].includes('Glitch'));
-assert(spoken[4].includes('salvo'));
+assert(spoken[0].includes('Dock Nine'));assert(spoken[2].includes('Glitch'));
+assert(spoken[4].includes('salvo'));assert.equal(spoken[5],'This is for you.');
 assert(audio.soundLabel().includes('AFTERBURN'));
 intro.startOpeningCinematic();handlers.keydown({key:'Escape',preventDefault(){}});
 assert.equal(frame(),false);assert(audio.soundLabel().includes('AFTERBURN'));

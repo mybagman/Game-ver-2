@@ -343,10 +343,9 @@ export function checkBulletCollisions() {
 
       if (e.type === "reflector") {
         const dx = b.x-e.x, dy = b.y-e.y, dist = Math.hypot(dx,dy);
-        if (dist < Math.max(e.width,e.height)) {
-          state.pushLightning({x: b.x, y: b.y, dx: -b.dx, dy: -b.dy, size: 6, damage: 15});
-          state.pushReflectionEffect({x: b.x, y: b.y, dx: -b.dx, dy: -b.dy, life: 22, maxLife: 22});
-          state.bullets.splice(bi,1); e.health -= getBulletDamage(b) * 0.5; // Reflectors take half damage
+        if (dist < Math.max(e.width,e.height)*.6) {
+          state.bullets.splice(bi,1);
+          e.health -= getBulletDamage(b);
           if (e.health <= 0) { 
             createExplosion(e.x, e.y, "purple"); 
             state.enemies.splice(ei,1); 
@@ -406,27 +405,12 @@ export function checkBulletCollisions() {
 
     for (let di = state.diamonds.length-1; di >= 0; di--) {
       const d = state.diamonds[di];
-      for (let ai = d.attachments.length-1; ai >= 0; ai--) {
-        const a = d.attachments[ai], radius = (a.size||20)/2 || 10;
-        if (Math.hypot(b.x-a.x, b.y-a.y) < radius) {
-          const bulletDamage = getBulletDamage(b);
-          a.health = (a.health||30) - (b.owner === "player" ? bulletDamage : 6);
-          applyKnockback(a, b, 6);
-          state.bullets.splice(bi,1);
-          if (a.health <= 0) {
-            createExplosion(a.x, a.y, "white");
-            if (a.type === "reflector" && !a.fromBoss) {
-              for(let drop=0;drop<3;drop++) spawnPowerUp(a.x, a.y);
-              state.addScore(20);
-            }
-            d.attachments.splice(ai,1);
-            state.addScore(5);
-            if (!d.attachments.some(at => at.type === "reflector")) d.canReflect = false;
-          }
-          ai = -1;
+      // Escorts already have real hitboxes in the normal enemy pass.
+      if (state.bullets[bi]!==b) break;
+      if (Math.hypot(b.x-d.x,b.y-d.y) < d.size/2) {
+        if(d.type==='diamond'&&!d.vulnerable){
+          createSparkEffect(b.x,b.y,4);state.bullets.splice(bi,1);break;
         }
-      }
-      if (bi >= 0 && bi < state.bullets.length && Math.hypot(state.bullets[bi].x-d.x, state.bullets[bi].y-d.y) < d.size/2) {
         const exposed = d.partType === 'core' && d.parts.every(part => part.health <= 0);
         const damageMultiplier = d.vulnerable || exposed ? 1 : 0.3;
         const bulletDamage = getBulletDamage(state.bullets[bi]);
@@ -482,7 +466,7 @@ export function updateLightningStrikes() {
         if (allTargets.includes(target)) {
           targetStillExists = true;
           // Apply continuous damage
-          const damagePerFrame = 2; // 2 damage per frame
+          const damagePerFrame = 1;
           target.health -= damagePerFrame;
           
           // Visual feedback

@@ -87,6 +87,19 @@ export function spawnWave(waveIndex) {
     'DESTROY FOUR SATELLITES TO EXPOSE THE CORE':r.hard?'INTERCEPT   /   ELITE INBOUND':
     waveIndex===0?'WASD MOVE    ARROWS FIRE    E DASH':'WAVE '+(waveIndex+1)+'   /   '+(waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
   r.until=state.frameCount+180;
+  const transmissions={
+    0:'GLITCH   /   Those red fighters are crewed. Watch for the rush.',
+    1:'GLITCH   /   Blue gunners lock once. Sidestep the line.',
+    3:'GLITCH   /   Purple escorts reflect three shots. Hit the escort first.',
+    5:'HOLLOW COMMAND   /   Earth sealed Dock Nine. My daughter was inside.',
+    8:'CHEETAH MAN   /   I was at Dock Nine, Elias. I tried to open it.',
+    11:'GLITCH   /   The Hollow pilots survived the colony blockade.',
+    16:'HOLLOW PILOT   /   They told us we were rescuing families.',
+    22:'CHEETAH MAN   /   You taught me to protect civilians. Remember?',
+    28:'HOLLOW PILOT   /   Those are homes down there. I won’t fire.',
+    [waves.length-1]:'KESTREL   /   I still hear her knocking on that door.'
+  };
+  r.radio=transmissions[waveIndex];r.radioUntil=r.radio?state.frameCount+242:-200;
 }
 
 function sendFormations(){
@@ -545,7 +558,7 @@ function renderPlanetfall(ctx, width, height) {
     ctx.textAlign = "center";
     ctx.fillText("NEW ZEALAND   /   HOMECOMING", width / 2, height / 2);
     ctx.font = "18px Orbitron, monospace";
-    ctx.fillText("Track the Hollow to its core.", width / 2, height / 2 + 35);
+    ctx.fillText("Intercept Admiral Kestrel before the next salvo.", width / 2, height / 2 + 35);
   }
 }
 

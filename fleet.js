@@ -1,0 +1,132 @@
+// Hollow flight doctrine. Timers advance in simulation frames.
+import * as s from './state.js';
+import {sfx} from './sound.js';
+import {spawnRedSquares,spawnTriangles} from './utils.js';
+
+const strike=e=>e.type==='red-square'||e.type==='triangle';
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const bearing=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+const move=(e,a,v)=>{e.x+=Math.cos(a)*v;e.y+=Math.sin(a)*v;};
+function radio(e,words,priority=false){
+  if(!e.pilot || (!priority && s.run.radioUntil+100>s.frameCount))return;
+  s.run.radio=e.pilot+'   /   '+words;
+  s.run.radioUntil=s.frameCount+146;
+}
+function lock(e,frames){
+  e.aim=bearing(e,s.player);e.windup=frames;
+  radio(e,e.type==='red-square'?['Cover me. I promised I’d come back.','On my way in. Watch my six.','Don’t follow me into this one.'][e.serial%3]:
+    ['One clear shot. Keep him steady.','I see him. Get clear of my line.','Hold on, I’ve got you covered.'][e.serial%3]);
+}
+export function fly(e){
+  const red=e.type==='red-square',p=s.player,d=distance(e,p);
+  const speed=e.slowTimer>0?1-(e.slowedBy||0):1;
+  if(e.slowTimer>0)e.slowTimer--;
+  if(e.rush>0){
+    move(e,e.aim,speed*(e.salvo?10:8.4));
+    if(!--e.rush){e.recover=50;e.salvo=false;}
+  }else if(e.recover>0){
+    e.recover--;move(e,e.aim+Math.PI,speed*.85);
+  }else if(e.windup>0){
+    if(!--e.windup){
+      if(red){e.rush=36;sfx('turn');}
+      else{
+        s.pushLightning({x:e.x,y:e.y,dx:Math.cos(e.aim)*6,dy:Math.sin(e.aim)*6,size:9,damage:16});
+        e.reload=101+e.serial%39;
+      }
+    }
+  }else if(red){
+    if(d<270)lock(e,39);
+    else move(e,bearing(e,p),speed*e.speed);
+  }else{
+    const a=bearing(e,p);
+    move(e,a,speed*e.speed*Math.max(-1,Math.min(1,(d-260)/65)));
+    move(e,a+Math.PI/2,speed*(e.serial%2?1:-1)*.89);
+    e.reload??=22+e.serial*13%62;
+    if(--e.reload<=0 && d<500)lock(e,32);
+  }
+}
+
+export function support(e){
+  e.angle=(e.angle||0)+.045;
+  if(e.recharge>0)e.recharge--;
+  const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.attachedTo&&!a.salvo);
+  const score=a=>distance(e,a)-(a.windup||a.rush?170:0)-(a===e.ward?65:0);
+  const ward=allies.filter(a=>!s.enemies.some(b=>b!==e&&b.ward===a))
+    .sort((a,b)=>score(a)-score(b))[0];
+  e.ward=ward;
+  const slow=e.slowTimer>0?1-(e.slowedBy||0):1;
+  if(e.slowTimer>0)e.slowTimer--;
+  if(ward){
+    const a=bearing(s.player,ward)+(e.serial%2 ? .74:-.74);
+    const pos={x:ward.x+68*Math.cos(a),y:ward.y+68*Math.sin(a)};
+    move(e,bearing(e,pos),Math.min(distance(e,pos),3.2*slow));
+  }else if(!allies.length){
+    move(e,bearing(e,s.player),2.4*slow);
+  }
+  const linked=!!ward && !e.recharge && distance(e,ward)<164;
+  if(linked&&!e.shieldActive)radio(e,'I’ve got you, '+(ward.pilot?.split(' ')[0]||'wingmate')+'. Make it home.');
+  e.shieldActive=linked;
+  if(linked){
+    e.cells??=3;
+    for(let i=s.bullets.length-1;i>=0;i--){
+      const b=s.bullets[i];
+      if(distance(ward,b)>46 || b.megaCannon)continue;
+      s.bullets.splice(i,1);
+      const a=Math.atan2(-b.dy,-b.dx);
+      s.pushLightning({x:b.x,y:b.y,dx:5*Math.cos(a),dy:5*Math.sin(a),size:6,damage:9});
+      if(--e.cells===0){
+        e.shieldActive=false;e.recharge=145;e.cells=3;
+        radio(e,'Capacitors blown. Break away!');break;
+      }
+    }
+  }
+}
+function assemble(d){
+  const available=()=>s.enemies.filter(e=>strike(e)&&e.health>0&&!e.attachedTo);
+  const need=4-available().length;
+  if(need>0){
+    spawnRedSquares(Math.ceil(need/2),true);
+    spawnTriangles(Math.floor(need/2),true);
+  }
+  d.attachments=available().sort((a,b)=>distance(a,d)-distance(b,d)).slice(0,6);
+  d.attachments.forEach((a,i)=>{
+    Object.assign(a,{attachedTo:d,slot:2*Math.PI*i/d.attachments.length,windup:0,rush:0,recover:0,salvo:false});
+    delete a.vx;delete a.vy;
+  });
+  d.phase='gather';d.clock=0;d.vulnerable=false;
+  radio(d,'Close ranks. Give the evacuation ships more time.',true);
+}
+export function fleetYard(d){
+  if(!d.phase || (d.vulnerable&&d.clock>=155))assemble(d);
+  d.clock++;d.angle+=.008;d.pulse=Math.sin(d.angle*8)*3;
+  const w=s.canvas.width,h=s.canvas.height;
+  d.ring=Math.min(112,w*.29,h*.28);
+  if(d.phase!=='aim'){
+    d.x+=(w*(.5+.14*Math.sin(d.angle))-d.x)*.026;
+    d.y+=(h*(.42+.07*Math.cos(d.angle))-d.y)*.026;
+  }
+  const bound=(v,n)=>Math.max(d.ring+14,Math.min(n-d.ring-14,v));
+  d.x=bound(d.x,w);d.y=bound(d.y,h);
+  if(d.vulnerable)return;
+  d.attachments=d.attachments.filter(a=>a.health>0&&s.enemies.includes(a));
+  if(d.clock===80)d.phase='shield';
+  if(d.clock===175){d.phase='aim';sfx('alarm');}
+  for(const a of d.attachments){
+    const angle=a.slot+Math.min(d.clock,175)*.022;
+    const speed=d.clock<80 ? .085:1;
+    a.x+=(d.x+d.ring*Math.cos(angle)-a.x)*speed;
+    a.y+=(d.y+d.ring*Math.sin(angle)-a.y)*speed;
+    a.visualOrbitX=a.x;a.visualOrbitY=a.y;
+    if(d.clock===175)a.aim=bearing(a,s.player);
+  }
+  if(!d.attachments.length||d.clock>=232){
+    for(const a of d.attachments)Object.assign(a,{attachedTo:null,rush:44,salvo:true,windup:0});
+    d.attachments=[];d.vulnerable=true;d.phase='open';d.clock=0;sfx('launch');
+    radio(d,'Shield down! Get those pilots clear!',true);
+  }else if(d.clock===92||d.clock===148){
+    for(let j=-2;j<=2;j++){
+      const a=bearing(d,s.player)+j*.35;
+      s.pushLightning({x:d.x,y:d.y,dx:4*Math.cos(a),dy:4*Math.sin(a),damage:13,size:7});
+    }
+  }
+}

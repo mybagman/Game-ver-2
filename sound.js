@@ -219,12 +219,17 @@ export function dialogue(actor,line){
   try{
     const msg=new SpeechSynthesisUtterance(line);
     const voices=synth.getVoices().filter(v=>v.lang.startsWith('en'));
-    const ai=actor==='GLITCH',villain=actor==='THE HOLLOW';
-    const pick=voices[ai?1:villain?2:0] || voices[0];
+    const ai=actor==='GLITCH',villain=actor.startsWith('ADMIRAL');
+    const preferred=ai?/Sonia|Ava|Aria|Samantha|Hazel|Zira/i:
+      villain?/George|Daniel|Ryan|James|David/i:/Guy|Aaron|Alex|Mark|Christopher/i;
+    const score=v=>(preferred.test(v.name)?12:0)+(/Natural|Enhanced|Premium/i.test(v.name)?4:0)
+      +(v.localService?2:0)+(v.lang===(villain?'en-GB':ai?'en-AU':'en-US')?3:0);
+    const pick=voices.sort((a,b)=>score(b)-score(a))[0];
     if(pick)msg.voice=pick;
     msg.lang=pick?.lang||'en-US';
-    msg.pitch=villain ? .54:ai?1.28:.86;
-    msg.rate=villain ? .94:ai?1.16:1.04;
+    msg.pitch=villain ? .74 : ai ? 1.12 : .85;
+    msg.rate=villain ? 1.04 : ai ? 1.15 : line==='This is for you.' ? .89 : 1.02;
+    if(ai)sfx('comms');
     msg.volume=.92;
     speaking=true;synth.speak(msg);
   }catch{speaking=false;} // Captions also work with no installed voice.
@@ -254,8 +259,8 @@ function overture(i,t){
 }
 // A voiced, descending laugh. Each breath opens into a resonant vowel.
 function cackle(t){
-  [123,153,143,129,114,88].forEach((f,j)=>{
-    const start=t+[0,.19,.38,.59,.82,1.07][j],duration=j===5?.55:.28;
+  [113,128,105,89].forEach((f,j)=>{
+    const start=t+[0,.19,.38,.59,.82,1.07][j],duration=j===3 ? .42 : .28;
     voice(effects,'noise',0,0,start,.105,.17);
     for(let h=1;h<=18;h++){
       const hz=f*h,formant=(center,width)=>Math.exp(-(((hz-center)/width)**2));
@@ -339,6 +344,7 @@ export function sfx(id) {
   last.set(id,t);
   const fx=(type,a,b,d,v,delay=0)=>voice(effects,type,a,b,t+delay,d,v);
   switch(id){
+    case 'comms':fx('noise',0,0,.13,.12);fx('sine',690,1370,.09,.17);break;
     case 'laugh':cackle(t);break;
     case 'missile':fx('noise',0,0,.52,.23);fx('triangle',1200,85,.63,.23);break;
     case 'switch':fx('noise',0,0,.046,.25);fx('sine',845,1260,.13,.25,.025);break;

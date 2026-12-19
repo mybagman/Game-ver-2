@@ -124,24 +124,10 @@ export function spawnDiamondEnemy() {
   state.pushDiamond({
     x: pos.x, 
     y: pos.y, 
-    size: 40, 
-    health: 200, 
-    type: "diamond", 
-    attachments: [], 
-    canReflect: false, 
-    angle: Math.random()*Math.PI*2, 
-    shootTimer: 0, 
-    pulse: 0,
-    gravitonTimer: 0,
-    gravitonActive: false,
-    gravitonCharge: 0,
-    vulnerable: false,
-    vulnerableTimer: 0,
-    pulledEnemies: [],
-    releaseTimer: 0,
-    releaseChargeNeeded: 600,
-    releaseCooldown: 0,
-    releaseCooldownMax: 1800
+    size: 64,
+    health: 780,maxHealth:780,
+    type: "diamond",pilot:"Capt. Iona Vale",
+    attachments: [],angle:0,pulse:0,vulnerable:false
   });
 }
 
@@ -507,103 +493,4 @@ export function handleTunnelCollisionForEntity(entity, tunnel) {
   }
 
   return true;
-}
-
-export function attachEnemyToDiamond(diamond, enemy) {
-  enemy.attached = true;
-  enemy.attachedTo = diamond;
-  enemy.vx = 0;
-  enemy.vy = 0;
-  enemy.canReattach = false;
-  enemy.attachOffset = { x: enemy.x - diamond.x, y: enemy.y - diamond.y };
-  diamond.attachments.push(enemy);
-}
-
-export function detachAndLaunchEnemy(diamond, enemy, launchSpeed = 20) {
-  enemy.attached = false;
-  enemy.attachedTo = null;
-  const dx = (enemy.x) - (diamond.x);
-  const dy = (enemy.y) - (diamond.y);
-  const mag = Math.hypot(dx, dy) || 1;
-  enemy.vx = (dx / mag) * launchSpeed;
-  enemy.vy = (dy / mag) * launchSpeed;
-  // Restore original speed
-  enemy.speed = enemy.originalSpeed || 1.5;
-  enemy.canReattach = false;
-  
-  // Clean up diamond-specific properties that shouldn't persist
-  delete enemy.attachOffset;
-  delete enemy.orbitAngle;
-  delete enemy.orbitSpeed;
-  delete enemy.state;
-  
-  setTimeout(() => { enemy.canReattach = true; }, 1200);
-  
-  // Don't re-add to state.enemies - the enemy should already be there
-  // state.pushEnemy(enemy);  // REMOVED - causes duplication
-}
-
-export function diamondReleaseAttachedEnemies(diamond) {
-  if (!diamond || !diamond.attachments || diamond.attachments.length === 0) return;
-
-  diamond.vulnerable = true;
-  diamond.vulnerableTimer = 360;
-
-  // Fire massive beam cannon at player's current position
-  // Lock the beam direction at fire time
-  const dx = state.player.x - diamond.x;
-  const dy = state.player.y - diamond.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const beamSpeed = 8;
-  
-  // Store locked direction in closure
-  const lockedDx = (dx / dist) * beamSpeed;
-  const lockedDy = (dy / dist) * beamSpeed;
-  
-  // Create multiple large lightning projectiles for a "beam" effect - quick succession
-  for (let i = 0; i < 35; i++) {
-    setTimeout(() => {
-      state.pushLightning({
-        x: diamond.x,
-        y: diamond.y,
-        dx: lockedDx,
-        dy: lockedDy,
-        size: 20 + i * 2, // Increasing size for wave effect
-        damage: 40
-      });
-    }, i * 15); // Reduced delay for more cohesive beam (total ~0.5 seconds)
-  }
-  
-  // Create visual beam effect with particles
-  for (let j = 0; j < 30; j++) {
-    const progress = j / 30;
-    const beamX = diamond.x + (dx * progress);
-    const beamY = diamond.y + (dy * progress);
-    const spreadX = (Math.random() - 0.5) * 15;
-    const spreadY = (Math.random() - 0.5) * 15;
-    
-    state.pushExplosion({
-      x: beamX + spreadX,
-      y: beamY + spreadY,
-      dx: (dx / dist) * 2,
-      dy: (dy / dist) * 2,
-      radius: 8 + Math.random() * 6,
-      color: `rgba(255, ${200 + Math.random() * 55}, 100, 0.9)`,
-      life: 40
-    });
-  }
-
-  const attachedCopy = diamond.attachments.slice();
-  attachedCopy.forEach(a => {
-    const idx = diamond.attachments.indexOf(a);
-    if (idx >= 0) diamond.attachments.splice(idx, 1);
-    a.x = diamond.x + (Math.cos(a.orbitAngle || 0) * (diamond.size/2 + 20));
-    a.y = diamond.y + (Math.sin(a.orbitAngle || 0) * (diamond.size/2 + 20));
-    detachAndLaunchEnemy(diamond, a, 20);
-    delete a.orbitAngle;
-    a.state = 'launched';
-  });
-
-  diamond.pulledEnemies = [];
-  createExplosion(diamond.x, diamond.y, "white");
 }

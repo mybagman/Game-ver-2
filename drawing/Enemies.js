@@ -515,20 +515,6 @@ export function drawEnemies() {
       state.ctx.lineTo(e.width/8, e.height/2);
       state.ctx.stroke();
 
-      // Active shield field
-      if (e.shieldActive) {
-        const shieldPulse = Math.sin(state.frameCount * 0.1) * 5 + 60;
-        state.ctx.strokeStyle = `rgba(138,100,255,${0.5 + Math.sin(state.frameCount * 0.1) * 0.3})`;
-        state.ctx.lineWidth = 2;
-        state.ctx.beginPath();
-        state.ctx.arc(0, 0, shieldPulse, 0, Math.PI*2);
-        state.ctx.stroke();
-        
-        // Shield energy beams connecting to nearby allies
-        state.ctx.strokeStyle = `rgba(138,100,255,0.4)`;
-        state.ctx.lineWidth = 1;
-        // Visual only - actual shield logic in enemies.js
-      }
       state.ctx.restore();
     }
     else if (e.type === "mother-core") {
@@ -1493,12 +1479,12 @@ export function drawDiamonds() {
     
     state.ctx.restore();
     
-    // === BOSS HEALTH BAR (Enhanced) - Show for Wave 11 (Death Star Core) ===
-    if (state.wave === 10) {
+    // Fleet Yard health bar
+    if (d.type === "diamond") {
       const barWidth = 250;
       const barHeight = 18;
       const barX = d.x - barWidth/2;
-      const barY = d.y - enhancedSize - 50;
+      const barY = Math.max(35,d.y - enhancedSize - 50);
       
       // Health bar background (dark with border)
       state.ctx.fillStyle = "rgba(20, 20, 20, 0.9)";
@@ -1611,17 +1597,7 @@ export function drawDiamonds() {
         }
       });
       
-      // Barrier strength indicator text
-      if (d.attachments.length >= 5) {
-        state.ctx.save();
-        state.ctx.font = "bold 12px Orbitron, monospace";
-        state.ctx.textAlign = "center";
-        state.ctx.fillStyle = `rgba(100, 255, 255, ${shieldPulse})`;
-        state.ctx.fillText(`⬢ BARRIER ACTIVE ⬢`, d.x, d.y + enhancedSize/2 + 60);
-        state.ctx.restore();
-      }
     }
-
     // Draw turrets
     if (d.turrets) {
       for (let i = 0; i < d.turrets.length; i++) {
@@ -1790,8 +1766,8 @@ export function drawDiamonds() {
       state.ctx.fillStyle = "rgba(255, 200, 100, 0.98)";
       state.ctx.strokeStyle = "rgba(100, 20, 0, 0.95)";
       state.ctx.lineWidth = 5;
-      state.ctx.strokeText("◆ THE HOLLOW ◆", labelX, barY - 12);
-      state.ctx.fillText("◆ THE HOLLOW ◆", labelX, barY - 12);
+      state.ctx.strokeText("ADM. KESTREL  /  HOLLOW COMMAND", labelX, barY - 12);
+      state.ctx.fillText("ADM. KESTREL  /  HOLLOW COMMAND", labelX, barY - 12);
       
       // Phase text
       state.ctx.font = "12px Orbitron, monospace";
@@ -2031,4 +2007,44 @@ export function drawDropship(mech) {
   ctx.stroke();
   
   ctx.restore();
+}
+
+// Dashed lines show a locked firing solution.
+export function flightSignals(c){
+  c.save();
+  function ring(e,r,color){
+    c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(e.x,e.y,r,0,Math.PI*2);c.stroke();
+  }
+  function line(a,b,color,width=1.5){
+    c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+  }
+  function tag(e,text,color,dy){
+    const w=Math.min(244,text.length*7+14),x=Math.max(w/2,Math.min(state.canvas.width-w/2,e.x));
+    const y=Math.max(18,Math.min(state.canvas.height-12,e.y+dy));
+    c.fillStyle='#040a1be0';c.fillRect(x-w/2,y-13,w,18);
+    c.fillStyle=color;c.textAlign='center';c.font='bold 12px monospace';c.fillText(text,x,y,w-6);
+  }
+  for(const e of state.enemies){
+    const launch=e.attachedTo?.phase==='aim';
+    const red=e.type==='red-square',color=launch?'#ffb958':red?'#ff624c':'#73f5ff';
+    const point=n=>({x:e.x+n*Math.cos(e.aim),y:e.y+n*Math.sin(e.aim)});
+    if(launch||e.windup){
+      c.setLineDash([8,7]);line(e,point(launch?440:red?302:720),color+'ae');c.setLineDash([]);
+      ring(e,21+(launch?232-e.attachedTo.clock:e.windup)*.42,color);
+      if(!launch)tag(e,e.pilot+(red?'  RUSH':'  LOCK'),color,-33);
+    }else if(e.rush)line(e,point(-55),'#ff945988',7);
+    if(e.shieldActive&&e.ward&&e.ward.health>0){
+      line(e,e.ward,'#d898ff',3);ring(e.ward,46,'#d9a2ff');
+      tag(e,e.pilot+'  '+('◆'.repeat(e.cells)),'#eac8ff',36);
+    }else if(e.recharge>0)tag(e,'RECHARGE','#ffbd77',32);
+  }
+  for(const d of state.diamonds){
+    if(d.type!=='diamond'||!d.phase)continue;
+    const color=d.vulnerable?'#ff7561':d.phase==='aim'?'#ffca72':'#72ffff';
+    ring(d,d.vulnerable?43:d.ring,color);
+    const text=d.vulnerable?'CORE OPEN   '+((156-d.clock)/60).toFixed(1)+'s':
+      d.phase==='aim'?'BREAK AWAY   /   DODGE':'SHIELD   /   HIT ESCORTS';
+    tag(d,text,color,d.ring+26);
+  }
+  c.restore();
 }

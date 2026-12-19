@@ -1,6 +1,7 @@
+import {fly,support,fleetYard} from './fleet.js';
 import { waves } from './waves.js';
 import * as state from './state.js';
-import { createExplosion, spawnPowerUp, spawnRandomPowerUp, spawnDebris, handleTunnelCollisionForEntity, diamondReleaseAttachedEnemies } from './utils.js';
+import { createExplosion, spawnPowerUp, spawnRandomPowerUp, spawnDebris, handleTunnelCollisionForEntity } from './utils.js';
 import { applyPlayerDamage } from './collisions.js';
 
 // Helper function to constrain enemies to screen boundaries in the last stage
@@ -87,374 +88,18 @@ export function updateMotherCore(e) {
 }
 
 export function updateDiamond(d) {
-  d.gravitonTimer = (d.gravitonTimer || 0) + 1;
-
-  if (state.wave === 10) {
-    d.releaseTimer = (d.releaseTimer || 0) + 1;
-    if (d.releaseTimer >= d.releaseChargeNeeded && d.attachments && d.attachments.length > 0 && d.releaseCooldown <= 0) {
-      diamondReleaseAttachedEnemies(d);
-      d.releaseTimer = 0;
-      d.releaseCooldown = d.releaseCooldownMax;
-    }
-    
-    // Laser shooting mechanics for Wave 11 (Death Star Core Boss)
-    d.laserShootTimer = (d.laserShootTimer || 0) + 1;
-    if (d.laserShootTimer > 180) {
-      d.laserShootTimer = 0;
-      // Shoot 4 lasers in cardinal directions toward player
-      const angleToPlayer = Math.atan2(state.player.y - d.y, state.player.x - d.x);
-      for (let i = 0; i < 4; i++) {
-        const angle = angleToPlayer + (i / 4) * Math.PI * 2;
-        state.pushLightning({
-          x: d.x,
-          y: d.y,
-          dx: Math.cos(angle) * 6,
-          dy: Math.sin(angle) * 6,
-          size: 10,
-          damage: 25
-        });
-      }
-    }
-  } else {
-    d.releaseTimer = 0;
-    d.releaseCooldown = d.releaseCooldown || 0;
-    d.laserShootTimer = 0;
-  }
-  if (d.releaseCooldown > 0) d.releaseCooldown--;
-
-  // Diamond spawn timer - spawn new enemies periodically
-  d.spawnTimer = (d.spawnTimer || 0) + 1;
-  if (d.spawnTimer > 350 && d.attachments.length < 5) {
-    d.spawnTimer = 0;
-    // Spawn 1-2 enemies near the diamond
-    const spawnCount = Math.random() < 0.5 ? 1 : 2;
-    for (let i = 0; i < spawnCount; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 80 + Math.random() * 40;
-      const spawnX = d.x + Math.cos(angle) * dist;
-      const spawnY = d.y + Math.sin(angle) * dist;
-      const enemyType = Math.random() < 0.5 ? "red-square" : "triangle";
-      
-      if (enemyType === "red-square") {
-        state.pushEnemy({
-          x: spawnX,
-          y: spawnY,
-          size: 30, speed: 1.8, health: 30, type: "red-square", shootTimer: 0, fromBoss: true,
-          attachImmunityTimer: 60  // Shorter immunity for spawned enemies
-        });
-      } else {
-        state.pushEnemy({
-          x: spawnX,
-          y: spawnY,
-          size: 30, speed: 1.5, health: 40, type: "triangle", shootTimer: 0, fromBoss: true,
-          attachImmunityTimer: 60  // Shorter immunity for spawned enemies
-        });
-      }
-    }
-  }
-
-  if (d.gravitonActive) {
-    d.gravitonCharge++;
-    if (d.gravitonCharge < 600) {
-      const pullRadius = 400;
-      state.enemies.forEach(e => {
-        if (e === d || e.type === "boss" || e.type === "mini-boss" || e.type === "mother-core") return;
-        const dx = d.x - e.x;
-        const dy = d.y - e.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist < pullRadius) {
-          const pullStrength = 0.08 + (1 - dist / pullRadius) * 0.12;
-          e.x += (dx / dist) * pullStrength * 10;
-          e.y += (dy / dist) * pullStrength * 10;
-
-          if (!d.pulledEnemies.find(pe => pe === e)) {
-            d.pulledEnemies.push(e);
-          }
-        }
-      });
-      if (d.gravitonCharge % 10 === 0) {
-        for (let i = 0; i < 3; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const dist = 200 + Math.random() * 200;
-          state.pushExplosion({
-            x: d.x + Math.cos(angle) * dist,
-            y: d.y + Math.sin(angle) * dist,
-            dx: -Math.cos(angle) * 2,
-            dy: -Math.sin(angle) * 2,
-            radius: 4,
-            color: "rgba(100,200,255,0.8)",
-            life: 20
-          });
-        }
-      }
-    } else if (d.gravitonCharge === 600) {
-      d.pulledEnemies.forEach(e => {
-        const dx = e.x - d.x;
-        const dy = e.y - d.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        state.pushLightning({
-          x: e.x,
-          y: e.y,
-          dx: (dx / dist) * 12,
-          dy: (dy / dist) * 12,
-          size: e.size || 8,
-          damage: 30
-        });
-        const idx = state.enemies.indexOf(e);
-        if (idx !== -1) state.enemies.splice(idx, 1);
-      });
-      for (let i = 0; i < 50; i++) {
-        const angle = (i / 50) * Math.PI * 2;
-        state.pushExplosion({
-          x: d.x,
-          y: d.y,
-          dx: Math.cos(angle) * 8,
-          dy: Math.sin(angle) * 8,
-          radius: 8,
-          color: "rgba(255,200,100,0.9)",
-          life: 30
-        });
-      }
-      d.vulnerable = true;
-      d.vulnerableTimer = 360;
-      d.gravitonActive = false;
-      d.pulledEnemies = [];
-    }
-  }
-
-  if (d.vulnerable) {
-    d.vulnerableTimer--;
-    if (d.vulnerableTimer <= 0) {
-      d.vulnerable = false;
-    }
-  }
-
-  const roamSpeed = 1.6;
-  let nearest = null, nd = Infinity;
-  for (const e of state.enemies) {
-    if (!e || e.type === "diamond" || ["boss","mini-boss"].includes(e.type)) continue;
-    const dist = Math.hypot(e.x-d.x, e.y-d.y);
-    if (dist < nd) { nd = dist; nearest = e; }
-  }
-  if (d.type === "molten-diamond") {
-    // Keep moving independently of fleeing adds. Steer instead of teleporting.
-    d.angle += 0.01;
-    const targetX = state.canvas.width * (0.5 + 0.26 * Math.cos(d.angle));
-    const targetY = state.canvas.height * (0.5 + 0.22 * Math.sin(d.angle));
-    const dx = targetX - d.x, dy = targetY - d.y;
-    const step = Math.min(1, roamSpeed / (Math.hypot(dx, dy) || 1));
-    d.x += dx * step;
-    d.y += dy * step;
-    applyScreenBoundaryConstraints(d);
-  } else if (nearest && nd < 800) {
-    const dx = nearest.x-d.x, dy = nearest.y-d.y, mag = Math.hypot(dx,dy)||1;
-    d.x += (dx/mag)*Math.min(roamSpeed, mag); d.y += (dy/mag)*Math.min(roamSpeed, mag);
-  } else {
-    d.angle += 0.01;
-    const radius = Math.min(300, Math.max(120, (state.canvas.width+state.canvas.height)/8));
-    d.x = state.canvas.width/2 + Math.cos(d.angle) * radius;
-    d.y = state.canvas.height/2 + Math.sin(d.angle) * radius;
-  }
-
-  for (let i = state.enemies.length-1; i >= 0; i--) {
-    const e = state.enemies[i];
-    if (!e || e === d || e.attachedTo || e.type === "boss" || e.type === "mini-boss") continue;
-    if (e.canReattach === false) continue;
-    
-    // Check immunity timer before allowing attachment
-    if (e.attachImmunityTimer && e.attachImmunityTimer > 0) {
-      e.attachImmunityTimer--;
-      continue;
-    }
-
-    const dx = d.x - e.x, dy = d.y - e.y, dist = Math.hypot(dx,dy);
-    if (dist < 260 && d.attachments.length < 15) {
-      const pull = 0.04 + (1 - Math.min(dist/260,1)) * 0.06;
-      e.x += dx * pull; e.y += dy * pull;
-      if (dist < 28) {
-        // Mark as attached but DON'T remove from enemies array
-        e.attachedTo = d;
-        e.orbitAngle = Math.random()*Math.PI*2;
-        // Store in attachments for visual tracking only
-        d.attachments.push(e);
-        if (e.type === "reflector") d.canReflect = true;
-      }
-    }
-  }
-
-  // Update visual orbit positions for attached enemies (they still function as normal enemies)
-  for (let i = d.attachments.length - 1; i >= 0; i--) {
-    const a = d.attachments[i];
-    
-    // Check if attached enemy still exists in enemies array
-    if (!state.enemies.includes(a)) {
-      d.attachments.splice(i, 1);
-      continue;
-    }
-    
-    // Update orbit angle for visual formation
-    a.orbitAngle = (a.orbitAngle||0) + 0.06 + (a.type === "reflector" ? 0.02 : 0);
-    const orbitRadius = d.size/2 + 28 + (a.type === "reflector" ? 14 : 0);
-    
-    // Calculate visual orbit position (stored separately for drawing)
-    a.visualOrbitX = d.x + Math.cos(a.orbitAngle) * orbitRadius;
-    a.visualOrbitY = d.y + Math.sin(a.orbitAngle) * orbitRadius;
-    
-    // Recalculate canReflect based on remaining attachments
-    d.canReflect = d.attachments.some(att => att.type === "reflector" && state.enemies.includes(att));
-  }
-
-  d.shootTimer = (d.shootTimer||0)+1;
-  d.pulse = Math.sin(d.shootTimer*0.1)*4;
-  if (d.canReflect) {
-    for (let bi = state.bullets.length-1; bi >= 0; bi--) {
-      const b = state.bullets[bi], dist = Math.hypot(b.x-d.x, b.y-d.y);
-      if (dist < 90) {
-        state.pushLightning({x: b.x, y: b.y, dx: -b.dx, dy: -b.dy, size: 6, damage: 15});
-        state.bullets.splice(bi,1);
-      }
-    }
-  }
-
-  if (d.attachments.some(a=>a.spawnMini) && d.shootTimer % 200 === 0) {
-    state.pushMinion({x: d.x+(Math.random()-0.5)*80, y: d.y+(Math.random()-0.5)*80, size: 25, speed: 2, health: 30, type: "red-square", fromBoss: true});
-  }
-  if (d.attachments.length >= 3 && d.shootTimer % 100 === 0) {
-    [{x:0,y:-1},{x:0,y:1},{x:-1,y:0},{x:1,y:0}].forEach(dv => state.pushLightning({x: d.x, y: d.y, dx: dv.x*6, dy: dv.y*6, size: 8, damage: 20}));
-  } else if (d.shootTimer % 120 === 0) {
-    // Standard 4-direction shot when less than 3 attachments
-    [{x:0,y:-1},{x:0,y:1},{x:-1,y:0},{x:1,y:0}].forEach(dv => state.pushLightning({x: d.x, y: d.y, dx: dv.x*6, dy: dv.y*6, size: 8, damage: 20}));
-  }
-
-  // Initialize turrets on first update
-  if (!d.turrets) {
-    d.turrets = [];
-    const turretCount = 8;
-    for (let i = 0; i < turretCount; i++) {
-      const angle = (i / turretCount) * Math.PI * 2;
-      d.turrets.push({
-        angle: angle,
-        shootTimer: Math.random() * 60, // Stagger firing
-        fireRate: 80
-      });
-    }
-  }
-
-  // Update and fire turrets
-  for (let i = 0; i < d.turrets.length; i++) {
-    const turret = d.turrets[i];
-    turret.shootTimer = (turret.shootTimer || 0) + 1;
-    
-    if (turret.shootTimer > turret.fireRate) {
-      turret.shootTimer = 0;
-      
-      // Calculate turret position on diamond
-      const turretDist = d.size/2 + 15;
-      const turretX = d.x + Math.cos(turret.angle) * turretDist;
-      const turretY = d.y + Math.sin(turret.angle) * turretDist;
-      
-      // Aim at player
-      const dx = state.player.x - turretX;
-      const dy = state.player.y - turretY;
-      const mag = Math.hypot(dx, dy) || 1;
-      
-      state.pushLightning({
-        x: turretX,
-        y: turretY,
-        dx: (dx / mag) * 5,
-        dy: (dy / mag) * 5,
-        size: 6,
-        damage: 15
-      });
-    }
-  }
-
-  // Mega Power Up Laser Cannon - fires every 5 seconds
-  d.laserCooldown = (d.laserCooldown || 0) + 1;
-  if (d.laserCooldown > 300) { // 5 seconds at 60fps
-    d.laserCooldown = 0;
-    d.laserCharging = true;
-    d.laserChargeTimer = 0;
-  }
-  
-  // Laser charging and firing
-  if (d.laserCharging) {
-    d.laserChargeTimer = (d.laserChargeTimer || 0) + 1;
-    
-    if (d.laserChargeTimer > 60) { // 1 second charge time
-      d.laserCharging = false;
-      
-      // Fire powerful laser at player
-      const dx = state.player.x - d.x;
-      const dy = state.player.y - d.y;
-      const mag = Math.hypot(dx, dy) || 1;
-      
-      // Create multiple laser projectiles in a tight beam
-      for (let i = 0; i < 5; i++) {
-        state.pushLightning({
-          x: d.x + (dx / mag) * (i * 20),
-          y: d.y + (dy / mag) * (i * 20),
-          dx: (dx / mag) * 12,
-          dy: (dy / mag) * 12,
-          size: 15,
-          damage: 35,
-          color: "rgba(255, 100, 255, 0.9)"
-        });
-      }
-      
-      // Visual effects for laser
-      for (let j = 0; j < 20; j++) {
-        const angle = (j / 20) * Math.PI * 2;
-        state.pushExplosion({
-          x: d.x,
-          y: d.y,
-          dx: Math.cos(angle) * 4,
-          dy: Math.sin(angle) * 4,
-          radius: 6,
-          color: "rgba(255, 100, 255, 0.8)",
-          life: 20
-        });
-      }
-    }
-  }
-
-  // EMP attack - fires at player every 8 seconds
-  d.empCooldown = (d.empCooldown || 0) + 1;
-  if (d.empCooldown > 480) { // 8 seconds at 60fps
-    d.empCooldown = 0;
-    
-    // Fire EMP at player
-    const dx = state.player.x - d.x;
-    const dy = state.player.y - d.y;
-    const mag = Math.hypot(dx, dy) || 1;
-    
-    state.pushEmpProjectile({
-      x: d.x,
-      y: d.y,
-      dx: (dx / mag) * 5,
-      dy: (dy / mag) * 5,
-      targetX: state.player.x,
-      targetY: state.player.y,
-      size: 15,
-      owner: "diamond",
-      aoe: 100,
-      slowDuration: 180, // 3 seconds
-      slowStrength: 0.6,
-      level: 5
-    });
-  }
-
+  fleetYard(d);
+  if(d.contact>0){d.contact--;return;}
   const distToPlayer = Math.hypot(d.x-state.player.x, d.y-state.player.y);
   if (distToPlayer < (d.size/2 + state.player.size/2)) {
-    applyPlayerDamage(30);
+    d.contact=45;applyPlayerDamage(30);
     createExplosion(d.x, d.y, "white");
     // Diamond itself doesn't take damage from player collision
   }
 
   const distToGoldStar = Math.hypot(d.x-state.goldStar.x, d.y-state.goldStar.y);
   if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < (d.size/2 + state.goldStar.size/2)) {
-    state.goldStar.health -= 25;
+    d.contact=45;state.goldStar.health -= 25;
     createExplosion(d.x, d.y, "white");
     if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
   }
@@ -1052,7 +697,7 @@ export function updateMoltenDiamond(d) {
     state.pushEnemy({
       x: d.x + Math.cos(angle) * dist,
       y: d.y + Math.sin(angle) * dist,
-      size: 35,
+      size: 35, width: 35, height: 18,
       speed: 2.5,
       health: 40,
       type: "reflector",
@@ -1366,19 +1011,6 @@ export function updateEnemies() {
     if (state.player.invulnerableTimer <= 0) state.player.invulnerable = false; 
   }
 
-  // Decrement reattach cooldowns for enemies so detached units can't reattach for 10s (600 frames)
-  for (let ei = state.enemies.length - 1; ei >= 0; ei--) {
-    const en = state.enemies[ei];
-    if (!en) continue;
-    if (en.reattachCooldown && en.reattachCooldown > 0) {
-      en.reattachCooldown--;
-      if (en.reattachCooldown <= 0) {
-        en.canReattach = true;
-        delete en.reattachCooldown;
-      }
-    }
-  }
-
   for (let di = state.diamonds.length-1; di >= 0; di--) {
     const d = state.diamonds[di];
     
@@ -1394,12 +1026,9 @@ export function updateEnemies() {
     
     if (d.health <= 0) {
       createExplosion(d.x, d.y, d.type === "molten-diamond" ? "orange" : "white");
-      // When diamond dies, detach attachments but give them a reattach cooldown so they can't immediately reattach to any diamond.
+      // Release surviving pilots if splash damage finishes the flagship.
       d.attachments.forEach(a => {
         a.attachedTo = null;
-        a.canReattach = false;
-        // 10 seconds cooldown at ~60 FPS = 600 frames
-        a.reattachCooldown = 600;
         if (!state.enemies.includes(a) && a.health > 0) state.pushEnemy(a);
       });
       state.diamonds.splice(di,1);
@@ -1408,7 +1037,8 @@ export function updateEnemies() {
   }
 
   state.filterEnemies(e => {
-    if (!e) return false;
+    if (!e || e.health<=0) return false;
+    if(e.attachedTo)return true;
     
     if (e.type === "boss") { updateBoss(e); return e.health > 0; }
     if (e.type === "mini-boss") { updateMiniBoss(e); return e.health > 0; }
@@ -1437,104 +1067,7 @@ export function updateEnemies() {
     }
 
     if (e.type === "triangle" || e.type === "red-square") {
-      const dx = state.player.x - e.x, dy = state.player.y - e.y, dist = Math.hypot(dx,dy)||1;
-      
-      // Handle slow effect from EMP
-      let slowMultiplier = 1.0;
-      if (e.slowTimer && e.slowTimer > 0) {
-        e.slowTimer--;
-        slowMultiplier = 1.0 - (e.slowedBy || 0);
-      }
-      
-      if (e.type === "triangle") {
-        // Blue triangles: Support units using gold star dodge logic but slower
-        if (e.vx === undefined && e.vy === undefined) {
-          // Gold star-style danger avoidance (slower than gold star)
-          let dangerX = 0, dangerY = 0, dangerCount = 0;
-          const DANGER_RADIUS = 120;
-          
-          // Avoid player bullets
-          for (let bi = state.bullets.length - 1; bi >= 0; bi--) {
-            const b = state.bullets[bi];
-            if (b.owner === "player") {
-              const bulletDist = Math.hypot(b.x - e.x, b.y - e.y);
-              if (bulletDist < DANGER_RADIUS && bulletDist > 0) {
-                const weight = (DANGER_RADIUS - bulletDist) / DANGER_RADIUS;
-                dangerX += (e.x - b.x) / bulletDist * weight;
-                dangerY += (e.y - b.y) / bulletDist * weight;
-                dangerCount++;
-              }
-            }
-          }
-          
-          // Avoid getting too close to player
-          if (dist < 150) {
-            const weight = (150 - dist) / 150;
-            dangerX += (e.x - state.player.x) / dist * weight * 0.5;
-            dangerY += (e.y - state.player.y) / dist * weight * 0.5;
-            dangerCount++;
-          }
-          
-          let moveX = 0, moveY = 0;
-          
-          if (dangerCount > 0) {
-            // Dodge away from danger (like gold star)
-            moveX = dangerX;
-            moveY = dangerY;
-          } else {
-            // Maintain optimal distance from player (200 units)
-            const optimalDistance = 200;
-            if (dist > optimalDistance + 50) {
-              // Too far - move closer
-              moveX = dx / dist * 0.5;
-              moveY = dy / dist * 0.5;
-            } else if (dist < optimalDistance - 50) {
-              // Too close - back away
-              moveX = -dx / dist * 0.5;
-              moveY = -dy / dist * 0.5;
-            } else {
-              // At optimal range - strafe perpendicular to player
-              const perpX = -dy/dist;
-              const perpY = dx/dist;
-              e.strafeDirection = e.strafeDirection || (Math.random() < 0.5 ? 1 : -1);
-              if (Math.random() < 0.02) e.strafeDirection *= -1;
-              moveX = perpX * 0.4 * e.strafeDirection;
-              moveY = perpY * 0.4 * e.strafeDirection;
-            }
-          }
-          
-          // Apply movement (60% slower than gold star speed of 2)
-          const triangleSpeed = 0.8; // Slower than gold star's 2.0
-          const moveMag = Math.hypot(moveX, moveY);
-          if (moveMag > 0) {
-            e.x += (moveX / moveMag) * triangleSpeed * slowMultiplier;
-            e.y += (moveY / moveMag) * triangleSpeed * slowMultiplier;
-          }
-        }
-        
-        // Fire at player more frequently with slight spread
-        e.shootTimer = (e.shootTimer||0) + 1;
-        if (e.shootTimer > 80) { // Faster fire rate (was 100)
-          e.shootTimer = 0;
-          const spread = (Math.random() - 0.5) * 0.2;
-          const angle = Math.atan2(dy, dx) + spread;
-          state.pushLightning({
-            x: e.x, 
-            y: e.y, 
-            dx: Math.cos(angle) * 5, 
-            dy: Math.sin(angle) * 5, 
-            size: 6, 
-            damage: 15
-          });
-        }
-      } else if (e.type === "red-square") {
-        // Red squares: Aggressive melee units that rush the player
-        if (e.vx === undefined && e.vy === undefined) {
-          e.x += (dx/dist)*e.speed*slowMultiplier;
-          e.y += (dy/dist)*e.speed*slowMultiplier;
-        }
-      }
-
+      fly(e);
       for (let ti = 0; ti < state.tunnels.length; ti++) {
         const t = state.tunnels[ti];
         if (t.active) handleTunnelCollisionForEntity(e, t);
@@ -1564,14 +1097,15 @@ export function updateEnemies() {
             });
           }
         } else {
-          applyPlayerDamage(e.type === "triangle" ? 25 : 15);
+          applyPlayerDamage(e.salvo ? 28 : e.rush ? 23 : 15);
           createExplosion(e.x, e.y, "red");
           e.health -= 100;
         }
       }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
       if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < (e.size/2 + state.goldStar.size/2)) {
-        state.goldStar.health -= (e.type === "triangle" ? 20 : 12);
+        state.goldStar.health -= e.rush ? 28 : 14;
+        e.health=0;
         createExplosion(e.x, e.y, "orange");
         if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
       }
@@ -1591,67 +1125,14 @@ export function updateEnemies() {
         if (t.active) handleTunnelCollisionForEntity(e, t);
       }
 
-      // find nearest non-reflector ally within 150
-      let nearestAlly = null, minDist = Infinity;
-      state.enemies.forEach(ally => {
-        if (ally !== e && ally.type !== "reflector") {
-          const dist = Math.hypot(ally.x - e.x, ally.y - e.y);
-          if (dist < minDist && dist < 150) { minDist = dist; nearestAlly = ally; }
-        }
-      });
-
-      if (nearestAlly) {
-        const dx = nearestAlly.x - e.x, dy = nearestAlly.y - e.y, dist = Math.hypot(dx,dy)||1;
-        // standard follow speed when shielding
-        e.x += (dx/dist) * e.speed;
-        e.y += (dy/dist) * e.speed;
-        e.shieldActive = true;
-        e.crashMode = false;
-      } else {
-        // If no nearby ally, decide whether there are any other enemies in the scene.
-        const otherEnemiesExist = state.enemies.some(al => al !== e && al.type !== 'reflector');
-        if (!otherEnemiesExist) {
-          // No other enemies present -> enter crash mode: move faster toward player to try to ram.
-          const dx = state.player.x - e.x, dy = state.player.y - e.y, dist = Math.hypot(dx,dy)||1;
-          const crashSpeedMultiplier = 1.8; // increased speed when trying to crash
-          e.x += (dx/dist) * e.speed * crashSpeedMultiplier;
-          e.y += (dy/dist) * e.speed * crashSpeedMultiplier;
-          e.shieldActive = false;
-          e.crashMode = true;
-        } else {
-          // No nearby ally but other enemies exist: return to a cautious approach (slower)
-          const dx = state.player.x - e.x, dy = state.player.y - e.y, dist = Math.hypot(dx,dy)||1;
-          e.x += (dx/dist) * e.speed * 0.5;
-          e.y += (dy/dist) * e.speed * 0.5;
-          e.shieldActive = false;
-          e.crashMode = false;
-        }
-      }
-
-      e.angle = (e.angle||0)+0.1;
-
-      for (let bi = state.bullets.length-1; bi >= 0; bi--) {
-        const b = state.bullets[bi];
-        const dist = Math.hypot(b.x - e.x, b.y - e.y);
-        if (dist < 50) {
-          state.pushLightning({x: b.x, y: b.y, dx: -b.dx, dy: -b.dy, size: 6, damage: 15});
-          state.pushReflectionEffect({x: b.x, y: b.y, dx: -b.dx, dy: -b.dy, life: 24, maxLife: 24});
-          state.bullets.splice(bi,1);
-          e.health -= 5;
-        }
-      }
-
-      if (e.health <= 0) {
-        createExplosion(e.x, e.y, "purple");
-        if (!e.fromBoss) { state.addScore(20); spawnPowerUp(e.x, e.y); spawnPowerUp(e.x, e.y); }
-        return false;
-      }
-
+      support(e);
+      e.x=Math.max(20,Math.min(state.canvas.width-20,e.x));
+      e.y=Math.max(20,Math.min(state.canvas.height-20,e.y));
       const distToPlayer = Math.hypot(e.x-state.player.x, e.y-state.player.y);
-      if (distToPlayer < 30) { applyPlayerDamage(15); createExplosion(e.x, e.y, "magenta"); e.health -= 50; }
+      if (distToPlayer < 30) { applyPlayerDamage(15); createExplosion(e.x, e.y, "magenta"); return false; }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
       if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < 30) {
-        state.goldStar.health -= 15; createExplosion(e.x, e.y, "magenta");
+        state.goldStar.health -= 15; e.health=0; createExplosion(e.x, e.y, "magenta");
         if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
       }
 
