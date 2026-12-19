@@ -81,7 +81,7 @@ export function aim(){
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      if(e.health<=0||protectedShips.has(e)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
+      if(e.health<=0||protectedShips.has(e)||e.guard||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
           const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;

@@ -25,6 +25,19 @@ export function drawTunnels() {
 
 export function drawLightning() { 
   state.lightning.forEach(l => {
+    if(l.bondColor){
+      const c=state.ctx;
+      c.save();c.translate(l.x,l.y);
+      c.rotate(Math.atan2(l.dy,l.dx));
+      c.beginPath();c.arc(0,0,5,0,7);c.fillStyle=l.wait?'#130e24':'#fffbd9';c.fill();
+      c.lineWidth=2;c.strokeStyle=l.bondColor;c.stroke();
+      if(l.wait){
+        c.beginPath();c.arc(0,0,7+l.wait*.28,0,7);c.stroke();
+      }else{
+        c.fillStyle=l.bondColor;c.fillRect(-12,-2,8,4);
+      }
+      c.restore();return;
+    }
     state.ctx.fillStyle = "cyan"; 
     state.ctx.fillRect(l.x-(l.size||6)/2, l.y-(l.size||6)/2, l.size||6, l.size||6);
   });

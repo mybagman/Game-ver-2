@@ -27,6 +27,7 @@ export { applyPlayerDamage };
 
 export function updateLightning() {
   state.filterLightning(l => {
+    if(l.wait>0){l.wait--;return true;}
     // Scale displacement only, so homing rounds keep their own velocity.
     const {run:r,goldStar:g,goldStarAura:a}=state;
     const slow=r.slow;
@@ -88,7 +89,7 @@ function createSparkEffect(x, y, count = 6) {
 
 // Helper function to apply knockback from repulsor bullets
 function applyKnockback(entity, bullet, force = 8) {
-  if (!bullet.repulsor || entity.stage || entity.type === "molten-diamond") return;
+  if (!bullet.repulsor || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
   
   const dx = entity.x - bullet.x;
   const dy = entity.y - bullet.y;

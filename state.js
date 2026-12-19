@@ -590,6 +590,15 @@ export function consumeLightningStrike() {
 // point-blank fusion volley, the mask, splash damage and ram attacks.
 export function damageEnemy(e,amount){
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
+  if(e.type==='heirloom'){
+    if(e.guard)return;
+    e.health=Math.max(0,e.health-amount);
+    if(!e.awakened&&e.health<=e.maxHealth/2){
+      e.health=e.maxHealth/2;e.awakened=true;e.guard=30;
+      sfx('overdrive');
+    }
+    return;
+  }
   if(!e.stage){e.health-=amount;return;}
   const floor=e.maxHealth*(3-e.stage)/3;
   e.health=Math.max(floor,e.health-amount);

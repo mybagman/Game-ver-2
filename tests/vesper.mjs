@@ -36,7 +36,8 @@ for(const [wave,item] of [[5,'gauntlet'],[7,'prism'],[8,'compass']]){
   start(wave);
   const ace=s.enemies.find(e=>e.ace);
   assert.equal(ace.ace.item,item);
-  s.filterEnemies(e=>e===ace);
+  // Measure the original pilot pattern in isolation. Pair attacks are tested separately.
+  s.run.pair=null;s.filterEnemies(e=>e===ace);
   if(wave===5){
     tick(75);assert(ace.telegraph);hit(ace);assert.equal(ace.health,ace.maxHealth-8);
     tick(80);assert(ace.braking);hit(ace);assert.equal(ace.health,ace.maxHealth-58);
@@ -58,7 +59,7 @@ for(const [wave,item] of [[5,'gauntlet'],[7,'prism'],[8,'compass']]){
   hit(ace,10000);assert.equal(s.enemies.length,0);
 }
 start(10);
-const d=s.diamonds[0];s.filterEnemies(e=>e.type==='battery');
+const d=s.diamonds[0];s.run.pair=null;s.filterEnemies(e=>e.type==='battery');
 tick(1);assert.equal(d.batteries.length,2);
 hit(d,9999);assert.equal(d.health,d.maxHealth);
 hit(d.batteries[0],300);tick(1);assert.equal(d.batteries.length,2);

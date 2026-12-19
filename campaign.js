@@ -301,6 +301,8 @@ export function status(ctx,w,h) {
       if(split>0)lines.splice(0,1,r.radio.slice(0,split),r.radio.slice(split+1));
     }
     ctx.font='bold 17px monospace';
+    const overlaps=unit=>unit?.health>0 && unit.y>h-78-22*lines.length && Math.abs(unit.x-w/2)<span/2+40;
+    if(overlaps(s.player)||overlaps(r.pair?.ai)||overlaps(r.pair?.pilot))ctx.globalAlpha*=.22;
     ctx.fillStyle='#0b1022ed';ctx.fillRect((w-span)/2,h-40-22*lines.length,span,22*lines.length+4);
     ctx.fillStyle='#f6c79c';
     lines.forEach((line,i)=>ctx.fillText(line,w/2,h-44-22*(lines.length-i-1),span-12));

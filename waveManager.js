@@ -1,3 +1,4 @@
+import {deployPair} from './bonds.js';
 import {planStage,enterFlight} from './stages.js';
 import {warning} from './drawing/scroll.js';
 import {pages,cutIn} from './story.js';
@@ -71,6 +72,7 @@ export function spawnWave(waveIndex) {
   launch();
   r.chapter=pages[waveIndex];
   r.commandGroups=[];
+  r.pair=null;
   r.deployed=false;
   r.panel=0;
   scene('battle');
@@ -111,7 +113,8 @@ function arrive(){
   }
   Object.assign(officer,{page,pilot:page.name,bond:page.item});
   armEncounter();
-  r.notice=page.name.toUpperCase()+'   /   '+page.power.toUpperCase();
+  deployPair(officer);
+  r.notice=(page.name+'  +  '+r.pair.ai.pilot).toUpperCase();
   r.until=state.frameCount+155;
   r.radio=page.hint;r.radioUntil=state.frameCount+210;
 }

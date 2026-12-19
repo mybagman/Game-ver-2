@@ -1,3 +1,4 @@
+import {updatePair} from './bonds.js';
 import {flyIn} from './stages.js';
 import {signature} from './pilots.js';
 import {updateAce,batteriesActive,counterattack} from './command.js';
@@ -1044,6 +1045,7 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
+    if(e.type==='heirloom')return true;
     if(e.entry){flyIn(e);return true;}
     if(e.attachedTo||e.type==='battery')return true;
     if(counterattack(e))return true;
@@ -1156,6 +1158,7 @@ export function updateEnemies() {
     return true;
   });
 
+  updatePair();
   updateTanks();
   updateWalkers();
   updateMechs();

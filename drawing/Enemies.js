@@ -1,3 +1,4 @@
+import {drawPair} from './pair.js';
 import {drawLeader,signal} from '../pilots.js';
 import {craft,crest} from './armada.js';
 import {drawAce,drawFlagship,drawEncounter} from '../command.js';
@@ -10,7 +11,7 @@ export function drawEnemies() {
   const isSideView = state.wave >= 11;
   
   state.enemies.forEach(e => {
-    if (!e || e.type==='battery') return;
+    if (!e || e.type==='battery'||e.type==='heirloom') return;
     if(e.leader){drawLeader(state.ctx,e);return;}
     if(e.ace){drawAce(state.ctx,e);return;}
     if(e.relic&&state.wave<=10){craft(state.ctx,e,state.frameCount);return;}
@@ -2019,6 +2020,7 @@ export function drawDropship(mech) {
 // Dashed lines show a locked firing solution.
 export function flightSignals(c){
   c.save();
+  drawPair(c);
   for(const e of state.enemies)if(e.stage){if(e.page)signal(c,e);drawEncounter(c,e);}
   for(const d of state.diamonds)if(d.stage)drawEncounter(c,d);
   function ring(e,r,color){
