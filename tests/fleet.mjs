@@ -24,8 +24,21 @@ spawnReflectors(1);const escort=s.enemies[1];
 Object.assign(escort,{x:gun.x-65,y:gun.y});tick(1);
 assert.equal(escort.ward,gun);assert(escort.shieldActive);
 for(let i=0;i<4;i++)s.pushBullet({x:gun.x,y:gun.y,dx:-10,dy:0,owner:'player',damage:10});
-tick(1);assert.equal(s.lightning.length,4);assert.equal(s.bullets.length,1);
-assert(escort.recharge>0&&!escort.shieldActive);checkBulletCollisions();assert.equal(gun.health,30);
+tick(1);assert.equal(s.lightning.length,2);assert.equal(s.bullets.length,0);
+assert(escort.shieldActive);
+for(let i=0;i<20;i++){
+  s.pushBullet({x:gun.x,y:gun.y,dx:-10,dy:0,owner:'player',damage:10});
+  tick(1);assert(escort.shieldActive);assert.equal(s.bullets.length,0);
+}
+s.pushBullet({x:gun.x,y:gun.y,dx:-10,dy:0,owner:'player',damage:10,megaCannon:true});
+tick(1);checkBulletCollisions();assert.equal(gun.health,30);
+s.filterEnemies(e=>e===escort);
+tick(55);assert(!escort.shieldActive);assert.equal(escort.mirrors.length,2);
+const count=s.lightning.length;
+tick(45);assert.equal(s.lightning.length,count+2);
+tick(55);assert(escort.mirrors);
+spawnRedSquares(1);Object.assign(s.enemies.at(-1),{x:escort.x+50,y:escort.y});
+tick(1);assert(escort.shieldActive);assert(!escort.mirrors);
 start();s.setWave(10);spawnDiamondEnemy();
 const yard=s.diamonds[0];
 function hit(){
@@ -47,6 +60,6 @@ for(let rank=6;rank<=11;rank++){
   s.goldStarAura.level=rank;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);
   s.keys.arrowup=true;handleShooting();
   assert.equal(s.bullets.filter(b=>b.homing).length,1);
-  assert.equal(s.bullets.reduce((a,b)=>a+b.damage,0),rank>=10?55:rank>=8?48:40);
+  assert.equal(s.bullets.reduce((a,b)=>a+b.damage,0),rank>=10?23:rank>=8?20:18);
 }
 console.log('PASS locked rush, single shot, escort, orbit, launch, shield, defeat and aura ranks 6–11');

@@ -2,7 +2,7 @@ import * as s from './state.js';
 import {canActivateVoltron} from './voltron.js';
 import {unlock, nextTrack, toggleSound, engine} from './sound.js';
 
-export const touch={enabled:false,paused:false,move:null,aim:null,auto:false,size:1,opacity:.72,haptic:true};
+export const touch={enabled:false,paused:false,move:null,aim:null,auto:true,size:1,opacity:.72,haptic:true};
 const held=new Map();
 let root, panel, lastTap=-Infinity, down, up, mode='', hp, outer=false;
 const el=id=>document.getElementById(id);
@@ -77,10 +77,19 @@ export function viewport(){
 }
 export function aim(){
   if(!touch.enabled||touch.aim||!touch.auto||s.waveTransition)return touch.aim;
+  const protectedShips=new Set(s.enemies.filter(e=>e.shieldActive&&e.ward&&e.health>0).map(e=>e.ward));
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      if(e.health<=0||e.batteries?.length||e.vulnerable===false&&e.phase==='gather')continue;
+      if(e.health<=0||protectedShips.has(e)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
+      if(e.cores?.length){
+        for(const core of e.cores){
+          const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;
+          if(d<dist){best={x,y};dist=d;}
+        }
+        continue;
+      }
+      if(e.partType==='core'&&e.parts.some(part=>part.health>0))continue;
       const x=e.x-s.player.x,y=e.y-s.player.y,d=x*x+y*y;
       if(d<dist){best={x,y};dist=d;}
     }
@@ -104,7 +113,7 @@ function settings(){
   el('assist').textContent='Auto-fire '+(touch.auto?'ON':'OFF');
   el('rumble').textContent='Haptics '+(touch.haptic?'ON':'OFF');
   el('aimLabel').textContent=touch.auto?'AUTO':'FIRE';
-  try{const {auto,haptic,size,opacity}=touch;localStorage.setItem('soul-controls',JSON.stringify({auto,haptic,size,opacity}));}catch{}
+  try{const {auto,haptic,size,opacity}=touch;localStorage.setItem('soul-controls',JSON.stringify({auto,haptic,size,opacity,autoVersion:2}));}catch{}
 }
 function drag(e){
   const h=held.get(e.pointerId);
@@ -160,7 +169,7 @@ export function installTouch(pressKey,releaseKey){
   root=el('controls');panel=el('settings');
   try{
     const saved=JSON.parse(localStorage.getItem('soul-controls'));
-    if(saved){touch.auto=!!saved.auto;touch.haptic=!!saved.haptic;
+    if(saved){touch.auto=saved.autoVersion===2?saved.auto!==false:true;touch.haptic=!!saved.haptic;
       touch.size=Math.max(.8,Math.min(1.2,+saved.size||1));
       touch.opacity=Math.max(.35,Math.min(1,+saved.opacity||.72));}
   }catch{}

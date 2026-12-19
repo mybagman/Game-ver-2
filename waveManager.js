@@ -1,5 +1,5 @@
 import {touch} from './touch.js';
-import {spawnAce,mountBatteries} from './command.js';
+import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
 import { launch, cleared } from './campaign.js';
 import { scene, sfx } from './sound.js';
@@ -92,6 +92,7 @@ export function spawnWave(waveIndex) {
   r.pending.sort((a,b)=>a.at-b.at);
   sendFormations();
   if(waveIndex===10)mountBatteries(state.diamonds.at(-1));
+  if(boss)armEncounter();
   r.notice=r.objective?'DEFEND THE RELAY   /   +80 SALVAGE':waveData.theme==='molten-core'?
     'DESTROY FOUR SATELLITES TO EXPOSE THE CORE':r.hard?'INTERCEPT   /   ELITE INBOUND':
     waveIndex===0?(touch.enabled?'LEFT MOVE   RIGHT FIRE   DOUBLE TAP DASH':'WASD MOVE    ARROWS FIRE    E DASH'):'WAVE '+(waveIndex+1)+'   /   '+(approachStages[waveIndex]||waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
@@ -104,7 +105,7 @@ export function spawnWave(waveIndex) {
     9:'GLITCH   /   Vesper ahead. His signal keeps repeating.',
     10:'IONA VALE   /   All decks, defend the reactor. Let the shuttles go!',
     1:'GLITCH   /   Blue pilots use targeting lenses. Sidestep the line.',
-    3:'GLITCH   /   An Aegis reflects three shots. Take out its pilot first.',
+    3:'GLITCH   /   Aegis shields stay up. Flank the purple ship or use Cannon.',
     5:'HOLLOW COMMAND   /   Earth sealed Dock Nine. My daughter was inside.',
     8:'CHEETAH MAN   /   I was at Dock Nine, Elias. I tried to open it.',
     11:'GLITCH   /   The Hollow pilots survived the colony blockade.',

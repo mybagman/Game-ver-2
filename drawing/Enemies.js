@@ -1,5 +1,5 @@
 import {craft,crest} from './armada.js';
-import {drawAce,drawFlagship} from '../command.js';
+import {drawAce,drawFlagship,drawEncounter} from '../command.js';
 
 import * as state from '../state.js';
 
@@ -2017,6 +2017,8 @@ export function drawDropship(mech) {
 // Dashed lines show a locked firing solution.
 export function flightSignals(c){
   c.save();
+  for(const e of state.enemies)if(e.stage)drawEncounter(c,e);
+  for(const d of state.diamonds)if(d.stage)drawEncounter(c,d);
   function ring(e,r,color){
     c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(e.x,e.y,r,0,Math.PI*2);c.stroke();
   }
@@ -2040,15 +2042,24 @@ export function flightSignals(c){
     }else if(e.rush)line(e,point(-55),'#ff945988',7);
     if(e.shieldActive&&e.ward&&e.ward.health>0){
       line(e,e.ward,'#d898ff',3);ring(e.ward,46,'#d9a2ff');
-      tag(e,e.pilot+' / '+e.bond+' '+('◆'.repeat(e.cells)),'#eac8ff',36);
-    }else if(e.recharge>0)tag(e,'RECHARGE','#ffbd77',32);
+      tag(e,e.pilot+' / '+e.bond+'  LINK','#eac8ff',36);
+    }else if(e.mirrors){
+      tag(e,'MIRROR PINCER   /   MOVE','#ffb7fa',36);
+      for(const m of e.mirrors){
+        line(e,m,'#ac73ff99');ring(m,10,'#f6b8ff',3);
+        ring(m,10+(100-e.freeTime)*.46,'#a981ff');
+        c.setLineDash([7,6]);
+        line(m,{x:m.x+1200*Math.cos(m.aim),y:m.y+1200*Math.sin(m.aim)},'#ff9beaaf');
+        c.setLineDash([]);
+      }
+    }
   }
   for(const d of state.diamonds){
     if(d.type!=='diamond'||!d.phase||d.phase==='batteries')continue;
     const color=d.vulnerable?'#ff7561':d.phase==='aim'?'#ffca72':'#72ffff';
     ring(d,d.vulnerable?43:d.ring,color);
-    const text=d.vulnerable?'CORE OPEN   '+((156-d.clock)/60).toFixed(1)+'s':
-      d.phase==='aim'?'BREAK AWAY   /   DODGE':'SHIELD   /   HIT ESCORTS';
+    const text=(d.stage&&!d.flagship?d.stage+'/3  ':'')+(d.vulnerable?'CORE OPEN   '+((156-d.clock)/60).toFixed(1)+'s':
+      d.phase==='aim'?'BREAK AWAY   /   DODGE':'SHIELD   /   HIT ESCORTS');
     tag(d,text,color,d.ring+26);
   }
   c.restore();

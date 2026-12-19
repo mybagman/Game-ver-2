@@ -583,3 +583,21 @@ export function consumeLightningStrike() {
   fireLightningStrike = false;
   return lightningStrikeLevel;
 }
+// All sources of damage honour the same stage boundaries, including a
+// point-blank fusion volley, the mask, splash damage and ram attacks.
+export function damageEnemy(e,amount){
+  if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
+  if(!e.stage){e.health-=amount;return;}
+  const floor=e.maxHealth*(3-e.stage)/3;
+  e.health=Math.max(floor,e.health-amount);
+  if(e.health===floor&&floor>0){
+    e.stage++;
+    e.shift=48;
+    e.counterAngle=Math.atan2(player.y-e.y,player.x-e.x);
+    e.counterTimer=0;
+    e.salvoAngle=null;
+    // Each breached reactor section calls a fresh escort formation.
+    if(e.type==='diamond'){e.vulnerable=false;e.phase=null;e.clock=0;}
+    sfx(e.stage===3?'lastStand':'overdrive');
+  }
+}

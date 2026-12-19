@@ -85,7 +85,7 @@ export function updateRailGunShots() {
       
       if (dist < enemySize / 2 + shot.size / 2) {
         // Hit! Apply damage
-        enemy.health -= shot.damage;
+        state.damageEnemy(enemy,shot.damage);
         shot.hitEnemies.push(enemy);
         
         // Create impact effect

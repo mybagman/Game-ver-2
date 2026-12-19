@@ -409,6 +409,17 @@ export function sfx(id) {
       fx('noise',0,0,.135,.34);fx('sine',150,30,.49,.62);
       fx('triangle',94,24,.52,.29,.032);fx('noise',0,0,.44,.135,.064);break;
     case 'launch': fx('sawtooth',60,580,.85,.22);fx('noise',0,0,.82,.45);break;
+    case 'overdrive':
+    case 'lastStand': {
+      const final=id==='lastStand';
+      fx('noise',0,0,.38,.19);
+      fx('sine',142,35,.64,.51);
+      for(const [i,n] of (final?[50,57,62,65,69]:[45,52,57,60]).entries()){
+        fx('triangle',hz(n),hz(n),.38,.32,i*.095);
+        fx('square',hz(n+12),hz(n+12),.14,.065,i*.095);
+      }
+      break;
+    }
     case 'alarm': fx('square',630,440,.23,.15);break;
     case 'loss': [67,63,59,52].forEach((n,i)=>fx('triangle',hz(n),hz(n),.65,.55,i*.17));break;
     default: (id==='win'?[64,67,71,76,83,88]:[76,83,88]).forEach((n,i)=>fx('triangle',hz(n),hz(n),.42,.45,i*.09));

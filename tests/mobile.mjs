@@ -34,10 +34,23 @@ event('pointerup',1,'move');assert(!s.player.boosting&&!touch.move&&touch.aim);
 event('pointerdown',3,'move',84);assert(s.player.dashing);
 event('pointercancel',3,'move');event('pointercancel',2,'aim');
 assert(!touch.aim&&!touch.move);
-node('assist').onclick();
+assert(touch.auto,'first mobile launch enables auto-fire');
+node('assist').onclick();assert(!touch.auto);
+node('assist').onclick();assert(touch.auto);
 s.enemies.push({health:1,x:610,y:230},{health:1,x:420,y:230});
 assert(aim().x<0);
+const reflector={x:700,y:230,type:'reflector',shieldActive:true,health:120,ward:s.enemies[1]};
+s.enemies.push(reflector);
+assert(aim().x>0,'auto-fire skips shielded pilots');
+s.enemies.pop();
+function sample(){
+  s.setShootCooldown(0);s.bullets.length=0;s.run.shotFraction=0;
+  for(let i=0;i<600;i++)handleShooting();
+  return s.bullets.length;
+}
+const autoCount=sample();
 event('pointerdown',4,'aim',85);assert(aim().x>0);
+assert.equal(sample(),60);assert.equal(autoCount,48);
 event('pointerdown',5,'x');assert(s.player.megaCannonCharging);
 event('pointercancel',5,'x');assert(!s.player.megaCannonCharging&&!s.bullets.some(b=>b.megaCannon));
 event('pointerdown',6,'x');event('pointerup',6,'x');assert(s.bullets.some(b=>b.megaCannon));

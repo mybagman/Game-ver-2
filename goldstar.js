@@ -49,7 +49,7 @@ export function performRedPunch() {
 
   nearby.forEach(o => {
     if (!o.e) return;
-    o.e.health = (o.e.health || 0) - damage;
+    state.damageEnemy(o.e,damage);
     safeCall(createExplosion, o.e.x, o.e.y, (level >= 3 ? "magenta" : "orange"));
 
     if (knockbackForce > 0 && o.d > 0) {

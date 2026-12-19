@@ -163,7 +163,7 @@ function applyAOEDamage(x, y, radius, damage) {
   for (const enemy of state.enemies) {
     const dist = Math.hypot(enemy.x - x, enemy.y - y);
     if (dist <= radius) {
-      enemy.health -= damage;
+      state.damageEnemy(enemy,damage);
       createExplosion(enemy.x, enemy.y, "red");
     }
   }

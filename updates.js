@@ -318,7 +318,8 @@ export function handleShooting() {
   if (state.keys["arrowdown"]) dirY = 1;
   if (state.keys["arrowleft"]) dirX = -1; 
   if (state.keys["arrowright"]) dirX = 1;
-  const vector=aim();
+  const vector=dirX||dirY?null:aim();
+  const assisted=!!vector&&!touch.aim;
   if(vector)({x:dirX,y:dirY}=vector);
   if ((dirX !== 0 || dirY !== 0) && state.shootCooldown === 0) {
     const mag = Math.hypot(dirX, dirY) || 1;
@@ -333,7 +334,7 @@ export function handleShooting() {
         state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
           size:8,owner:'player',color:i===0?'#fff':'#ffbf38',damage:32,homing:true,homingStrength:.045,missedEnemies:[]});
       }
-      state.setShootCooldown(4);
+      state.setShootCooldown(assisted?5:4);
       return;
     }
 
@@ -343,53 +344,31 @@ export function handleShooting() {
       state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*10,dy:Math.sin(angle)*10,
         size:5,owner:'player',damage:8,color:'#68eaff',rear:true});
     }
-    if (auraActive && auraLevel >= 6) {
-      const volley=(count,spacing,speed,size,damage,props)=>{
-        for(let i=0;i<count;i++){
-          const angle=baseAngle+(i-(count-1)/2)*spacing;
-          state.pushBullet({x:state.player.x,y:state.player.y,owner:'player',
-            dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,size,damage,missedEnemies:[],...props});
-        }
-      };
-      // Keep manual aim important. Only one seeker steers.
-      volley(3,.15,10,6,10,{});
-      volley(1,0,11,5,10,{homing:true,homingStrength:.048});
-      if(auraLevel>=8)volley(2,.51,9,7,4,{color:'repulsor',repulsor:true,range:180});
-      if(auraLevel>=10)volley(1,0,7,9,7,{color:'plasma',plasma:true,aoeRadius:66});
-      if(auraLevel>=11)state.chargeLightningStrike(auraLevel);
-    } else if (auraActive && auraLevel >= 4) {
-      // Quad shot at level 4+
-      const spreadAngle = 0.15;
-      for (let i = -1.5; i <= 1.5; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * spreadAngle) * 10, 
-          dy: Math.sin(baseAngle + i * spreadAngle) * 10, 
-          size: 6, 
-          owner: "player"
-        });
+    // Split a limited volley budget across the spread. A centred shot
+    // still rewards aiming, while the outer pellets cover flanking ships.
+    const rank=auraActive?auraLevel:0;
+    function volley(count,spacing,speed,size,damage,props={}){
+      for(let i=0;i<count;i++){
+        const angle=baseAngle+(i-(count-1)/2)*spacing;
+        state.pushBullet({x:state.player.x,y:state.player.y,owner:'player',
+          dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,size,damage,...props});
       }
-    } else if (auraActive && auraLevel >= 2) {
-      // Triple shot at level 2+
-      const spreadAngle = 0.2;
-      for (let i = -1; i <= 1; i++) {
-        state.pushBullet({
-          x: state.player.x, 
-          y: state.player.y, 
-          dx: Math.cos(baseAngle + i * spreadAngle) * 10, 
-          dy: Math.sin(baseAngle + i * spreadAngle) * 10, 
-          size: 6, 
-          owner: "player"
-        });
-      }
-    } else {
-      // Single shot (normal or when aura not active)
-      state.pushBullet({x: state.player.x, y: state.player.y, dx: (dirX/mag)*10, dy: (dirY/mag)*10, size: 6, owner: "player"});
     }
-    
+    if(rank<2)volley(1,0,10,6,10);
+    else if(rank<4){
+      volley(1,0,10,6,8);
+      volley(2,.4,10,6,3);
+    }else if(rank<6)volley(4,.13,10,6,4);
+    else{
+      volley(3,.16,10,6,4);
+      volley(1,0,11,5,6,{homing:true,homingStrength:.036});
+      if(rank>=8)volley(2,.54,9,7,1,{color:'repulsor',repulsor:true,range:180});
+      if(rank>=10)volley(1,0,7,9,3,{color:'plasma',plasma:true,aoeRadius:66});
+      if(rank>=11)state.chargeLightningStrike(rank);
+    }
+
     // Carry fractional frames so each fire-rate rank matters.
-    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate))+(state.run.shotFraction||0);
+    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate))*(assisted?1.25:1)+(state.run.shotFraction||0);
     state.run.shotFraction=period%1;
     state.setShootCooldown(Math.floor(period));
 
@@ -712,7 +691,7 @@ function createMegatonneExplosion(x, y) {
       // DEVASTATING damage scales with distance (increased from 50 to 200)
       const damageFactor = 1 - (dist / AOE_RADIUS);
       const damage = 200 * damageFactor; // Up to 200 damage at center
-      target.health -= damage;
+      state.damageEnemy(target,damage);
       
       // Enhanced visual feedback
       state.pushExplosion({

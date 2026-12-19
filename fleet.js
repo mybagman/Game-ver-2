@@ -50,7 +50,6 @@ export function fly(e){
 export function support(e){
   e.heading=bearing(e,s.player);
   e.angle=(e.angle||0)+.045;
-  if(e.recharge>0)e.recharge--;
   const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.attachedTo&&!a.salvo);
   const score=a=>distance(e,a)-(a.windup||a.rush?170:0)-(a===e.ward?65:0);
   const ward=allies.filter(a=>!s.enemies.some(b=>b!==e&&b.ward===a))
@@ -62,30 +61,52 @@ export function support(e){
     const a=bearing(s.player,ward)+(e.serial%2 ? .74:-.74);
     const pos={x:ward.x+68*Math.cos(a),y:ward.y+68*Math.sin(a)};
     move(e,bearing(e,pos),Math.min(distance(e,pos),3.2*slow));
-  }else if(!allies.length){
-    move(e,bearing(e,s.player),2.4*slow);
+  }else{
+    // Hold an offset firing position so the pincer has room to cross.
+    const d=distance(e,s.player);
+    move(e,e.heading,Math.max(-1,Math.min(1,(d-230)/60))*1.9*slow);
+    move(e,e.heading+Math.PI/2,(e.serial%2?1:-1)*1.25*slow);
   }
-  const linked=!!ward && !e.recharge && distance(e,ward)<164;
+  const linked=!!ward&&distance(e,ward)<164;
   if(linked&&!e.shieldActive)radio(e,'I’ve got you, '+(ward.pilot?.split(' ')[0]||'wingmate')+'. Make it home.');
   e.shieldActive=linked;
-  if(linked){
-    e.cells??=3;
-    for(let i=s.bullets.length-1;i>=0;i--){
-      const b=s.bullets[i];
-      if(distance(ward,b)>46 || b.megaCannon)continue;
-      s.bullets.splice(i,1);
-      const a=Math.atan2(-b.dy,-b.dx);
-      s.pushLightning({x:b.x,y:b.y,dx:5*Math.cos(a),dy:5*Math.sin(a),size:6,damage:9});
-      if(--e.cells===0){
-        e.shieldActive=false;e.recharge=145;e.cells=3;
-        radio(e,'Capacitors blown. Break away!');break;
-      }
+  if(!linked){
+    e.freeTime=(e.freeTime??(e.serial%4)*9)+1;
+    if(e.freeTime===55){
+      const dx=Math.sin(e.heading)*74,dy=-Math.cos(e.heading)*74;
+      e.mirrors=[-1,1].map(side=>{
+        const x=Math.max(14,Math.min(s.canvas.width-14,e.x+side*dx));
+        const y=Math.max(14,Math.min(s.canvas.height-14,e.y+side*dy));
+        return {x,y,aim:bearing({x,y},s.player)};
+      });
+      sfx('switch');
     }
+    if(e.freeTime===100){
+      for(const m of e.mirrors){
+        s.pushLightning({x:m.x,y:m.y,dx:5*Math.cos(m.aim),dy:5*Math.sin(m.aim),size:8,damage:12});
+      }
+      e.mirrors=null;e.freeTime=0;
+    }
+    return;
+  }
+  e.mirrors=null;e.freeTime=0;
+  // The link absorbs every pellet. Return one bolt per frame of impact
+  // so a point-blank spread cannot deal an entire ship's health at once.
+  let echo=null;
+  for(let i=s.bullets.length-1;i>=0;i--){
+    const b=s.bullets[i];
+    if(distance(ward,b)>46 || b.megaCannon)continue;
+    s.bullets.splice(i,1);
+    echo=b;
+  }
+  if(echo){
+    const a=Math.atan2(-echo.dy,-echo.dx);
+    s.pushLightning({x:echo.x,y:echo.y,dx:5*Math.cos(a),dy:5*Math.sin(a),size:6,damage:9});
   }
 }
 function assemble(d){
   const available=()=>s.enemies.filter(e=>strike(e)&&e.health>0&&!e.attachedTo);
-  const need=4-available().length;
+  const need=3+(d.stage||1)-available().length;
   if(need>0){
     spawnRedSquares(Math.ceil(need/2),true);
     spawnTriangles(Math.floor(need/2),true);
@@ -126,8 +147,9 @@ export function fleetYard(d){
     d.attachments=[];d.vulnerable=true;d.phase='open';d.clock=0;sfx('launch');
     radio(d,'Shield down! Get those pilots clear!',true);
   }else if(d.clock===92||d.clock===148){
-    for(let j=-2;j<=2;j++){
-      const a=bearing(d,s.player)+j*.35;
+    const spread=1+(d.stage||1);
+    for(let j=-spread;j<=spread;j++){
+      const a=bearing(d,s.player)+j*.31;
       s.pushLightning({x:d.x,y:d.y,dx:4*Math.cos(a),dy:4*Math.sin(a),damage:13,size:7});
     }
   }

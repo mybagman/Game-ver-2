@@ -683,7 +683,7 @@ function menu(c,t){
   }else{
     label(c,seq.menu==='manual'?'FLIGHT MANUAL':'OPTIONS',36,130,44);
     if(seq.menu==='manual'){
-      const lines=touch.enabled?['LEFT     Steer • drag past rim to boost','Double-tap + drag to dash','RIGHT    Aim and fire • overrides Auto','CANNON   Hold to charge, lift to fire','SCOUT    Tap to keep Glitch close','Guard enables your purchased auras.','Fusion needs full boost near Glitch.','Pause to adjust sticks or auto-fire.']:['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','Every child is born with an AI item.','Glitch is yours. Stay inside its gold','ring to use your purchased auras.'];
+      const lines=touch.enabled?['LEFT     Steer • drag past rim to boost','Double-tap + drag to dash','RIGHT    Full speed • Auto fires 80%','CANNON   Hold to charge, lift to fire','SCOUT    Tap to keep Glitch close','Guard enables your purchased auras.','Fusion needs full boost near Glitch.','Pause to adjust sticks or auto-fire.']:['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','Every child is born with an AI item.','Glitch is yours. Stay inside its gold','ring to use your purchased auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
     }else label(c,'Applies to this session',40,170,16,'#94c2cf');
   }

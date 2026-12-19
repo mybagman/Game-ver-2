@@ -1,4 +1,4 @@
-import {updateAce,batteriesActive} from './command.js';
+import {updateAce,batteriesActive,counterattack} from './command.js';
 import {fly,support,fleetYard} from './fleet.js';
 import { waves } from './waves.js';
 import * as state from './state.js';
@@ -599,7 +599,9 @@ export function updateMoltenDiamond(d) {
   
   // Phase progression based on health
   const healthPercent = d.health / d.maxHealth;
-  if (healthPercent > 0.66) {
+  if(d.stage){
+    d.currentPhase=d.stage;
+  } else if (healthPercent > 0.66) {
     d.currentPhase = 1;
   } else if (healthPercent > 0.33) {
     d.currentPhase = 2;
@@ -704,7 +706,6 @@ export function updateMoltenDiamond(d) {
       health: 40,
       type: "reflector",
       fromBoss: true,
-      reflectCooldown: 0,
       reflectActive: false
     });
   }
@@ -1015,6 +1016,7 @@ export function updateEnemies() {
 
   for (let di = state.diamonds.length-1; di >= 0; di--) {
     const d = state.diamonds[di];
+    if(counterattack(d))continue;
     
     // Use special boss update for molten-diamond
     if (d.type === "molten-diamond") {
@@ -1041,6 +1043,7 @@ export function updateEnemies() {
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
     if(e.attachedTo||e.type==='battery')return true;
+    if(counterattack(e))return true;
     if(e.ace){updateAce(e,applyPlayerDamage);return e.health>0;}
     
     if (e.type === "boss") { updateBoss(e); return e.health > 0; }

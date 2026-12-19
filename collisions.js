@@ -88,7 +88,7 @@ function createSparkEffect(x, y, count = 6) {
 
 // Helper function to apply knockback from repulsor bullets
 function applyKnockback(entity, bullet, force = 8) {
-  if (!bullet.repulsor || entity.type === "molten-diamond") return;
+  if (!bullet.repulsor || entity.stage || entity.type === "molten-diamond") return;
   
   const dx = entity.x - bullet.x;
   const dy = entity.y - bullet.y;
@@ -131,7 +131,7 @@ function applyPlasmaAOE(bullet) {
     if (!e) return;
     const dist = Math.hypot(e.x - bullet.x, e.y - bullet.y);
     if (dist <= aoeRadius) {
-      e.health -= aoeDamage;
+      state.damageEnemy(e,aoeDamage);
       // Apply EMP slow effect from mega cannon
       if (hasEMP) {
         e.slowTimer = bullet.empDuration;
@@ -328,7 +328,7 @@ export function checkBulletCollisions() {
         }
 
         if (e.cores.length === 0 && Math.hypot(b.x - e.x, b.y - e.y) < e.size / 2) {
-          e.health -= getBulletDamage(b) * 1.5; // Mother core takes 1.5x damage
+          state.damageEnemy(e,getBulletDamage(b)*1.5); // Mother core takes 1.5x damage
           state.bullets.splice(bi, 1);
           createExplosion(e.x, e.y, "red");
           if (e.health <= 0) {
@@ -360,7 +360,7 @@ export function checkBulletCollisions() {
         if (Math.hypot(b.x-e.x, b.y-e.y) < (e.size||20)/2) {
           const bulletDamage = getBulletDamage(b);
           const armour=e.ace?.item==='gauntlet'&&!e.braking ? .16:1;
-          e.health -= (b.owner === "player" ? bulletDamage : 6)*armour;
+          state.damageEnemy(e,(b.owner === "player" ? bulletDamage : 6)*armour);
           
           createSparkEffect(b.x, b.y, 6); // Add spark effects on impact
           
@@ -422,7 +422,7 @@ export function checkBulletCollisions() {
           totalDamage *= (1 - d.damageReduction);
         }
         
-        d.health -= totalDamage;
+        state.damageEnemy(d,totalDamage);
         applyKnockback(d, state.bullets[bi], 3);
         state.bullets.splice(bi,1);
         if (d.health <= 0) { 
@@ -468,7 +468,7 @@ export function updateLightningStrikes() {
           targetStillExists = true;
           // Apply continuous damage
           const damagePerFrame = 1;
-          target.health -= damagePerFrame;
+          state.damageEnemy(target,damagePerFrame);
           
           // Visual feedback
           if (state.frameCount % 5 === 0) {
@@ -562,7 +562,7 @@ export function checkRamModeCollisions() {
     const dist = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
     
     if (dist < state.player.size + (enemy.size || 30) / 2) {
-      enemy.health -= ramDamage;
+      state.damageEnemy(enemy,ramDamage);
       hitEnemies.push(enemy);
       
       // Knockback
@@ -680,7 +680,7 @@ export function checkRamModeCollisions() {
     for (const enemy of state.enemies) {
       const dist = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
       if (dist < shockwaveRadius && dist > state.player.size + (enemy.size || 30) / 2) {
-        enemy.health -= shockwaveAOEDamage;
+        state.damageEnemy(enemy,shockwaveAOEDamage);
         createExplosion(enemy.x, enemy.y, "orange");
       }
     }
