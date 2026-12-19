@@ -46,8 +46,8 @@ export let waveTransition = false;
 export let waveTransitionTimer = 0;
 export const WAVE_BREAK_MS = 4200;
 function newRun() {
-  return { cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,medic:0,salvager:0,page:null, cleared:0, launched:-1,
-    hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0, repair:0, bonus:0,
+  return { cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
+    hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0,
     pending:[], notice:'', until:0, objective:null };
 }
 export let run = newRun();
@@ -267,7 +267,7 @@ export function pushEnemy(e) {
   enemies.push(e);
 }
 export function pushBullet(b) {
-  if (b.owner === 'player') {
+  if (b.owner === 'player' && !b.drone) {
     b.damage = (b.damage ?? 10) * run.damage * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     sfx(b.megaCannon ? 'cannon' : 'shot');
   }
@@ -416,6 +416,8 @@ export function resetGame() {
   player.boostKey = null;
   player.reflectorLevel = 0;
   player.reflectorCooldown = 0;
+  player.fireMegatonneBomb=false;
+  player.megatonneBombCooldown=0;
   player.shieldHealth = 0;
   player.maxShieldHealth = 0;
   player.shieldActive = false;

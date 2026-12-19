@@ -322,7 +322,7 @@ export function handleShooting() {
     
     // Multi-shot based on aura level and active state
     const auraActive = state.goldStarAura && state.goldStarAura.active;
-    const auraLevel = Math.max(state.goldStarAura.level,state.run.fireUntil>state.frameCount ? 2 : 0);
+    const auraLevel = state.goldStarAura.level;
     if (state.player.voltronMode) {
       for(let i=-2;i<=2;i++){
         const angle=baseAngle+i*.105;
@@ -333,6 +333,12 @@ export function handleShooting() {
       return;
     }
 
+    // Independent rear guns cover the blind side, including outside the aura.
+    for(let i=0;i<state.run.rear;i++){
+      const angle=baseAngle+Math.PI+(i-(state.run.rear-1)/2)*.24;
+      state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*10,dy:Math.sin(angle)*10,
+        size:5,owner:'player',damage:8,color:'#68eaff',rear:true});
+    }
     if (auraActive && auraLevel >= 6) {
       const volley=(count,spacing,speed,size,damage,props)=>{
         for(let i=0;i<count;i++){

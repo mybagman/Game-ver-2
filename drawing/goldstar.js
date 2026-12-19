@@ -556,11 +556,11 @@ export function drawGoldStarAura() {
   const aura=state.goldStarAura, r=state.run;
   const pulse=Math.sin(state.frameCount*.1)*.2+.8, radius=aura.radius;
   const c=state.ctx;
-  if(r.slow || r.freezeUntil>state.frameCount){
+  if(r.slow){
     c.save(); c.strokeStyle='#56daffab'; c.lineWidth=1.5;
     c.beginPath();c.arc(state.goldStar.x,state.goldStar.y,radius*1.5,0,Math.PI*2);c.stroke();c.restore();
   }
-  if(!aura.level && !r.heal && !(r.fireUntil>state.frameCount))return;
+  if(!aura.level && !r.heal)return;
   state.ctx.save();
   state.ctx.globalCompositeOperation = 'lighter';
 

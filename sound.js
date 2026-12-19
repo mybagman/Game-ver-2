@@ -142,10 +142,58 @@ function symphony(i,t){
   if(k%4===2 || (bar%4===3&&k>5))voice(band,'noise',0,0,t,.16,.23);
   voice(band,'noise',0,0,t+eighth/2,.061,.06);
 }
+// Sky Breaker. Original 168 BPM anime-rock opening with brass calls,
+// muted rhythm guitar, octave bass and a harmonised final chorus.
+const stride=60/168/4;
+const skyChords=[38,33,35,31,38,33,31,33,35,30,31,38,28,35,31,33,
+  31,33,30,35,28,31,33,33,38,33,35,31,38,33,31,38];
+const skyLead=[
+  [[0,74,3],[3,76,1],[4,78,5],[10,81,2],[12,86,4]],
+  [[0,85,6],[7,81,1],[8,76,3],[12,73,2],[14,76,2]],
+  [[0,78,3],[4,74,2],[6,71,2],[8,78,3],[11,81,1],[12,83,4]],
+  [[0,79,6],[6,78,2],[8,76,4],[12,74,3]],
+  [[2,71,2],[4,74,3],[8,78,2],[10,76,1],[12,74,3]],
+  [[0,73,4],[6,69,2],[8,73,3],[12,76,3]],
+  [[0,67,3],[3,69,1],[4,71,4],[10,74,2],[12,79,3]],
+  [[0,76,5],[6,73,2],[8,69,3],[12,73,2],[14,76,2]],
+  [[0,79,7],[8,83,4],[12,81,4]],
+  [[0,81,6],[6,85,2],[8,88,6]],
+  [[0,85,4],[4,81,3],[8,78,5],[14,81,2]],
+  [[0,83,8],[8,78,2],[10,81,2],[12,83,4]],
+  [[0,76,3],[4,79,3],[8,83,3],[12,86,3]],
+  [[0,86,6],[6,83,2],[8,79,5],[14,76,2]],
+  [[0,81,4],[4,85,4],[8,88,7]],
+  [[0,86,12]]
+];
+const skyOrder=[0,1,2,3,0,1,6,7,4,5,6,0,4,2,6,7,8,9,10,11,12,13,14,7,0,1,2,3,0,1,13,15];
+function skyBreaker(i,t){
+  const bar=Math.floor(i/16),k=i%16,root=skyChords[bar],chorus=bar>=16;
+  const note=(n,len,gain,wave='triangle',bend=0,delay=0)=>
+    voice(band,wave,hz(n+bend),hz(n),t+delay,stride*len,gain);
+  for(const [at,n,len] of skyLead[skyOrder[bar]])if(k===at){
+    note(n,len*1.9,.155,'sawtooth',-.14);
+    note(n-12,len*2,.29);
+    note(n+.07,len*1.45,.086,'square',0,.012);
+    if(chorus)note(n+7,len*1.65,.074,'sawtooth',.09);
+  }
+  if(k%2===0)note(root+(k%4===2?12:0),2.65,.39);
+  if([0,3,6,8,11,14].includes(k)){
+    const sustain=(k===0||k===8)?3.5:1.4;
+    note(root+12,sustain,.14,'sawtooth',.1);
+    note(root+19,sustain,.095,'square');
+  }
+  if(k===0||k===6||k===8||k===11)voice(band,'sine',158,37,t,.205,.57);
+  if(k===4||k===12||(bar%8===7&&k>12)){
+    voice(band,'noise',0,0,t,.185,.25);
+    voice(band,'triangle',230,115,t,.13,.18);
+  }
+  if(k%2===0)voice(band,'noise',0,0,t,k===0&&bar%4===0 ? .56 : .055,.078);
+}
 const tracks=[
   ['AFTERBURN',playStep,step,512],
   ['BLACKOUT SIGNAL',blackout,pocket,256],
-  ['FATE ENGINE',symphony,eighth,256]
+  ['FATE ENGINE',symphony,eighth,256],
+  ['SKY BREAKER',skyBreaker,stride,512]
 ];
 export function nextTrack() {
   track=(track+1)%tracks.length;beat=0;

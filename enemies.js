@@ -619,7 +619,7 @@ export function updateWalkers() {
       spawnDebris(walker.x, walker.y, 10);
       state.walkers.splice(i, 1);
       state.addScore(40);
-      spawnPowerUp(walker.x, walker.y, "health");
+      spawnPowerUp(walker.x, walker.y);
     }
   }
 }
@@ -877,8 +877,8 @@ export function updateMechs() {
       }
       state.mechs.splice(i, 1);
       state.addScore(60);
-      spawnPowerUp(mech.x, mech.y, "reflect");
-      spawnPowerUp(mech.x, mech.y, "health");
+      spawnPowerUp(mech.x, mech.y);
+      spawnPowerUp(mech.x, mech.y);
     }
   }
 }
@@ -1643,7 +1643,7 @@ export function updateEnemies() {
 
       if (e.health <= 0) {
         createExplosion(e.x, e.y, "purple");
-        if (!e.fromBoss) { state.addScore(20); spawnPowerUp(e.x, e.y, "health"); spawnPowerUp(e.x, e.y, "reflect"); }
+        if (!e.fromBoss) { state.addScore(20); spawnPowerUp(e.x, e.y); spawnPowerUp(e.x, e.y); }
         return false;
       }
 

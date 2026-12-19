@@ -547,7 +547,7 @@ export function drawUI() {
   ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * abilitiesPanelTransparency})`;
   ctx.font = '11px Orbitron, monospace';
   ctx.textAlign = "left";
-  ctx.fillText('ABILITIES', abilitiesPanelX + 10, abilitiesPanelY + 18);
+  ctx.fillText('SHIP   /   ABILITIES', abilitiesPanelX + 10, abilitiesPanelY + 18);
   
   const p = state.player;
   const hint = (key, cooldown, cost) => {
@@ -586,6 +586,10 @@ export function drawUI() {
   ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * abilitiesPanelTransparency})`;
   ctx.fillText(`LV ${state.player.megaCannonLevel}`, abilitiesPanelX + 130, abilityY);
   
+  if (p.maxShieldHealth && !p.megaCannonCharging) {
+    ctx.fillStyle='#7edfff';ctx.font='bold 10px monospace';
+    ctx.fillText(p.megatonneBombCooldown?'BOMB   COOLING':p.shieldHealth && p.boostMeter?'SPACE   SHIELD BOMB':'BOMB   NEED SHIELD + BOOST',abilitiesPanelX+10,abilitiesPanelY+92,140);
+  }
   // Charging indicator for mega cannon
   if (state.player.megaCannonCharging) {
     const chargeRatio = state.player.megaCannonChargeTime / state.player.megaCannonMaxCharge;
@@ -625,7 +629,7 @@ export function drawUI() {
   if (state.goldStarAura.level > 0) {
     ctx.fillStyle = `rgba(255, 200, 50, ${0.9 * scorePanelTransparency})`;
     ctx.font = '9px Orbitron, monospace';
-    ctx.fillText(`FIRE LV ${state.goldStarAura.level}`, scorePanelX + 95, scorePanelY + 34);
+    ctx.fillText(`FIRE ${state.goldStarAura.level}   ${state.goldStarAura.active?"LINKED":"OUT OF RANGE"}`, scorePanelX + 95, scorePanelY + 34);
   }
 
   // === WAVE TRANSITION BANNER ===

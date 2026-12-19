@@ -1,7 +1,7 @@
 // goldstar.js
 import * as state from './state.js';
 import { createExplosion, spawnPowerUp, spawnRandomPowerUp, respawnGoldStar } from './utils.js';
-import { spawnMiniDrone } from './minidrones.js';
+
 import { sfx } from './sound.js';
 
 function safeCall(fn, ...args) {
@@ -9,46 +9,19 @@ function safeCall(fn, ...args) {
   return undefined;
 }
 
-// Mask pickups are consumables. Only the dock can install weapons.
-function collect(items, mask) {
+// Every pickup goes into the shared workshop budget.
+function collect(items) {
   if (!items.length) return;
-  const p=state.player, r=state.run;
-  const rewards=new Set(), before=r.cash;
+  const r=state.run,value=3*items.length;
+  r.cash+=value;
   for (const item of items) {
-    let label;
-    r.cash+=2;
-    if(item.type==='overdrive'){
-      r.fireUntil=state.frameCount+480;label='FIRE BOOST 8s';
-    }else if(item.type==='freeze'){
-      r.freezeUntil=state.frameCount+480;label='SLOW FIELD 8s';
-    }else if(item.type==='drone' && state.miniDrones.length<r.escorts+2){
-      spawnMiniDrone(mask.x,mask.y);
-      state.miniDrones.at(-1).expires=state.frameCount+600;
-      label='DRONE 10s';
-    }else if (item.type==='health' && (p.health<p.maxHealth || mask.health<mask.maxHealth)) {
-      p.health=Math.min(p.maxHealth,p.health+25);
-      mask.health=Math.min(mask.maxHealth,mask.health+25);
-      label='REPAIR';
-    } else if (item.type==='reflect' && p.shieldHealth<Math.max(100,p.maxShieldHealth)) {
-      p.maxShieldHealth=Math.max(100,p.maxShieldHealth);
-      p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+25);
-      p.shieldActive=true;
-      label='SHIELD';
-    } else if (item.type==='boost' && p.boostMeter<p.maxBoostMeter) {
-      p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+35);
-      label='BOOST';
-    } else {
-      r.cash+=3;
-      label='SALVAGE';
-    }
-    rewards.add(label);
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4;
       state.pushExplosion({x:item.x,y:item.y,dx:Math.cos(a)*2,dy:Math.sin(a)*2-1,
         radius:2,life:15,color:'#7dffed'});
     }
   }
-  r.pickup='MASK   /   '+[...rewards].join(' + ')+'   +'+(r.cash-before)+' salvage';
+  r.pickup='+'+value+' SALVAGE   /   BANKED';
   r.pickupUntil=state.frameCount+85;
   sfx('pickup');
 }
@@ -98,8 +71,8 @@ export function performRedPunch() {
           else if (e.type === "mini-boss") safeCall(state.addScore, 50);
         }
         if (e.type === "reflector" && !e.fromBoss) {
-          safeCall(spawnPowerUp, e.x, e.y, "health");
-          safeCall(spawnPowerUp, e.x, e.y, "reflect");
+          safeCall(spawnPowerUp, e.x, e.y);
+          safeCall(spawnPowerUp, e.x, e.y);
           safeCall(state.addScore, 20);
         }
         state.enemies.splice(idx, 1);
@@ -147,45 +120,18 @@ export function updateGoldStar() {
     return;
   }
 
-  // Magnetic pull effect for power-ups - ALWAYS ACTIVE (even during collecting)
-  const auraLevel = state.goldStarAura ? state.goldStarAura.level : 0;
-  
-  if (auraLevel > 0) {
-    (state.powerUps || []).forEach(pu => {
-      const dist = Math.hypot((pu.x || 0) - (gs.x || 0), (pu.y || 0) - (gs.y || 0));
-      if (dist > 0) {
-        // Calculate pull strength based on aura level (not limited by distance)
-        const basePullStrength = auraLevel * 0.3;
-        // Optional: add slight distance falloff for very far items
-        const distanceFactor = Math.min(1, 500 / Math.max(dist, 100));
-        const pullStrength = basePullStrength * distanceFactor;
-        
-        const dx = (gs.x || 0) - (pu.x || 0);
-        const dy = (gs.y || 0) - (pu.y || 0);
-        const mag = dist || 1;
-        
-        // Apply magnetic pull velocity to power-up
-        pu.x += (dx / mag) * pullStrength;
-        pu.y += (dy / mag) * pullStrength;
-        
-        // Add visual particle trail showing magnetism (only for nearby items)
-        if (state.frameCount % 5 === 0 && dist < 400) {
-          safeCall(state.pushExplosion, {
-            x: pu.x + (Math.random() - 0.5) * 10,
-            y: pu.y + (Math.random() - 0.5) * 10,
-            dx: (dx / mag) * 0.5,
-            dy: (dy / mag) * 0.5,
-            radius: 2,
-            color: "rgba(255, 220, 100, 0.6)",
-            life: 15
-          });
-        }
-        
-        // Make power-up glow when being pulled
-        pu.magneticPull = true;
-        pu.magneticPullAlpha = Math.min(1, pullStrength * 0.5);
+  if(state.run.guard || gs.voltronMerged){
+    gs.collecting=false;gs.collectTimer=0;gs.targetPowerUp=null;
+  }
+  // Salvage attraction is independent of combat upgrades.
+  if(!state.run.guard && !gs.voltronMerged){
+    for(const item of state.powerUps){
+      const d=Math.hypot(gs.x-item.x,gs.y-item.y);
+      if(d>1 && d<450){
+        item.x+=(gs.x-item.x)/d;
+        item.y+=(gs.y-item.y)/d;
       }
-    });
+    }
   }
 
   // collecting power-up handling
@@ -196,7 +142,7 @@ export function updateGoldStar() {
         const centerPU = gs.targetPowerUp;
         const picked = (state.powerUps || []).filter(p => Math.hypot((p.x || 0) - centerPU.x, (p.y || 0) - centerPU.y) <= (state.PICKUP_RADIUS || 50));
 
-        collect(picked,gs);
+        collect(picked);
         state.filterPowerUps(p => !picked.includes(p));
       }
       gs.collecting = false;
@@ -238,7 +184,13 @@ export function updateGoldStar() {
 
   let moveX = 0, moveY = 0;
 
-  if (dangerCount > 0) {
+  if (state.run.guard || gs.voltronMerged) {
+    // Holding formation keeps the aura close but gives up automatic collection.
+    const distance=Math.hypot(player.x-gs.x,player.y-gs.y);
+    const step=gs.voltronMerged?1:Math.min(1,Math.max(0,distance-38)/Math.max(1,distance),8/Math.max(1,distance));
+    gs.x+=(player.x-gs.x)*step;
+    gs.y+=(player.y-gs.y)*step;
+  } else if (dangerCount > 0) {
     moveX = dangerX;
     moveY = dangerY;
   } else if (nearest && minDist < 450) {

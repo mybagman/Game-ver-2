@@ -129,7 +129,7 @@ export function drawAura(ctx) {
 
 export function applyGoldStarAuraEffects() {
   const {goldStar:g,player:p,goldStarAura:a,run:r}=state;
-  p.fireRateBoost=a.active ? 1+.08*a.level+(r.fireUntil > state.frameCount ? .2 : 0) : 1;
+  p.fireRateBoost=a.active ? 1+.055*a.level : 1;
   p.auraDamageReduction=a.active && r.heal>=4 ? .15 : 0;
   if (!a.active || !r.heal) return;
   for (const unit of [p,g]) {
@@ -139,7 +139,7 @@ export function applyGoldStarAuraEffects() {
     unit.health=Math.min(unit.maxHealth,unit.health+hp);
     unit.healAccumulator-=hp;
   }
-  if(r.heal===5 && p.shieldActive) p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+.1);
+  if(r.heal===5 && p.shieldActive) p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+.05);
 }
 
 export function updateGoldStarAura() {

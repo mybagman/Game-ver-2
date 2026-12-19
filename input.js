@@ -108,6 +108,13 @@ export function setupInputHandlers() {
       state.player.megaCannonChargeTime = 0;
     }
 
+    if(key==='q'){
+      const r=state.run;
+      r.guard=!r.guard;
+      r.notice=r.guard?'GUARD   /   Stay close · collection paused':'SCOUT   /   Collect salvage';
+      r.until=state.frameCount+110;
+      return;
+    }
     if(key==='v'){activateVoltron();return;}
 
     // Space bar for Megatonne Bomb

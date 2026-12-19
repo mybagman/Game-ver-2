@@ -1,13 +1,9 @@
 import * as state from '../state.js';
 
-const supplies={
-  overdrive:['F','#ff5672'],freeze:['T','#68faff'],drone:['D','#edabff'],
-  health:['+','#74ffb6'],reflect:['S','#6abaff'],boost:['B','#fc9347'],salvage:['$','#ffdc5e']
-};
 export function drawPowerUps(){
   const c=state.ctx;
   for(const p of state.powerUps){
-    const [icon,ink]=supplies[p.type]||supplies.salvage;
+    const icon='$',ink='#ffdc5e';
     c.save();
     c.translate(p.x,p.y);
     c.rotate(Math.PI/4);

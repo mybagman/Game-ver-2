@@ -1,3 +1,4 @@
+import {drawPlayer8Bit} from './drawing/player.js';
 import * as s from './state.js';
 import { mask, shape } from './drawing/ronin.js';
 import { spawnMiniDrone } from './minidrones.js';
@@ -9,9 +10,9 @@ const shots=['Single','Faster single','Triple','Faster triple','Quad','Faster qu
 function parts(){
   const r=s.run,p=s.player,g=s.goldStar,a=s.goldStarAura;
   return [
-    ['Firepower aura',[25,45,45,70,70,95,95,120,120,145,165],a,'level',n=>shots[n]+' fire inside the gold ring.',[-42,-6]],
+    ['Firepower aura',[25,55,60,70,70,95,95,120,120,145,165],a,'level',n=>shots[n]+' fire inside the gold ring.',[-42,-6]],
     ['Bullet slow',[25,35,50,70,95],r,'slow',n=>'Enemy shots slow '+12*n+'% near the mask.',[42,-6]],
-    ['Repair field',[20,35,50,70,90],r,'heal',n=>n+' HP/sec to both in ring.'+(n===5?' Armour + shield regen.':n===4?' +15% armour.':''),[-58,22]],
+    ['Repair field',[20,35,50,70,90],r,'heal',n=>n+' HP/sec to both in ring.'+(n===5?' Armour + active shield regen.':n===4?' +15% armour.':''),[-58,22]],
     ['Escort drones',[35,60,100],r,'escorts',n=>n+(n===1?' escort':' escorts')+'. Replaced each wave.',[58,22]],
     ['Auto gun',[0,35,60,85,115],g,'blueCannonLevel',n=>['Offline','Single shot','Twin shots','Triple spread','Five-shot fan','Energy burst'][n]+' at nearest enemy.',[-65,-44]],
     ['Shockwave',[25,35,55,75,105],g,'redPunchLevel',n=>40*n+' damage to nearby ships.',[65,-44]],
@@ -24,14 +25,16 @@ function ship(){
   const r=s.run,p=s.player;
   return [
     ['Hull plating',[30,55,85],r,'hull',()=>'+25 maximum HP and repair 25.',null,()=>{p.maxHealth+=25;p.health+=25;}],
-    ['Dash and ram',[0,35,65],p,'ramLevel',()=>'More speed and impact.',null,()=>p.dashLevel++],
-    ['Mega cannon',[0,45,80],p,'megaCannonLevel',()=>'More damage, blast area and recharge speed.'],
+    ['Dash and ram',[0,35,65],p,'ramLevel',n=>'E dash + Shift ram. '+(20+20*n)+' ram damage.',null,()=>p.dashLevel++],
+    ['Mega cannon',[0,45,80],p,'megaCannonLevel',n=>'Hold X for a charged blast. Base damage '+(20+20*n)+'.'],
     ['Boost recovery',[30,55,90],r,'recharge',()=>'+20% recovery speed.',null,()=>r.regen+=.2],
-    ['Gun power',[40,65,95],r,'gun',()=>'+10% base damage.',null,()=>r.damage+=.1],
-    ['Rapid fire',[35,60,95],r,'rapid',()=>'+12% firing rate.',null,()=>r.rate+=.12],
+    ['Gun power',[30,60,95],r,'gun',n=>'+'+20*n+'% ship damage at any range.',null,()=>r.damage+=.2],
+    ['Rapid fire',[35,60,95],r,'rapid',n=>'+'+15*n+'% firing speed at any range.',null,()=>r.rate+=.15],
     ['Armour',[35,60,90],r,'plates',()=>'-8% incoming damage.',null,()=>r.armour+=.08],
-    ['Field medic',[30,65],r,'medic',()=>'+6 hull at every launch.',null,()=>r.repair+=6],
-    ['Salvager',[45,90],r,'salvager',()=>'+4 salvage per wave.',null,()=>r.bonus+=4]
+    ['Shield battery',[40,70,105],r,'shield',n=>15*n+' shield/wave. Space burns shield + boost.',null,()=>{
+      p.maxShieldHealth+=15;p.shieldHealth+=15;p.shieldActive=true;
+    }],
+    ['Rear guns',[35,65,100],r,'rear',n=>['','Single','Twin','Triple'][n]+' shot behind your aim while firing.']
   ];
 }
 const consumables=[
@@ -40,7 +43,8 @@ const consumables=[
   ['Reserve ship',100,'One additional life.']
 ];
 const routes=[['Patrol',0,'Repair 25 hull. Standard formations.'],['Intercept',0,'Elite escort each wave. +20 salvage per clear.']];
-const tabs=['Mask','Ship','Supplies'];
+const shipParts=[[0,10],[-85,52],[0,-113],[0,75],[55,8],[-55,8],[85,52],[0,-30],[37,65]];
+const tabs=['Mask AI','Your ship','Supplies'];
 function options(){
   const r=s.run;
   if(r.page==='route'||r.tab===2)return (r.page==='route'?routes:consumables).map(([name,cost,desc])=>({name,cost,desc}));
@@ -60,7 +64,7 @@ function openDock(){
 export function cleared(){
   const r=s.run,n=s.wave+1;
   if(r.cleared>=n||s.player.health<=0)return;
-  r.cleared=n;r.cash+=15+r.bonus+(r.hard?20:0);
+  r.cleared=n;r.cash+=15+(r.hard?20:0);
   sfx('clear');
   if(n%3===0)openDock();
 }
@@ -68,8 +72,10 @@ export function launch(){
   const r=s.run,p=s.player,g=s.goldStar;
   if(r.launched===s.wave)return;
   r.launched=s.wave;
-  p.health=Math.min(p.maxHealth,p.health+r.repair);
-  if(g.alive)for(let i=s.miniDrones.filter(d=>!d.expires).length;i<r.escorts;i++)spawnMiniDrone(g.x,g.y);
+  if(r.shield){
+    p.shieldHealth=p.maxShieldHealth;p.shieldActive=true;
+  }
+  if(g.alive)for(let i=s.miniDrones.length;i<r.escorts;i++)spawnMiniDrone(g.x,g.y);
 }
 function leave(){
   const r=s.run;
@@ -129,7 +135,10 @@ export function dockPointer(event,click){
   const i=Math.floor((y-130)/46),list=options();
   if(x>=30&&x<=510&&i>=0&&i<list.length)focus(i);
   if(r.tab===0&&r.page==='dock')list.forEach(({point:[a,b]},j)=>{
-    if(Math.hypot(x-750-a*2,y-282-b*2)<28)focus(j);
+    if(Math.hypot(x-750-a*1.6,y-288-b*1.6)<23)focus(j);
+  });
+  if(r.tab===1&&r.page==='dock')shipParts.forEach(([a,b],j)=>{
+    if(Math.hypot(x-750-a,y-288-b)<18)focus(j);
   });
   if(click&&y>=550&&y<=597){
     if(x>=530&&x<775)purchase();
@@ -163,7 +172,18 @@ export function dock(c,w,h){
   });
   box(530,80,440,455,'#10162c');
   text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    MASK '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,109,16,dim,400);
-  c.save();c.translate(750,282);c.scale(2,2);mask(c,0,0,200,true);
+  const shipView=!route && r.tab===1;
+  text(route?'NEXT SIX WAVES':shipView?'SHIP   /   Works even if the mask goes down':r.tab===0?'MASK   /   Q switches Scout / Guard':'SUPPLIES   /   One-time purchases',550,139,15,shipView?'#71dfff':gold,400);
+  c.save();c.translate(750,288);
+  if(shipView){
+    drawPlayer8Bit(c,{x:0,y:0,rotation:-Math.PI/2,size:210});
+    const [x,y]=shipParts[r.cursor];
+    c.strokeStyle='#63f5ff';c.lineWidth=3;c.shadowBlur=12;c.shadowColor='#63f5ff';
+    c.beginPath();c.arc(x,y,18+Math.sin(performance.now()/170)*2,0,Math.PI*2);c.stroke();
+    c.fillStyle='#fff';c.fillRect(x-3,y-3,6,6);
+  }else{
+    c.scale(1.6,1.6);mask(c,0,0,200,true);
+  }
   if(item.point){
     const [a,b]=item.point;
     c.shadowColor=mint;c.shadowBlur=14;
@@ -183,7 +203,7 @@ export function dock(c,w,h){
     shape(c,'#fff',a,b-6,a+5,b,a,b+6,a-5,b);
   }
   c.restore();
-  text(item.name,550,456,23,gold,400);
+  text(item.name,550,456,23,shipView?mint:gold,400);
   text(item.desc,550,485,16,pale,400);
   text(r.message||(item.max?(item.rank===item.max?'Fully upgraded':'Next rank   '+(item.rank+1)+' / '+item.max):''),550,515,16,mint,400);
   box(530,550,245,47,mint);
@@ -198,12 +218,10 @@ export function status(ctx,w,h) {
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
   ctx.fillStyle='#ffd374';
-  ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'U WORKSHOP':'AI MASK')+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
+  ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'U WORKSHOP':r.guard?'Q GUARD':'Q SCOUT')+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-32,300);
   ctx.fillText(soundLabel(),w/2,h-9,290);
-  const timers=[['FIRE',r.fireUntil],['SLOW',r.freezeUntil]].filter(([,end])=>end>s.frameCount);
-  if(timers.length)ctx.fillText(timers.map(([name,end])=>name+' '+Math.ceil((end-s.frameCount)/60)+'s').join('   '),w/2,119,260);
   if(r.notice && s.frameCount<r.until){
     ctx.fillStyle='#041024df';ctx.fillRect(w/2-175,87,350,24);
     ctx.fillStyle='#73ffed';ctx.fillText(r.notice,w/2,104,340);

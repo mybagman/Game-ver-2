@@ -3,7 +3,7 @@ import { shape } from './ronin.js';
 import * as state from '../state.js';
 
 // Cheetah Man fighter
-function drawPlayer8Bit(ctx, player) {
+export function drawPlayer8Bit(ctx, player) {
   // Draw in local coordinates
   const size = player.size || 28;
   

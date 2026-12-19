@@ -6,17 +6,11 @@ export function createExplosion(x,y,color="red"){
   for (let i=0;i<20;i++) state.pushExplosion({x, y, dx:(Math.random()-0.5)*6, dy:(Math.random()-0.5)*6, radius:Math.random()*4+2, color, life:30}); 
 }
 
-export function spawnPowerUp(x, y, type) {
-  if (type === "reflector-level") type = "salvage";
-  state.pushPowerUp({x, y, type, size: 18, lifetime: 600, active: true});
+// All enemy drops are currency. Only the workshop installs equipment.
+export function spawnPowerUp(x,y) {
+  state.pushPowerUp({x,y,type:'salvage',size:18,lifetime:600,active:true});
 }
-
-export function spawnRandomPowerUp(x, y) {
-  // Spawn random power-up from available types
-  const powerUpTypes = ["health", "reflect", "boost", "salvage", "overdrive", "freeze", "drone"];
-  const randomType = powerUpTypes[Math.floor(Math.random() * powerUpTypes.length)];
-  spawnPowerUp(x, y, randomType);
-}
+export {spawnPowerUp as spawnRandomPowerUp};
 
 export function spawnTunnel() {
   const h = state.canvas.height/3, w = 600;

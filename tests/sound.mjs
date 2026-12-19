@@ -48,7 +48,11 @@ for(let i=0;i<4000;i++){
   if(i===2100)assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
 }
 assert(audio.soundLabel().includes('FATE ENGINE'));
-audio.nextTrack();assert(audio.soundLabel().includes('AFTERBURN'));
+audio.nextTrack();assert(audio.soundLabel().includes('SKY BREAKER'));
+const fourth=events.length;
+for(let i=0;i<1840;i++){clock.currentTime+=.025;schedule();}
+assert(events.length>fourth+1000);
+assert(audio.soundLabel().includes('AFTERBURN'));
 audio.nextTrack();assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
 audio.toggleSound();
 const count=events.length;

@@ -9,7 +9,9 @@ function applyPlayerDamage(damage) {
   sfx('hit');
   
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
-    state.player.shieldHealth -= damage;
+    const absorbed=Math.min(damage,state.player.shieldHealth);
+    state.player.shieldHealth-=absorbed;
+    state.player.health-=damage-absorbed;
     if (state.player.shieldHealth <= 0) {
       state.player.shieldActive = false;
       state.player.shieldHealth = 0;
@@ -27,7 +29,7 @@ export function updateLightning() {
   state.filterLightning(l => {
     // Scale displacement only, so homing rounds keep their own velocity.
     const {run:r,goldStar:g,goldStarAura:a}=state;
-    const slow=Math.max(r.slow, r.freezeUntil>state.frameCount ? 3 : 0);
+    const slow=r.slow;
     const factor=slow && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
     l.x += l.dx*factor; l.y += l.dy*factor;
 
@@ -350,9 +352,7 @@ export function checkBulletCollisions() {
             state.enemies.splice(ei,1); 
             if (!e.fromBoss) { 
               state.addScore(20); 
-              spawnPowerUp(e.x, e.y, "health"); 
-              spawnPowerUp(e.x, e.y, "reflect"); 
-              spawnPowerUp(e.x, e.y, "reflector-level"); 
+              for(let drop=0;drop<3;drop++) spawnPowerUp(e.x, e.y);
             } 
           }
           break;
@@ -390,11 +390,6 @@ export function checkBulletCollisions() {
             createExplosion(e.x, e.y, e.type === "triangle" ? "cyan" : e.type === "boss" ? "yellow" : e.type === "mini-boss" ? "orange" : e.type === "worm" ? "brown" : e.type === "dinosaur" ? "green" : "red");
             state.enemies.splice(ei,1);
             
-            // Track kill for weapon progression (simple state-based tracking)
-            if ((b.owner === "player" || b.drone) && state.goldStar && state.goldStar.alive) {
-              state.goldStar.totalKills = (state.goldStar.totalKills || 0) + 1;
-            }
-            
             if (!e.fromBoss) {
               if (e.type === "boss") state.addScore(100);
               else if (e.type === "mini-boss") state.addScore(50);
@@ -421,9 +416,7 @@ export function checkBulletCollisions() {
           if (a.health <= 0) {
             createExplosion(a.x, a.y, "white");
             if (a.type === "reflector" && !a.fromBoss) {
-              spawnPowerUp(a.x, a.y, "health");
-              spawnPowerUp(a.x, a.y, "reflect");
-              spawnPowerUp(a.x, a.y, "reflector-level");
+              for(let drop=0;drop<3;drop++) spawnPowerUp(a.x, a.y);
               state.addScore(20);
             }
             d.attachments.splice(ai,1);

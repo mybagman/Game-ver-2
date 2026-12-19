@@ -45,7 +45,7 @@ s.resetGame();assert.equal(s.run.cash,0);assert.equal(p.maxHealth,100);
 s.setWave(2);tryAdvanceWave();assert.equal(s.run.page,'dock');
 s.run.cash=0;select('enter');assert.equal(s.goldStarAura.level,0);
 s.canvas.getBoundingClientRect=()=>({left:0,top:0,width:1000,height:620});
-dockPointer({clientX:750,clientY:184},false);assert.equal(s.run.cursor,8);
+dockPointer({clientX:750,clientY:210},false);assert.equal(s.run.cursor,8);
 dockPointer({clientX:99,clientY:140},false);assert.equal(s.run.cursor,0);
 s.run.cash=10000;
 const ranks=()=>[s.goldStarAura.level,s.run.slow,s.run.heal,s.run.escorts,s.goldStar.blueCannonLevel,
@@ -84,7 +84,7 @@ for(const part of core.parts) {
 const before=core.health;hit(core);assert(before-core.health>first*3);
 console.log('PASS intro, all waves, dock, routes, ranks, shop, reset, relay, final boss');
 
-// Pickup clusters restore consumables, never selecting a loadout for the player.
+// Every legacy pickup awards salvage only, including when collected in clusters.
 const {updateGoldStar}=await import('../goldstar.js');
 const {spawnPowerUp}=await import('../utils.js');
 s.resetGame();
@@ -92,7 +92,7 @@ Object.assign(s.goldStar,{x:220,y:200,health:100});
 Object.assign(p,{x:240,y:200,health:40,boostMeter:50});
 for(const type of ['health','reflect','boost','salvage'])spawnPowerUp(220,200,type);
 for(let i=0;i<=s.GOLD_STAR_PICKUP_FRAMES;i++)updateGoldStar();
-assert.deepEqual([p.health,p.shieldHealth,p.boostMeter,s.run.cash],[65,25,85,11]);
+assert.deepEqual([p.health,p.shieldHealth,p.boostMeter,s.run.cash],[40,0,50,12]);
 assert.equal(s.powerUps.length,0);
 assert.deepEqual([s.goldStar.redPunchLevel,s.goldStar.blueCannonLevel,s.goldStar.railGunLevel,p.reflectorLevel],[0,1,0,0]);
 const sync=await import('../voltron.js');
@@ -102,10 +102,12 @@ const {updateLightning}=await import('../collisions.js');
 p.boostMeter=100;assert(!sync.activateVoltron());
 for(const type of ['overdrive','freeze','drone'])spawnPowerUp(s.goldStar.x,s.goldStar.y,type);
 for(let i=0;i<=s.GOLD_STAR_PICKUP_FRAMES;i++)updateGoldStar();
-assert(s.miniDrones[0].expires>0);
+assert.equal(s.miniDrones.length,0);assert.equal(s.run.cash,21);
+assert.deepEqual(ranks(),[0,0,0,0,1,0,0,0,0]);
+assert.deepEqual([p.shieldHealth,p.maxShieldHealth,p.maxHealth,p.dashLevel,p.megaCannonLevel],[0,0,100,1,1]);
 Object.assign(s.goldStar,{x:220,y:200});
-updateGoldStarAura();s.keys.arrowup=true;handleShooting();assert.equal(s.bullets.length,3);
-s.pushLightning({x:220,y:110,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,226.4);
+updateGoldStarAura();s.keys.arrowup=true;handleShooting();assert.equal(s.bullets.length,1);
+s.pushLightning({x:220,y:110,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,230);
 s.setWave(2);tryAdvanceWave();s.run.cash=110;select('9');select('enter');assert.equal(s.run.cash,0);
 select('l');s.setWaveTransition(false);
 p.x=600;assert(!sync.activateVoltron());p.x=240;p.boostMeter=99;assert(!sync.activateVoltron());
@@ -129,3 +131,29 @@ for(let rank=0;rank<=11;rank++){
 }
 p.x=600;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);handleShooting();assert.equal(s.bullets.length,1);
 console.log('PASS pickups, fusion, cooldown, repair, slowing, proximity and increasing firepower');
+
+s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=105;
+select('tab');
+for(const key of ['5','8','9']){select(key);dock(dummy,960,540);select('enter');}
+assert.equal(s.run.cash,0);assert.equal(p.maxShieldHealth,15);
+assert.deepEqual(ranks(),[0,0,0,0,1,0,0,0,0]);
+select('l');s.setWaveTransition(false);s.goldStar.alive=false;
+updateGoldStarAura();s.keys.arrowup=true;handleShooting();
+assert.equal(s.bullets.length,2);assert(s.bullets.some(b=>b.rear&&b.dy>0));
+assert.equal(s.bullets.find(b=>!b.rear).damage,12);
+s.pushBullet({owner:'player',drone:true,damage:8});assert.equal(s.bullets.at(-1).damage,8);
+p.invulnerable=false;(await import('../collisions.js')).applyPlayerDamage(20);
+assert.equal(p.shieldHealth,0);assert.equal(p.health,95);
+s.setWave(3);launch();assert.equal(p.shieldHealth,15);
+s.resetGame();Object.assign(p,{x:500,y:200});Object.assign(s.goldStar,{x:200,y:200});
+spawnPowerUp(200,200,'drone');s.run.guard=true;
+for(let i=0;i<80;i++)updateGoldStar();
+assert.equal(s.run.cash,0);assert(Math.abs(s.goldStar.x-p.x)<45);
+s.run.guard=false;
+for(let i=0;i<160;i++)updateGoldStar();
+assert.equal(s.run.cash,3);
+s.run.slow=2;updateGoldStarAura();
+const x=s.goldStar.x;
+s.pushLightning({x,y:s.goldStar.y-90,dx:10,dy:0});updateLightning();
+assert.equal(s.lightning[0].x,x+7.6);
+console.log('PASS salvage only, ship independence, shield overflow, rear guns, guard, scout and purchased slow');
