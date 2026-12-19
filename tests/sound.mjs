@@ -17,7 +17,7 @@ function node(){
     stop(t){finite(t);}
   };
 }
-globalThis.document={hidden:false,addEventListener(){}};
+globalThis.document={hidden:false,getElementById:()=>null,addEventListener(){}};
 globalThis.setInterval=f=>schedule=f;
 globalThis.window={AudioContext:class {
   constructor(){clock=this;this.currentTime=0;this.state='running';this.sampleRate=44100;}
@@ -60,3 +60,35 @@ clock.currentTime+=1;schedule();audio.sfx('shot');
 assert.equal(events.length,count);
 audio.toggleSound();schedule();assert(events.length>count);
 console.log('PASS pickup versus explosion, thrust, playlist, track skip and mute');
+
+// Simulate an autoplay block, user input, all spoken cues and the gameplay handoff.
+const intro=await import('../openingCinematic.js');
+const {setupInputHandlers}=await import('../input.js');
+const handlers={};
+window.addEventListener=(name,fn)=>handlers[name]=fn;
+globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+const spoken=[];
+globalThis.speechSynthesis={getVoices:()=>[],speak:msg=>spoken.push(msg.text),cancel(){}};
+const ctx=new Proxy(()=>ctx,{get:(_,key)=>key===Symbol.toPrimitive?()=>1:ctx});
+const frame=()=>intro.renderOpeningCinematic(ctx,960,540);
+s.cinematic.openingPlayed=false;s.cinematic.playing=true;
+clock.state='suspended';
+let allowed=false;
+clock.resume=async()=>{if(allowed)clock.state='running';};
+intro.startOpeningCinematic();setupInputHandlers();
+frame();assert.equal(intro.openingCinematicState.sceneFrame,0);
+allowed=true;handlers.keydown({key:'Enter',preventDefault(){}});
+assert(!intro.isOpeningCinematicComplete());
+assert(audio.soundLabel().includes('ASHES OF EARTH'));
+let frames=0;
+while(!intro.isOpeningCinematicComplete() && frames++<2000){
+  clock.currentTime+=1/60;schedule();frame();
+}
+assert.equal(frames,1880);
+assert.equal(spoken.length,6);
+assert(spoken[0].includes('revenge'));assert(spoken[2].includes('Glitch'));
+assert(spoken[4].includes('salvo'));
+assert(audio.soundLabel().includes('AFTERBURN'));
+intro.startOpeningCinematic();handlers.keydown({key:'Escape',preventDefault(){}});
+assert.equal(frame(),false);assert(audio.soundLabel().includes('AFTERBURN'));
+console.log('PASS autoplay gate, first key, six dialogue cues, prologue score, skip and combat soundtrack');

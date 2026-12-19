@@ -1,6 +1,6 @@
 import { activateVoltron } from './voltron.js';
 import { select, dockPointer } from './campaign.js';
-import { unlock, toggleSound, nextTrack } from './sound.js';
+import { unlock, toggleSound, nextTrack, waitingForAudio } from './sound.js';
 import * as state from './state.js';
 import { resetGame } from './game.js';
 import { skipOpeningCinematic } from './openingCinematic.js';
@@ -28,6 +28,7 @@ export function getRamSpeedMultiplier(level) {
 
 export function setupInputHandlers() {
   window.addEventListener('pointerdown', unlock);
+  window.addEventListener('pointerup', unlock);
   window.addEventListener("pointermove", e => dockPointer(e,false));
   window.addEventListener("click", e => dockPointer(e,true));
   window.addEventListener("keydown", (e) => {
@@ -41,7 +42,9 @@ export function setupInputHandlers() {
     
     if (e.target?.tagName === 'INPUT') return;
     if (key === 'm') { toggleSound(); return; }
+    const starting=state.cinematic.playing && !state.cinematic.openingPlayed && waitingForAudio();
     unlock();
+    if(starting && key!=='escape'){e.preventDefault();return;}
     if (key === "n") { nextTrack(); return; }
     if (state.run.transform) return;
     if (select(key)) { e.preventDefault(); return; }

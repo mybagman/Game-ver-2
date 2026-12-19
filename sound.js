@@ -195,7 +195,78 @@ const tracks=[
   ['FATE ENGINE',symphony,eighth,256],
   ['SKY BREAKER',skyBreaker,stride,512]
 ];
+// The prologue has its own score and leaves track one ready for combat.
+let prologue=false, speaking=false;
+export function beginPrologue(){
+  prologue=true;beat=0;next=0;
+  scene('intro');
+  if(typeof window!=='undefined')unlock();
+}
+export function waitingForAudio(){
+  return !muted && ac?.state==='suspended';
+}
+function hush(){
+  if(speaking)globalThis.speechSynthesis?.cancel();
+  speaking=false;
+}
+export function endPrologue(){
+  hush();prologue=false;beat=0;track=0;next=ac?ac.currentTime+.05:0;
+}
+export function dialogue(actor,line){
+  hush();
+  const synth=globalThis.speechSynthesis;
+  if(!line || muted || !synth || !globalThis.SpeechSynthesisUtterance || ac?.state!=='running')return;
+  try{
+    const msg=new SpeechSynthesisUtterance(line);
+    const voices=synth.getVoices().filter(v=>v.lang.startsWith('en'));
+    const ai=actor==='GLITCH',villain=actor==='THE HOLLOW';
+    const pick=voices[ai?1:villain?2:0] || voices[0];
+    if(pick)msg.voice=pick;
+    msg.lang=pick?.lang||'en-US';
+    msg.pitch=villain ? .54:ai?1.28:.86;
+    msg.rate=villain ? .94:ai?1.16:1.04;
+    msg.volume=.92;
+    speaking=true;synth.speak(msg);
+  }catch{speaking=false;} // Captions also work with no installed voice.
+}
+function overture(i,t){
+  const k=i%8,bar=Math.floor(i/8),lift=bar>=7;
+  const root=[38,34,31,33,38,36,34,31,34,36,38,41,34,36,33,38][bar%16];
+  const play=(n,d,v,type='triangle')=>voice(band,type,hz(n),hz(n),t,d,v);
+  if(!k){
+    play(root,2.8,.54);play(root+7,2.45,.24,'sawtooth');
+    play(root+12,2.9,.27);
+  }
+  if(k===0||k===3||k===6||lift&&k===4){
+    voice(band,'sine',126,32,t,.45,.67);
+    voice(band,'noise',0,0,t,.23,.12);
+  }
+  if(lift){
+    play(root+[12,19,24,26,31,26,24,19][k],.32,.22);
+    if(k%2===0)play(root+12,.3,.17,'sawtooth');
+    if(k===2||k===6)voice(band,'noise',0,0,t,.21,.21);
+  }
+  if(k===0||k===5){
+    const melody=[69,65,62,61,69,67,65,67,70,72,74,81,77,76,73,74];
+    const n=melody[bar%16]+(k===5?7:0);
+    play(n,k===0?1.95:.8,.24);play(n-12,1.3,.11,'sawtooth');
+  }
+}
+// A voiced, descending laugh. Each breath opens into a resonant vowel.
+function cackle(t){
+  [123,153,143,129,114,88].forEach((f,j)=>{
+    const start=t+[0,.19,.38,.59,.82,1.07][j],duration=j===5?.55:.28;
+    voice(effects,'noise',0,0,start,.105,.17);
+    for(let h=1;h<=18;h++){
+      const hz=f*h,formant=(center,width)=>Math.exp(-(((hz-center)/width)**2));
+      const gain=.11/h+.085*formant(680,155)+.054*formant(1130,175);
+      voice(effects,'sine',hz*1.11,hz*.74,start+.028,duration,gain);
+      if(h<=4)voice(effects,'sine',hz,hz*.7,start+.16,duration*1.4,gain*.38);
+    }
+  });
+}
 export function nextTrack() {
+  if(prologue)return;
   track=(track+1)%tracks.length;beat=0;
   if(ac)next=ac.currentTime+.15;
 }
@@ -203,6 +274,10 @@ function schedule() {
   if (ac.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
   while (next<ac.currentTime+.14) {
+    if(prologue){
+      overture(beat++,next);next+=.25;
+      continue;
+    }
     const [,play,interval,length]=tracks[track];
     play(beat,next);
     next+=interval;
@@ -210,9 +285,10 @@ function schedule() {
   }
 }
 export function unlock() {
-  if (!window.AudioContext || muted) return;
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if (!Context || muted) return;
   if (!ac) {
-    try { ac=new window.AudioContext(); } catch { return; }
+    try { ac=new Context(); } catch { return; }
     master=ac.createGain(); master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
     band=ac.createGain(); band.connect(master);
@@ -235,10 +311,10 @@ function mix() {
 }
 export function toggleSound() {
   muted=!muted;
-  if(!muted) unlock();
+  if(muted)hush();else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
   mode=name; mix(); engine(false);
@@ -263,6 +339,10 @@ export function sfx(id) {
   last.set(id,t);
   const fx=(type,a,b,d,v,delay=0)=>voice(effects,type,a,b,t+delay,d,v);
   switch(id){
+    case 'laugh':cackle(t);break;
+    case 'missile':fx('noise',0,0,.52,.23);fx('triangle',1200,85,.63,.23);break;
+    case 'switch':fx('noise',0,0,.046,.25);fx('sine',845,1260,.13,.25,.025);break;
+    case 'step':fx('sine',137,51,.14,.32);fx('noise',0,0,.08,.1);break;
     case 'pickup':
       [81,88,93].forEach((note,i)=>{
         fx('sine',hz(note),hz(note),.29,.32,i*.052);

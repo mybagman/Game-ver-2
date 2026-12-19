@@ -14,7 +14,7 @@ const p=s.player;
 startOpeningCinematic();
 let ticks=0;
 while(!isOpeningCinematicComplete() && ticks++<2000)renderOpeningCinematic(dummy,960,540);
-assert.equal(ticks,1308);
+assert.equal(ticks,1880);
 s.resetGame();
 spawnWave(0);
 const visited=new Set();
