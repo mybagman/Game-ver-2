@@ -1,3 +1,4 @@
+import {touch} from './touch.js';
 import {spawnAce,mountBatteries} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
 import { launch, cleared } from './campaign.js';
@@ -93,7 +94,7 @@ export function spawnWave(waveIndex) {
   if(waveIndex===10)mountBatteries(state.diamonds.at(-1));
   r.notice=r.objective?'DEFEND THE RELAY   /   +80 SALVAGE':waveData.theme==='molten-core'?
     'DESTROY FOUR SATELLITES TO EXPOSE THE CORE':r.hard?'INTERCEPT   /   ELITE INBOUND':
-    waveIndex===0?'WASD MOVE    ARROWS FIRE    E DASH':'WAVE '+(waveIndex+1)+'   /   '+(approachStages[waveIndex]||waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
+    waveIndex===0?(touch.enabled?'LEFT MOVE   RIGHT FIRE   DOUBLE TAP DASH':'WASD MOVE    ARROWS FIRE    E DASH'):'WAVE '+(waveIndex+1)+'   /   '+(approachStages[waveIndex]||waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
   r.until=state.frameCount+180;
   const transmissions={
     0:'GLITCH   /   Elias’s signal is aboard Vesper. Watch the red spurs.',

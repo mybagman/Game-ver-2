@@ -1,4 +1,4 @@
-import {touch} from './touch.js';
+import {touch,enterFullscreen} from './touch.js';
 import {carrier,approach,ring} from './drawing/armada.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import { ronin, mask } from './drawing/ronin.js';
@@ -50,6 +50,7 @@ export function titleKey(key){
     if(seq.menu==='main'){
       if(seq.cursor)openPage(seq.cursor===1?'options':'manual');
       else{
+        enterFullscreen();
         seq.menu=null;reel?.remove();reel=null;
         if(showStory)beginPrologue();else skipOpeningCinematic();
       }

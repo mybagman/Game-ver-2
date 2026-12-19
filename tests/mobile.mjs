@@ -59,7 +59,7 @@ const intro=await import('../openingCinematic.js');
 const seq=intro.openingCinematicState;
 const ctx=new Proxy(()=>ctx,{get:(_,k)=>k===Symbol.toPrimitive?()=>1:ctx});
 const parts=new Set();
-document.createElement=()=>({contentWindow:{drawShowcase:(part,t)=>{parts.add(part);return {};}}});
+document.createElement=()=>({remove(){},contentWindow:{drawShowcase:(part,t)=>{parts.add(part);return {};}}});
 document.body.append=()=>{};
 intro.startOpeningCinematic();
 const frame=()=>intro.renderOpeningCinematic(ctx,960,540);
@@ -71,3 +71,24 @@ seq.idle=540;frame();intro.titleKey('enter');
 assert.equal(seq.menu,'main');assert.equal(seq.demo,-1);
 assert.equal(s.run.cash,10);
 console.log('PASS idle timing, three showcases, return to menu and first key dismissal');
+
+// Fullscreen must be requested in the mission tap, with a usable visual
+// viewport when the browser denies the request or covers part of the page.
+let requests=0;
+document.documentElement={requestFullscreen:async options=>{
+  assert.equal(options.navigationUI,'hide');
+  requests++;
+  throw new Error('Fullscreen unavailable');
+}};
+document.getElementById('gameCanvas').getBoundingClientRect=()=>({width:960,height:540,left:0,top:0});
+window.visualViewport={width:844,height:290,offsetTop:4,offsetLeft:0};
+const props={};
+node('screen').style.setProperty=(key,value)=>{props[key]=value;};
+document.createElement=()=>({remove(){}});
+intro.titlePointer({clientX:210,clientY:340},true);
+assert.equal(requests,1);
+await Promise.resolve();
+assert.equal(props.height,'290px');assert.equal(props.top,'4px');
+assert.equal(node('fitHelp').hidden,false);
+assert.deepEqual(viewport(),[1281,440]);
+console.log('PASS mission fullscreen request and blocked fullscreen toolbar fallback');

@@ -6,10 +6,74 @@ export const touch={enabled:false,paused:false,move:null,aim:null,auto:false,siz
 const held=new Map();
 let root, panel, lastTap=-Infinity, down, up, mode='', hp, outer=false;
 const el=id=>document.getElementById(id);
+function bounds(){
+  const v=window.visualViewport;
+  return {w:v?.width||innerWidth,h:v?.height||innerHeight,x:v?.offsetLeft||0,y:v?.offsetTop||0};
+}
+function fit(){
+  const {w,h,x,y}=bounds(),style=el('screen').style;
+  for(const [key,value] of Object.entries({width:w,height:h,left:x,top:y}))
+    style.setProperty(key,value+'px');
+  style.setProperty('--unit',Math.min(w,h)/100+'px');
+  document.body.classList.toggle('portrait',h>w);
+  if(h>w&&mode==='play'&&!touch.paused&&!s.gameOver)pause(true);
+}
+function full(){
+  return !!(document.fullscreenElement||document.webkitFullscreenElement);
+}
+function installed(){
+  return navigator.standalone||window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches;
+}
+function supported(){
+  const d=document,html=d.documentElement;
+  if(html?.requestFullscreen)return d.fullscreenEnabled!==false;
+  return !!html?.webkitRequestFullscreen&&d.webkitFullscreenEnabled!==false;
+}
+function displayState(){
+  fit();
+  const active=full(),available=supported()&&!installed();
+  for(const id of ['wide','expand','rotateFull']){
+    const btn=el(id);
+    btn.hidden=!available||active&&id!=='wide';
+    btn.textContent=active?'Exit fullscreen':'Fullscreen';
+  }
+  el('fitHelp').hidden=available||!!installed();
+}
+async function landscape(){
+  try{await window.screen?.orientation?.lock?.('landscape');}catch{/* Manual rotation is still available. */}
+}
+export async function enterFullscreen(){
+  if(!touch.enabled||full()||installed()||!supported())return;
+  const html=document.documentElement;
+  try{
+    // Run directly in the tap handler before the browser expires user activation.
+    if(html.requestFullscreen)await html.requestFullscreen({navigationUI:'hide'});
+    else await html.webkitRequestFullscreen();
+    if(full())await landscape();
+  }catch{
+    el('fitHelp').hidden=false;
+  }finally{fit();}
+}
+function setupDisplay(){
+  el('wide').onclick=async()=>{
+    if(!full())return enterFullscreen();
+    try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch{fit();}
+  };
+  el('expand').onclick=el('rotateFull').onclick=enterFullscreen;
+  for(const name of ['fullscreenchange','webkitfullscreenchange'])
+    document.addEventListener(name,()=>{stop();displayState();});
+  window.addEventListener('resize',fit);
+  window.visualViewport?.addEventListener('resize',fit);
+  window.visualViewport?.addEventListener('scroll',fit);
+  displayState();
+}
 export function viewport(){
   if(!touch.enabled)return [innerWidth,innerHeight];
   // Keep the arena and collision geometry stable when browser bars appear.
-  return [1000,Math.round(1000/Math.max(1.34,Math.min(2.25,innerWidth/innerHeight)))];
+  const {w,h}=bounds();
+  const ratio=Math.max(1.34,w/h);
+  const width=Math.max(1000,Math.round(440*ratio));
+  return [width,Math.round(width/ratio)];
 }
 export function aim(){
   if(!touch.enabled||touch.aim||!touch.auto||s.waveTransition)return touch.aim;
@@ -35,7 +99,7 @@ function pause(on){
   if(on)engine(false);
 }
 function settings(){
-  root.style.setProperty('--stick',touch.size*29+'vmin');
+  root.style.setProperty('--stick','calc(var(--unit) * '+(touch.size*29)+')');
   root.style.setProperty('--alpha',touch.opacity);
   el('assist').textContent='Auto-fire '+(touch.auto?'ON':'OFF');
   el('rumble').textContent='Haptics '+(touch.haptic?'ON':'OFF');
@@ -106,11 +170,7 @@ export function installTouch(pressKey,releaseKey){
   }
   el('assist').onclick=()=>{touch.auto=!touch.auto;settings();};
   el('rumble').onclick=()=>{touch.haptic=!touch.haptic;settings();buzz(18);};
-  el('wide').onclick=()=>{
-    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
-    else document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});
-  };
-  el('wide').hidden=!document.fullscreenEnabled;
+  setupDisplay();
   el('sound').onclick=toggleSound;el('track').onclick=nextTrack;
   el('resume').onclick=()=>{unlock();pause(false);};
   el('config').onclick=()=>pause(true);
@@ -120,11 +180,11 @@ export function installTouch(pressKey,releaseKey){
   for(const name of ['pointerup','pointercancel','lostpointercapture'])root.addEventListener(name,release);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&!s.gameOver)pause(true);});
   window.addEventListener('blur',()=>{if(!s.gameOver)pause(true);});
-  window.addEventListener('resize',()=>{if(innerWidth<innerHeight&&!s.gameOver)pause(true);});
 }
 export function touchFrame(){
   if(!touch.enabled)return false;
-  if(touch.paused||innerWidth<innerHeight)return true;
+  const {w,h}=bounds();
+  if(touch.paused||w<h)return true;
   const next=s.gameOver?'end':s.run.page||s.run.transform?'off':s.cinematic.playing?
     (s.cinematic.openingPlayed?'off':s.cinematic.menuOpen?'menu':'intro'):'play';
   if(next!==mode){

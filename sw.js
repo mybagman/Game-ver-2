@@ -1,7 +1,7 @@
-// Update the version with each release. Keep the current build together
-// until all old tabs close, including when a new install fails offline.
+// Activate only after the complete build is cached. Open games keep running
+// and get the new screen layout on their next navigation.
 const prefix='soul-circuit-'+self.registration.scope+'-';
-const version=prefix+'1';
+const version=prefix+'2';
 const files=[
   './aura.js',
   './campaign.js',
@@ -43,7 +43,7 @@ const files=[
   './waves.js',
 ];
 self.addEventListener('install',e=>e.waitUntil(
-  caches.open(version).then(cache=>cache.addAll(files.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'}))))
+  caches.open(version).then(cache=>cache.addAll(files.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())
 ));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==version)await caches.delete(key);
