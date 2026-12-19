@@ -1,5 +1,6 @@
 import {touch,enterFullscreen} from './touch.js';
-import {carrier,approach,ring} from './drawing/armada.js';
+import {ascent} from './drawing/scroll.js';
+import {carrier,ring} from './drawing/armada.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import { ronin, mask } from './drawing/ronin.js';
 import { unlock, sfx, soundLabel, beginTitle, audioSettings, toggleChannel, beginPrologue, endPrologue, dialogue, waitingForAudio } from './sound.js';
@@ -568,7 +569,7 @@ function launch(c,t){
   }
 }
 function handoff(c,w,h,t){
-  approach(c,w,h,0,t-127);
+  ascent(c,w,h,t-127,0);
   const u=ease(t/110),size=28+Math.min(w,h)*.59*(1-u)**2;
   drawPlayer8Bit(c,{x:w/2,y:h*(-.18+.68*u),size,rotation:-Math.PI/2,vy:1});
   if(t>66)mask(c,w/2-(w/4)*ease((t-66)/60),h/2,36*ease((t-66)/36));

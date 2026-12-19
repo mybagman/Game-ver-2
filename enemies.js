@@ -1,3 +1,4 @@
+import {flyIn} from './stages.js';
 import {signature} from './pilots.js';
 import {updateAce,batteriesActive,counterattack} from './command.js';
 import {fly,support,fleetYard} from './fleet.js';
@@ -1043,6 +1044,7 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
+    if(e.entry){flyIn(e);return true;}
     if(e.attachedTo||e.type==='battery')return true;
     if(counterattack(e))return true;
     if(e.page&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);

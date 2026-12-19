@@ -1,3 +1,5 @@
+import {planStage,enterFlight} from './stages.js';
+import {warning} from './drawing/scroll.js';
 import {pages,cutIn} from './story.js';
 import {deployPilot} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
@@ -52,9 +54,11 @@ export function spawnWave(waveIndex) {
   const waveData = waves[waveIndex];
   console.log('[spawnWave] spawning wave', waveIndex, waveData);
 
-  // Don't spawn clouds for waves 15-21 (Taking Back Earth Arc)
-  if ((waveData.theme === "cloud-combat" || waveData.clouds) && (waveIndex < 15 || waveIndex > 21)) {
-    spawns.spawnCloudParticles(50);
+  // Align with the final launch shot after the canvas has fitted the device.
+  if(waveIndex===0){
+    const {width,height}=state.canvas;
+    Object.assign(state.player,{x:width/2,y:height/2,rotation:-Math.PI/2});
+    Object.assign(state.goldStar,{x:width/4,y:height/2});
   }
 
   if (waveData.tunnel) spawns.spawnTunnel();
@@ -75,25 +79,16 @@ export function spawnWave(waveIndex) {
     const elite=state.enemies.at(-1);
     Object.assign(elite,{elite:true,health:180,speed:2.25,size:45});
   }
-  const queue=(delay,group)=>r.pending.push({at:state.frameCount+delay,group});
-  if(waveData.theme==='siege-defense'){
-    r.objective={hp:100};
-    for(let i=0;i<5;i++)queue(i*300,{type:i%2?'triangle':'red-square',count:5});
-  }
-  for(const group of waveData.enemies){
-    if(/boss|core|diamond/.test(group.type)){
-      r.commandGroups.push(group);
-      continue;
-    }
-    const units=group.count||1;
-    const count=units<3?1:units<6?2:3;
-    for(let i=0;i<count;i++){
-      queue(i*165,{type:group.type,count:Math.floor(units/count)+(i<units%count?1:0)});
-    }
-  }
-  r.pending.sort((a,b)=>a.at-b.at);
+  const plan=planStage(waveIndex,waveData);
+  r.commandGroups=plan.commands;
+  r.scrollStart=r.stageStart=state.frameCount;
+  r.stageLength=plan.length;
+  r.progress=0;
+  r.sector=0;
+  r.pending=plan.schedule.map(({delay,group})=>({at:r.stageStart+delay,group}));
+  if(waveData.theme==='siege-defense')r.objective={hp:100};
   sendFormations();
-  r.notice='PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
+  r.notice=waveIndex===0?'01   /   THE STOLEN SECOND    •    LIFTOFF':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
   r.until=state.frameCount+200;
   r.radio=r.chapter.opening;r.radioUntil=state.frameCount+280;
 }
@@ -104,7 +99,7 @@ function arrive(){
   r.panel=1;
   state.cinematic.playing=true;
   state.cinematic.openingPlayed=true;
-  engine(false);scene('boss');sfx('alarm');
+  engine(false);scene('boss');sfx('intercept');
   state.clearBullets();state.clearLightning();
   let officer;
   if([5,7,8].includes(page.id))officer=spawnAce(page.id);
@@ -125,7 +120,11 @@ function sendFormations(){
   const r=state.run;
   while(r.pending.length && r.pending[0].at<=state.frameCount){
     const {group}=r.pending.shift();
+    const start=state.enemies.length;
     spawnHandlers[group.type](group);
+    for(let i=start;i<state.enemies.length;i++){
+      enterFlight(state.enemies[i],group,state.canvas.width,state.canvas.height,r.chapter.id);
+    }
   }
 }
 
@@ -142,20 +141,39 @@ function missionTick(){
         r.objective.hp=Math.max(0,r.objective.hp-10);
         spawns.createExplosion(e.x,e.y,'orange');
         e.health=0;
-      }else{
+      }else if(!e.entry){
         e.x+=dx/dist*2.6;e.y+=dy/dist*2.6;
       }
     }
     state.filterEnemies(e=>e.health>0);
   }
   if(!r.pending.length)return false;
-  const remaining=r.pending[0].at-state.frameCount;
-  if(remaining<=0){
+  const next=r.pending[0],now=state.frameCount;
+  const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
+  if(next.at<=now && active>=(state.wave<3?6:10)){
+    // Hold the entire timeline under pressure. No backlog spills in at once.
+    r.stageStart++;
+    for(const order of r.pending)order.at++;
+    return true;
+  }
+  r.progress=Math.min(1,(now-r.stageStart)/r.stageLength);
+  if(next.at<=now){
     sendFormations();
-    sfx('alarm');
-  }else if(remaining<=150 || !state.enemies.length && !state.tanks.length && !state.walkers.length && !state.mechs.length){
-    r.notice='REINFORCEMENTS   /   '+Math.ceil(remaining/60)+'s';
-    r.until=state.frameCount+2;
+    const sector=Math.min(3,Math.floor(r.progress*4));
+    if(sector!==r.sector){
+      r.sector=sector;
+      const climb=['','COASTAL DEFENCE','CLOUD DECK','EDGE OF SPACE'];
+      const route=['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
+      r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
+      r.until=now+145;
+      if(state.wave===0||sector===3){
+        r.radio=state.wave===0?['','GLITCH   /   Clear the coast. Watch the blue guns.',
+          'CHEETAH MAN   /   That flare just passed us twice.',
+          'GLITCH   /   Someone is bending time above the clouds.'][sector]:
+          'GLITCH   /   '+r.chapter.name+' is just beyond this patrol.';
+        r.radioUntil=now+198;
+      }
+    }
   }
   return r.pending.length>0;
 }
@@ -190,9 +208,14 @@ function playPlanetfallCinematic() {
 export function renderCinematic(ctx, width, height) {
   const r=state.run;
   if(r.panel){
-    cutIn(ctx,width,height,r.chapter,r.panel);
-    if(r.panel===18)dialogue(r.chapter.name.toUpperCase(),r.chapter.line);
-    if(++r.panel>250){
+    if(r.panel<=102){
+      warning(ctx,width,height,r.chapter,r.panel++);
+      return true;
+    }
+    if(r.panel===103)sfx('launch');
+    cutIn(ctx,width,height,r.chapter,r.panel-102);
+    if(r.panel===120)dialogue(r.chapter.name.toUpperCase(),r.chapter.line);
+    if(++r.panel>352){
       r.panel=0;state.cinematic.playing=false;
       return false;
     }

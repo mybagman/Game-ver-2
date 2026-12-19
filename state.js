@@ -213,7 +213,11 @@ export function incrementWave() { wave++; }
 export function setGameOver(val) { gameOver = val; }
 export function setRecordedScoreThisRun(val) { recordedScoreThisRun = val; }
 export function setLastDeathWave(val) { lastDeathWave = val; }
-export function addScore(val) { score += val; run.cash += Math.min(12, Math.floor(val / 10)); }
+export function addScore(val) {
+  score+=val;
+  // Patrol kills pay through Glitch's drops. Retain the bonus for boss fights.
+  if(!run.chapter||run.deployed)run.cash+=Math.min(12,Math.floor(val/10));
+}
 export function setHighScore(val) { highScore = val; }
 export function addHighScore(entry) { highScores.push(entry); }
 export function setAuraSparks(val) { auraSparks = val; }

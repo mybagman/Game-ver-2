@@ -420,6 +420,12 @@ export function sfx(id) {
       }
       break;
     }
+    case 'intercept':
+      for(const delay of [0,.48,.96]){
+        fx('sawtooth',170,335,.38,.14,delay);
+        fx('square',410,680,.27,.09,delay);
+      }
+      fx('triangle',105,32,1.6,.42);fx('noise',0,0,1.3,.09);break;
     case 'alarm': fx('square',630,440,.23,.15);break;
     case 'loss': [67,63,59,52].forEach((n,i)=>fx('triangle',hz(n),hz(n),.65,.55,i*.17));break;
     default: (id==='win'?[64,67,71,76,83,88]:[76,83,88]).forEach((n,i)=>fx('triangle',hz(n),hz(n),.42,.45,i*.09));

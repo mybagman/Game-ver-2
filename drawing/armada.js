@@ -65,9 +65,9 @@ export function carrier(c,x,y,width,t,wreck=[]){
   p('#fff3bd',0,13,11,32,0,59,-11,32);
   c.restore();
 }
-export function approach(c,w,h,wave,t){
+export function approach(c,w,h,wave,t,progress=0){
   c.save();
-  const depth=wave/10;
+  const depth=(wave+progress)/10;
   const g=c.createLinearGradient(0,0,0,h);
   g.addColorStop(0,'#040719');g.addColorStop(.62,wave<4?'#18295b':wave<8?'#221c40':'#17132c');
   g.addColorStop(1,wave<3?'#c45543':wave<7?'#544579':'#431930');
@@ -88,7 +88,8 @@ export function approach(c,w,h,wave,t){
     }
   }
   if(wave<10){
-    const width=Math.min(w,h*1.95)*[.085,.115,.16,.22,.29,.36,.42,.5,.59,.71][wave];
+    const sizes=[.085,.115,.16,.22,.29,.36,.42,.5,.59,.71,.94];
+    const width=Math.min(w,h*1.95)*(sizes[wave]+progress*(sizes[wave+1]-sizes[wave]));
     c.save();c.globalAlpha=.56+depth*.29;
     carrier(c,w*.5,h*(.18+depth*.12)+Math.sin(t*.013)*4,width,t);c.restore();
   }

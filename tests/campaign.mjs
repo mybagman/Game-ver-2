@@ -19,7 +19,7 @@ s.resetGame();
 spawnWave(0);
 const visited=new Set();
 let victory=false,shops=0,routes=0;
-for(let i=0;i<50000&&!victory;i++){
+for(let i=0;i<250000&&!victory;i++){
   const r=s.run;
   visited.add(s.wave);
   if(r.page){

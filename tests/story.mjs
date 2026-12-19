@@ -25,7 +25,7 @@ for(const page of pages){
   const e=[...s.enemies,...s.diamonds].find(e=>e.page===page);
   assert(e?.stage===1&&e.pilot===page.name&&e.bond===page.item);
   cutIn(c,960,540,page,120);
-  s.run.panel=250;renderCinematic(c,960,540);assert(!s.cinematic.playing);
+  s.run.panel=352;renderCinematic(c,960,540);assert(!s.cinematic.playing);
   Object.assign(p,{x:480,y:409,health:99999});
   for(let frame=0;frame<220;frame++){
     s.incrementFrameCount();updateEnemies();

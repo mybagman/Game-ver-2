@@ -50,7 +50,7 @@ export function fly(e){
 export function support(e){
   e.heading=bearing(e,s.player);
   e.angle=(e.angle||0)+.045;
-  const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.attachedTo&&!a.salvo);
+  const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.entry&&!a.attachedTo&&!a.salvo);
   const score=a=>distance(e,a)-(a.windup||a.rush?170:0)-(a===e.ward?65:0);
   e.pilotLevel??=1+Math.floor(s.wave/7);
   e.capacity=60+30*e.pilotLevel;

@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import * as s from '../state.js';
+import {waves} from '../waves.js';
+import {planStage,flyIn,enterFlight} from '../stages.js';
+import {scroll} from '../drawing/scroll.js';
+import {spawnWave,tryAdvanceWave,renderCinematic} from '../waveManager.js';
+
+const c=new Proxy(()=>c,{get:(_,k)=>k===Symbol.toPrimitive?()=>1:c});
+s.setCanvas({width:960,height:540});s.setCtx(c);
+for(const [index,wave] of waves.entries()){
+  const plan=planStage(index,wave);
+  assert(plan.length>=3600&&plan.length<=5400);
+  assert(plan.count>=16&&plan.schedule.length>=30);
+  const types=plan.schedule.map(o=>o.group.type);
+  assert(!types.some(type=>/boss|core|diamond/.test(type)));
+  for(const group of wave.enemies){
+    if(/boss|core|diamond/.test(group.type))assert(plan.commands.includes(group));
+    else assert(types.filter(t=>t===group.type).length>=group.count);
+  }
+  for(const {group} of plan.schedule){
+    const e={type:group.type};
+    enterFlight(e,group,960,540,index);
+    if(!e.entry)continue;
+    assert(e.x<0||e.y<0||e.x>960||e.y>540);
+    for(let i=0;i<54;i++)flyIn(e);
+    assert(!e.entry&&e.x>0&&e.x<960&&e.y>0&&e.y<540);
+  }
+  for(const progress of [0,.26,.5,.77,1])scroll(c,960,540,index,progress*plan.length,progress);
+}
+s.resetGame();spawnWave(0);
+while(s.enemies.length<6){s.incrementFrameCount();tryAdvanceWave();}
+const left=s.run.pending.length;
+for(let i=0;i<450;i++){s.incrementFrameCount();tryAdvanceWave();}
+assert.equal(s.run.pending.length,left);
+while(s.run.pending.length){
+  assert(!s.run.deployed);
+  s.enemies.length=0;s.incrementFrameCount();tryAdvanceWave();
+}
+assert.equal(s.run.progress,1);assert(!s.run.deployed);
+s.enemies.length=0;tryAdvanceWave();
+assert.equal(s.enemies[0].pilot,'Argious');
+for(let i=0;i<352;i++){assert(s.cinematic.playing);renderCinematic(c,960,540);}
+assert(!s.cinematic.playing);
+console.log('PASS 34 scrolling routes, flight entrances, pressure cap, final patrol and warning');

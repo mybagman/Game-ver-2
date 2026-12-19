@@ -12,7 +12,8 @@ function safeCall(fn, ...args) {
 // Every pickup goes into the shared workshop budget.
 function collect(items) {
   if (!items.length) return;
-  const r=state.run,value=3*items.length;
+  // Extra patrols increase drop frequency. Keep the early shop economy finite.
+  const r=state.run,value=items.length*(r.chapter&&!r.deployed?(state.wave<11?1:2):3);
   r.cash+=value;
   for (const item of items) {
     for(let i=0;i<8;i++){

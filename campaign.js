@@ -272,6 +272,12 @@ export function status(ctx,w,h) {
   const r=s.run;
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
+  if(r.chapter&&!r.deployed){
+    ctx.fillStyle='#32425f';ctx.fillRect(w/2-155,83,310,4);
+    ctx.fillStyle='#58dfeb';ctx.fillRect(w/2-155,83,310*r.progress,4);
+    ctx.fillStyle='#ff9673';
+    for(let i=1;i<=4;i++)ctx.fillRect(w/2-155+77.5*i-3,82,3,6);
+  }
   ctx.fillStyle='#ffd374';
   ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.guard?'GUARD':'SCOUT'))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
@@ -301,7 +307,7 @@ export function status(ctx,w,h) {
     ctx.restore();
     ctx.fillStyle='#bdecff';
   }
-  if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-32,300);
+  if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-(touch.enabled?17:32),300);
   if(!touch.enabled)ctx.fillText(soundLabel(),w/2,h-9,290);
   if(r.notice && s.frameCount<r.until){
     ctx.fillStyle='#041024df';ctx.fillRect(w/2-175,87,350,24);
