@@ -26,10 +26,14 @@ assert.equal(escort.ward,gun);assert(escort.shieldActive);
 for(let i=0;i<4;i++)s.pushBullet({x:gun.x,y:gun.y,dx:-10,dy:0,owner:'player',damage:10});
 tick(1);assert.equal(s.lightning.length,2);assert.equal(s.bullets.length,0);
 assert(escort.shieldActive);
-for(let i=0;i<20;i++){
+for(let i=0;i<4;i++){
   s.pushBullet({x:gun.x,y:gun.y,dx:-10,dy:0,owner:'player',damage:10});
   tick(1);assert(escort.shieldActive);assert.equal(s.bullets.length,0);
 }
+assert.equal(escort.integrity,10);
+s.pushBullet({x:gun.x,y:gun.y,dx:-10,dy:0,owner:'player',damage:10});
+tick(1);assert(!escort.shieldActive);assert.equal(escort.overload,120);
+tick(119);Object.assign(escort,{x:gun.x+48,y:gun.y});tick(1);assert(escort.shieldActive);assert.equal(escort.integrity,90);
 s.pushBullet({x:gun.x,y:gun.y,dx:-10,dy:0,owner:'player',damage:10,megaCannon:true});
 tick(1);checkBulletCollisions();assert.equal(gun.health,30);
 s.filterEnemies(e=>e===escort);

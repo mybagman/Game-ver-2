@@ -4,6 +4,15 @@ import { spawnWave } from './waveManager.js';
 import { setupInputHandlers } from './input.js';
 import * as state from './state.js';
 
+// Cancel browser magnification without consuming joystick pointer events.
+for(const type of ['gesturestart','gesturechange','gestureend','wheel','touchmove']){
+  window.addEventListener(type,event=>{
+    if(type==='wheel'&&!event.ctrlKey&&!event.metaKey)return;
+    if(type==='touchmove'&&event.touches.length<2)return;
+    if(event.cancelable)event.preventDefault();
+  },{passive:false});
+}
+
 /**
  * index.js
  * - Initializes the game on window load (as before)

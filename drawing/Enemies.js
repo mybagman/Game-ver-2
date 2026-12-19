@@ -1,3 +1,4 @@
+import {drawLeader,signal} from '../pilots.js';
 import {craft,crest} from './armada.js';
 import {drawAce,drawFlagship,drawEncounter} from '../command.js';
 
@@ -10,6 +11,7 @@ export function drawEnemies() {
   
   state.enemies.forEach(e => {
     if (!e || e.type==='battery') return;
+    if(e.leader){drawLeader(state.ctx,e);return;}
     if(e.ace){drawAce(state.ctx,e);return;}
     if(e.relic&&state.wave<=10){craft(state.ctx,e,state.frameCount);return;}
 
@@ -2017,7 +2019,7 @@ export function drawDropship(mech) {
 // Dashed lines show a locked firing solution.
 export function flightSignals(c){
   c.save();
-  for(const e of state.enemies)if(e.stage)drawEncounter(c,e);
+  for(const e of state.enemies)if(e.stage){if(e.page)signal(c,e);drawEncounter(c,e);}
   for(const d of state.diamonds)if(d.stage)drawEncounter(c,d);
   function ring(e,r,color){
     c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(e.x,e.y,r,0,Math.PI*2);c.stroke();
@@ -2040,9 +2042,10 @@ export function flightSignals(c){
       ring(e,21+(launch?232-e.attachedTo.clock:e.windup)*.42,color);
       if(!launch)tag(e,e.pilot+' / '+e.bond+(red?'  RUSH':'  LOCK'),color,-33);
     }else if(e.rush)line(e,point(-55),'#ff945988',7);
+    if(e.overload)tag(e,'SHIELD BREAK','#ffd365',36);
     if(e.shieldActive&&e.ward&&e.ward.health>0){
       line(e,e.ward,'#d898ff',3);ring(e.ward,46,'#d9a2ff');
-      tag(e,e.pilot+' / '+e.bond+'  LINK','#eac8ff',36);
+      tag(e,e.pilot+'  LV '+e.pilotLevel+'  '+Math.ceil(e.integrity)+'/'+e.capacity,'#eac8ff',36);
     }else if(e.mirrors){
       tag(e,'MIRROR PINCER   /   MOVE','#ffb7fa',36);
       for(const m of e.mirrors){

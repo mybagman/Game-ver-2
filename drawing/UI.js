@@ -469,7 +469,7 @@ export function drawUI() {
   // Boost label with level indicator
   ctx.fillStyle = `rgba(100, 200, 255, ${0.9 * leftPanelTransparency})`;
   ctx.font = '9px Orbitron, monospace';
-  ctx.fillText(`BOOST LV${boostLevel}`, boostX, boostY - 4);
+  ctx.fillText(`CHARGE ${Math.floor(state.player.boostMeter)}/${state.player.maxBoostMeter}`, boostX, boostY - 4);
   
   // Lives indicator - Made smaller
   ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * leftPanelTransparency})`;
@@ -534,7 +534,7 @@ export function drawUI() {
     ctx.fillText(lv?'LV '+lv:'—',weaponPanelX+116,weaponPanelY+42+i*19);
   });
   ctx.fillStyle='#70eee3';
-  ctx.fillText(state.run.fusion?'V  NEAR + FULL BOOST':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
+  ctx.fillText(state.run.fusion?'V  NEAR + 50 CHARGE':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
   ctx.restore();
 
   if(!touch.enabled){
@@ -556,7 +556,7 @@ export function drawUI() {
   const p = state.player;
   const hint = (key, cooldown, cost) => {
     if (cooldown > 0) return "COOLING";
-    if (p.boostMeter < cost) return cost + " BOOST";
+    if (p.boostMeter < cost) return cost + " CHARGE";
     return key;
   };
   ctx.font = "bold 11px monospace";
@@ -592,7 +592,7 @@ export function drawUI() {
   
   if (p.maxShieldHealth && !p.megaCannonCharging) {
     ctx.fillStyle='#7edfff';ctx.font='bold 10px monospace';
-    ctx.fillText(p.megatonneBombCooldown?'BOMB   COOLING':p.shieldHealth && p.boostMeter?'SPACE   SHIELD BOMB':'BOMB   NEED SHIELD + BOOST',abilitiesPanelX+10,abilitiesPanelY+92,140);
+    ctx.fillText(p.megatonneBombCooldown?'BOMB   COOLING':p.shieldHealth && p.boostMeter?'SPACE   SHIELD BOMB':'BOMB   NEED SHIELD + CHARGE',abilitiesPanelX+10,abilitiesPanelY+92,140);
   }
   // Charging indicator for mega cannon
   if (state.player.megaCannonCharging) {
@@ -634,7 +634,7 @@ export function drawUI() {
   if (state.goldStarAura.level > 0) {
     ctx.fillStyle = `rgba(255, 200, 50, ${0.9 * scorePanelTransparency})`;
     ctx.font = '9px Orbitron, monospace';
-    ctx.fillText(`FIRE ${state.goldStarAura.level}   ${state.goldStarAura.active?"LINKED":"OUT OF RANGE"}`, scorePanelX + 95, scorePanelY + 34);
+    ctx.fillText(`FIRE ${state.goldStarAura.level}   ${state.goldStarAura.active?"LINKED":state.run.burnout?"RECHARGING":"OUT OF RANGE"}`, scorePanelX + 95, scorePanelY + 34);
   }
 
   // === WAVE TRANSITION BANNER ===

@@ -68,7 +68,8 @@ assert.equal(s.run.objective.hp,100);
 s.enemies[0].x=480;s.enemies[0].y=270;tryAdvanceWave();
 assert(s.run.objective.hp<100);
 s.resetGame();s.setWave(waves.length-1);spawnWave(s.wave);
-s.enemies.length=0;
+s.enemies.length=0;s.run.pending=[];tryAdvanceWave();
+while(s.cinematic.playing)renderCinematic(dummy,960,540);
 const core=s.diamonds.at(-1);
 for(let i=0;i<120;i++)updateEnemies();
 assert(s.diamonds.every(d=>Number.isFinite(d.x)&&Number.isFinite(d.y)));
@@ -110,7 +111,7 @@ updateGoldStarAura();s.keys.arrowup=true;handleShooting();assert.equal(s.bullets
 s.pushLightning({x:220,y:110,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,230);
 s.setWave(2);tryAdvanceWave();s.run.cash=110;select('9');select('enter');assert.equal(s.run.cash,0);
 select('l');s.setWaveTransition(false);
-p.x=600;assert(!sync.activateVoltron());p.x=240;p.boostMeter=99;assert(!sync.activateVoltron());
+p.x=600;assert(!sync.activateVoltron());p.x=240;p.boostMeter=49;assert(!sync.activateVoltron());
 p.boostMeter=100;assert(sync.activateVoltron());
 for(let i=0;i<132;i++)sync.fusionFrame(dummy,960,540);
 assert(p.voltronMode);assert.equal(s.lightning.length,0);

@@ -23,6 +23,9 @@ function start(w){
   s.resetGame();s.setWave(w);s.goldStar.alive=false;
   Object.assign(s.player,{x:465,y:452});
   spawnWave(w);
+  for(const group of [s.enemies,s.tunnels,s.tanks,s.walkers,s.mechs,s.run.pending])group.length=0;
+  tryAdvanceWave();assert(s.run.panel);
+  while(s.cinematic.playing)renderCinematic(ctx,960,540);
 }
 function tick(n){for(let j=0;j<n;j++){s.incrementFrameCount();updateEnemies();}}
 function hit(e,damage=50){

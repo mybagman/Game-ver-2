@@ -1,8 +1,9 @@
-import {touch} from './touch.js';
+import {pages,cutIn} from './story.js';
+import {deployPilot} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
 import { launch, cleared } from './campaign.js';
-import { scene, sfx } from './sound.js';
+import { scene, sfx, dialogue, engine } from './sound.js';
 import * as state from './state.js';
 import { waves } from './waves.js';
 import * as spawns from './utils.js';
@@ -41,8 +42,6 @@ const spawnHandlers = {
   }
 };
 
-const approachStages=['Home orbit','Upper atmosphere','Orbital relay','Debris belt','Outer pickets',
-  'Vanguard','Escort screen','Mirror squadron','Command guard','Launch corridor','Vesper flagship'];
 export function spawnWave(waveIndex) {
   console.log('[spawnWave] called with waveIndex:', waveIndex);
   if (waveIndex < 0 || waveIndex >= waves.length) {
@@ -66,8 +65,11 @@ export function spawnWave(waveIndex) {
   r.pending=[];
   r.objective=null;
   launch();
-  const boss=waveData.enemies.some(g=>/boss|core|diamond/.test(g.type));
-  scene(boss?'boss':'battle');
+  r.chapter=pages[waveIndex];
+  r.commandGroups=[];
+  r.deployed=false;
+  r.panel=0;
+  scene('battle');
   if (r.hard) {
     spawns.spawnTriangles(1);
     const elite=state.enemies.at(-1);
@@ -78,43 +80,45 @@ export function spawnWave(waveIndex) {
     r.objective={hp:100};
     for(let i=0;i<5;i++)queue(i*300,{type:i%2?'triangle':'red-square',count:5});
   }
-  const duel=[5,7,8].includes(waveIndex);
-  if(duel)spawnAce(waveIndex);
-  for (const group of waveData.enemies) {
-    if(duel && group.type.includes('boss'))continue;
-    // Split larger formations across several arrivals. Never queue a boss.
-    const units=group.count || 1;
-    const count=waveIndex<2 || boss || units<3 ? 1 : Math.min(units, waveIndex<8?2:3);
+  for(const group of waveData.enemies){
+    if(/boss|core|diamond/.test(group.type)){
+      r.commandGroups.push(group);
+      continue;
+    }
+    const units=group.count||1;
+    const count=units<3?1:units<6?2:3;
     for(let i=0;i<count;i++){
-      queue(i*(waveIndex<8?240:330),{type:group.type,count:Math.floor(units/count)+(i<units%count?1:0)});
+      queue(i*165,{type:group.type,count:Math.floor(units/count)+(i<units%count?1:0)});
     }
   }
   r.pending.sort((a,b)=>a.at-b.at);
   sendFormations();
-  if(waveIndex===10)mountBatteries(state.diamonds.at(-1));
-  if(boss)armEncounter();
-  r.notice=r.objective?'DEFEND THE RELAY   /   +80 SALVAGE':waveData.theme==='molten-core'?
-    'DESTROY FOUR SATELLITES TO EXPOSE THE CORE':r.hard?'INTERCEPT   /   ELITE INBOUND':
-    waveIndex===0?(touch.enabled?'LEFT MOVE   RIGHT FIRE   DOUBLE TAP DASH':'WASD MOVE    ARROWS FIRE    E DASH'):'WAVE '+(waveIndex+1)+'   /   '+(approachStages[waveIndex]||waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
-  r.until=state.frameCount+180;
-  const transmissions={
-    0:'GLITCH   /   Elias’s signal is aboard Vesper. Watch the red spurs.',
-    2:'GLITCH   /   Every child receives an AI heirloom at birth. I was yours.',
-    4:'CHEETAH MAN   /   Those pilots grew up with their AIs, just like us.',
-    7:'ASHA NOOR   /   Mum put this prism in my crib. It remembers her.',
-    9:'GLITCH   /   Vesper ahead. His signal keeps repeating.',
-    10:'IONA VALE   /   All decks, defend the reactor. Let the shuttles go!',
-    1:'GLITCH   /   Blue pilots use targeting lenses. Sidestep the line.',
-    3:'GLITCH   /   Aegis shields stay up. Flank the purple ship or use Cannon.',
-    5:'HOLLOW COMMAND   /   Earth sealed Dock Nine. My daughter was inside.',
-    8:'CHEETAH MAN   /   I was at Dock Nine, Elias. I tried to open it.',
-    11:'GLITCH   /   The Hollow pilots survived the colony blockade.',
-    16:'HOLLOW PILOT   /   They told us we were rescuing families.',
-    22:'CHEETAH MAN   /   You taught me to protect civilians. Remember?',
-    28:'HOLLOW PILOT   /   Those are homes down there. I won’t fire.',
-    [waves.length-1]:'KESTREL   /   I still hear her knocking on that door.'
-  };
-  r.radio=transmissions[waveIndex];r.radioUntil=r.radio?state.frameCount+242:-200;
+  r.notice='PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
+  r.until=state.frameCount+200;
+  r.radio=r.chapter.opening;r.radioUntil=state.frameCount+280;
+}
+
+function arrive(){
+  const r=state.run,page=r.chapter;
+  r.deployed=true;
+  r.panel=1;
+  state.cinematic.playing=true;
+  state.cinematic.openingPlayed=true;
+  engine(false);scene('boss');sfx('alarm');
+  state.clearBullets();state.clearLightning();
+  let officer;
+  if([5,7,8].includes(page.id))officer=spawnAce(page.id);
+  else if(!r.commandGroups.length)officer=deployPilot(page);
+  else{
+    for(const group of r.commandGroups)spawnHandlers[group.type](group);
+    officer=state.enemies.find(e=>e.type==='boss')||state.diamonds.find(e=>e.partType!=='satellite')||state.enemies[0];
+    if(page.id===10)mountBatteries(officer);
+  }
+  Object.assign(officer,{page,pilot:page.name,bond:page.item});
+  armEncounter();
+  r.notice=page.name.toUpperCase()+'   /   '+page.power.toUpperCase();
+  r.until=state.frameCount+155;
+  r.radio=page.hint;r.radioUntil=state.frameCount+210;
 }
 
 function sendFormations(){
@@ -127,7 +131,10 @@ function sendFormations(){
 
 function missionTick(){
   const r=state.run;
-  if(r.objective?.hp>0){
+  if(!r.deployed&&r.objective?.hp>0){
+    if(state.frameCount>=r.until){
+      r.notice='DEFEND THE RELAY   /   +80 SALVAGE';r.until=state.frameCount+110;
+    }
     for (const e of state.enemies){
       const dx=state.canvas.width/2-e.x, dy=state.canvas.height/2-e.y;
       const dist=Math.hypot(dx,dy);
@@ -181,6 +188,16 @@ function playPlanetfallCinematic() {
 
 // Render cinematic based on type
 export function renderCinematic(ctx, width, height) {
+  const r=state.run;
+  if(r.panel){
+    cutIn(ctx,width,height,r.chapter,r.panel);
+    if(r.panel===18)dialogue(r.chapter.name.toUpperCase(),r.chapter.line);
+    if(++r.panel>250){
+      r.panel=0;state.cinematic.playing=false;
+      return false;
+    }
+    return true;
+  }
   if (!cinematicState.active) return false;
   
   cinematicState.frame++;
@@ -450,6 +467,7 @@ export function tryAdvanceWave() {
 
   if (allEnemiesClear && !state.waveTransition) {
     if (state.player.health<=0) return;
+    if(state.run.chapter&&!state.run.deployed){arrive();return;}
     if (state.run.objective?.hp>0) state.run.cash+=80;
     state.run.objective=null;
     cleared();

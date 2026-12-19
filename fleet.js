@@ -52,7 +52,11 @@ export function support(e){
   e.angle=(e.angle||0)+.045;
   const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.attachedTo&&!a.salvo);
   const score=a=>distance(e,a)-(a.windup||a.rush?170:0)-(a===e.ward?65:0);
-  const ward=allies.filter(a=>!s.enemies.some(b=>b!==e&&b.ward===a))
+  e.pilotLevel??=1+Math.floor(s.wave/7);
+  e.capacity=60+30*e.pilotLevel;
+  e.integrity??=e.capacity;
+  if(e.overload && !--e.overload)e.integrity=e.capacity;
+  const ward=e.overload?null:allies.filter(a=>!s.enemies.some(b=>b!==e&&b.ward===a))
     .sort((a,b)=>score(a)-score(b))[0];
   e.ward=ward;
   const slow=e.slowTimer>0?1-(e.slowedBy||0):1;
@@ -90,7 +94,7 @@ export function support(e){
     return;
   }
   e.mirrors=null;e.freeTime=0;
-  // The link absorbs every pellet. Return one bolt per frame of impact
+  // Damage persists across ward switches. Return one bolt per frame of impact
   // so a point-blank spread cannot deal an entire ship's health at once.
   let echo=null;
   for(let i=s.bullets.length-1;i>=0;i--){
@@ -98,6 +102,12 @@ export function support(e){
     if(distance(ward,b)>46 || b.megaCannon)continue;
     s.bullets.splice(i,1);
     echo=b;
+    e.integrity=Math.max(0,e.integrity-(b.damage||10));
+    if(!e.integrity){
+      e.overload=120;e.shieldActive=false;e.ward=null;
+      radio(e,'Mirror shattered! Break formation!',true);
+      break;
+    }
   }
   if(echo){
     const a=Math.atan2(-echo.dy,-echo.dx);

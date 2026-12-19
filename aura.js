@@ -144,6 +144,16 @@ export function applyGoldStarAuraEffects() {
 
 export function updateGoldStarAura() {
   updateAuraStats();
+  const {run:r,player:p,goldStarAura:a}=state;
+  // All three proximity effects share one link. Recover fully after burnout.
+  if(p.boostMeter<1e-8)r.burnout=true;
+  if(p.boostMeter>=p.maxBoostMeter)r.burnout=false;
+  a.active=a.active && (!r.burnout || p.voltronMode);
+  r.drawingCharge=!!(a.active && (a.level||r.slow||r.heal) && !p.voltronMode && !state.waveTransition);
+  if(r.drawingCharge){
+    p.boostMeter-=1/6;
+    if(p.boostMeter<1e-8)p.boostMeter=0;
+  }
   updateAuraSparks();
   updateAuraShockwaves();
   applyGoldStarAuraEffects();

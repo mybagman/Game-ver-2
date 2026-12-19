@@ -101,7 +101,7 @@ export let player = {
   lastKeyPress: { key: null, time: 0 },
   // Boost meter system properties
   boosting: false,
-  boostMeter: 100,
+  boostMeter: 100, empLevel:1, speedLevel:1, chargeLevel:1,
   maxBoostMeter: 100,
   boostKey: null, // Track which key activated boost
   // Ability levels (1-3)
@@ -348,7 +348,7 @@ export function flushMinions() {
 // Call this to reset everything for a new run
 export function resetGame() {
   run = newRun();
-  Object.assign(player,{dashLevel:1,ramLevel:1,megaCannonLevel:1,voltronBoostDrainRate:.3,voltronAuraDrainRate:.01});
+  Object.assign(player,{empLevel:1,speedLevel:1,chargeLevel:1,dashLevel:1,ramLevel:1,megaCannonLevel:1,voltronBoostDrainRate:.3,voltronAuraDrainRate:.01});
   goldStar.voltronMerged=false;
   console.log('[resetGame] resetting game state for a new run');
 

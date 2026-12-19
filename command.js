@@ -163,7 +163,7 @@ export function armEncounter(){
     e.stage=1;e.counterTimer=0;
   }
 }
-const callSign=e=>e.ace?.name||({'mini-boss':'Vanguard',boss:'Siege carrier','mother-core':'Mother Core',
+const callSign=e=>e.page?.name||e.ace?.name||({'mini-boss':'Vanguard',boss:'Siege carrier','mother-core':'Mother Core',
   diamond:e.flagship?'Vesper':'Fleet Yard','molten-diamond':'Molten Core'})[e.type];
 function rays(e){
   const half=e.stage===2?2:3;
@@ -184,7 +184,7 @@ export function counterattack(e){
     return true;
   }
   if(e.flare>0)e.flare--;
-  if(e.stage===1||e.ace||e.type==='diamond')return false;
+  if(e.stage===1||e.leader||e.ace||e.type==='diamond')return false;
   // Late campaign bosses repeat a locked fan between their normal attacks.
   const interval=e.stage===3?148:205;
   const step=++e.counterTimer%interval;

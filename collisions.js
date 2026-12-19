@@ -30,7 +30,7 @@ export function updateLightning() {
     // Scale displacement only, so homing rounds keep their own velocity.
     const {run:r,goldStar:g,goldStarAura:a}=state;
     const slow=r.slow;
-    const factor=slow && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
+    const factor=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
     l.x += l.dx*factor; l.y += l.dy*factor;
 
     if (Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2) {

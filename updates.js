@@ -65,7 +65,7 @@ export function updatePlayerMovement() {
     }
   } else if (!state.player.ramMode && !state.player.voltronMode) {
     // Regenerate boost meter when not boosting or in ram mode
-    if (state.player.boostMeter < state.player.maxBoostMeter) {
+    if (!state.run.drawingCharge && state.player.boostMeter < state.player.maxBoostMeter) {
       state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * state.run.regen);
     }
   }
@@ -112,7 +112,7 @@ export function updatePlayerMovement() {
     } else if (state.player.dashing) {
       speedMultiplier = getDashSpeedMultiplier(state.player.dashLevel || 1);
     } else if (state.player.boosting) {
-      speedMultiplier = BOOST_SPEED_MULTIPLIER;
+      speedMultiplier = BOOST_SPEED_MULTIPLIER + .25*(state.player.speedLevel-1);
     }
     
     if (state.player.voltronMode) speedMultiplier *= 1.25;
@@ -281,9 +281,10 @@ export function handleShooting() {
         const mag = Math.hypot(dx, dy) || 1;
         
         // Create player EMP projectile (player-themed, weaker than Gold Star's)
-        const empAOE = 80; // Fixed radius
-        const slowDuration = 120; // 2 seconds at 60fps
-        const slowStrength = 0.4; // 40% slow
+        const rank=state.player.empLevel;
+        const empAOE = 55+25*rank;
+        const slowDuration = 60*(1+rank);
+        const slowStrength = .3+.1*rank;
         
         state.pushEmpProjectile({
           x: state.player.x,

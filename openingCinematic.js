@@ -238,7 +238,7 @@ function ruins(c,t){
   for(let i=0;i<70;i++)rect(c,'#ffbd59',965*fract(rand(i)-t*.001),430*fract(rand(i+61)-t*.003),2+i%5,2);
 }
 // Human commander aboard the Hollow flagship.
-function admiral(c,t){
+export function admiral(c,t){
   c.save();c.translate(480,215);const k=.92+.12*ease(t/195);c.scale(k,k);
   const ink='#100e20',gold='#ffc069';
   poly(c,ink,-251,238,-213,136,-91,86,-61,32,62,32,97,89,222,144,268,241);

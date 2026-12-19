@@ -9,7 +9,7 @@ function blocked(){
   if(!r.fusion)return 'Unlock Ultimate fusion in the workshop';
   if(r.cooldown)return 'Recharging   '+Math.ceil(r.cooldown/60)+'s';
   if(!g.alive)return 'Waiting for mask reboot';
-  if(p.boostMeter<100)return 'Need full boost';
+  if(p.boostMeter<50)return 'Need 50 charge';
   if(Math.hypot(p.x-g.x,p.y-g.y)>90)return 'Move closer to Gold Star';
   if(s.waveTransition||s.cinematic.playing||s.gameOver||r.page||p.voltronMode||r.transform)return 'Wait for combat';
   return '';
@@ -28,7 +28,7 @@ export function activateVoltron(){
 function ignite(){
   const p=s.player,r=s.run;
   r.transform=0;
-  p.voltronMode=true;p.voltronTimer=(4+2*r.fusion)*60;
+  p.voltronMode=true;p.voltronTimer=Math.round((4+2*r.fusion)*60*p.boostMeter/100);
   p.voltronPowerMultiplier=1.45+.2*r.fusion;
   p.boostMeter=0;
   Object.assign(s.goldStar,{voltronMerged:true,x:p.x,y:p.y});
@@ -52,7 +52,7 @@ export function drawVoltronUI(c){
   c.save();c.textAlign='center';c.font='bold 14px monospace';
   const active=s.player.voltronMode;
   c.fillStyle=active?'#fff8a2':'#71f9ff';
-  c.fillText(active?'GOLD STAR   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'V   /   FUSION READY',s.canvas.width/2,133,s.canvas.width*.56);
+  c.fillText(active?'GOLD STAR   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'FUSION READY   '+((4+2*s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
   c.restore();
 }
 
