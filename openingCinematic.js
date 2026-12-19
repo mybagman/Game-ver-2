@@ -2,7 +2,7 @@ import {touch,enterFullscreen} from './touch.js';
 import {carrier,approach,ring} from './drawing/armada.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import { ronin, mask } from './drawing/ronin.js';
-import { sfx, soundLabel, beginTitle, audioSettings, toggleChannel, beginPrologue, endPrologue, dialogue, waitingForAudio } from './sound.js';
+import { unlock, sfx, soundLabel, beginTitle, audioSettings, toggleChannel, beginPrologue, endPrologue, dialogue, waitingForAudio } from './sound.js';
 
 const shots=[
   [212,'AOTEAROA   /   FIRST LIGHT',''],
@@ -51,6 +51,7 @@ export function titleKey(key){
       if(seq.cursor)openPage(seq.cursor===1?'options':'manual');
       else{
         enterFullscreen();
+        if(touch.enabled)document.getElementById('flightMenu').hidden=true;
         seq.menu=null;reel?.remove();reel=null;
         if(showStory)beginPrologue();else skipOpeningCinematic();
       }
@@ -65,6 +66,7 @@ export function titlePointer(event,click){
   if(!seq.menu)return false;
   if(seq.demo>=0){if(click)dismiss();return true;}
   seq.idle=0;
+  if(touch.enabled&&document.getElementById('flightMenu')?.childElementCount)return true;
   const b=document.getElementById('gameCanvas').getBoundingClientRect();
   const k=Math.min(b.width/960,b.height/540);
   const x=(event.clientX-b.left-b.width/2)/k+480,y=(event.clientY-b.top-b.height/2)/k+270;
@@ -634,9 +636,37 @@ function starwatch(c,t){
   const g=c.createLinearGradient(180,0,571,0);
   g.addColorStop(0,'#050921');g.addColorStop(1,'#05092100');rect(c,g,0,0,571,540);
 }
+// Native buttons keep their own hit boxes when browser bars or orientation change.
+function phoneMenu(){
+  if(!touch.enabled)return false;
+  const nav=document.getElementById('flightMenu');
+  if(!nav?.replaceChildren)return false;
+  const page=seq.demo>=0?'demo':seq.menu;
+  const labels=page==='demo'?['RETURN TO MENU']:choices();
+  const key=[page,seq.cursor,...labels].join('|');
+  nav.hidden=false;
+  if(nav.dataset.key===key)return true;
+  nav.dataset.key=key;nav.dataset.page=page;
+  nav.replaceChildren(...labels.map((word,i)=>{
+    const button=document.createElement('button');
+    button.textContent=word;button.type='button';
+    if(i===seq.cursor||page==='demo')button.className='selected';
+    button.onpointerdown=()=>{seq.idle=0;};
+    button.onclick=()=>{
+      if(touch.paused||!seq.menu)return;
+      unlock();
+      if(page==='demo')dismiss();
+      else{seq.cursor=i;titleKey('enter');}
+      if(seq.menu)phoneMenu();
+    };
+    return button;
+  }));
+  return true;
+}
 function menu(c,t){
   const main=seq.menu==='main';
   if(main&&++seq.idle>540&&reel?.contentWindow?.drawShowcase&&seq.demo<0)seq.demo=0;
+  const native=phoneMenu();
   if(seq.demo>=40&&seq.demo<860){showcase(c);return;}
   starwatch(c,t);
   if(main){
@@ -657,14 +687,14 @@ function menu(c,t){
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
     }else label(c,'Applies to this session',40,170,16,'#94c2cf');
   }
-  choices().forEach((word,i)=>{
+  if(!native)choices().forEach((word,i)=>{
     const y=rowTop()+48*i,active=i===seq.cursor;
     rect(c,active?'#ffcb5d':'#152141',35,y,375,41);
     if(active)poly(c,'#8a2132',51,y+10,64+3*Math.sin(t*.09),y+21,51,y+32);
     label(c,word,79,y+28,21,active?'#13142e':'#d3eeff');
   });
   rect(c,'#060b1df2',0,485,960,55);
-  label(c,touch.enabled?'TAP TO SELECT    /    LANDSCAPE':'↑ ↓   SELECT     ENTER   CONFIRM',36,519,16,'#c3dbed');
+  label(c,touch.enabled?'TAP TO SELECT':'↑ ↓   SELECT     ENTER   CONFIRM',36,519,16,'#c3dbed');
   label(c,waitingForAudio()?'TAP OR PRESS A KEY FOR SOUND':soundLabel(),592,519,16,'#ffc863',334);
   if(seq.demo>=0)showcase(c);
 }

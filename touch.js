@@ -16,7 +16,7 @@ function fit(){
     style.setProperty(key,value+'px');
   style.setProperty('--unit',Math.min(w,h)/100+'px');
   document.body.classList.toggle('portrait',h>w);
-  if(h>w&&mode==='play'&&!touch.paused&&!s.gameOver)pause(true);
+  style.setProperty('--arena',Math.min(h*.69,w/1.34)+'px');
 }
 function full(){
   return !!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -32,7 +32,7 @@ function supported(){
 function displayState(){
   fit();
   const active=full(),available=supported()&&!installed();
-  for(const id of ['wide','expand','rotateFull']){
+  for(const id of ['wide','expand']){
     const btn=el(id);
     btn.hidden=!available||active&&id!=='wide';
     btn.textContent=active?'Exit fullscreen':'Fullscreen';
@@ -59,7 +59,7 @@ function setupDisplay(){
     if(!full())return enterFullscreen();
     try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch{fit();}
   };
-  el('expand').onclick=el('rotateFull').onclick=enterFullscreen;
+  el('expand').onclick=enterFullscreen;
   for(const name of ['fullscreenchange','webkitfullscreenchange'])
     document.addEventListener(name,()=>{stop();displayState();});
   window.addEventListener('resize',fit);
@@ -71,7 +71,7 @@ export function viewport(){
   if(!touch.enabled)return [innerWidth,innerHeight];
   // Keep the arena and collision geometry stable when browser bars appear.
   const {w,h}=bounds();
-  const ratio=Math.max(1.34,w/h);
+  const ratio=w<h?w/Math.min(h*.69,w/1.34):w/h;
   const width=Math.max(1000,Math.round(440*ratio));
   return [width,Math.round(width/ratio)];
 }
@@ -183,8 +183,7 @@ export function installTouch(pressKey,releaseKey){
 }
 export function touchFrame(){
   if(!touch.enabled)return false;
-  const {w,h}=bounds();
-  if(touch.paused||w<h)return true;
+  if(touch.paused)return true;
   const next=s.gameOver?'end':s.run.page||s.run.transform?'off':s.cinematic.playing?
     (s.cinematic.openingPlayed?'off':s.cinematic.menuOpen?'menu':'intro'):'play';
   if(next!==mode){

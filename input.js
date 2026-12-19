@@ -34,7 +34,19 @@ export function setupInputHandlers() {
   window.addEventListener("pointermove", e => {
     if(e.target===state.canvas&&e.pointerType!=='touch')titlePointer(e,false)||dockPointer(e,false);
   });
-  window.addEventListener("click", e => e.target===state.canvas&&!touch.paused&&(titlePointer(e,true)||dockPointer(e,true)));
+  // iOS can omit a synthetic click on the canvas. Dispatch the tap once,
+  // on release, and ignore its delayed compatibility mouse event.
+  let lastTap=-Infinity;
+  function canvasSelect(e){
+    if(e.target!==state.canvas||touch.paused)return;
+    if(e.type==='pointerup'){
+      if(e.pointerType==='mouse'||e.isPrimary===false)return;
+      lastTap=performance.now();
+    }else if(performance.now()-lastTap<650)return;
+    titlePointer(e,true)||dockPointer(e,true);
+  }
+  window.addEventListener('pointerup',canvasSelect);
+  window.addEventListener('click',canvasSelect);
   window.addEventListener('keydown',keyDown);
   window.addEventListener('keyup',keyUp);
   function keyDown(e){

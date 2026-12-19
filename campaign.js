@@ -83,7 +83,9 @@ function leave(){
   if(r.cleared%6===0 && r.routeAt!==r.cleared){
     r.page='route';r.cursor=0;r.message='';return;
   }
-  r.page=null;scene('battle');
+  r.page=null;
+  if(touch.enabled)document.getElementById('dockPad').hidden=true;
+  scene('battle');
 }
 function purchase(){
   const r=s.run,p=s.player,g=s.goldStar,i=r.cursor;
@@ -146,8 +148,34 @@ export function dockPointer(event,click){
     else if(x>=790&&x<=970&&r.page==='dock')leave();
   }
 }
+function phoneDock(item,route){
+  const pad=document.getElementById('dockPad');
+  if(!pad?.querySelector)return;
+  const r=s.run,key=[r.page,r.tab,r.cursor,r.cash,r.message,item.rank].join('|');
+  pad.hidden=false;
+  if(pad.dataset.key===key)return;
+  pad.dataset.key=key;
+  const el=id=>pad.querySelector('#'+id);
+  el('dockTabs').hidden=route;
+  [...el('dockTabs').children].forEach((button,i)=>{
+    button.classList.toggle('active',r.tab===i);
+    button.onclick=()=>tab(i);
+  });
+  el('itemTitle').textContent=item.name+(item.max?'   '+item.rank+'/'+item.max:'');
+  el('itemInfo').textContent=r.message||touchDescription(item.desc);
+  el('prevItem').onclick=()=>select('arrowup');
+  el('nextItem').onclick=()=>select('arrowdown');
+  el('buyItem').textContent=route?'Confirm':item.cost===undefined?'Max rank':'Buy  '+item.cost;
+  el('buyItem').onclick=()=>select('enter');
+  el('leaveDock').hidden=route;
+  el('leaveDock').onclick=()=>select('l');
+}
+function touchDescription(desc){
+  return desc.replace('Hold X','Hold Cannon').replace('E dash + Shift ram','Dash + Ram').replace('Space burns','Bomb burns').replace('V at','Fuse at');
+}
 export function dock(c,w,h){
   const r=s.run,k=Math.min(w/1000,h/620),list=options(),item=list[r.cursor],route=r.page==='route';
+  if(touch.enabled)phoneDock(item,route);
   const gold='#ffcd61',mint='#73f4df',pale='#edf6ff',dim='#a3b7cc';
   c.save();c.fillStyle='#060918';c.fillRect(0,0,w,h);
   c.translate((w-1000*k)/2,(h-620*k)/2);c.scale(k,k);
@@ -217,7 +245,7 @@ export function dock(c,w,h){
   }
   c.restore();
   text(item.name,550,456,23,shipView?mint:gold,400);
-  text(touch.enabled?item.desc.replace('Hold X','Hold Cannon').replace('E dash + Shift ram','Dash + Ram').replace('Space burns','Bomb burns').replace('V at','Fuse at'):item.desc,550,485,touch.enabled?19:16,pale,400);
+  text(touch.enabled?touchDescription(item.desc):item.desc,550,485,touch.enabled?19:16,pale,400);
   text(r.message||(item.max?(item.rank===item.max?'Fully upgraded':'Next rank   '+(item.rank+1)+' / '+item.max):''),550,515,16,mint,400);
   if(touch.enabled){
     box(530,539,245,70,mint);

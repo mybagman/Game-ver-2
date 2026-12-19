@@ -2,16 +2,20 @@
 // audio context, input hooks, wave rewards or high score persistence.
 import * as s from './state.js';
 import {approach} from './drawing/armada.js';
-import {handleShooting,updateBullets,updateExplosions,updateEmpProjectiles} from './updates.js';
+import {updatePlayerMovement,handleShooting,updateBullets,updateExplosions,updateEmpProjectiles} from './updates.js';
 import {drawBullets,drawEmpProjectiles} from './drawing/bullets.js';
-import {drawExplosions} from './drawing/Effects.js';
+import {drawLightning,drawExplosions} from './drawing/Effects.js';
 import {drawGoldStar,drawGoldStarAura} from './drawing/goldstar.js';
 import {drawPlayer} from './drawing/player.js';
-import {drawEnemies} from './drawing/Enemies.js';
-import {checkBulletCollisions} from './collisions.js';
+import {flightSignals,drawEnemies} from './drawing/Enemies.js';
+import {updateLightning,checkBulletCollisions} from './collisions.js';
 import {spawnMiniDrone,updateMiniDrones,drawMiniDrones} from './minidrones.js';
 import {updateAuraStats} from './aura.js';
-import {activateVoltron,fusionFrame} from './voltron.js';
+import {touch} from './touch.js';
+import {updateEnemies} from './enemies.js';
+import {updateGoldStar} from './goldstar.js';
+import {spawnRedSquares,spawnTriangles,spawnReflectors} from './utils.js';
+import {activateVoltron,updateVoltron,fusionFrame} from './voltron.js';
 
 const canvas=document.createElement('canvas');
 canvas.width=960;canvas.height=540;
@@ -23,35 +27,43 @@ function setup(index){
   Object.assign(s.goldStar,{alive:true,x:532,y:360});
   Object.assign(s.run,{rear:index===1?3:0,guard:true,fusion:index===2?1:0});
   s.goldStarAura.level=[6,4,0][index];
-  s.keys.arrowup=true;
+  // Pilot the isolated demo using the same steering and targeting as touch play.
+  Object.assign(touch,{enabled:true,auto:true,move:null,aim:null});
+  waypoint=0;
+  for(let n=0;n<7;n++)reinforce(n,index);
   if(index===0)for(let i=0;i<3;i++)spawnMiniDrone(532,360);
   if(index===2)activateVoltron();
+}
+const paths=[
+  [[249,177],[561,117],[715,361],[383,415],[220,260]],
+  [[698,288],[563,134],[219,245],[405,415],[694,323]],
+  [[330,137],[655,214],[525,407],[245,261],[491,121]]
+];
+let waypoint=0;
+function reinforce(n,index){
+  const spawn=[spawnTriangles,spawnRedSquares,spawnTriangles,spawnReflectors,spawnRedSquares];
+  spawn[(n+index)%spawn.length](1);
+  const e=s.enemies.at(-1),angle=n*2.4+index*.83;
+  e.x=480+(310+112*Math.sin(1.7*n))*Math.cos(angle);
+  e.y=270+183*Math.sin(angle);
 }
 window.drawShowcase=(index,t)=>{
   if(!t)setup(index);
   if(s.run.transform){fusionFrame(c,960,540);return canvas;}
   s.incrementFrameCount();
-  const f=s.frameCount,p=s.player,g=s.goldStar;
-  p.x=480+146*Math.sin(f*.029);p.y=320+46*Math.cos(f*.043);
-  g.x=p.x+51*Math.cos(f*.04);g.y=p.y+44*Math.sin(f*.04);
-  updateAuraStats();
-  if(f%36===1){
-    const lanes=index===2?7:5;
-    for(let j=0;j<lanes;j++){
-      const rear=index===1&&j%2;
-      s.pushEnemy({x:480+88*(j-(lanes-1)/2),y:rear?493:70-Math.abs(j-2)*16,
-        type:rear?'red-square':j%2?'triangle':'red-square',size:25,health:35,maxHealth:35,
-        heading:rear?-Math.PI/2:Math.PI/2,dy:rear?-2:1.8});
-    }
-  }
-  for(const e of s.enemies){e.y+=e.dy;e.x+=Math.sin(f*.06+e.serial)*1.6;}
-  s.filterEnemies(e=>e.y>0&&e.y<525);
+  const f=s.frameCount,p=s.player,path=paths[index];
+  const [x,y]=path[waypoint];
+  touch.move={x:x-p.x,y:y-p.y};
+  if(Math.hypot(x-p.x,y-p.y)<10)waypoint=(waypoint+1)%path.length;
+  if(f%[27,23,9][index]===0&&s.enemies.length<10)reinforce(s.run.crew,index);
   if(index===1&&f===22)p.firePlayerEMP=true;
+  updatePlayerMovement();updateGoldStar();updateAuraStats();
   handleShooting();updateMiniDrones();updateBullets();updateEmpProjectiles();
+  updateEnemies();updateLightning();updateVoltron();
   checkBulletCollisions();updateExplosions();
   approach(c,960,540,s.wave,f);
-  drawEnemies();drawBullets();drawEmpProjectiles();drawExplosions();
+  drawEnemies();drawBullets();drawEmpProjectiles();drawLightning();drawExplosions();
   if(!p.voltronMode){drawGoldStarAura();drawGoldStar();drawMiniDrones(c);}
-  drawPlayer();
+  drawPlayer();flightSignals(c);
   return canvas;
 };

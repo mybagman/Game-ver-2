@@ -49,7 +49,9 @@ s.setWaveTransition(true);event('pointerdown',9,'u');assert.equal(s.run.page,'do
 s.run.cash=120;
 const tap=(clientX,clientY)=>dockPointer({clientX,clientY},true);
 tap(150,496);assert.equal(s.run.cursor,8);
-tap(632,571);assert.equal(s.run.fusion,1);assert.equal(s.run.cash,10);
+const buy={target:s.canvas,clientX:632,clientY:571,pointerType:'touch',isPrimary:true};
+listeners.windowpointerup({...buy,type:'pointerup'});
+listeners.windowclick({...buy,type:'click'});assert.equal(s.run.fusion,1);assert.equal(s.run.cash,10);
 tap(283,94);assert.equal(s.run.tab,1);
 tap(368,223);assert.equal(s.run.cursor,3);
 console.log('PASS twin sticks, dash, boost, auto and manual aim, cannon, guard, EMP, pause and touch workshop');
@@ -92,3 +94,9 @@ assert.equal(props.height,'290px');assert.equal(props.top,'4px');
 assert.equal(node('fitHelp').hidden,false);
 assert.deepEqual(viewport(),[1281,440]);
 console.log('PASS mission fullscreen request and blocked fullscreen toolbar fallback');
+
+// Portrait must not freeze the menu behind an orientation overlay.
+window.visualViewport={width:390,height:844};
+assert.equal(touchFrame(),false);
+assert.deepEqual(viewport(),[1000,746]);
+console.log('PASS portrait input and touch purchase without a second compatibility click');

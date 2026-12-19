@@ -15,6 +15,14 @@
 <body>
   <main id="screen">
   <canvas id="gameCanvas"></canvas>
+  <nav id="flightMenu" aria-label="Game menu" hidden></nav>
+  <section id="dockPad" hidden aria-label="Workshop controls">
+    <div id="dockTabs"><button>Mask AI</button><button>Your ship</button><button>Supplies</button></div>
+    <strong id="itemTitle"></strong>
+    <p id="itemInfo"></p>
+    <div><button id="prevItem">‹ Previous</button><button id="nextItem">Next ›</button></div>
+    <div><button id="buyItem"></button><button id="leaveDock">Launch</button></div>
+  </section>
   <div id="controls">
     <button id="expand" class="menu" hidden>Fullscreen</button>
     <button id="config" class="menu">CONTROLS</button>
@@ -49,7 +57,6 @@
       <button id="wide">Fullscreen</button><button id="resume">Return to game</button>
     </div>
   </section>
-  <aside><div>SOUL // CIRCUIT<br>Rotate your device to landscape<br><button id="rotateFull" hidden>Fullscreen</button></div></aside>
   </main>
   <script type="module" src="./index.js"></script>
 </body>
