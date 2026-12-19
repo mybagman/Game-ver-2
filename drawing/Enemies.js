@@ -1,4 +1,6 @@
-import { hollow } from './ronin.js';
+import {craft,crest} from './armada.js';
+import {drawAce,drawFlagship} from '../command.js';
+
 import * as state from '../state.js';
 
 export function drawEnemies() {
@@ -7,7 +9,9 @@ export function drawEnemies() {
   const isSideView = state.wave >= 11;
   
   state.enemies.forEach(e => {
-    if (!e) return;
+    if (!e || e.type==='battery') return;
+    if(e.ace){drawAce(state.ctx,e);return;}
+    if(e.relic&&state.wave<=10){craft(state.ctx,e,state.frameCount);return;}
 
     if (e.type === "red-square") { 
       // After wave 11: WW2 Zero fighter style (side-view, larger)
@@ -1294,6 +1298,7 @@ export function drawMechs() {
 
 export function drawDiamonds() {
   state.diamonds.forEach(d => {
+    if(d.flagship){drawFlagship(state.ctx,d);return;}
     state.ctx.save(); 
     state.ctx.translate(d.x, d.y); 
     state.ctx.rotate(d.angle||0);
@@ -1712,7 +1717,7 @@ export function drawDiamonds() {
       state.ctx.restore();
       
       if (d.partType === "satellite") return;
-      hollow(state.ctx,d.x,d.y,d.size*.54,state.frameCount);
+      crest(state.ctx,'compass',d.x,d.y,d.size*.83,'#ffb24e');
       state.ctx.save();
       // Boss health bar (molten variant)
       const barWidth = 300;
@@ -2031,15 +2036,15 @@ export function flightSignals(c){
     if(launch||e.windup){
       c.setLineDash([8,7]);line(e,point(launch?440:red?302:720),color+'ae');c.setLineDash([]);
       ring(e,21+(launch?232-e.attachedTo.clock:e.windup)*.42,color);
-      if(!launch)tag(e,e.pilot+(red?'  RUSH':'  LOCK'),color,-33);
+      if(!launch)tag(e,e.pilot+' / '+e.bond+(red?'  RUSH':'  LOCK'),color,-33);
     }else if(e.rush)line(e,point(-55),'#ff945988',7);
     if(e.shieldActive&&e.ward&&e.ward.health>0){
       line(e,e.ward,'#d898ff',3);ring(e.ward,46,'#d9a2ff');
-      tag(e,e.pilot+'  '+('◆'.repeat(e.cells)),'#eac8ff',36);
+      tag(e,e.pilot+' / '+e.bond+' '+('◆'.repeat(e.cells)),'#eac8ff',36);
     }else if(e.recharge>0)tag(e,'RECHARGE','#ffbd77',32);
   }
   for(const d of state.diamonds){
-    if(d.type!=='diamond'||!d.phase)continue;
+    if(d.type!=='diamond'||!d.phase||d.phase==='batteries')continue;
     const color=d.vulnerable?'#ff7561':d.phase==='aim'?'#ffca72':'#72ffff';
     ring(d,d.vulnerable?43:d.ring,color);
     const text=d.vulnerable?'CORE OPEN   '+((156-d.clock)/60).toFixed(1)+'s':

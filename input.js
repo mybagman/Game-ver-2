@@ -3,7 +3,7 @@ import { select, dockPointer } from './campaign.js';
 import { unlock, toggleSound, nextTrack, waitingForAudio } from './sound.js';
 import * as state from './state.js';
 import { resetGame } from './game.js';
-import { skipOpeningCinematic } from './openingCinematic.js';
+import { titleKey,titlePointer,skipOpeningCinematic } from './openingCinematic.js';
 
 const DOUBLE_TAP_WINDOW = 300; // milliseconds
 const DASH_DURATION = 15; // frames (~250ms at 60fps)
@@ -29,8 +29,8 @@ export function getRamSpeedMultiplier(level) {
 export function setupInputHandlers() {
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('pointerup', unlock);
-  window.addEventListener("pointermove", e => dockPointer(e,false));
-  window.addEventListener("click", e => dockPointer(e,true));
+  window.addEventListener("pointermove", e => titlePointer(e,false)||dockPointer(e,false));
+  window.addEventListener("click", e => titlePointer(e,true)||dockPointer(e,true));
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
     const now = Date.now(); // Get timestamp early for double-tap detection
@@ -44,6 +44,7 @@ export function setupInputHandlers() {
     if (key === 'm') { toggleSound(); return; }
     const starting=state.cinematic.playing && !state.cinematic.openingPlayed && waitingForAudio();
     unlock();
+    if(titleKey(key)){e.preventDefault();return;}
     if(starting && key!=='escape'){e.preventDefault();return;}
     if (key === "n") { nextTrack(); return; }
     if (state.run.transform) return;

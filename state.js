@@ -266,6 +266,11 @@ const families=['Park','Rao','Chen','Silva','Kade','Voss','Bennett','West','Ito'
 function assignPilot(e){
   if(!['red-square','triangle','reflector','boss','mini-boss','mother-core'].includes(e.type))return;
   e.serial=run.crew++;
+  e.relic=({'red-square':'spur',triangle:'lens',reflector:'aegis'})[e.type];
+  const mark=['Ember','Vega','Cinder','Storm','Dawn','Winter','Amber','Flint','Iris','Sol','Opal','Frost','Pine','Moth','Luna','Rose'];
+  const item=['Spur','Lens','Aegis','Pin','Visor','Cuff','Boot','Scope','Shield'];
+  const role=['spur','lens','aegis'].indexOf(e.relic);
+  e.bond=role<0?e.ace?.name||'Signet':mark[e.serial%mark.length]+' '+item[role+3*(Math.floor(e.serial/mark.length)%3)];
   e.pilot=names[e.serial%names.length]+' '+families[(e.serial*7)%families.length];
 }
 export function pushEnemy(e) {

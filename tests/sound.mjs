@@ -76,19 +76,26 @@ clock.state='suspended';
 let allowed=false;
 clock.resume=async()=>{if(allowed)clock.state='running';};
 intro.startOpeningCinematic();setupInputHandlers();
+assert(audio.soundLabel().includes('NEON DAWN'));
+clock.state='running';
+const musicStart=events.length;
+for(let i=0;i<560;i++){clock.currentTime+=.025;schedule();}
+assert(events.length>musicStart+100);
+assert(audio.soundLabel().includes('NEON DAWN'));
+clock.state='suspended';
 frame();assert.equal(intro.openingCinematicState.sceneFrame,0);
 allowed=true;handlers.keydown({key:'Enter',preventDefault(){}});
 assert(!intro.isOpeningCinematicComplete());
 assert(audio.soundLabel().includes('ASHES OF EARTH'));
 let frames=0;
-while(!intro.isOpeningCinematicComplete() && frames++<2000){
+while(!intro.isOpeningCinematicComplete() && frames++<2700){
   clock.currentTime+=1/60;schedule();frame();
 }
-assert.equal(frames,1949);
+assert.equal(frames,2400);
 assert.equal(spoken.length,6);
 assert(spoken[0].includes('Dock Nine'));assert(spoken[2].includes('Glitch'));
-assert(spoken[4].includes('salvo'));assert.equal(spoken[5],'This is for you.');
+assert(spoken[4].includes('ring'));assert.equal(spoken[5],'This is for you.');
 assert(audio.soundLabel().includes('AFTERBURN'));
-intro.startOpeningCinematic();handlers.keydown({key:'Escape',preventDefault(){}});
+intro.startOpeningCinematic();intro.titleKey('enter');handlers.keydown({key:'Escape',preventDefault(){}});
 assert.equal(frame(),false);assert(audio.soundLabel().includes('AFTERBURN'));
 console.log('PASS autoplay gate, first key, six dialogue cues, prologue score, skip and combat soundtrack');

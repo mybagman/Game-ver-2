@@ -1,3 +1,4 @@
+import {updateAce,batteriesActive} from './command.js';
 import {fly,support,fleetYard} from './fleet.js';
 import { waves } from './waves.js';
 import * as state from './state.js';
@@ -88,6 +89,7 @@ export function updateMotherCore(e) {
 }
 
 export function updateDiamond(d) {
+  if(batteriesActive(d))return;
   fleetYard(d);
   if(d.contact>0){d.contact--;return;}
   const distToPlayer = Math.hypot(d.x-state.player.x, d.y-state.player.y);
@@ -1038,7 +1040,8 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
-    if(e.attachedTo)return true;
+    if(e.attachedTo||e.type==='battery')return true;
+    if(e.ace){updateAce(e,applyPlayerDamage);return e.health>0;}
     
     if (e.type === "boss") { updateBoss(e); return e.health > 0; }
     if (e.type === "mini-boss") { updateMiniBoss(e); return e.health > 0; }

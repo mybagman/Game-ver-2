@@ -1,3 +1,5 @@
+import {spawnAce,mountBatteries} from './command.js';
+import {carrier,approach} from './drawing/armada.js';
 import { launch, cleared } from './campaign.js';
 import { scene, sfx } from './sound.js';
 import * as state from './state.js';
@@ -38,6 +40,8 @@ const spawnHandlers = {
   }
 };
 
+const approachStages=['Home orbit','Upper atmosphere','Orbital relay','Debris belt','Outer pickets',
+  'Vanguard','Escort screen','Mirror squadron','Command guard','Launch corridor','Vesper flagship'];
 export function spawnWave(waveIndex) {
   console.log('[spawnWave] called with waveIndex:', waveIndex);
   if (waveIndex < 0 || waveIndex >= waves.length) {
@@ -73,7 +77,10 @@ export function spawnWave(waveIndex) {
     r.objective={hp:100};
     for(let i=0;i<5;i++)queue(i*300,{type:i%2?'triangle':'red-square',count:5});
   }
+  const duel=[5,7,8].includes(waveIndex);
+  if(duel)spawnAce(waveIndex);
   for (const group of waveData.enemies) {
+    if(duel && group.type.includes('boss'))continue;
     // Split larger formations across several arrivals. Never queue a boss.
     const units=group.count || 1;
     const count=waveIndex<2 || boss || units<3 ? 1 : Math.min(units, waveIndex<8?2:3);
@@ -83,14 +90,20 @@ export function spawnWave(waveIndex) {
   }
   r.pending.sort((a,b)=>a.at-b.at);
   sendFormations();
+  if(waveIndex===10)mountBatteries(state.diamonds.at(-1));
   r.notice=r.objective?'DEFEND THE RELAY   /   +80 SALVAGE':waveData.theme==='molten-core'?
     'DESTROY FOUR SATELLITES TO EXPOSE THE CORE':r.hard?'INTERCEPT   /   ELITE INBOUND':
-    waveIndex===0?'WASD MOVE    ARROWS FIRE    E DASH':'WAVE '+(waveIndex+1)+'   /   '+(waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
+    waveIndex===0?'WASD MOVE    ARROWS FIRE    E DASH':'WAVE '+(waveIndex+1)+'   /   '+(approachStages[waveIndex]||waveData.theme||'orbital patrol').replaceAll('-',' ').toUpperCase();
   r.until=state.frameCount+180;
   const transmissions={
-    0:'GLITCH   /   Those red fighters are crewed. Watch for the rush.',
-    1:'GLITCH   /   Blue gunners lock once. Sidestep the line.',
-    3:'GLITCH   /   Purple escorts reflect three shots. Hit the escort first.',
+    0:'GLITCH   /   Elias’s signal is aboard Vesper. Watch the red spurs.',
+    2:'GLITCH   /   Every child receives an AI heirloom at birth. I was yours.',
+    4:'CHEETAH MAN   /   Those pilots grew up with their AIs, just like us.',
+    7:'ASHA NOOR   /   Mum put this prism in my crib. It remembers her.',
+    9:'GLITCH   /   Vesper ahead. His signal keeps repeating.',
+    10:'IONA VALE   /   All decks, defend the reactor. Let the shuttles go!',
+    1:'GLITCH   /   Blue pilots use targeting lenses. Sidestep the line.',
+    3:'GLITCH   /   An Aegis reflects three shots. Take out its pilot first.',
     5:'HOLLOW COMMAND   /   Earth sealed Dock Nine. My daughter was inside.',
     8:'CHEETAH MAN   /   I was at Dock Nine, Elias. I tried to open it.',
     11:'GLITCH   /   The Hollow pilots survived the colony blockade.',
@@ -146,10 +159,10 @@ let cinematicState = {
   totalFrames: 0
 };
 
-// Death Star explosion cinematic (post Wave 11)
-function playDeathStarExplosionCinematic() {
+// Flagship breakup (post Wave 11)
+function playFlagshipBreakupCinematic() {
   cinematicState.active = true;
-  cinematicState.type = 'deathStarExplosion';
+  cinematicState.type = 'flagshipBreakup';
   cinematicState.frame = 0;
   cinematicState.totalFrames = 240; // 4 seconds at 60fps
   state.cinematic.playing = true;
@@ -170,8 +183,8 @@ export function renderCinematic(ctx, width, height) {
   
   cinematicState.frame++;
   
-  if (cinematicState.type === 'deathStarExplosion') {
-    renderDeathStarExplosion(ctx, width, height);
+  if (cinematicState.type === 'flagshipBreakup') {
+    renderFlagshipBreakup(ctx, width, height);
   } else if (cinematicState.type === 'planetfall') {
     renderPlanetfall(ctx, width, height);
   }
@@ -203,164 +216,25 @@ export function renderCinematic(ctx, width, height) {
   return true; // Still playing
 }
 
-// Death Star explosion sequence - horizontal escape with explosions behind
-function renderDeathStarExplosion(ctx, width, height) {
-  const progress = cinematicState.frame / cinematicState.totalFrames;
-  
-  // Dark space background
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 0, width, height);
-  
-  // Draw starfield for depth
-  for (let i = 0; i < 100; i++) {
-    const x = (i * 137.5) % width;
-    const y = (i * 217.3) % height;
-    const size = 1 + (i % 3);
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.3 + (i % 5) * 0.1})`;
-    ctx.fillRect(x, y, size, size);
+function renderFlagshipBreakup(c,w,h){
+  const t=cinematicState.frame;
+  approach(c,w,h,10,t);
+  c.save();c.translate(w/2,h*(.38+t*.00054));c.rotate(t*.0012);
+  carrier(c,0,0,Math.min(w*.88,h*1.5),t,[-1,1]);
+  for(let j=0;j<22;j++){
+    const age=t-j*6;
+    if(age<0)continue;
+    if(!age&&j%4===0)sfx('blast');
+    const x=w*.32*Math.cos(j*2.4),y=h*.097*Math.sin(j*5);
+    c.fillStyle=age>60?'#261e32':age>25?'#f45026':'#fff495';
+    c.beginPath();c.arc(x,y,Math.min(age*.86,54),0,Math.PI*2);c.fill();
   }
-  
-  // Player and gold star moving horizontally from left to right
-  const startX = -50;
-  const endX = width + 50;
-  const travelDistance = endX - startX;
-  const currentX = startX + (progress * travelDistance);
-  
-  const playerY = height / 2 - 30;
-  const goldStarY = height / 2 + 30;
-  
-  // Draw explosion effects behind them at intervals
-  const explosionInterval = 15; // frames between explosions
-  if (cinematicState.frame % explosionInterval === 0 && progress < 0.9) {
-    // Store explosion data in cinematicState if not exists
-    if (!cinematicState.explosions) {
-      cinematicState.explosions = [];
-    }
-    
-    // Add new explosion at current position
-    cinematicState.explosions.push({
-      x: currentX - 40,
-      y: height / 2 + (Math.random() - 0.5) * 100,
-      frame: 0,
-      maxFrames: 40
-    });
-  }
-  
-  // Update and draw all explosions
-  if (cinematicState.explosions) {
-    for (let i = cinematicState.explosions.length - 1; i >= 0; i--) {
-      const explosion = cinematicState.explosions[i];
-      explosion.frame++;
-      
-      const expProgress = explosion.frame / explosion.maxFrames;
-      const radius = 20 + (expProgress * 60);
-      const alpha = 1 - expProgress;
-      
-      // Outer explosion ring
-      ctx.fillStyle = `rgba(255, 150, 50, ${alpha * 0.6})`;
-      ctx.beginPath();
-      ctx.arc(explosion.x, explosion.y, radius, 0, Math.PI * 2);
-      ctx.fill();
-      
-      // Inner bright core
-      ctx.fillStyle = `rgba(255, 255, 200, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(explosion.x, explosion.y, radius * 0.4, 0, Math.PI * 2);
-      ctx.fill();
-      
-      // Explosion particles
-      const particleCount = 8;
-      for (let p = 0; p < particleCount; p++) {
-        const angle = (p / particleCount) * Math.PI * 2;
-        const dist = expProgress * 80;
-        const px = explosion.x + Math.cos(angle) * dist;
-        const py = explosion.y + Math.sin(angle) * dist;
-        const pSize = 3 * (1 - expProgress);
-        
-        ctx.fillStyle = `rgba(255, 100, 0, ${alpha})`;
-        ctx.beginPath();
-        ctx.arc(px, py, pSize, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      
-      // Remove completed explosions
-      if (explosion.frame >= explosion.maxFrames) {
-        cinematicState.explosions.splice(i, 1);
-      }
-    }
-  }
-  
-  // Draw player ship (simple representation)
-  ctx.fillStyle = "rgba(100, 200, 255, 0.9)";
-  ctx.save();
-  ctx.translate(currentX - 40, playerY);
-  ctx.rotate(-Math.PI / 2); // Point to the right
-  ctx.beginPath();
-  ctx.moveTo(0, -10);
-  ctx.lineTo(-8, 8);
-  ctx.lineTo(8, 8);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  
-  // Engine trail for player
-  if (cinematicState.frame % 2 === 0) {
-    for (let t = 0; t < 3; t++) {
-      const trailX = currentX - 40 - (t * 15);
-      const trailY = playerY + (Math.random() - 0.5) * 8;
-      const trailSize = 4 - t;
-      const trailAlpha = 0.6 - (t * 0.2);
-      ctx.fillStyle = `rgba(100, 200, 255, ${trailAlpha})`;
-      ctx.beginPath();
-      ctx.arc(trailX, trailY, trailSize, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  
-  // Draw gold star
-  ctx.fillStyle = "rgba(255, 200, 50, 0.9)";
-  ctx.save();
-  ctx.translate(currentX + 40, goldStarY);
-  ctx.rotate(cinematicState.frame * 0.1);
-  ctx.beginPath();
-  for (let i = 0; i < 5; i++) {
-    const angle = (i / 5) * Math.PI * 2 - Math.PI / 2;
-    const outerRadius = 14;
-    const innerRadius = 7;
-    ctx.lineTo(Math.cos(angle) * outerRadius, Math.sin(angle) * outerRadius);
-    ctx.lineTo(Math.cos(angle + Math.PI / 5) * innerRadius, Math.sin(angle + Math.PI / 5) * innerRadius);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  
-  // Engine trail for gold star
-  if (cinematicState.frame % 2 === 0) {
-    for (let t = 0; t < 3; t++) {
-      const trailX = currentX + 40 - (t * 15);
-      const trailY = goldStarY + (Math.random() - 0.5) * 8;
-      const trailSize = 4 - t;
-      const trailAlpha = 0.6 - (t * 0.2);
-      ctx.fillStyle = `rgba(255, 200, 50, ${trailAlpha})`;
-      ctx.beginPath();
-      ctx.arc(trailX, trailY, trailSize, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  
-  // Text overlay
-  if (progress > 0.7) {
-    const textAlpha = (progress - 0.7) / 0.3;
-    ctx.fillStyle = `rgba(255, 255, 255, ${textAlpha})`;
-    ctx.font = "bold 32px Orbitron, monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("THE HOLLOW’S FLEET YARD FALLS", width / 2, 60);
-    ctx.font = "20px Orbitron, monospace";
-    ctx.fillText("Escaping to safety...", width / 2, 100);
-  }
+  c.restore();c.fillStyle='#060918ed';c.fillRect(0,h*.74,w,h*.26);
+  c.fillStyle='#ffdc85';c.textAlign='center';c.font='bold 20px monospace';
+  c.fillText(t<95?'VESPER   /   REACTOR OFFLINE':'GLITCH   /   The bridge is empty. That signal was a recording.',w/2,h*.84,w*.9);
+  if(t>=95){c.fillStyle='#9afffc';c.fillText('His shuttle is heading back to Earth. Follow it!',w/2,h*.92,w*.9);}
 }
 
-// Planetfall landing sequence - diagonal descent from top-left to bottom-right
 function renderPlanetfall(ctx, width, height) {
   const progress = cinematicState.frame / cinematicState.totalFrames;
   
@@ -584,8 +458,8 @@ export function tryAdvanceWave() {
 
     // Check for special cinematic triggers
     if (state.wave === 10) {
-      // Post Wave 11 (index 10): Death Star destruction
-      playDeathStarExplosionCinematic();
+      // Post Wave 11 (index 10): Flagship destruction
+      playFlagshipBreakupCinematic();
       return;
     } else if (state.wave === 12) {
       // End of Wave 13 (index 12): Planetfall

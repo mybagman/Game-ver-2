@@ -26,6 +26,7 @@ import { updateVoltron, drawVoltronUI, fusionFrame } from './voltron.js';
 import { renderOpeningCinematic, isOpeningCinematicComplete } from './openingCinematic.js';
 /* patched imports: consolidated drawing helpers from drawing.js */
 // Replace the single `from './drawing.js'` import with these direct imports:
+import { approach } from './drawing/armada.js';
 import { drawBackground, drawClouds, drawGroundObjects } from './drawing/background.js';
 import { drawBullets, drawEmpProjectiles, drawMegatonneBombs, drawLightningStrikes } from './drawing/bullets.js';
 import { flightSignals, drawDiamonds, drawEnemies, drawDropship, drawDropships, drawTanks, drawWalkers, drawMechs } from './drawing/Enemies.js';
@@ -94,7 +95,7 @@ export function gameLoop(now) {
           spawnWave(0);
         }
       } else {
-        // Render other cinematics (Death Star, Planetfall, etc.)
+        // Render other cinematics (Vesper, Planetfall, etc.)
         renderCinematic(state.ctx, state.canvas.width, state.canvas.height);
       }
     }
@@ -251,7 +252,7 @@ export function renderFrame() {
 
   // 1) Background (base)
   if (typeof drawBackground === 'function') {
-    try { drawBackground(state.wave); } catch (e) { console.error('[renderFrame] drawBackground error:', e); }
+    try { if(state.wave<=10)approach(state.ctx,state.canvas.width,state.canvas.height,state.wave,state.frameCount);else drawBackground(state.wave); } catch (e) { console.error('[renderFrame] drawBackground error:', e); }
   }
 
   // The stage renderer already provides the orbital and surface backdrops.
@@ -274,6 +275,9 @@ export function renderFrame() {
   if (typeof drawGroundObjects === 'function') {
     try { drawGroundObjects(); } catch (e) {}
   }
+
+  // Keep live fighters and projectiles in front of Vesper’s flight decks.
+  if(state.wave===10)drawDiamonds();
 
   // 5) Enemies / bullets / dropships / mechs / tanks / walkers
   if (typeof drawEnemies === 'function') {
@@ -313,7 +317,7 @@ export function renderFrame() {
 
   // 7) Items / diamonds / lightning / debris / explosions / homing missiles
   if (typeof drawDiamonds === 'function') {
-    try { drawDiamonds(); } catch (e) {}
+    if(state.wave!==10)drawDiamonds();
   }
   if (typeof drawPowerUps === 'function') {
     try { drawPowerUps(); } catch (e) {}

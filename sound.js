@@ -196,9 +196,43 @@ const tracks=[
   ['SKY BREAKER',skyBreaker,stride,512]
 ];
 // The prologue has its own score and leaves track one ready for combat.
+// "Neon Dawn" — a bright, syncopated attract loop in A major.
+let title=false;
+const channels={music:true,effects:true,voices:true};
+export function audioSettings(){return {...channels};}
+export function toggleChannel(name){
+  channels[name]=!channels[name];
+  if(name==='voices'&&!channels.voices)hush();
+  if(ac)mix();
+}
+export function beginTitle(){
+  title=true;prologue=false;beat=0;next=0;scene('title');
+  if(typeof window!=='undefined')unlock();
+}
+const fanfare=[
+  [76,0,73,76,81,0,80,76],[78,0,76,73,76,0,0,73],
+  [74,78,81,0,83,81,78,76],[80,0,76,0,71,73,74,76],
+  [81,0,85,0,88,85,83,81],[80,0,76,73,76,80,81,0],
+  [78,0,81,83,86,0,85,81],[83,0,80,76,0,71,73,76]
+];
+function neon(i,t){
+  const bar=Math.floor(i/8)%8,k=i%8,n=fanfare[bar][k];
+  const root=[45,42,38,40,45,37,38,40][bar];
+  const play=(m,d,v,w='triangle',delay=0)=>voice(band,w,hz(m),hz(m),t+delay,d,v);
+  if(n){
+    play(n,.39,.17,'square');play(n-12,.48,.26);
+    play(n,.28,.058,'triangle',.27);
+    if(i%128>=64)play(n+7,.28,.08,'sawtooth');
+  }
+  play(root+(k%2?12:0),.3,.32);
+  if([0,3,6].includes(k)){play(root+19,.24,.12,'sawtooth');play(root+24,.32,.12);}
+  if(k%4===0||k===5)voice(band,'sine',150,30,t,.23,.55);
+  if(k%4===2)voice(band,'noise',0,0,t,.18,.2);
+  voice(band,'noise',0,0,t+.09,.045,.064);
+}
 let prologue=false, speaking=false;
 export function beginPrologue(){
-  prologue=true;beat=0;next=0;
+  title=false;prologue=true;beat=0;next=0;
   scene('intro');
   if(typeof window!=='undefined')unlock();
 }
@@ -210,16 +244,16 @@ function hush(){
   speaking=false;
 }
 export function endPrologue(){
-  hush();prologue=false;beat=0;track=0;next=ac?ac.currentTime+.05:0;
+  title=false;hush();prologue=false;beat=0;track=0;next=ac?ac.currentTime+.05:0;
 }
 export function dialogue(actor,line){
   hush();
   const synth=globalThis.speechSynthesis;
-  if(!line || muted || !synth || !globalThis.SpeechSynthesisUtterance || ac?.state!=='running')return;
+  if(!channels.voices || !line || muted || !synth || !globalThis.SpeechSynthesisUtterance || ac?.state!=='running')return;
   try{
     const msg=new SpeechSynthesisUtterance(line);
     const voices=synth.getVoices().filter(v=>v.lang.startsWith('en'));
-    const ai=actor==='GLITCH',villain=actor.startsWith('ADMIRAL');
+    const ai=actor.startsWith('GLITCH'),villain=actor.startsWith('ADMIRAL');
     const preferred=ai?/Sonia|Ava|Aria|Samantha|Hazel|Zira/i:
       villain?/George|Daniel|Ryan|James|David/i:/Guy|Aaron|Alex|Mark|Christopher/i;
     const score=v=>(preferred.test(v.name)?12:0)+(/Natural|Enhanced|Premium/i.test(v.name)?4:0)
@@ -271,7 +305,7 @@ function cackle(t){
   });
 }
 export function nextTrack() {
-  if(prologue)return;
+  if(title||prologue)return;
   track=(track+1)%tracks.length;beat=0;
   if(ac)next=ac.currentTime+.15;
 }
@@ -279,6 +313,7 @@ function schedule() {
   if (ac.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
   while (next<ac.currentTime+.14) {
+    if(title){neon(beat++,next);next+=30/148;continue;}
     if(prologue){
       overture(beat++,next);next+=.25;
       continue;
@@ -311,7 +346,8 @@ export function unlock() {
 }
 function mix() {
   if (!ac) return;
-  band.gain.setTargetAtTime(({dock:.12,intro:.24,boss:.38,end:.06})[mode] ?? .3,ac.currentTime,.1);
+  band.gain.setTargetAtTime(channels.music?({dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
+  effects.gain.setTargetAtTime(channels.effects ? .52 : 0,ac.currentTime,.04);
   master.gain.setTargetAtTime(muted?0:.5,ac.currentTime,.015);
 }
 export function toggleSound() {
@@ -319,7 +355,7 @@ export function toggleSound() {
   if(muted)hush();else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
   mode=name; mix(); engine(false);
@@ -338,7 +374,7 @@ export function engine(moving,fast=false,angle=0) {
   thrust=power;
 }
 export function sfx(id) {
-  if(!ac || muted || ac.state!=='running') return;
+  if(!channels.effects || !ac || muted || ac.state!=='running') return;
   const t=ac.currentTime;
   if(t-(last.get(id)??-1)<(id==='blast' ? .11 : .065))return;
   last.set(id,t);

@@ -19,6 +19,7 @@ function lock(e,frames){
 }
 export function fly(e){
   const red=e.type==='red-square',p=s.player,d=distance(e,p);
+  e.heading=bearing(e,p);
   const speed=e.slowTimer>0?1-(e.slowedBy||0):1;
   if(e.slowTimer>0)e.slowTimer--;
   if(e.rush>0){
@@ -47,6 +48,7 @@ export function fly(e){
 }
 
 export function support(e){
+  e.heading=bearing(e,s.player);
   e.angle=(e.angle||0)+.045;
   if(e.recharge>0)e.recharge--;
   const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.attachedTo&&!a.salvo);

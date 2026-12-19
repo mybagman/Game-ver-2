@@ -359,7 +359,8 @@ export function checkBulletCollisions() {
       } else {
         if (Math.hypot(b.x-e.x, b.y-e.y) < (e.size||20)/2) {
           const bulletDamage = getBulletDamage(b);
-          e.health -= (b.owner === "player" ? bulletDamage : 6);
+          const armour=e.ace?.item==='gauntlet'&&!e.braking ? .16:1;
+          e.health -= (b.owner === "player" ? bulletDamage : 6)*armour;
           
           createSparkEffect(b.x, b.y, 6); // Add spark effects on impact
           
