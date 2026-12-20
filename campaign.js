@@ -337,7 +337,7 @@ export function status(ctx,w,h) {
   const r=s.run;
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
-  if(r.chapter&&!r.deployed){
+  if(r.chapter&&!r.deployed&&!r.visitor){
     ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,87,310,20);
     ctx.fillStyle=r.chapter.color;
     if(!r.notice||s.frameCount>=r.until)ctx.fillText('DISCIPLES OF '+r.chapter.name.toUpperCase(),w/2,101,304);
@@ -376,7 +376,7 @@ export function status(ctx,w,h) {
   }
   if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-(touch.enabled?17:32),300);
   if(!touch.enabled)ctx.fillText(soundLabel(),w/2,h-9,290);
-  if(r.notice && s.frameCount<r.until){
+  if(!r.visitor && r.notice && s.frameCount<r.until){
     ctx.fillStyle='#041024df';ctx.fillRect(w/2-175,87,350,24);
     ctx.fillStyle='#73ffed';ctx.fillText(r.notice,w/2,104,340);
   }

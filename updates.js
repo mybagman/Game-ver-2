@@ -107,7 +107,7 @@ export function updatePlayerMovement() {
     if (state.player.voltronMode) speedMultiplier *= 1.25;
     speedMultiplier *= slowMultiplier;
     
-    const effectiveSpeed = state.player.speed * speedMultiplier;
+    const effectiveSpeed = state.player.speed * speedMultiplier * (touch.move?.speed ?? 1);
     
     state.player.x += normalizedDirX * effectiveSpeed;
     state.player.y += normalizedDirY * effectiveSpeed;

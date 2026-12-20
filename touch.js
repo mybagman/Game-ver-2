@@ -81,6 +81,7 @@ export function aim(){
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
+      if(e.barrier>0&&s.run.pair?.ai.health>0&&!s.run.pair.ai.guard)continue;
       if(e.health<=0||protectedShips.has(e)||e.guard||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
@@ -98,6 +99,7 @@ export function aim(){
 }
 function buzz(ms){if(touch.haptic)navigator.vibrate?.(ms);}
 function stop(){
+  for(const h of held.values())if(h.stick)h.button.classList.toggle('dragging',false);
   held.clear();touch.move=null;lastTap=-Infinity;
   for(const k in s.keys)s.keys[k]=false;
   Object.assign(s.player,{boosting:false,boostTimer:0,megaCannonCharging:false,megaCannonChargeTime:0});
@@ -117,10 +119,16 @@ function settings(){
 function drag(e){
   const h=held.get(e.pointerId);
   if(!h?.stick)return;
-  const x=e.clientX-h.x,y=e.clientY-h.y,d=Math.hypot(x,y),k=Math.min(1,h.r*.68/(d||1));
+  // Keep the neutral point within one short stroke of the thumb, even
+  // when the finger slides past the original ring.
+  const x=e.clientX-h.x,y=e.clientY-h.y,d=Math.hypot(x,y);
+  const range=Math.min(34,h.r*.62),dead=3,k=Math.min(1,range/(d||1));
+  h.x+=x*(1-k);h.y+=y*(1-k);
+  h.button.style.setProperty('--dx',(h.x-h.cx)+'px');
+  h.button.style.setProperty('--dy',(h.y-h.cy)+'px');
   h.node.style.transform='translate('+x*k+'px,'+y*k+'px)';
-  touch[h.stick]=d>h.r*.16?{x:x/d,y:y/d}:null;
-  if(h.stick!=='move')return;
+  const speed=Math.min(1,(d-dead)/(range-dead));
+  touch.move=d>dead?{x:x/d,y:y/d,speed}:null;
   if(h.dash&&touch.move){down('e');up('e');h.dash=false;}
 }
 function press(e){
@@ -134,8 +142,13 @@ function press(e){
   const h={key};held.set(e.pointerId,h);
   if(key==='move'){
     const r=b.getBoundingClientRect(),now=performance.now();
-    Object.assign(h,{stick:key,node:b.querySelector('i'),x:r.left+r.width/2,y:r.top+r.height/2,r:r.width/2});
-    if(key==='move'){h.dash=now-lastTap<300;lastTap=now;}
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const outside=Math.hypot(e.clientX-cx,e.clientY-cy)>r.width/2;
+    Object.assign(h,{stick:key,button:b,node:b.querySelector('i'),cx,cy,
+      x:outside?e.clientX:cx,y:outside?e.clientY:cy,r:r.width/2,
+      dash:now-lastTap<300,start:now,px:e.clientX,py:e.clientY});
+    b.classList.toggle('dragging',true);
+    lastTap=-Infinity;
     drag(e);return;
   }
   buzz(12);
@@ -147,6 +160,8 @@ function release(e){
   const h=held.get(e.pointerId);if(!h)return;
   held.delete(e.pointerId);
   if(h.stick){
+    h.button.classList.toggle('dragging',false);
+    if(e.type==='pointerup'&&performance.now()-h.start<200&&Math.hypot(e.clientX-h.px,e.clientY-h.py)<9)lastTap=performance.now();
     touch[h.stick]=null;h.node.style.transform='';
 
   }else if(h.key==='x'){

@@ -1050,7 +1050,7 @@ export function updateEnemies() {
     if(e.attachedTo||e.type==='battery')return true;
     if(e.lesson)discipleTurn(e);
     if(counterattack(e))return true;
-    if(e.page?.id&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
+    if(e.page?.id>1&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
     if(e.leader)return true;
     if(e.ace){updateAce(e,applyPlayerDamage);return e.health>0;}
     

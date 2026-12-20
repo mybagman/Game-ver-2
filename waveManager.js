@@ -1,3 +1,5 @@
+import {openStage,visit} from './chameleon.js';
+import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
 import {planStage,enterFlight} from './stages.js';
 import {warning} from './drawing/scroll.js';
@@ -83,7 +85,8 @@ export function spawnWave(waveIndex) {
   }
   const plan=planStage(waveIndex,waveData);
   r.commandGroups=plan.commands;
-  r.scrollStart=r.stageStart=state.frameCount;
+  r.scrollStart=state.frameCount;
+  r.stageStart=state.frameCount+openStage(r.chapter);
   r.stageLength=plan.length;
   r.progress=0;
   r.sector=0;r.lastLesson=-1;r.flyby=null;
@@ -91,12 +94,13 @@ export function spawnWave(waveIndex) {
   if(waveData.theme==='siege-defense')r.objective={hp:100};
   sendFormations();
   r.notice=waveIndex===0?'01   /   CANTERBURY PLAINS    •    NZ':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
-  r.until=state.frameCount+200;
-  r.radio='GLITCH   /   '+r.chapter.opening;r.radioUntil=state.frameCount+280;
+  r.until=r.stageStart+160;
+  if(!r.visitor){r.radio='GLITCH   /   '+r.chapter.opening;r.radioUntil=state.frameCount+280;}
 }
 
 function arrive(){
   const r=state.run,page=r.chapter;
+  r.visitor=null;
   r.deployed=true;
   r.panel=1;
   state.cinematic.playing=true;
@@ -204,6 +208,10 @@ function missionTick(){
     state.filterEnemies(e=>e.health>0);
   }
   if(!r.pending.length)return false;
+  if(r.visitor){
+    visit(r.visitor,applyPlayerDamage);
+    if(r.visitor)return true;
+  }
   const next=r.pending[0],now=state.frameCount;
   if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
   const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;

@@ -1,3 +1,4 @@
+import {brockTurn} from './chameleon.js';
 import {kingTurn,sidestep} from './king.js';
 import * as s from './state.js';
 import {sfx,dialogue} from './sound.js';
@@ -8,11 +9,11 @@ const point=(o,a,d)=>({x:o.x+d*Math.cos(a),y:o.y+d*Math.sin(a)});
 const limit=(v,n)=>Math.max(44,Math.min(n-44,v));
 
 // The call signs belong to the minds inside the heirlooms.
-const names=['Pawn','Parallax','Weft','Shard','Moor','Helios','Replay','Echo',
+const names=['Pawn','Glasses','Weft','Shard','Moor','Helios','Replay','Echo',
   'Undertow','Chorus','Regent','Sundrop','Tempest','Noon','Briar','Pitch',
   'Cadence','Vector','Latch','Verdict','Rally','Gemini','Quill','Lullaby',
   'Wick','Piper','Plummet','Fossil','Haven','Sentry','Vigil','Cinder','Threshold','Coda'];
-const moves=['Royal advance','Sight picture','Silk trap','Glass teeth','Deep anchor',
+const moves=['Royal advance','Magnifier','Silk trap','Glass teeth','Deep anchor',
   'Sunbreaker','Tape loop','Prism split','Riptide','Harmonics','Broadside','Flare rain',
   'Storm eye','Shadow sweep','Thorn bloom','Resonance','Drum roll','Parallel lines',
   'Deadbolt','Final seal','Recall','Double helix','Ink stroke','Cradle song','Blackout',
@@ -142,6 +143,7 @@ export function updatePair(hurt){
   }
   if(!pair.solo&&(!machine||!human)){
     pair.solo=machine?ai:pilot;
+    if(page.id===1){pair.cycle=0;pair.ray=null;pilot.barrier=0;}
     pair.cast=null;pair.beat=0;
     pair.breakTime=35;
     // Killing a partner cancels their unreleased traps, never bullets in flight.
@@ -182,6 +184,10 @@ export function updatePair(hurt){
         if(shield.charge>=shield.max/3)shield.active=true;
       }
     }
+    return;
+  }
+  if(page.id===1&&human){
+    brockTurn(pair,hurt);
     return;
   }
   if(pair.breakTime>0){pair.breakTime--;return;}

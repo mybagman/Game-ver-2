@@ -1,0 +1,153 @@
+import * as s from './state.js';
+import {dialogue,sfx} from './sound.js';
+import {drawLeader} from './pilots.js';
+import {ring} from './drawing/armada.js';
+import {heirloom} from './drawing/heirlooms.js';
+
+const angle=o=>Math.atan2(s.player.y-o.y,s.player.x-o.x);
+const within=(v,n)=>Math.max(48,Math.min(n-48,v));
+function volley(o,n,gap,speed,damage,linked=false){
+  const a=angle(o);
+  for(let i=0;i<n;i++){
+    const b=a+(i-(n-1)/2)*gap;
+    s.pushLightning({x:o.x,y:o.y,dx:speed*Math.cos(b),dy:speed*Math.sin(b),
+      size:linked?11:8,bondColor:linked?'#fff4a5':'#6beaff',damage,linked});
+  }
+}
+function say(actor,line,duration){
+  s.run.radio=actor+'   /   '+line;s.run.radioUntil=s.frameCount+duration;
+  dialogue(actor,line);
+}
+// Lock the ray in world space. Neither the aim nor its origin tracks a dodge.
+function lock(unit,kind){
+  const {pilot}=unit;
+  unit.ray={x:pilot.x,y:pilot.y,a:angle(pilot),kind,hit:false,active:false};
+  sfx('switch');
+}
+function beam(unit,hurt,damage){
+  const r=unit.ray;
+  if(!r.active)sfx('cannon');
+  r.active=true;
+  const x=s.player.x-r.x,y=s.player.y-r.y,dx=Math.cos(r.a),dy=Math.sin(r.a);
+  if(!r.hit&&x*dx+y*dy>=0&&Math.abs(x*dy-y*dx)<28){
+    hurt(damage);r.hit=true;
+  }
+}
+export function openStage(page){
+  s.run.visitor=null;
+  if(page.id>1)return 0;
+  const pilot={page,x:s.canvas.width/2,y:-64,heading:Math.PI/2,beat:0};
+  const duration=page.id?242:196;
+  s.run.visitor={pilot,duration,start:s.frameCount};
+  say(page.name,page.id?'So you have defeated Julius.':'So you think you can escape? Face my squad!',page.id?106:164);
+  return duration;
+}
+export function visit(v,hurt){
+  const {pilot:e,duration}=v,t=e.beat=s.frameCount-v.start;
+  if(t>=duration){s.run.visitor=null;return;}
+  const exit=Math.max(0,(t-duration+54)/54);
+  e.x=s.canvas.width*(.5+.35*exit**2);
+  e.y=-64+(Math.max(141,s.canvas.height*.25)+64)*Math.min(1,t/44)*(1-exit**2);
+  e.heading=exit?-.8:v.ray?.a??angle(e);
+  if(!e.page.id){
+    if([54,82,110].includes(t)){volley(e,5,.3,4.3,7);sfx('cannon');}
+  }else{
+    if(t===114){say(e.page.name,'I see you now!',95);lock(v,'beam');}
+    if(t>=162&&t<184&&v.ray)beam(v,hurt,24);
+    if(t>=184)v.ray=null;
+  }
+}
+
+// Glasses protects Brock while he stores energy. The exposed AI is a
+// second target. Breaking the barrier early interrupts the Magnifier.
+export function brockTurn(pair,hurt){
+  const {pilot:p,ai}=pair,w=s.canvas.width,h=s.canvas.height;
+  const linked=ai.health>0&&s.enemies.includes(ai);
+  if(p.shift)return;
+  const f=pair.cycle??0;
+  p.beat=pair.clock;
+  if(f===0){
+    p.barrier=linked?105:0;pair.ray=null;
+    pair.homeX=w*(pair.round%2 ? .7 : .3);
+  }
+  if(!linked){
+    p.barrier=0;
+    if(pair.ray?.kind==='beam')pair.ray=null;
+  }
+  if(f<88){
+    p.x+=(pair.homeX-p.x)*.035;p.y+=(h*.30-p.y)*.05;
+    if(f===30||f===65)volley(linked?ai:p,3,.22,4,8);
+    if(f===75&&linked)volley(p,2,.5,4.8,10,true);
+  }
+  if(f===88&&p.barrier>0)lock(pair,'beam');
+  if(f<137&&!p.barrier&&pair.ray?.kind==='beam')pair.ray=null;
+  if(f>=137&&f<161&&pair.ray)beam(pair,hurt,48);
+  if(f===161){pair.ray=null;p.barrier=0;}
+  if(f===167)lock(pair,'rush');
+  if(f>=203&&f<239){
+    const r=pair.ray;
+    if(f===203){sfx('boost');r.active=true;}
+    const speed=14+p.stage*1.6;
+    const x=p.x+speed*Math.cos(r.a),y=p.y+speed*Math.sin(r.a);
+    // Stop at the edge instead of sliding sideways out of the warning lane.
+    if(!r.stopped){
+      p.x=within(x,w);p.y=within(y,h);
+      r.stopped=p.x!==x||p.y!==y;
+    }
+    if(!r.hit&&Math.hypot(p.x-s.player.x,p.y-s.player.y)<50){hurt(36);r.hit=true;}
+  }
+  if(f===239)pair.ray=null;
+  p.heading=pair.ray?.a??angle(p);
+  pair.cycle=(f+1)%304;
+  if(!pair.cycle)pair.round++;
+}
+function rayArt(c,r){
+  const d=Math.hypot(s.canvas.width,s.canvas.height);
+  const beam=r.kind==='beam',ink=beam?'#fff49c':'#ff6845';
+  c.save();c.translate(r.x,r.y);c.rotate(r.a);
+  if(r.active){
+    if(beam){
+      c.fillStyle='#65eaff66';c.fillRect(0,-34,d,68);
+      c.fillStyle=ink;c.fillRect(0,-21,d,42);
+      c.fillStyle='#fff';c.fillRect(0,-10,d,20);
+    }else{c.fillStyle='#ff622139';c.fillRect(0,-30,d,60);}
+  }else{
+    c.setLineDash([11,7]);c.lineWidth=2;c.strokeStyle=ink;
+    for(const side of [-1,1]){
+      const y=side*(beam?28:50);
+      c.beginPath();c.moveTo(0,y);c.lineTo(d,y);c.stroke();
+    }
+    c.setLineDash([]);ring(c,0,0,41+5*Math.sin(s.frameCount*.3),ink,4);
+  }
+  c.restore();
+}
+export function drawVisit(c,v){
+  if(v.ray)rayArt(c,v.ray);
+  const p=v.pilot;
+  drawLeader(c,p);
+  if(p.page.id){
+    c.save();c.translate(p.x+Math.max(0,1-p.beat/115)*110,p.y+48);
+    c.scale(.26,.26);heirloom(c,p.page,p.beat);c.restore();
+  }
+}
+export function drawBrock(c,pair){
+  const {pilot:p,ai,ray,cycle:f=0}=pair;
+  if(p.health<=0)return;
+  if(ray){
+    if(ray.kind==='beam'){
+      c.strokeStyle='#95ffff';c.lineWidth=ray.active?7:2;c.beginPath();
+      c.moveTo(ai.x,ai.y);c.lineTo(p.x,p.y);c.stroke();
+    }
+    rayArt(c,ray);
+  }
+  if(p.barrier>0){
+    ring(c,p.x,p.y,61,'#236785',6);
+    c.strokeStyle='#7fffff';c.lineWidth=5;c.beginPath();
+    c.arc(p.x,p.y,61,-Math.PI/2,Math.PI*(2*p.barrier/105-.5));c.stroke();
+  }
+  const label=ray?.kind==='beam'?'MAGNIFIER':ray?'RUSH':f>=239?'EXPOSED':p.barrier?'BARRIER':'CHARGING';
+  const x=within(p.x,s.canvas.width),y=p.y>s.canvas.height-102?p.y-75:p.y+74;
+  c.fillStyle='#060b20';c.fillRect(x-49,y-12,98,22);
+  c.fillStyle=ray?'#ffcf70':'#85ffff';c.fillRect(x-49,y+7,98*(f<203?f/203:0),3);
+  c.textAlign='center';c.font='bold 14px monospace';c.fillText(label,x,y+2);
+}

@@ -86,18 +86,18 @@ export function gameLoop(now) {
       if (!state.cinematic.openingPlayed) {
         const stillPlaying = renderOpeningCinematic(state.ctx, state.canvas.width, state.canvas.height);
         
-        // If opening cinematic is complete, transition to Wave 1 (index 0, displayed as WAVE: 1)
+        // If opening cinematic is complete, launch the selected stage
         if (!stillPlaying || isOpeningCinematicComplete()) {
-          console.log('[gameLoop] Opening cinematic complete, starting Wave 1');
-          state.cinematic.playing = false;
-          state.cinematic.openingPlayed = true;
-          // Start at Wave index 0 (displays as "WAVE: 1" in UI)
-          if (typeof state.setWave === 'function') {
-            state.setWave(0);
-          } else {
-            state.wave = 0;
+          state.cinematic.playing=false;
+          state.cinematic.openingPlayed=true;
+          const stage=openingCinematicState.startStage||0;
+          if(stage){
+            const {width,height}=state.canvas;
+            Object.assign(state.player,{x:width/2,y:height*.68});
+            Object.assign(state.goldStar,{x:width*.35,y:height*.68});
           }
-          spawnWave(0);
+          state.setWave(stage);
+          spawnWave(stage);
         }
       } else {
         // Render other cinematics (Vesper, Planetfall, etc.)

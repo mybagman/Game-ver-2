@@ -1,3 +1,4 @@
+import {drawBrock} from '../chameleon.js';
 import * as s from '../state.js';
 import {heirloom} from './heirlooms.js';
 import {ring} from './armada.js';
@@ -28,6 +29,7 @@ export function drawPair(c){
     ring(c,m.x,m.y,17+(50-beat)*1.35,color,2);
 
   }
+  if(page.id===1)drawBrock(c,pair);
   if(page.id===0){
     if(pilot.health>0){
       if(pair.zen){

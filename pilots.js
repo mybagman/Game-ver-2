@@ -43,12 +43,11 @@ export function signature(e,hurt){
   }
   if(!f){e.mark=null;e.hit=false;}
   if(f===32){
-    const lead=id===1?23:0;
-    e.mark={x:clamp(p.x+lead*(p.x-(e.lastX??p.x)),w),y:clamp(p.y+lead*(p.y-(e.lastY??p.y)),h)};
+    e.mark={x:clamp(p.x,w),y:clamp(p.y,h)};
     e.lock=aim(e,e.mark);
 
   }
-  e.lastX=p.x;e.lastY=p.y;
+
   const m=e.mark;
   if(!m)return;
   const a=e.lock, fire=f===82;
@@ -57,7 +56,7 @@ export function signature(e,hurt){
   const burst=o=>spread(o,aim(o,m),3+2*e.stage,.2);
   if(fire)sfx('launch');
   switch(id){
-    case 1: if([82,90,98].includes(f))spread(e,a,3,.12,7);break;
+
     case 2: if(fire)for(const x of [0,w])for(const y of [0,h])burst({x,y});break;
     case 3: if(fire)for(const x of [0,w])spread(side(x),x?Math.PI:0,7,.22);break;
     case 4:

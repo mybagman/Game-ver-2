@@ -26,6 +26,12 @@ function event(type,id,key,x=50,y=50){
   const button={...node(key),dataset:{action:key},setPointerCapture(){}};
   listeners[type]({type,pointerId:id,target:{closest:()=>button},clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
 }
+event('pointerdown',5,'move');event('pointermove',5,'move',62);updatePlayerMovement();
+assert(s.player.vx>0&&s.player.vx<s.player.speed);
+event('pointermove',5,'move',210);updatePlayerMovement();assert.equal(s.player.vx,s.player.speed);
+event('pointermove',5,'move',140);updatePlayerMovement();assert(s.player.vx<0);
+event('pointercancel',5,'move');updatePlayerMovement();assert.equal(s.player.vx,0);
+s.player.x=480;
 event('pointerdown',1,'move',85);
 s.enemies.push({health:40,x:480,y:80});
 updatePlayerMovement();handleShooting();

@@ -593,6 +593,12 @@ export function damageEnemy(e,amount){
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
+  if(e.barrier>0&&run.pair?.ai.health>0){
+    const blocked=Math.min(e.barrier,amount);
+    e.barrier-=blocked;amount-=blocked;
+    if(!e.barrier)sfx('switch');
+    if(amount<=0)return;
+  }
   if(e.type==='heirloom'){
     if(e.guard)return;
     e.health=Math.max(0,e.health-amount);

@@ -1,3 +1,4 @@
+import {waves} from './waves.js';
 import {touch,enterFullscreen} from './touch.js';
 import {ascent} from './drawing/scroll.js';
 import {carrier,ring} from './drawing/armada.js';
@@ -22,7 +23,7 @@ export const openingCinematicState={active:false,sceneIndex:0,sceneFrame:0,menu:
 const seq=openingCinematicState;
 let showStory=true;
 export function startOpeningCinematic(){
-  Object.assign(seq,{active:true,sceneIndex:0,sceneFrame:0,menu:'main',cursor:0,tick:0,idle:0,demo:-1});
+  Object.assign(seq,{active:true,startStage:0,sceneIndex:0,sceneFrame:0,menu:'main',cursor:0,tick:0,idle:0,demo:-1});
   loadReel();beginTitle();
 }
 export function skipOpeningCinematic(){
@@ -31,17 +32,32 @@ export function skipOpeningCinematic(){
 }
 export function isOpeningCinematicComplete(){return !seq.active;}
 function choices(){
-  if(seq.menu==='main')return ['START MISSION','OPTIONS','FLIGHT MANUAL'];
+  if(seq.menu==='main')return ['START MISSION','OPTIONS','FLIGHT MANUAL','STAGE SELECT'];
+  if(seq.menu==='stages')return ['START STAGE '+(seq.startStage+1),'BACK','‹ PREVIOUS','NEXT ›'];
   if(seq.menu==='manual')return ['BACK'];
   const opt=audioSettings();
   return ['MUSIC     '+(opt.music?'ON':'OFF'),'EFFECTS   '+(opt.effects?'ON':'OFF'),'VOICES    '+(opt.voices?'ON':'OFF'),'INTRO     '+(showStory?'ON':'OFF'),'BACK'];
 }
-function openPage(page){seq.menu=page;seq.cursor=0;}
+function openPage(page){if(page==='main')seq.startStage=0;seq.menu=page;seq.cursor=0;}
 export function titleKey(key){
   if(!seq.menu)return false;
   if(dismiss())return true;
   const count=choices().length;
   if(key==='escape')openPage('main');
+  if(seq.menu==='stages'){
+    const action=['enter',' '].includes(key)?seq.cursor:-1;
+    const step=key==='arrowright'||action===3?1:key==='arrowleft'||action===2?-1:0;
+    if(step){
+      seq.startStage=(seq.startStage+step+waves.length)%waves.length;
+      sfx('switch');return true;
+    }
+    if(action===1){openPage('main');return true;}
+    if(action===0){
+      enterFullscreen();
+      if(touch.enabled)document.getElementById('flightMenu').hidden=true;
+      reel?.remove();reel=null;skipOpeningCinematic();return true;
+    }
+  }
   if(['arrowup','w','arrowdown','s'].includes(key)){
     seq.cursor=(seq.cursor+count+(['arrowup','w'].includes(key)?-1:1))%count;
     sfx('switch');
@@ -49,7 +65,7 @@ export function titleKey(key){
   if(['enter',' '].includes(key)||(seq.menu==='options'&&['arrowleft','arrowright'].includes(key))){
     sfx('switch');
     if(seq.menu==='main'){
-      if(seq.cursor)openPage(seq.cursor===1?'options':'manual');
+      if(seq.cursor)openPage(['main','options','manual','stages'][seq.cursor]);
       else{
         enterFullscreen();
         if(touch.enabled)document.getElementById('flightMenu').hidden=true;
@@ -62,7 +78,8 @@ export function titleKey(key){
   }
   return true;
 }
-function rowTop(){return seq.menu==='options'?207:seq.menu==='manual'?415:321;}
+function rowHeight(){return seq.menu==='main'?41:48;}
+function rowTop(){return ({stages:229,main:313,options:207,manual:415})[seq.menu];}
 export function titlePointer(event,click){
   if(!seq.menu)return false;
   if(seq.demo>=0){if(click)dismiss();return true;}
@@ -71,7 +88,7 @@ export function titlePointer(event,click){
   const b=document.getElementById('gameCanvas').getBoundingClientRect();
   const k=Math.min(b.width/960,b.height/540);
   const x=(event.clientX-b.left-b.width/2)/k+480,y=(event.clientY-b.top-b.height/2)/k+270;
-  const i=Math.floor((y-rowTop())/48);
+  const i=Math.floor((y-rowTop())/rowHeight());
   if(x>=34&&x<=411&&i>=0&&i<choices().length){
     seq.cursor=i;if(click)titleKey('enter');
   }
@@ -685,19 +702,20 @@ function menu(c,t){
       c.fillStyle=metal;c.fillText(line,36,y,y===157?318:445);
     }
     for(const x of [365,398])poly(c,'#ff5250',x,157,x+38,80,x+58,80,x+20,157);
-    label(c,'ONE HUMAN.  ONE AI.  ONE CHANCE.',40,293,18,'#abdeff');
+    if(!native||document.body.classList.contains?.('portrait'))label(c,'ONE HUMAN.  ONE AI.  ONE CHANCE.',40,293,18,'#abdeff');
   }else{
-    label(c,seq.menu==='manual'?'FLIGHT MANUAL':'OPTIONS',36,130,44);
+    label(c,seq.menu==='manual'?'FLIGHT MANUAL':seq.menu==='stages'?'STAGE SELECT':'OPTIONS',36,130,44);
     if(seq.menu==='manual'){
-      const lines=touch.enabled?['LEFT     Steer • no charge cost','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','CANNON   Hold to charge, lift to fire','SCOUT    Tap to keep Glitch close','BOOST    Tap while moving • costs 12','Buy abilities in the ship workshop.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','B   Boost    Double tap arrows   EMP','Buy ship abilities in the workshop.','Stay close to Glitch for auras.'];
+      const lines=touch.enabled?['CENTRE   Drag gently for fine dodges','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','CANNON   Hold to charge, lift to fire','SCOUT    Tap to keep Glitch close','BOOST    Tap while moving • costs 12','Buy abilities in the ship workshop.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','B   Boost    Double tap arrows   EMP','Buy ship abilities in the workshop.','Stay close to Glitch for auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
-    }else label(c,'Applies to this session',40,170,16,'#94c2cf');
+    }else if(seq.menu==='stages')label(c,'Stage '+(seq.startStage+1)+' of '+waves.length+'   /   Standard loadout',40,170,17,'#9feaff');
+    else label(c,'Applies to this session',40,170,16,'#94c2cf');
   }
   if(!native)choices().forEach((word,i)=>{
-    const y=rowTop()+48*i,active=i===seq.cursor;
-    rect(c,active?'#ffcb5d':'#152141',35,y,375,41);
+    const y=rowTop()+rowHeight()*i,active=i===seq.cursor;
+    rect(c,active?'#ffcb5d':'#152141',35,y,375,rowHeight()-4);
     if(active)poly(c,'#8a2132',51,y+10,64+3*Math.sin(t*.09),y+21,51,y+32);
-    label(c,word,79,y+28,21,active?'#13142e':'#d3eeff');
+    label(c,word,79,y+27,21,active?'#13142e':'#d3eeff',323);
   });
   rect(c,'#060b1df2',0,485,960,55);
   label(c,touch.enabled?'TAP TO SELECT':'↑ ↓   SELECT     ENTER   CONFIRM',36,519,16,'#c3dbed');

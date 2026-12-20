@@ -1,3 +1,4 @@
+import {drawVisit} from '../chameleon.js';
 import {drawPair} from './pair.js';
 import {drawLeader,signal} from '../pilots.js';
 import {craft,crest} from './armada.js';
@@ -2021,6 +2022,7 @@ export function drawDropship(mech) {
 // Dashed lines show a locked firing solution.
 export function flightSignals(c){
   c.save();
+  if(state.run.visitor)drawVisit(c,state.run.visitor);
   drawPair(c);
   for(const e of state.enemies)if(e.stage){if(e.page)signal(c,e);drawEncounter(c,e);}
   for(const d of state.diamonds)if(d.stage)drawEncounter(c,d);

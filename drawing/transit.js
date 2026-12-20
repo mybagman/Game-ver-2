@@ -1,3 +1,4 @@
+import {touch} from '../touch.js';
 import * as s from '../state.js';
 import {shape,mask,ronin} from './ronin.js';
 import {scroll} from './scroll.js';
@@ -25,11 +26,12 @@ export function transmission(c,w,h,age,pad=false){
   const leader=name===chapter.name||name==='JULIUS';
   const angry=leader&&r.pair?.pilot.rage;
   const ink=angry?'#ff6047':name==='GLITCH'?'#79ffec':chapter.color;
-  const k=pad?w/521:Math.min(w/990,h/444),width=518*k;
+  const side=touch.enabled&&!pad&&age==null;
+  const k=pad?w/521:Math.min(w/(side?1320:990),h/444),width=518*k;
   const bottom=pad||age!=null||s.player.y<h-114*k;
-  const y=bottom?h-93*k:6;
+  const y=side?h*.75-86*k:bottom?h-93*k:6;
   // Move a top transmission to the opposite side of the HUD when possible.
-  const x=bottom?(w-width)/2:s.player.x<w/2?w-width-10:10;
+  const x=bottom&&!side?(w-width)/2:s.player.x<w/2?w-width-10:10;
   if(r.lastTransmission!==r.radio){
     r.lastTransmission=r.radio;r.openFrame=s.frameCount;
   }
