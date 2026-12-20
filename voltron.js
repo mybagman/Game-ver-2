@@ -6,6 +6,7 @@ import {mask,shape,ronin} from './drawing/ronin.js';
 const sequence=132;
 function blocked(){
   const {run:r,player:p,goldStar:g}=s;
+  if(r.empUntil>s.frameCount)return 'Mask offline';
   if(!r.fusion)return 'Unlock Ultimate fusion in the workshop';
   if(r.cooldown)return 'Recharging   '+Math.ceil(r.cooldown/60)+'s';
   if(!g.alive)return 'Waiting for mask reboot';

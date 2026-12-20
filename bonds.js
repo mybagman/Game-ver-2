@@ -1,4 +1,4 @@
-import {pinTurn} from './lunar.js';
+import {pinTurn,initFortress} from './lunar.js';
 import {brockTurn,spectaclesTurn} from './chameleon.js';
 import {kingTurn,sidestep} from './king.js';
 import * as s from './state.js';
@@ -30,6 +30,7 @@ export function deployPair(pilot){
   if(id===0)ai.mirror={charge:72,max:72,active:true,linked:false,echo:0};
   s.pushEnemy(ai);
   s.run.pair={ai,pilot,page,move:moves[id],clock:0,beat:0,round:0,solo:null,cast:null};
+  if(id===2)initFortress(s.run.pair);
 }
 
 function tell(text,frames){

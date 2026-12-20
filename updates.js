@@ -64,7 +64,7 @@ export function updatePlayerMovement() {
   }
   if (!pilot.boosting && !pilot.ramMode && !pilot.voltronMode) {
     // Regenerate boost meter when not boosting or in ram mode
-    if (!state.run.drawingCharge && state.player.boostMeter < state.player.maxBoostMeter) {
+    if (!(state.run.empUntil>state.frameCount) && !state.run.drawingCharge && state.player.boostMeter < state.player.maxBoostMeter) {
       state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * state.run.regen);
     }
   }

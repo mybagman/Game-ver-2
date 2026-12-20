@@ -3,7 +3,7 @@ import {lunarFace} from './drawing/lunar.js';
 export const pages=[
 ['The King’s gambit','Julius “The King” Alexander','Pawn','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','This is where your luck runs out!','Lure Pawn away from Julius to stop its shield recharging.','Julius is down. We have a clear route to Vesper.'],
 ['Blind spot','Brock “The Chameleon” Callous','Spectacles','Magnifier','Brock guards the relay. His spectacles turn sunlight into a weapon.','You only saw what I let you see.','Spectacles shields Brock. Take out the lenses.','The glare fades. A hidden relay comes into view.'],
-['Threads of home','H','Pin','Denial','H and her friends guard the route to the Moon. Release thrust early to coast.','You went through my friends. Now face me.','Break Pin’s threads. Fire when the red field falls.','Pin caught a transmission. A girl counting to nine.'],
+['Threads of home','H','Pin','Denial','H and her friends guard the route to the Moon. Release thrust early to coast.','Who invades my fortress!','Break Pin’s threads. Fire when the red field falls.','Pin caught a transmission. A girl counting to nine.'],
 ['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],
 ['The empty berth','Orrin Fox','Harbour chain','Anchor pull','An empty lifeboat drifts past us. Dock Nine is burnt into its hull.','I hauled that boat out myself. Where were you?','Thrust away from the anchor before it collapses.','A name is scratched inside. Kestrel.'],
 ['Red knuckles','Rin Okada','Sun Gauntlet','Solar lance','Vesper’s vanguard turns to face us. One pilot drops her guns.','Ten years in the ring. I only need one clean hit.','Dodge the charge. Fire while Rin brakes.','Rin opens a channel. Elias lost his daughter at Dock Nine.'],
@@ -163,7 +163,7 @@ function brockPortrait(c,color,mood){
   }else p(ink,-26,51,10,49,33,42,17,53,-8,56);
 }
 export function portrait(c,{id,color},t,mood){
-  if(id===2||id>=40&&id<=42)return lunarFace(c,id,t,mood);
+  if(id===2||id>=40&&id<=43)return lunarFace(c,id,t,mood);
   if(id===-1)return goody(c,mood);
   if(id===1)return brockPortrait(c,color,mood);
   if(id===0)return julius(c,color,mood);

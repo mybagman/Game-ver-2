@@ -25,7 +25,7 @@ import {
 } from './updates.js';
 import { updateEnemies } from './enemies.js';
 import { updateLightning, checkBulletCollisions, updateLightningStrikes, checkRamModeCollisions } from './collisions.js';
-import { updateGoldStar } from './goldstar.js';
+import { updateGoldStar, bankDrops } from './goldstar.js';
 import { updateGoldStarAura, resetAuraOnDeath } from './aura.js';
 import { updateMiniDrones, drawMiniDrones } from './minidrones.js';
 import { tryAdvanceWave, spawnWave, renderCinematic } from './waveManager.js';
@@ -159,9 +159,10 @@ export function gameLoop(now) {
   state.run.ranked=muster();
   tactics(state.run.ranked);
   const watched=watchCommand(),bossClock=state.run.pair?.clock;
+  const online=()=>!(state.run.empUntil>state.frameCount);
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
-  try { updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
+  try { if (online()) updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
   try { handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
   try { updateBullets(); } catch (e) { console.error('[gameLoop] updateBullets error:', e); }
   try { updateEmpProjectiles(); } catch (e) { console.error('[gameLoop] updateEmpProjectiles error:', e); }
@@ -172,15 +173,15 @@ export function gameLoop(now) {
   try { updatePowerUps(); } catch (e) { console.error('[gameLoop] updatePowerUps error:', e); }
   try { updateTunnels(); } catch (e) { console.error('[gameLoop] updateTunnels error:', e); }
   try { updateRedPunchEffects(); } catch (e) { console.error('[gameLoop] updateRedPunchEffects error:', e); }
-  try { updateGoldStar(); } catch (e) { console.error('[gameLoop] updateGoldStar error:', e); }
-  try { updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
+  try { if (online()) updateGoldStar(); else bankDrops(); } catch (e) { console.error('[gameLoop] updateGoldStar error:', e); }
+  try { if (online()) updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
   try { updateEnemies(); } catch (e) { console.error('[gameLoop] updateEnemies error:', e); }
   
   try { updateDebris(); } catch (e) { console.error('[gameLoop] updateDebris error:', e); }
   try { updateCloudParticles(); } catch (e) { console.error('[gameLoop] updateCloudParticles error:', e); }
-  try { updateReflectorSystem(); } catch (e) { console.error('[gameLoop] updateReflectorSystem error:', e); }
+  try { if (online()) updateReflectorSystem(); } catch (e) { console.error('[gameLoop] updateReflectorSystem error:', e); }
   try { updateHomingMissiles(); } catch (e) { console.error('[gameLoop] updateHomingMissiles error:', e); }
-  try { updateRailGunSystem(); } catch (e) { console.error('[gameLoop] updateRailGunSystem error:', e); }
+  try { if (online()) updateRailGunSystem(); } catch (e) { console.error('[gameLoop] updateRailGunSystem error:', e); }
   try { updateRailGunShots(); } catch (e) { console.error('[gameLoop] updateRailGunShots error:', e); }
   try { updateVoltron(); } catch (e) { console.error('[gameLoop] updateVoltron error:', e); }
   try { checkBulletCollisions(); } catch (e) { console.error('[gameLoop] checkBulletCollisions error:', e); }
@@ -366,6 +367,8 @@ export function renderFrame() {
     try { drawDebris(); } catch (e) {}
   }
 
+  const offline=run.empUntil>frameCount;
+  if(offline){ctx.save();ctx.globalAlpha=.32;}
   // 8) Gold star aura & star itself (before UI so aura sits behind UI)
   if (typeof drawGoldStarAura === 'function') {
     try { drawGoldStarAura(state.ctx); } catch (e) { console.error('[renderFrame] drawGoldStarAura error:', e); }
@@ -379,6 +382,7 @@ export function renderFrame() {
     try { drawMiniDrones(state.ctx); } catch (e) { console.error('[renderFrame] drawMiniDrones error:', e); }
   }
 
+  if(offline)ctx.restore();
   // 9) UI last (HUD)
   if (typeof drawUI === 'function') {
     try { drawUI(); } catch (e) {}
@@ -499,6 +503,8 @@ export function resetGame() {
     state.player.y = state.canvas.height / 2;
   }
   try { resetGoldStar(); } catch (e) {} // Full reset for new game
+  state.run.empUntil=0;
+  if(state.run.pair)state.run.pair.pull=0;
   try { resetAuraOnDeath(); } catch (e) {}
 
   // resetGame sets the first wave to index zero.

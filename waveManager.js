@@ -73,7 +73,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   // Ground object spawning removed - city themes no longer used
 
   const r=state.run;
-  r.arrival=null;r.trio=null;r.glideX=r.glideY=0;
+  r.arrival=null;r.trio=null;r.empUntil=0;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);
   r.pending=[];
   r.objective=null;

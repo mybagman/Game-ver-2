@@ -50,7 +50,7 @@ const g=s.run.trio,frame=s.frameCount;
 assert(g&&g.intro);while(g.intro)friendsIntro(c,960,540,g);
 assert.equal(s.frameCount,frame);
 const [l,a,m]=g.ships;
-assert.deepEqual(g.ships.map(e=>e.pilot),['L','A','M']);
+assert.deepEqual(g.ships.map(e=>e.pilot),['L','Alan','M']);
 const pending=s.run.pending.length;
 l.health-=35;step(95);moonSignals(c);
 assert.equal(g.repair,l);assert(s.lightning.some(b=>b.water===20));
@@ -69,7 +69,7 @@ s.run.panel=352;renderCinematic(c,960,540);
 const pair=s.run.pair;
 assert.equal(pair.pilot.pilot,'H');assert.equal(pair.ai.pilot,'Pin');
 for(let i=0;i<72;i++){s.incrementFrameCount();updateEnemies();}
-assert.equal(pair.drones.length,3);
+assert.equal(pair.drones.length,4);
 assert(pair.threads.active);
 const tip=pair.threads.tips[1],ai=pair.ai,d=Math.hypot(tip.x-ai.x,tip.y-ai.y);
 assert.equal(denial({x:ai.x+(tip.x-ai.x)*52/d,y:ai.y+(tip.y-ai.y)*52/d,damage:70}),0);
@@ -83,5 +83,52 @@ const r=pair.cosmic;let damage=0;
 s.player.x=r.x+r.k*s.player.y;
 for(let i=0;i<46;i++){pair.clock++;pinTurn(pair,n=>damage+=n);}
 assert.equal(damage,16);
-ai.health=0;updateEnemies();assert(!pair.threads&&pair.drones.every(d=>d.health<=0));
+ai.health=0;updateEnemies();assert(!pair.threads&&pair.drones.every(d=>d.health>0));
 console.log('PASS lunar drift, CME reversal, friends, repairs, water shots, H and Pin, breakable threads and ray damage');
+
+// Simulate full formation cycles and hit both combo targets while stationary.
+const {friendsTurn,drift}=await import('../lunar.js');
+s.resetGame();s.setWave(2);spawnWave(2);s.enemies.length=0;
+friendsTurn();
+const squad=s.run.trio;
+const [leader,alan,mechanic]=squad.ships;
+const fly=n=>{while(n--){s.incrementFrameCount();friendsTurn();}};
+fly(93);
+s.pushBullet({x:alan.x,y:alan.y+90,dx:0,dy:-9,damage:10});
+fly(1);assert(alan.dodge>0);
+fly(300);assert(squad.link&&squad.army&&squad.drones.length===2);
+moonSignals(c);
+leader.health=0;fly(1);assert(!squad.link&&squad.rebuild);
+mechanic.health-=12;fly(1);assert(!squad.rebuild);
+fly(255);const rebuilt=squad.ships[0];
+assert(rebuilt!==leader&&rebuilt.rebuilt&&rebuilt.paid&&rebuilt.health>0);
+rebuilt.health=0;fly(150);assert(!squad.rebuild);
+alan.health=mechanic.health=0;fly(1);assert(squad.done&&!s.enemies.some(e=>e.woven||e===squad.army));
+s.enemies.length=0;s.run.pending=[];tryAdvanceWave();
+s.run.panel=352;renderCinematic(c,960,540);
+const boss=s.run.pair;
+assert(boss.drones.length===4&&boss.drones.every(e=>e.role==='shield'));
+Object.assign(s.player,{x:480,y:430,boostMeter:90,invulnerable:false,boosting:false,dashing:false,ramMode:false});
+const hits=[];
+function until(t){
+  while(boss.clock<t){
+    s.incrementFrameCount();boss.clock++;pinTurn(boss,n=>hits.push(n));
+    assert(boss.drones.length<=4&&boss.drones.every(e=>e.role==='shield'));
+  }
+}
+until(95);assert.equal(boss.pull,30);moonSignals(c);
+const y=s.player.y;s.run.glideX=s.run.glideY=s.player.vx=s.player.vy=0;
+drift(s.player,s.player.x,y);assert(s.player.y<y);boss.pull=0;
+until(188);assert(boss.wall&&boss.net&&boss.drones.every(d=>d.screen===38));moonSignals(c);
+assert.equal(denial({...boss.wall.a,damage:90}),0);assert.equal(boss.wall.hp,0);
+assert.equal(denial({...boss.ai,damage:40}),0);assert.equal(boss.reinforce,0);
+until(242);assert.equal(hits.filter(n=>n===13).length,1);
+boss.drones[0].health=0;until(244);assert.equal(boss.drones.length,3);
+until(270);assert.equal(boss.drones.length,4);
+until(355);assert.equal(s.player.boostMeter,40);assert.equal(s.run.empUntil,s.frameCount+180);
+assert.equal(s.goldStarAura.active,false);moonSignals(c);
+until(535);assert.equal(s.run.empUntil,s.frameCount);
+until(575);assert(boss.combo);s.player.x=50;until(620);assert(!boss.pull);
+until(840);assert(boss.combo.emp);boss.pilot.health=0;until(890);
+assert(!boss.combo&&!boss.drones.length&&s.player.boostMeter===40);
+console.log('PASS army support, evasion, amplification, interrupted rebuild, shield limit, wall, net, tether and EMP');
