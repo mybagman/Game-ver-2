@@ -27,9 +27,9 @@ function event(type,id,key,x=50,y=50){
   listeners[type]({type,pointerId:id,target:{closest:()=>button},clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
 }
 event('pointerdown',1,'move',85);
-event('pointerdown',2,'aim',50,13);
+s.enemies.push({health:40,x:480,y:80});
 updatePlayerMovement();handleShooting();
-assert(s.player.x>480&&s.bullets[0].dy<0);
+assert(s.player.x>480&&s.bullets[0].dy<0);s.enemies.pop();
 const p=s.player;
 assert.deepEqual([p.dashLevel,p.ramLevel,p.speedLevel,p.chargeLevel,p.empLevel,p.megaCannonLevel],[0,0,0,0,0,0]);
 for(const id of ['cannon','ram','boost','emp','bomb'])assert(node(id).hidden);
@@ -42,7 +42,7 @@ for(const key of ['d','d','ArrowUp','ArrowUp','Shift','e','x','b']){
 }
 assert(!p.dashing&&!p.ramMode&&!p.megaCannonCharging&&!p.boosting&&!p.firePlayerEMP);
 assert.equal(p.boostMeter,100);
-event('pointerup',1,'move');event('pointerup',2,'aim');
+event('pointerup',1,'move');
 s.run.cleared=1;s.setWaveTransition(true);select('u');select('arrowright');s.run.cash=95;
 for(const i of [1,2,9,10]){s.run.cursor=i;select('enter');}
 assert.equal(s.run.cash,0);
@@ -62,11 +62,8 @@ event('pointerup',1,'move');assert(!touch.move);
 applyPlayerDamage(10);assert.equal(p.health,hp-10);
 p.x=480;
 event('pointerdown',3,'move',84);assert(s.player.dashing);
-event('pointercancel',3,'move');event('pointercancel',2,'aim');
-assert(!touch.aim&&!touch.move);
-assert(touch.auto,'first mobile launch enables auto-fire');
-node('assist').onclick();assert(!touch.auto);
-node('assist').onclick();assert(touch.auto);
+event('pointercancel',3,'move');
+assert(!touch.move);
 s.enemies.push({health:1,x:610,y:230},{health:1,x:420,y:230});
 assert(aim().x<0);
 const reflector={x:700,y:230,type:'reflector',shieldActive:true,health:120,ward:s.enemies[1]};
@@ -79,14 +76,13 @@ function sample(){
   return s.bullets.length;
 }
 const autoCount=sample();
-event('pointerdown',4,'aim',85);assert(aim().x>0);
-assert.equal(sample(),60);assert.equal(autoCount,48);
+assert.equal(autoCount,48);
 event('pointerdown',5,'x');assert(s.player.megaCannonCharging);
 event('pointercancel',5,'x');assert(!s.player.megaCannonCharging&&!s.bullets.some(b=>b.megaCannon));
 event('pointerdown',6,'x');event('pointerup',6,'x');assert(s.bullets.some(b=>b.megaCannon));
 event('pointerdown',7,'q');assert(s.run.guard);
 event('pointerdown',8,'emp');assert(s.player.firePlayerEMP);
-document.hidden=true;listeners.visibilitychange();assert(touchFrame()&&!touch.aim);
+document.hidden=true;listeners.visibilitychange();assert(touchFrame()&&!touch.move);
 document.hidden=false;node('resume').onclick();assert(!touchFrame());
 s.setWaveTransition(true);event('pointerdown',9,'u');assert.equal(s.run.page,'dock');
 s.run.cash=120;
@@ -97,7 +93,7 @@ listeners.windowpointerup({...buy,type:'pointerup'});
 listeners.windowclick({...buy,type:'click'});assert.equal(s.run.fusion,1);assert.equal(s.run.cash,10);
 tap(283,94);assert.equal(s.run.tab,1);
 tap(368,223);assert.equal(s.run.cursor,3);
-console.log('PASS twin sticks, dash, boost, auto and manual aim, cannon, guard, EMP, pause and touch workshop');
+console.log('PASS one stick, dash, boost, automatic aim, cannon, guard, EMP, pause and touch workshop');
 
 // Demo inputs must dismiss the preview without starting a run or buying anything.
 const intro=await import('../openingCinematic.js');

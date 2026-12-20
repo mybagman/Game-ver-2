@@ -2,7 +2,7 @@ import * as s from './state.js';
 import {canActivateVoltron} from './voltron.js';
 import {unlock, nextTrack, toggleSound, engine} from './sound.js';
 
-export const touch={enabled:false,paused:false,move:null,aim:null,auto:true,size:1,opacity:.72,haptic:true};
+export const touch={enabled:false,paused:false,move:null,size:1,opacity:.72,haptic:true};
 const held=new Map();
 let playButtons=[],root, panel, lastTap=-Infinity, down, up, mode='', hp;
 const el=id=>document.getElementById(id);
@@ -76,7 +76,7 @@ export function viewport(){
   return [width,Math.round(width/ratio)];
 }
 export function aim(){
-  if(!touch.enabled||touch.aim||!touch.auto||s.waveTransition)return touch.aim;
+  if(!touch.enabled||s.waveTransition)return null;
   const protectedShips=new Set(s.enemies.filter(e=>e.shieldActive&&e.ward&&e.health>0).map(e=>e.ward));
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
@@ -98,7 +98,7 @@ export function aim(){
 }
 function buzz(ms){if(touch.haptic)navigator.vibrate?.(ms);}
 function stop(){
-  held.clear();touch.move=touch.aim=null;lastTap=-Infinity;
+  held.clear();touch.move=null;lastTap=-Infinity;
   for(const k in s.keys)s.keys[k]=false;
   Object.assign(s.player,{boosting:false,boostTimer:0,megaCannonCharging:false,megaCannonChargeTime:0});
   root.querySelectorAll('i').forEach(n=>n.style.transform='');
@@ -110,10 +110,8 @@ function pause(on){
 function settings(){
   root.style.setProperty('--stick','calc(var(--unit) * '+(touch.size*29)+')');
   root.style.setProperty('--alpha',touch.opacity);
-  el('assist').textContent='Auto-fire '+(touch.auto?'ON':'OFF');
   el('rumble').textContent='Haptics '+(touch.haptic?'ON':'OFF');
-  el('aimLabel').textContent=touch.auto?'AUTO':'FIRE';
-  try{const {auto,haptic,size,opacity}=touch;localStorage.setItem('soul-controls',JSON.stringify({auto,haptic,size,opacity,autoVersion:2}));}catch{}
+  try{const {haptic,size,opacity}=touch;localStorage.setItem('soul-controls',JSON.stringify({haptic,size,opacity}));}catch{}
 }
 function drag(e){
   const h=held.get(e.pointerId);
@@ -133,7 +131,7 @@ function press(e){
   if([...held.values()].some(h=>h.key===key))return;
   b.setPointerCapture(e.pointerId);
   const h={key};held.set(e.pointerId,h);
-  if(key==='move'||key==='aim'){
+  if(key==='move'){
     const r=b.getBoundingClientRect(),now=performance.now();
     Object.assign(h,{stick:key,node:b.querySelector('i'),x:r.left+r.width/2,y:r.top+r.height/2,r:r.width/2});
     if(key==='move'){h.dash=now-lastTap<300;lastTap=now;}
@@ -163,7 +161,7 @@ export function installTouch(pressKey,releaseKey){
   playButtons=Array.from(root.querySelectorAll('.play button'));
   try{
     const saved=JSON.parse(localStorage.getItem('soul-controls'));
-    if(saved){touch.auto=saved.autoVersion===2?saved.auto!==false:true;touch.haptic=!!saved.haptic;
+    if(saved){touch.haptic=!!saved.haptic;
       touch.size=Math.max(.8,Math.min(1.2,+saved.size||1));
       touch.opacity=Math.max(.35,Math.min(1,+saved.opacity||.72));}
   }catch{}
@@ -171,7 +169,6 @@ export function installTouch(pressKey,releaseKey){
     el(key).value=touch[key];
     el(key).oninput=e=>{touch[key]=+e.target.value;settings();};
   }
-  el('assist').onclick=()=>{touch.auto=!touch.auto;settings();};
   el('rumble').onclick=()=>{touch.haptic=!touch.haptic;settings();buzz(18);};
   setupDisplay();
   el('sound').onclick=toggleSound;el('track').onclick=nextTrack;

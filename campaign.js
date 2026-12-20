@@ -275,7 +275,7 @@ export function status(ctx,w,h) {
   if(r.chapter&&!r.deployed){
     ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,87,310,20);
     ctx.fillStyle=r.chapter.color;
-    ctx.fillText('DISCIPLES OF '+r.chapter.name.toUpperCase(),w/2,101,304);
+    if(!r.notice||s.frameCount>=r.until)ctx.fillText('DISCIPLES OF '+r.chapter.name.toUpperCase(),w/2,101,304);
     ctx.fillStyle='#32425f';ctx.fillRect(w/2-155,83,310,4);
     ctx.fillStyle='#58dfeb';ctx.fillRect(w/2-155,83,310*r.progress,4);
     ctx.fillStyle='#ff9673';
@@ -313,7 +313,12 @@ export function status(ctx,w,h) {
     }
     ctx.font='bold 17px monospace';
     const overlaps=unit=>unit?.health>0 && unit.y>h-78-22*lines.length && Math.abs(unit.x-w/2)<span/2+40;
-    if(overlaps(s.player)||overlaps(r.pair?.ai)||overlaps(r.pair?.pilot))ctx.globalAlpha*=.22;
+    if(r.chapter?.id===0&&!r.deployed&&overlaps(s.player)){
+      // The coastal intercept crosses the centre of the screen. Keep the
+      // transmission on a single line directly under the stage title.
+      ctx.translate(0,128-(h-44));
+      lines.splice(0,lines.length,r.radio);
+    }else if(overlaps(s.player)||overlaps(r.pair?.ai)||overlaps(r.pair?.pilot))ctx.globalAlpha*=.22;
     ctx.fillStyle='#0b1022ed';ctx.fillRect((w-span)/2,h-40-22*lines.length,span,22*lines.length+4);
     ctx.fillStyle='#f6c79c';
     lines.forEach((line,i)=>ctx.fillText(line,w/2,h-44-22*(lines.length-i-1),span-12));

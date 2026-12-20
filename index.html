@@ -32,7 +32,6 @@
       <button data-action="pause" id="pause" aria-label="Pause and controls">II</button>
       <button data-action="u" id="shop">WORKSHOP</button>
       <button data-action="move" class="stick"><i></i><span>MOVE</span></button>
-      <button data-action="aim" class="stick"><i></i><span id="aimLabel">FIRE</span></button>
       <div class="bank left">
         <button data-action="Shift" id="ram">RAM</button>
         <button data-action="q" id="mask"><b>◆</b> <span id="guard"></span></button>
@@ -49,11 +48,11 @@
   <section id="settings" hidden>
     <div>
       <strong>SOUL // CIRCUIT &nbsp; · &nbsp; CONTROLS</strong>
-      <p>Unlock abilities in Workshop → Your ship. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Hold Cannon to charge. Stay close to Glitch for auras. Move away to recharge. Fusion spends all charge, minimum 50. Auto-fire shoots 20% slower. Aim with the right stick for full speed.</p>
+      <p>Unlock abilities in Workshop → Your ship. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Hold Cannon to charge. Stay close to Glitch for auras. Move away to recharge. Fusion spends all charge, minimum 50. Weapons automatically target nearby enemies and fire at 80% speed.</p>
       <p id="fitHelp" hidden>Playing in the visible browser area. For a larger view, use Add to Home Screen and open the game from its icon.</p>
       <label>Stick size <input id="size" type="range" min=".8" max="1.2" step=".05"></label>
       <label>Opacity <input id="opacity" type="range" min=".35" max="1" step=".05"></label>
-      <button id="assist"></button><button id="rumble"></button>
+      <button id="rumble"></button>
       <button id="sound">Mute / unmute</button><button id="track">Next song</button>
       <button id="wide">Fullscreen</button><button id="resume">Return to game</button>
     </div>

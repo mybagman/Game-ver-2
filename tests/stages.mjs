@@ -42,3 +42,29 @@ assert.equal(s.enemies[0].pilot,'Julius “The King” Alexander');
 for(let i=0;i<352;i++){assert(s.cinematic.playing);renderCinematic(c,960,540);}
 assert(!s.cinematic.playing);
 console.log('PASS 34 scrolling routes, flight entrances, pressure cap, final patrol and warning');
+
+// Exercise the route on the real stage clock with and without an armour break.
+for(const early of [false,true]){
+  s.resetGame();s.cinematic.playing=false;s.setWave(0);spawnWave(0);
+  function step(){
+    s.filterEnemies(e=>e.flyby||e.rook);
+    s.incrementFrameCount();tryAdvanceWave();
+  }
+  const r=s.run;
+  while(s.frameCount-r.stageStart<r.stageLength/2-1)step();
+  assert(!r.flyby);step();
+  const pass=r.flyby;
+  assert(pass&&pass.ship.size===38&&!r.deployed);
+  for(let i=0;i<60;i++)step();
+  if(early)s.damageEnemy(pass.ship,999);
+  step();
+  assert.equal(!!pass.launched,early);
+  for(let i=0;i<150;i++)step();
+  assert(pass.done&&!s.enemies.includes(pass.ship));
+  assert.equal(s.enemies.filter(e=>e.rook).length,1);
+  for(let i=0;i<2100&&r.pending.length;i++)step();
+  assert(!r.pending.length&&!r.deployed);
+  s.enemies.length=0;step();
+  assert(r.deployed&&r.pair.pilot.size===72&&r.pair.ai.pilot==='Pawn');
+}
+console.log('PASS coastal intercept, early departure, single elite deployment and full orbital rematch');

@@ -1045,7 +1045,7 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
-    if(e.type==='heirloom')return true;
+    if(e.type==='heirloom'||e.flyby)return true;
     if(e.entry){flyIn(e);return true;}
     if(e.attachedTo||e.type==='battery')return true;
     if(e.lesson)discipleTurn(e);

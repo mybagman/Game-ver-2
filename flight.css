@@ -19,10 +19,9 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 .stick i{position:absolute;width:42%;height:42%;border-radius:50%;background:#4abbe277;border:2px solid}
 .stick span{z-index:1;color:white;text-shadow:1px 1px 2px black}
 [data-action=move]{left:var(--edge)}
-[data-action=aim]{right:var(--edge);color:#ffce60}
 .bank{bottom:var(--base);display:flex;flex-direction:column-reverse;gap:4px}
 .bank.left{left:calc(var(--diam) + var(--edge) + 9px)}
-.bank.right{right:calc(var(--diam) + var(--edge) + 9px)}
+.bank.right{right:var(--edge)}
 #controls .bank button{position:static;min-width:clamp(60px,calc(16 * var(--unit)),90px);min-height:clamp(40px,calc(11 * var(--unit)),58px);padding:0 4px}
 #ram{color:#ff827d}#mask,#cannon{color:#ffdc83}
 #settings{position:absolute;inset:0;z-index:6;background:#040a20ee;text-align:center;overflow:auto}

@@ -309,7 +309,7 @@ export function handleShooting() {
   if (state.keys["arrowleft"]) dirX = -1; 
   if (state.keys["arrowright"]) dirX = 1;
   const vector=dirX||dirY?null:aim();
-  const assisted=!!vector&&!touch.aim;
+  const assisted=!!vector;
   if(vector)({x:dirX,y:dirY}=vector);
   if ((dirX !== 0 || dirY !== 0) && state.shootCooldown === 0) {
     const mag = Math.hypot(dirX, dirY) || 1;

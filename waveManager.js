@@ -86,11 +86,11 @@ export function spawnWave(waveIndex) {
   r.scrollStart=r.stageStart=state.frameCount;
   r.stageLength=plan.length;
   r.progress=0;
-  r.sector=0;r.lastLesson=-1;
+  r.sector=0;r.lastLesson=-1;r.flyby=null;
   r.pending=plan.schedule.map(({delay,group})=>({at:r.stageStart+delay,group}));
   if(waveData.theme==='siege-defense')r.objective={hp:100};
   sendFormations();
-  r.notice=waveIndex===0?'01   /   THE KING’S GAMBIT    •    LIFTOFF':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
+  r.notice=waveIndex===0?'01   /   CANTERBURY PLAINS    •    NZ':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
   r.until=state.frameCount+200;
   r.radio=r.chapter.opening;r.radioUntil=state.frameCount+280;
 }
@@ -123,6 +123,8 @@ function sendFormations(){
   const r=state.run;
   while(r.pending.length && r.pending[0].at<=state.frameCount){
     const {group}=r.pending.shift();
+    // Leave the coastal pass clear for the King's personal guard.
+    if(r.chapter.id===0&&group.flight===8)continue;
     const forces=[state.enemies,state.tanks,state.walkers,state.mechs];
     const before=forces.map(units=>units.length);
     const start=before[0];
@@ -137,6 +139,48 @@ function sendFormations(){
         unit.lesson=45;unit.captain=true;r.lastLesson=group.flight;
       }
       enterFlight(state.enemies[i],group,state.canvas.width,state.canvas.height,r.chapter.id);
+    }
+  }
+}
+
+function coastalPass(r,now){
+  const {width:w,height:h}=state.canvas;
+  if(!r.flyby){
+    const ship={type:'interceptor',flyby:true,leader:true,fromBoss:true,page:r.chapter,
+      pilot:r.chapter.name,size:38,health:80,x:w*.2,y:-48,heading:Math.PI/2};
+    state.pushEnemy(ship);r.flyby={ship,start:now};
+    r.notice='JULIUS   /   COASTAL INTERCEPT';r.until=now+98;
+    r.radio='JULIUS   /   Rook, hold the shore. I’ll take orbit.';
+    r.radioUntil=now+170;sfx('intercept');
+  }
+  const pass=r.flyby,e=pass.ship,t=now-pass.start;
+  if(pass.done)return;
+  e.beat=t;
+  if(!e.departing){
+    const u=Math.min(1,t/76),v=1-(1-u)**2;
+    e.x=w*(.2+.3*v);e.y=-48+(h*.41+48)*v;
+    e.heading=Math.atan2(state.player.y-e.y,state.player.x-e.x);
+    if(!pass.launched&&(t>=88||e.health<=1||!state.enemies.includes(e))){
+      pass.launched=true;pass.launchTime=t;
+      spawns.spawnTriangles(1);
+      const rook=state.enemies.at(-1);
+      Object.assign(rook,{rook:true,elite:true,captain:true,mentor:r.chapter,
+        pilot:'Rook',bond:'Castle',size:48,health:190,speed:2.1,reload:32,
+        x:e.x,y:e.y,heading:Math.PI/2,entry:{a:{x:e.x,y:e.y},b:{x:w*.72,y:h*.43},age:0,bend:58,across:false}});
+      r.notice='ROOK   /   ELITE BODYGUARD';r.until=now+132;sfx('launch');
+    }
+    if(pass.launched&&(e.health<=1||t-pass.launchTime>=42)){
+      e.departing=true;pass.depart=t;pass.x=e.x;pass.y=e.y;
+      r.radio='ROOK   /   You’ll never reach my king.';
+      r.radioUntil=now+140;
+    }
+  }else{
+    const u=(t-pass.depart)/58;
+    e.x=pass.x+w*.34*u*u;e.y=pass.y-(pass.y+65)*u*u;
+    e.heading=Math.atan2(-pass.y-65,w*.34);
+    if(u>=1){
+      state.filterEnemies(unit=>unit!==e);pass.done=true;
+      r.notice='PACIFIC OCEAN   /   3 OF 4';r.until=now+134;
     }
   }
 }
@@ -162,6 +206,7 @@ function missionTick(){
   }
   if(!r.pending.length)return false;
   const next=r.pending[0],now=state.frameCount;
+  if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
   const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
   if(next.at<=now && active>=(state.wave<3?6:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
@@ -174,8 +219,9 @@ function missionTick(){
     sendFormations();
     const sector=Math.min(3,Math.floor(r.progress*4));
     if(sector!==r.sector){
+      if(state.wave===0&&sector===2){r.sector=sector;return r.pending.length>0;}
       r.sector=sector;
-      const climb=['','COASTAL DEFENCE','CLOUD DECK','EDGE OF SPACE'];
+      const climb=['','ŌTAUTAHI  /  CHRISTCHURCH','PACIFIC OCEAN','ATMOSPHERIC ASCENT'];
       const route=['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
       r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
       r.until=now+145;

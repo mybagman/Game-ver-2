@@ -31,7 +31,14 @@ export function fly(e){
     if(!--e.windup){
       if(red){e.rush=36;sfx('turn');}
       else{
-        s.pushLightning({x:e.x,y:e.y,dx:Math.cos(e.aim)*6,dy:Math.sin(e.aim)*6,size:9,damage:16});
+        if(e.rook){
+          // Twin files of fire leave a narrow lane down the middle.
+          for(const side of [-1,1])for(let i=0;i<3;i++){
+            const a=e.aim,x=e.x-side*42*Math.sin(a),y=e.y+side*42*Math.cos(a);
+            s.pushLightning({x,y,dx:Math.cos(a)*5,dy:Math.sin(a)*5,size:9,
+              damage:9,bondColor:'#ffbf53',wait:i*10});
+          }
+        }else s.pushLightning({x:e.x,y:e.y,dx:Math.cos(e.aim)*6,dy:Math.sin(e.aim)*6,size:9,damage:16});
         e.reload=101+e.serial%39;
       }
     }

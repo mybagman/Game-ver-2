@@ -22,88 +22,166 @@ function cloud(c,x,y,size,lit){
   }
   c.restore();
 }
-function runway(c,t){
-  const offset=t*2.6;
-  for(let i=Math.floor(offset/108)-6;i<=Math.floor(offset/108)+1;i++){
+function burnt(c,x,y,t,n){
+  c.save();c.translate(x,y);c.scale(1,.76);
+  for(let i=0;i<3;i++){
+    c.fillStyle=['#20192377','#191829','#573530'][i];
+    c.beginPath();c.ellipse(0,0,51-i*11,41-i*10,.3,0,7);c.fill();
+  }
+  for(let k=0;k<7;k++){
+    const a=noise(n+k)*48-24,b=12*noise(k+9);
+    shape(c,'#e4542d',a-8,b,a+6,b-19-11*Math.sin(k+t*.14),a+7,b);
+    shape(c,'#ffb741',a-4,b,a+4,b-14,a+4,b);
+  }
+  for(let k=0;k<8;k++){
+    const u=(t*.011+k/8+2)%1;
+    c.fillStyle='rgba(24,21,35,'+(.75*(1-u))+')';
+    c.beginPath();c.arc(8+53*u+6*Math.sin(n+u*12),-20-100*u,12+23*u,0,7);c.fill();
+  }
+  c.restore();
+}
+
+// Canterbury shelter belts, centre-pivot fields and blasted farmsteads.
+function plains(c,offset,t){
+  const fires=[];
+  for(let i=Math.floor(offset/180)-3;i<=Math.floor(offset/180)+1;i++){
+    const y=offset-i*180;
+    for(let j=0;j<5;j++){
+      const x=j*192,n=i*37+j*13;
+      box(c,'#263736',x,y,193,181);
+      box(c,['#788045','#536540','#a88c50','#687448','#52664f'][Math.floor(noise(n+27)*5)],x+3,y+4,186,172);
+      for(let k=0;k<15;k++)box(c,'#28372c39',x+6,y+9+k*11,180,4);
+      if(noise(n+1)>.68){
+        for(let k=0;k<5;k++)ring(c,x+96,y+90,72-k*15,k%2?'#596f41':'#4b6339',15);
+        box(c,'#c6b983',x+96,y+90,73,2);
+      }
+      for(let k=0;k<13;k++){
+        const a=x+8+k*14;
+        shape(c,'#192e2d',a-7,y+9,a,y-5,a+10,y+3,a+7,y+12);
+      }
+      if(noise(n+2)>.54){
+        const a=x+44,b=y+65;
+        box(c,'#b5a178',a,b,8,115);
+        for(let k=0;k<2;k++){
+          const u=a+k*44-19,v=b-k*19;
+          box(c,'#352d2a',u+6,v+8,39,23);
+          box(c,k?'#adb4a5':'#a54537',u,v,38,23);
+          box(c,k?'#626871':'#6e3030',u,v+12,38,11);
+          box(c,'#e3d5a9',u,v+10,38,2);
+        }
+      }
+      if(noise(n+5)>.75||i===0&&j===3)fires.push([x+67,y+62,n]);
+    }
+  }
+  // Braided glacial water travelling across the patchwork.
+  for(let j=0;j<3;j++){
+    const u=offset-510-j*730;
+    for(let k=0;k<3;k++){
+      c.beginPath();
+      for(let x=-10;x<=990;x+=16){
+        const y=u+.28*x+Math.sin(x*.012+j)*43+Math.cos(x*.016+k)*29;
+        c.lineTo(x,y);
+      }
+      c.strokeStyle='#aaa486';c.lineWidth=33;c.stroke();
+      c.strokeStyle=k===1?'#628b8e':'#497883';c.lineWidth=19;c.stroke();
+    }
+  }
+  box(c,'#343941',373,0,28,540);
+  box(c,'#ada183',375,0,2,540);box(c,'#ada183',397,0,2,540);
+  for(let i=-1;i<24;i++)box(c,'#d5c190',386,i*26+offset%26,2,12);
+  for(const [x,y,n] of fires)burnt(c,x,y,t,n);
+}
+function city(c,offset,t){
+  for(let i=Math.floor(offset/108)-5;i<=Math.floor(offset/108)+1;i++){
     const y=offset-i*108;
-    const coast=22+Math.sin(i*.47)*1.4;
+    if(i<20)continue;
     for(let j=0;j<10;j++){
       const n=i*91+j+37,x=j*96;
-      if(i>coast+j*.83+Math.sin(j)*2)continue;
-      box(c,'#192238',x,y,96,109);
-      box(c,'#333849',x+3,y+5,90,99);
-      box(c,'#ffb56566',x+5,y+2,35,2);
-      if(i<12&&(j===4||j===5)){
-        box(c,'#222639',x,y,96,109);
-        const side=j===4?1:-1,a=j===4?390:564;
-        box(c,'#c4b2a5',a,y,5,108);
-        for(let k=0;k<3;k++){
-          const yy=y+k*35;
-          box(c,'#6accec',a-side*6,yy,6,14);
-          shape(c,'#9d733a',a+side*5,yy,a+side*22,yy+16,a+side*22,yy+26,a+side*5,yy+10);
-        }
-        if(j===4){
-          box(c,'#e0e6fa77',478,y+5,4,44);
-          if(i%4===0)shape(c,'#9ab3d7',440,y+78,480,y+50,520,y+78,480,y+64);
-        }
-        continue;
+      box(c,'#202334',x,y,97,109);
+      box(c,'#56505a',x+7,y+6,81,94);
+      for(let k=0;k<4;k++){
+        box(c,'#b9a783',x+94,y+14+k*23,1,9);
+        box(c,'#b9a783',x+10+k*23,y,10,1);
       }
-      if(noise(n+7)>.71){
-        // Rooftop antenna and octagonal service deck.
-        const a=x+47,b=y+55;
-        ring(c,a,b,35,'#151e34',10);ring(c,a,b,32,'#708198',2);
-        ring(c,a,b,23,'#252938',13);
-        for(let k=0;k<8;k++){
-          const rad=k*Math.PI/4;
-          box(c,k%2?'#ad7450':'#89b4c2',a+34*Math.cos(rad),b+34*Math.sin(rad),3,3);
-        }
-        shape(c,'#181a32',a-12,b+10,a+12,b-16,a+20,b+18);
-        shape(c,'#9594a5',a-18,b-8,a-3,b+13,a+21,b+9,a+8,b+23,a-13,b+17);
-        box(c,'#dd8352',a-3,b-19,5,5);
-        continue;
-      }
-      const b=34+noise(n)*45,d=29+noise(n+8)*54;
-      box(c,'#0e172b',x+15,y+18,b+5,d+8);
-      box(c,'#52536b',x+8,y+8,b,d);
-      box(c,'#858092',x+8,y+8,b,3);
-      box(c,'#262c46',x+13,y+14,b-11,d-11);
-      for(let k=0;k<4;k++)box(c,k===2?'#e49257':'#465376',x+17,y+19+k*5,b*.48,2);
-      if(noise(n+4)>.8){
-        shape(c,'#141524',x,y+27,x+26,y+39,x+17,y+8,x+60,y+29,x+79,y+24,x+55,y+66,x+11,y+73);
-        for(let k=0;k<5;k++){
-          const a=x+20+noise(n+k)*34,yy=y+38+18*noise(k+n+8);
-          shape(c,'#e5482e',a-11,yy,a,yy-20-15*Math.sin(k+t*.1),a+9,yy);
-          box(c,'#ffc563',a-4,yy-9,8,10);
-        }
-        c.save();c.globalAlpha*=.58;
-        for(let k=0;k<5;k++){
-          c.fillStyle=k%2?'#211d32':'#3f3449';
-          c.beginPath();c.arc(x+44+k*6+Math.sin(k+t*.04)*6,y+58+k*11,9+3*k,0,7);c.fill();
-        }
-        c.restore();
-      }
+      const b=46+noise(n)*21,d=44+noise(n+8)*31;
+      const z=6+noise(n+1)*22,a=x+13,v=y+12;
+      shape(c,'#101829a0',a,v,a+b,v,a+b+z,v+z,a+b+z,v+d+z,a+z,v+d+z,a,v+d);
+      box(c,'#383145',a,v+z,b,d);
+      for(let k=1;k<z;k+=5)box(c,'#caa07877',a+3,v+d+k,b-6,1);
+      box(c,'#858092',a,v,b,d);
+      box(c,['#494c66','#525e70','#6b5254'][Math.floor(3*noise(n+13))],a+4,v+4,b-8,d-8);
+      box(c,'#a3adb8',a+8,v+8,b*.42,d*.26);
+      for(let k=0;k<4;k++)box(c,'#283449',a+9,v+d-11-k*4,b*.7,2);
+      if(noise(n+4)>.82)burnt(c,x+45,y+48,t,n);
     }
+  }
+  // Hagley Park and its oval break up the regular street grid.
+  const parkY=offset-2730;
+  box(c,'#294638',97,parkY-145,284,215);
+  for(let k=0;k<43;k++){
+    const x=110+noise(k)*258,y=parkY-136+noise(k+91)*185;
+    ring(c,x,y,6,'#213638',10);ring(c,x-2,y-3,5,'#476548',8);
+  }
+  c.save();c.translate(250,parkY-33);c.scale(1.33,1);
+  ring(c,0,0,61,'#b5aa8b',10);
+  ring(c,0,0,30,'#56754b',59);ring(c,0,0,52,'#bac18a',1);
+  box(c,'#c5a976',-4,-16,8,32);
+  c.restore();
+  // The Avon winds through the city grid under a set of short bridges.
+  c.beginPath();
+  for(let x=0;x<=960;x+=8)c.lineTo(x,offset-2970+65*Math.sin(x*.015));
+  for(const [ink,width] of [['#34483c',68],['#597961',49],['#245676',28]]){
+    c.strokeStyle=ink;c.lineWidth=width;c.stroke();
+  }
+  for(let x=96;x<960;x+=192)box(c,'#77747a',x-8,offset-3020+65*Math.sin(x*.015),16,100);
+}
+
+function pacific(c,offset,t){
+  const coast=offset-4050;
+  c.save();
+  c.beginPath();c.moveTo(-80,-80);c.lineTo(1040,-80);
+  for(let x=1040;x>=-80;x-=8)c.lineTo(x,coast+36*Math.sin(x*.008)+.11*x);
+  c.closePath();
+  for(const [ink,width] of [['#b9976a',96],['#f2d59b',61],['#9cdddb',29]]){
+    c.strokeStyle=ink;c.lineWidth=width;c.stroke();
+  }
+  c.clip();sky(c,'#123459','#105476','#298591');
+  for(let i=0;i<125;i++){
+    const x=noise(i+71)*1060-60,y=(noise(i+3)*640+offset+t*.17)%640-45;
+    shape(c,i%4?'#72d9d83f':'#afe1dc70',x,y,x+26,y-5,x+35,y-2,x+56,y-5,x+27,y-1);
+  }
+  for(let i=0;i<4;i++){
+    c.beginPath();
+    for(let x=0;x<=960;x+=10)c.lineTo(x,coast-12-i*20+36*Math.sin(x*.008)+.11*x+5*Math.cos(x*.06+t*.045));
+    c.strokeStyle='#c5f6e499';c.lineWidth=3;c.stroke();
+  }
+  c.restore();
+  if(coast<680){
+    box(c,'#3f3436',684,coast-112,15,174);box(c,'#bf9873',686,coast-112,9,174);
+    box(c,'#665350',674,coast-118,36,22);
   }
 }
 export function ascent(c,w,h,t,p){
   c.save();c.scale(w/960,h/540);
-  if(p<.82){
-    sky(c,'#20476a','#196182','#517d91');
-    for(let i=0;i<170;i++){
-      const y=(noise(i+15)*540+t*.84+540)%540;
-      box(c,'#a3d4dd47',noise(i)*960,y,5+noise(i+32)*36,2);
-    }
-    if(p<.39){runway(c,t);box(c,"#0c112d44",0,0,960,540);}
-    c.globalAlpha=fade((p-.32)/.22);
+  // Anchor the shore to the halfway encounter even when the patrol clock holds.
+  const offset=540+p*7560+Math.min(0,t)*2.1;
+  if(p<.78){
+    if(offset<2592)plains(c,offset,t);
+    if(offset>=2052&&offset<4720)city(c,offset,t);
+    if(offset>3820)pacific(c,offset,t);
+    box(c,'#0b122c50',0,0,960,540);
+  }
+  if(p>.68){
+    c.globalAlpha=fade((p-.68)/.10);
     sky(c,'#162754','#48669d','#ffa275');
     c.globalAlpha=1;
   }
-  if(p>.55){
-    c.save();c.globalAlpha=fade((p-.55)/.26);
+  if(p>.76){
+    c.save();c.globalAlpha=fade((p-.76)/.19);
     approach(c,960,540,0,t);c.restore();
   }
   for(let layer=0;layer<3;layer++){
-    c.globalAlpha=fade((p-.11-layer*.05)*6)*fade((.91-p)*5)*(.46-layer*.08);
+    c.globalAlpha=fade((p-.61-layer*.035)*9)*fade((.97-p)*8)*(.46-layer*.08);
     if(!c.globalAlpha)continue;
     for(let i=0;i<10;i++){
       const n=i+layer*23;

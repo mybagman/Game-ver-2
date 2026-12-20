@@ -684,7 +684,7 @@ function menu(c,t){
   }else{
     label(c,seq.menu==='manual'?'FLIGHT MANUAL':'OPTIONS',36,130,44);
     if(seq.menu==='manual'){
-      const lines=touch.enabled?['LEFT     Steer • no charge cost','Double-tap + drag to dash','RIGHT    Full speed • Auto fires 80%','CANNON   Hold to charge, lift to fire','SCOUT    Tap to keep Glitch close','BOOST    Tap while moving • costs 12','Buy abilities in the ship workshop.','Pause to adjust sticks or auto-fire.']:['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','B   Boost    Double tap arrows   EMP','Buy ship abilities in the workshop.','Stay close to Glitch for auras.'];
+      const lines=touch.enabled?['LEFT     Steer • no charge cost','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','CANNON   Hold to charge, lift to fire','SCOUT    Tap to keep Glitch close','BOOST    Tap while moving • costs 12','Buy abilities in the ship workshop.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','ARROWS   Fire    X   Charge cannon','SHIFT    Ram     V   Fusion','Q        Scout or guard','U        Workshop between waves','B   Boost    Double tap arrows   EMP','Buy ship abilities in the workshop.','Stay close to Glitch for auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
     }else label(c,'Applies to this session',40,170,16,'#94c2cf');
   }

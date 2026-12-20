@@ -139,7 +139,7 @@ function interceptor(c,t){
 }
 export function drawLeader(c,e){
   const {id,color}=e.page;
-  c.save();c.translate(e.x,e.y);c.scale(1.48,1.48);
+  c.save();c.translate(e.x,e.y);const scale=e.flyby?.85:1.48;c.scale(scale,scale);
   if(id===0){
     c.rotate(e.heading);interceptor(c,e.beat||0);c.restore();return;
   }

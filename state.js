@@ -589,6 +589,8 @@ export function consumeLightningStrike() {
 // All sources of damage honour the same stage boundaries, including a
 // point-blank fusion volley, the mask, splash damage and ram attacks.
 export function damageEnemy(e,amount){
+  // The coastal encounter strips his escort armour and forces an early exit.
+  if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
   if(e.type==='heirloom'){
     if(e.guard)return;

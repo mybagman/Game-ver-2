@@ -126,8 +126,8 @@ export function crest(c,item,x,y,size,color){
 }
 export function craft(c,e,t){
   const red=e.type==='red-square',blue=e.type==='triangle',ace=e.ace;
-  const color=ace?.color||(red?'#ff5d45':blue?'#45eaff':'#df92ff');
-  const shell=ace?({gauntlet:'#b93929',prism:'#8065cb',compass:'#138f94'})[ace.item]:red?'#d33b39':blue?'#3185db':'#9956d8';
+  const color=e.rook?'#ffc85e':ace?.color||(red?'#ff5d45':blue?'#45eaff':'#df92ff');
+  const shell=e.rook?'#a74b22':ace?({gauntlet:'#b93929',prism:'#8065cb',compass:'#138f94'})[ace.item]:red?'#d33b39':blue?'#3185db':'#9956d8';
   const spread=ace?34:red?16:blue?24:28;
   const k=ace?1.64:e.elite?1.25:1;
   c.save();c.translate(e.x,e.y);

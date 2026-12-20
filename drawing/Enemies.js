@@ -2036,6 +2036,8 @@ export function flightSignals(c){
     c.fillStyle=color;c.textAlign='center';c.font='bold 12px monospace';c.fillText(text,x,y,w-6);
   }
   for(const e of state.enemies){
+    if(e.flyby&&e.y>65)tag(e,'JULIUS  /  '+(e.departing?'WITHDRAWING':'THE KING'),'#ffe391',40);
+    if(e.rook)tag(e,'ROOK  /  '+Math.ceil(e.health)+' HP','#ffcc57',46);
     if(e.mentor){
       const x=e.x,y=e.y-25;
       c.strokeStyle=e.mentor.color;c.lineWidth=2.5;
@@ -2047,7 +2049,12 @@ export function flightSignals(c){
     const red=e.type==='red-square',color=launch?'#ffb958':red?'#ff624c':'#73f5ff';
     const point=n=>({x:e.x+n*Math.cos(e.aim),y:e.y+n*Math.sin(e.aim)});
     if(launch||e.windup){
-      c.setLineDash([8,7]);line(e,point(launch?440:red?302:720),color+'ae');c.setLineDash([]);
+      c.setLineDash([8,7]);if(e.rook){
+        for(const d of [-42,42]){
+          const a={x:e.x-d*Math.sin(e.aim),y:e.y+d*Math.cos(e.aim)};
+          line(a,{x:a.x+720*Math.cos(e.aim),y:a.y+720*Math.sin(e.aim)},'#ffd461bc');
+        }
+      }else line(e,point(launch?440:red?302:720),color+'ae');c.setLineDash([]);
       ring(e,21+(launch?232-e.attachedTo.clock:e.windup)*.42,color);
       if(!launch)tag(e,e.pilot+' / '+e.bond+(red?'  RUSH':'  LOCK'),color,-33);
     }else if(e.rush)line(e,point(-55),'#ff945988',7);
