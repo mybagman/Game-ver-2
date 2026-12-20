@@ -32,14 +32,14 @@ for(const page of pages){
   for(let frame=0;frame<220;frame++){
     s.incrementFrameCount();updateEnemies();
     if(e.leader){drawLeader(c,e);signal(c,e);}
-    if(page.id===0&&frame===62)assert(p.slowTimer&&p.slowedBy===.55);
+    if(page.id===0&&frame===62)assert(s.run.pair.fury>0);
     assert(Number.isFinite(e.x+e.y));
     if(e.leader)assert(e.x>=0&&e.x<=960&&e.y>=0&&e.y<=540);
   }
   if(e.leader)assert(s.lightning.length,page.name);
   assert(s.lightning.every(l=>Number.isFinite(l.x+l.y+l.dx+l.dy)),page.name);
 }
-console.log('PASS 34 named pilot entrances, battle scripts, watch slowdown and finite trajectories');
+console.log('PASS 34 named pilot entrances, battle scripts, Fury buildup and finite trajectories');
 
 s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=1000;
 select('arrowright');

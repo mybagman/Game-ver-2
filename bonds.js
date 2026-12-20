@@ -1,3 +1,4 @@
+import {kingTurn,sidestep} from './king.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
@@ -7,11 +8,11 @@ const point=(o,a,d)=>({x:o.x+d*Math.cos(a),y:o.y+d*Math.sin(a)});
 const limit=(v,n)=>Math.max(44,Math.min(n-44,v));
 
 // The call signs belong to the minds inside the heirlooms.
-const names=['Hour Zero','Parallax','Weft','Shard','Moor','Helios','Replay','Echo',
+const names=['Pawn','Parallax','Weft','Shard','Moor','Helios','Replay','Echo',
   'Undertow','Chorus','Regent','Sundrop','Tempest','Noon','Briar','Pitch',
   'Cadence','Vector','Latch','Verdict','Rally','Gemini','Quill','Lullaby',
   'Wick','Piper','Plummet','Fossil','Haven','Sentry','Vigil','Cinder','Threshold','Coda'];
-const moves=['Stolen seconds','Sight picture','Silk trap','Glass teeth','Deep anchor',
+const moves=['Royal advance','Sight picture','Silk trap','Glass teeth','Deep anchor',
   'Sunbreaker','Tape loop','Prism split','Riptide','Harmonics','Broadside','Flare rain',
   'Storm eye','Shadow sweep','Thorn bloom','Resonance','Drum roll','Parallel lines',
   'Deadbolt','Final seal','Recall','Double helix','Ink stroke','Cradle song','Blackout',
@@ -41,7 +42,7 @@ function fire(pair,o,k){
   const speed=pair.solo?1.15:1;
   function shot(from,angle,v=4,wait=0){
     s.pushLightning({x:from.x,y:from.y,dx:v*speed*Math.cos(angle),dy:v*speed*Math.sin(angle),
-      size:9,damage:pair.solo?13:10,bondColor:page.color,wait});
+      size:9,damage:pair.student?6:pair.solo?13:10,bondColor:page.color,wait:pair.student?wait+18:wait});
   }
   function fan(from,n,gap=.24,v=4,angle=bearing(from,m),wait=0){
     for(let j=0;j<n;j++)shot(from,angle+(j-(n-1)/2)*gap,v,wait);
@@ -50,11 +51,6 @@ function fire(pair,o,k){
   const flank=(side,d)=>point(o,a+side*Math.PI/2,d);
   const side=k%2?1:-1;
   switch(id){
-    case 0: // Freeze the clock hands before they close on the old position.
-      if(!k)for(let i=0;i<8;i++){
-        const b=i*tau/8+pair.round*.28;
-        shot(point(m,b,118),b+Math.PI,3.6,31);
-      }break;
     case 1: shot(o,a+(k-2)*.062,5+k*.85);break;
     case 2: for(const d of [-1,1])shot(flank(d,65),a+d*(k-2)*.18,4);break;
     case 3: if(!k)for(let i=-3;i<=3;i++)shot(flank(i,36),a,4,Math.abs(i)*7);break;
@@ -99,6 +95,20 @@ function fire(pair,o,k){
   }
 }
 
+// A flight captain demonstrates one beat of the master's signature.
+export function discipleTurn(e){
+  if(!e.lesson)return;
+  if(e.mentor.id===0){
+    if(!e.rush&&!e.windup&&!e.recover)sidestep(e);
+    return;
+  }
+  if(!--e.lesson){
+    const mark={x:s.player.x,y:s.player.y};
+    fire({page:e.mentor,pilot:e,round:0,student:true,
+      cast:{mark,origin:e,angle:bearing(e,mark)}},e,e.mentor.id===17?1:0);
+  }
+}
+
 function fly(ai,pilot,id,t,solo){
   const {width:w,height:h}=s.canvas;
   const angle=t*(.016+.002*(id%4))*(id%2?-1:1)+id;
@@ -117,7 +127,7 @@ function fly(ai,pilot,id,t,solo){
   ai.x=limit(ai.x+(x-ai.x)*v,w);ai.y=limit(ai.y+(y-ai.y)*v,h);
 }
 
-export function updatePair(){
+export function updatePair(hurt){
   const pair=s.run.pair;
   if(!pair)return;
   const {pilot,ai,page}=pair;
@@ -125,7 +135,7 @@ export function updatePair(){
   const machine=ai.health>0&&s.enemies.includes(ai);
   if(!human&&!machine){s.run.pair=null;return;}
   pair.clock++;
-  if(machine){
+  if(machine&&page.id){
     if(ai.guard>0)ai.guard--;
     fly(ai,pilot,page.id,pair.clock,!human);
   }
@@ -140,6 +150,11 @@ export function updatePair(){
     s.run.radio=machine?ai.pilot+'   /   I still have one order. Protect '+page.name+'.':
       page.name+'   /   '+ai.pilot+'? Stay with me!';
     s.run.radioUntil=s.frameCount+145;
+  }
+  if(page.id===0){
+    if(ai.guard>0)ai.guard--;
+    kingTurn(pair,hurt);
+    return;
   }
   if(pair.breakTime>0){pair.breakTime--;return;}
   if(pilot.shift&&human)return;
@@ -175,7 +190,7 @@ function combine({page,pilot,ai,cast,round}){
   }
   const axis=bearing(pilot,ai),angle=bearing(pilot,m);
   switch(page.id){
-    case 0:case 5:case 27:
+    case 5:case 27:
       // Clear lanes on either side of the pilot's approaching ram.
       for(const d of [-1,1])launch(point(pilot,angle+d*Math.PI/2,70),angle,6);
       break;

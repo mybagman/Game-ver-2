@@ -25,7 +25,33 @@ export function drawPair(c){
     for(const source of solo?[solo]:[ai,pilot])path(source,m,color+'be',1.6);
     c.setLineDash([]);
     ring(c,m.x,m.y,17+(50-beat)*1.35,color,2);
-    if(page.id===0)ring(c,m.x,m.y,118,'#ffbd6366',2);
+
+  }
+  if(page.id===0){
+    if(pilot.health>0){
+      if(pair.zen){
+        for(let i=0;i<3;i++)ring(c,pilot.x,pilot.y,45+(clock*2+i*30)%90,'#ffe78199',2);
+      }else if(!pilot.shift){
+        ring(c,pilot.x,pilot.y,126,'#ffd56760',1.5);
+        c.strokeStyle='#ffd56722';c.lineWidth=1;
+        for(let j=-3;j<=3;j++){
+          const a=j*32,b=Math.sqrt(126**2-a*a);
+          for(const d of [0,1]){
+            c.beginPath();c.moveTo(pilot.x+(d?a:-b),pilot.y+(d?-b:a));
+            c.lineTo(pilot.x+(d?a:b),pilot.y+(d?b:a));c.stroke();
+          }
+        }
+      }
+      if(pair.check||pair.flash){
+        const p=s.player;
+        ring(c,p.x,p.y,21+(pair.check||0),'#ff574f',3);
+        if(pair.flash)path(pilot,p,'#fff2ae',pair.flash);
+        for(const sign of [-1,1])path({x:p.x+sign*30,y:p.y-30},{x:p.x-sign*30,y:p.y+30},'#ff6462',3);
+      }
+    }
+    if(ai.health>0&&ai.target){
+      c.setLineDash([8,6]);path(ai,{x:ai.x+156*Math.cos(ai.aim),y:ai.y+156*Math.sin(ai.aim)},'#ff7557',3);c.setLineDash([]);
+    }
   }
   if(ai.health>0){
     c.save();c.translate(ai.x,ai.y);
@@ -40,7 +66,7 @@ export function drawPair(c){
       c.rotate(Math.PI*2/(ai.awakened?6:3));c.fillStyle=color;c.fillRect(-3,-37,6,4);
     }
     c.restore();
-    const label=ai.guard?'AI  /  AWAKENING':charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
+    const label=pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
     const width=label.length*7.5+14,x=Math.max(width/2,Math.min(s.canvas.width-width/2,ai.x));
     const y=ai.y>s.canvas.height-115?ai.y-47:ai.y+53;
     c.fillStyle='#090a1de8';c.fillRect(x-width/2,y-14,width,19);

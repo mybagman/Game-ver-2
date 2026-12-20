@@ -273,6 +273,9 @@ export function status(ctx,w,h) {
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
   if(r.chapter&&!r.deployed){
+    ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,87,310,20);
+    ctx.fillStyle=r.chapter.color;
+    ctx.fillText('DISCIPLES OF '+r.chapter.name.toUpperCase(),w/2,101,304);
     ctx.fillStyle='#32425f';ctx.fillRect(w/2-155,83,310,4);
     ctx.fillStyle='#58dfeb';ctx.fillRect(w/2-155,83,310*r.progress,4);
     ctx.fillStyle='#ff9673';
@@ -281,6 +284,14 @@ export function status(ctx,w,h) {
   ctx.fillStyle='#ffd374';
   ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.guard?'GUARD':'SCOUT'))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
+  if(r.pair?.page.id===0&&r.pair.pilot.health>0){
+    const {check,fury,zen,flash}=r.pair;
+    ctx.fillStyle='#170c1c';ctx.fillRect(w/2-155,63,310,23);
+    ctx.fillStyle=check?'#c62141':'#9e3925';ctx.fillRect(w/2-155,63,310*(fury||0)/480,23);
+    ctx.fillStyle='#fff5c3';ctx.font='bold 15px monospace';
+    ctx.fillText(check?'CHECKMATE  /  IMPACT IN '+Math.ceil(check/6)/10+'s':flash?'CHECKMATE':(zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
+    ctx.font='bold 12px monospace';
+  }
   if(r.drawingCharge||r.burnout&&!s.player.voltronMode&&(s.goldStarAura.level||r.heal||r.slow)){
     ctx.fillStyle='#101526';ctx.fillRect(w/2-80,42,160,20);ctx.fillStyle='#91ffff';
     ctx.fillText(r.burnout?'LINK RECHARGING':'AURA   '+(s.player.boostMeter/10).toFixed(1)+'s',w/2,56);

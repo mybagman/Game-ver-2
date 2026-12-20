@@ -8,7 +8,7 @@ const clamp=(v,max)=>Math.max(40,Math.min(max-40,v));
 const aim=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 export function deployPilot(page){
   const {width:w,height:h}=s.canvas;
-  const e={x:w/2,y:h*.25,size:72,type:'mini-boss',health:260+page.id*30,
+  const e={x:w/2,y:page.id?h*.25:h*.34,size:72,type:'mini-boss',health:260+page.id*30,
     leader:true,heading:Math.PI/2};
   s.pushEnemy(e);
   return e;
@@ -45,7 +45,7 @@ export function signature(e,hurt){
     const lead=id===1?23:0;
     e.mark={x:clamp(p.x+lead*(p.x-(e.lastX??p.x)),w),y:clamp(p.y+lead*(p.y-(e.lastY??p.y)),h)};
     e.lock=aim(e,e.mark);
-    if(id===0)sfx('alarm');
+
   }
   e.lastX=p.x;e.lastY=p.y;
   const m=e.mark;
@@ -56,20 +56,6 @@ export function signature(e,hurt){
   const burst=o=>spread(o,aim(o,m),3+2*e.stage,.2);
   if(fire)sfx('launch');
   switch(id){
-    case 0: {
-      // Hour Zero slows time locally, then skips the rammer along the locked line.
-      e.heading=a;
-      if(f>=52&&f<82&&Math.hypot(p.x-m.x,p.y-m.y)<83){
-        p.slowTimer=2;p.slowedBy=.55;
-      }
-      if(f>=82&&f<107){
-        const stride=16+e.stage*3;
-        e.x=clamp(e.x+stride*Math.cos(a),w);e.y=clamp(e.y+stride*Math.sin(a),h);
-        if(!e.hit&&Math.hypot(e.x-p.x,e.y-p.y)<48){hurt(22);e.hit=true;}
-      }
-      if(f===113)radial(e,4+2*e.stage,a);
-      break;
-    }
     case 1: if([82,90,98].includes(f))spread(e,a,3,.12,7);break;
     case 2: if(fire)for(const x of [0,w])for(const y of [0,h])burst({x,y});break;
     case 3: if(fire)for(const x of [0,w])spread(side(x),x?Math.PI:0,7,.22);break;
@@ -105,14 +91,6 @@ export function signature(e,hurt){
   }
 }
 
-export function watch(c,x,y,r,t,ink){
-  c.save();c.translate(x,y);
-  ring(c,0,0,r,ink,3);ring(c,0,0,r*.9,ink,1);
-  c.fillStyle=ink;
-  for(let i=0;i<12;i++){c.rotate(tau/12);c.fillRect(-2,-r*.88,4,r*.12);}
-  c.rotate(t*.08);c.fillRect(-2,-r*.72,4,r*.72);
-  c.rotate(2);c.fillRect(-3,-r*.5,6,r*.5);c.restore();
-}
 export function signal(c,e){
   const {id,color}=e.page,f=e.phaseBeat,m=e.mark;
   c.save();
@@ -120,7 +98,7 @@ export function signal(c,e){
     c.strokeStyle=color;c.lineWidth=2;c.setLineDash([9,6]);
     c.beginPath();c.moveTo(e.x,e.y);c.lineTo(m.x,m.y);c.stroke();c.setLineDash([]);
     ring(c,m.x,m.y,12+(82-f),color);
-    if(!id)watch(c,m.x,m.y,83,f,color);
+
     if(id===26||id===32||id===19||id===17){
       const slope=id===26?1:0;
       c.beginPath();c.moveTo(0,m.y-slope*m.x);c.lineTo(s.canvas.width,m.y+slope*(s.canvas.width-m.x));c.stroke();
@@ -144,6 +122,10 @@ export function drawLeader(c,e){
   }
   c.restore();
   craft(c,{type:id%3===0?'red-square':id%3===1?'triangle':'reflector',x:0,y:0,heading:e.heading},e.beat);
-  if(!id)watch(c,0,0,17,e.beat,'#ffda83');
+  if(!id){
+    shape(c,'#101024',-19,-11,-7,-4,0,-19,7,-4,19,-11,13,12,-13,12);
+    shape(c,'#ffdc78',-16,-8,-6,0,0,-15,6,0,16,-8,11,9,-11,9);
+    shape(c,'#952748',0,-5,4,2,0,7,-4,2);
+  }
   c.restore();
 }

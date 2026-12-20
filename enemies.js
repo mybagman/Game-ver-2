@@ -1,4 +1,4 @@
-import {updatePair} from './bonds.js';
+import {updatePair,discipleTurn} from './bonds.js';
 import {flyIn} from './stages.js';
 import {signature} from './pilots.js';
 import {updateAce,batteriesActive,counterattack} from './command.js';
@@ -1048,8 +1048,9 @@ export function updateEnemies() {
     if(e.type==='heirloom')return true;
     if(e.entry){flyIn(e);return true;}
     if(e.attachedTo||e.type==='battery')return true;
+    if(e.lesson)discipleTurn(e);
     if(counterattack(e))return true;
-    if(e.page&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
+    if(e.page?.id&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
     if(e.leader)return true;
     if(e.ace){updateAce(e,applyPlayerDamage);return e.health>0;}
     
@@ -1158,7 +1159,7 @@ export function updateEnemies() {
     return true;
   });
 
-  updatePair();
+  updatePair(applyPlayerDamage);
   updateTanks();
   updateWalkers();
   updateMechs();

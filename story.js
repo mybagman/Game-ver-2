@@ -1,6 +1,6 @@
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
 export const pages=[
-['The stolen second','Argious','Hour Zero watch','Time slip','Two red rammers trail a distress flare. The same second plays twice.','I spent my childhood racing clocks. Now they wait for me.','Leave the clock face before the modified rammer jumps.','His watch skips a beat. A route to Vesper appears.'],
+['The King’s gambit','Julius “The King” Alexander','Pawn chess piece','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','You see a pawn. I see my next queen.','Break Pawn before Zen. A full Fury bar guarantees a hit.','Pawn tips over. The board reveals a route to Vesper.'],
 ['Dead reckoning','Mira Senn','Range monocle','Lead shot','The convoy veers. Blue sights paint where we are going.','I tracked comets before I hunted ships.','Reverse course when her sights lock.','Her last shot lights up a hidden relay.'],
 ['Thread of home','Ko Park','Loom bracelet','Cross stitch','A relay is weaving civilian voices into a false SOS.','Mum taught me to weave. I never drop a thread.','Slip between the crossing diagonal volleys.','Glitch finds one real voice. A girl counting to nine.'],
 ['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],
@@ -35,7 +35,7 @@ export const pages=[
 ['Before the door','Captain Sena','Door hinge','Closing jaws','The last guard recognises the little girl on the tape.','I was the ninth child. I owe her this life.','Slip past the closing jaws on the vertical axis.','Sena hands over the last seconds of the recording.'],
 ['The tenth voice','Admiral Elias Kestrel','Daughter’s music box','Heart of the mantle','We play her message. Dad, I got them all out. Now come home.','I taught her that tune. Why can’t I let it end?','Destroy four satellites, then silence the engine.','The music stops. For once, Elias listens.']
 ].map(([title,name,item,power,opening,line,hint,end],id)=>({id,title,name,item,power,opening,line,hint,end,
-  color:['#ff7351','#61ecff','#ffcb52','#ea89ff','#5cfcbb'][id%5]}));
+  color:id===0?'#ffcc58':['#ff7351','#61ecff','#ffcb52','#ea89ff','#5cfcbb'][id%5]}));
 
 import {shape} from './drawing/ronin.js';
 import {heirloom} from './drawing/heirlooms.js';
@@ -74,6 +74,12 @@ function portrait(c,{id,color},t){
     p(hair,x,-109,x+dx,y,x+44,-99);
     p('#ffffff55',x,-101,x+dx*.65,y-19,x+18,-98);
   }
+  if(id===0){
+    p(ink,-104,-164,-52,-131,0,-194,52,-131,104,-164,84,-92,0,-72,-84,-92);
+    p(color,-94,-151,-50,-118,0,-182,50,-118,94,-151,77,-101,0,-82,-77,-101);
+    p('#a3293b',0,-156,18,-122,0,-96,-18,-122);
+    p('#fff',0,-148,0,-126,-12,-122);
+  }
   if(id%4===1){
     p(ink,-121,-59,-109,-145,-18,-169,110,-136,125,-51,63,-107,-35,-117);
     p(color,-122,-64,-102,-141,-19,-162,80,-140,-74,-121);
@@ -95,7 +101,7 @@ function portrait(c,{id,color},t){
 }
 
 export function cutIn(c,w,h,page,t){
-  const {color,name,item,power,line}=page;
+  const {id,color,name,item,power,line}=page;
   const ink='#08091b',slide=Math.max(0,1-t/21)**3;
   c.save();c.scale(w/960,h/540);
   c.fillStyle=ink;c.fillRect(0,0,960,540);
@@ -108,7 +114,7 @@ export function cutIn(c,w,h,page,t){
     const y=i*10;
     shape(c,ink,0,y,160+(t*8+i*73)%260,205+(y-205)*.4,0,y+5);
   }
-  c.translate(246,195);c.scale(1.31+t*.0006,1.31+t*.0006);portrait(c,page,t);
+  c.translate(246,id===0?226:195);const zoom=id===0?1.11+t*.0003:1.31+t*.0006;c.scale(zoom,zoom);portrait(c,page,t);
   c.restore();
   c.save();c.translate(739+slide*540,184);
   const halo=c.createRadialGradient(0,0,15,0,0,209);

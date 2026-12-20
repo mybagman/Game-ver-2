@@ -79,18 +79,18 @@ export function spawnWave(waveIndex) {
   if (r.hard) {
     spawns.spawnTriangles(1);
     const elite=state.enemies.at(-1);
-    Object.assign(elite,{elite:true,health:180,speed:2.25,size:45});
+    Object.assign(elite,{mentor:r.chapter,elite:true,health:180,speed:2.25,size:45});
   }
   const plan=planStage(waveIndex,waveData);
   r.commandGroups=plan.commands;
   r.scrollStart=r.stageStart=state.frameCount;
   r.stageLength=plan.length;
   r.progress=0;
-  r.sector=0;
+  r.sector=0;r.lastLesson=-1;
   r.pending=plan.schedule.map(({delay,group})=>({at:r.stageStart+delay,group}));
   if(waveData.theme==='siege-defense')r.objective={hp:100};
   sendFormations();
-  r.notice=waveIndex===0?'01   /   THE STOLEN SECOND    •    LIFTOFF':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
+  r.notice=waveIndex===0?'01   /   THE KING’S GAMBIT    •    LIFTOFF':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
   r.until=state.frameCount+200;
   r.radio=r.chapter.opening;r.radioUntil=state.frameCount+280;
 }
@@ -123,9 +123,19 @@ function sendFormations(){
   const r=state.run;
   while(r.pending.length && r.pending[0].at<=state.frameCount){
     const {group}=r.pending.shift();
-    const start=state.enemies.length;
+    const forces=[state.enemies,state.tanks,state.walkers,state.mechs];
+    const before=forces.map(units=>units.length);
+    const start=before[0];
     spawnHandlers[group.type](group);
+    forces.forEach((units,j)=>{
+      for(let i=before[j];i<units.length;i++)units[i].mentor=r.chapter;
+    });
     for(let i=start;i<state.enemies.length;i++){
+      const unit=state.enemies[i];
+      if(['red-square','triangle','reflector'].includes(unit.type)&&group.flight%5===2&&
+        r.lastLesson!==group.flight){
+        unit.lesson=45;unit.captain=true;r.lastLesson=group.flight;
+      }
       enterFlight(state.enemies[i],group,state.canvas.width,state.canvas.height,r.chapter.id);
     }
   }
@@ -169,13 +179,14 @@ function missionTick(){
       const route=['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
       r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
       r.until=now+145;
-      if(state.wave===0||sector===3){
-        r.radio=state.wave===0?['','GLITCH   /   Clear the coast. Watch the blue guns.',
-          'CHEETAH MAN   /   That flare just passed us twice.',
-          'GLITCH   /   Someone is bending time above the clouds.'][sector]:
-          'GLITCH   /   '+r.chapter.name+' is just beyond this patrol.';
-        r.radioUntil=now+198;
-      }
+      const leader=state.wave===0?'Julius':r.chapter.name;
+      r.radio=state.wave===0?['','DISCIPLE   /   Julius taught us to step off the firing line.',
+        'DISCIPLE   /   Pawn advances. Close the files!',
+        'DISCIPLE   /   For the King! Hold the last rank!'][sector]:
+        ['','DISCIPLE   /   Remember what '+leader+' taught us.',
+        'DISCIPLE   /   Form up. Use '+r.chapter.power+'!',
+        'DISCIPLE   /   They’ll have to get through us to reach '+leader+'.'][sector];
+      r.radioUntil=now+198;
     }
   }
   return r.pending.length>0;

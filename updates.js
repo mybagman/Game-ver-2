@@ -1,3 +1,4 @@
+import {royalField} from './king.js';
 import {touch,aim} from './touch.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
@@ -440,7 +441,8 @@ export function updateBullets() {
       }
     }
     
-    b.x += b.dx; b.y += b.dy;
+    const speed=royalField(b)?.48:1;
+    b.x += b.dx*speed; b.y += b.dy*speed;
     
     // Track distance traveled for range-limited bullets
     if (b.repulsor && b.range) {

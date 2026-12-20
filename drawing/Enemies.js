@@ -2036,6 +2036,13 @@ export function flightSignals(c){
     c.fillStyle=color;c.textAlign='center';c.font='bold 12px monospace';c.fillText(text,x,y,w-6);
   }
   for(const e of state.enemies){
+    if(e.mentor){
+      const x=e.x,y=e.y-25;
+      c.strokeStyle=e.mentor.color;c.lineWidth=2.5;
+      for(let i=0;i<(e.captain?2:1);i++){
+        c.beginPath();c.moveTo(x-8,y-i*6);c.lineTo(x,y-4-i*6);c.lineTo(x+8,y-i*6);c.stroke();
+      }
+    }
     const launch=e.attachedTo?.phase==='aim';
     const red=e.type==='red-square',color=launch?'#ffb958':red?'#ff624c':'#73f5ff';
     const point=n=>({x:e.x+n*Math.cos(e.aim),y:e.y+n*Math.sin(e.aim)});

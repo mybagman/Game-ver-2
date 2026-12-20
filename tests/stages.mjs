@@ -38,7 +38,7 @@ while(s.run.pending.length){
 }
 assert.equal(s.run.progress,1);assert(!s.run.deployed);
 s.enemies.length=0;tryAdvanceWave();
-assert.equal(s.enemies[0].pilot,'Argious');
+assert.equal(s.enemies[0].pilot,'Julius “The King” Alexander');
 for(let i=0;i<352;i++){assert(s.cinematic.playing);renderCinematic(c,960,540);}
 assert(!s.cinematic.playing);
 console.log('PASS 34 scrolling routes, flight entrances, pressure cap, final patrol and warning');

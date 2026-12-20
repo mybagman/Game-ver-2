@@ -31,7 +31,7 @@ for(const page of pages){
     const startX=ai.x;
     tick(53);
     assert.notEqual(startX,ai.x);
-    if(page.id===0){
+    if(page.id===3){
       const shot=s.lightning.find(l=>l.wait>0);
       const x=shot.x;tick(7);assert.equal(shot.x,x);
     }
@@ -54,8 +54,9 @@ for(const page of pages){
     tick(1);assert.equal(pair.solo,first==='ai'?pilot:ai);
     tryAdvanceWave();assert(!s.waveTransition&&!s.cinematic.playing&&!s.run.page);
     assert(!s.lightning.some(l=>l.bondColor&&l.wait>0));
-    s.clearLightning();tick(146);
-    assert(s.lightning.some(l=>l.bondColor&&!l.linked),page.name);
+    s.clearLightning();let fired=false;
+    for(let j=0;j<146;j++){tick(1);fired ||= s.lightning.some(l=>l.bondColor&&!l.linked);}
+    assert(fired,page.name);
     assert(!s.lightning.some(l=>l.linked));
     assert(s.lightning.every(l=>Number.isFinite(l.x+l.y+l.dx+l.dy)));
     if(first==='pilot'){

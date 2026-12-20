@@ -1,5 +1,5 @@
 import {shape} from './ronin.js';
-import {watch} from '../pilots.js';
+
 
 // Birth AI portraits. Shared enamel, metal and luminous cores unify the set.
 export function heirloom(c,{id,color},t){
@@ -28,14 +28,14 @@ export function heirloom(c,{id,color},t){
   c.save();c.translate(0,Math.sin(t*.055)*5);c.rotate(-.19+.045*Math.sin(t*.03));
   switch(id){
     case 0:
-      rect(gold,-41,-135,82,270);
-      for(let i=-5;i<=4;i++){
-        rect(ink,-39,i*27,78,25);rect(steel,-24,i*27+2,48,22);
-        rect(white,-36,i*27+2,8,21);
-      }
-      rect(gold,83,-13,22,26);disc(ink,0,0,94);
-      rim(gold,0,0,89,7);rim(color,0,0,80,4);
-      watch(c,0,0,73,t,white);jewel(0,0,10);break;
+      c.rotate(.19);
+      poly(ink,-80,110,-70,75,-41,49,-26,-27,26,-27,41,49,70,75,80,110);
+      poly(white,-66,88,-33,46,-20,-30,20,-30,33,46,66,88);
+      poly(steel,13,-27,27,47,59,84,8,84);
+      rect(gold,-75,84,150,18);rect(ink,-81,102,162,12);
+      disc(ink,0,-75,53);disc(white,0,-75,45);disc(gold,9,-66,32);
+      disc(white,-10,-83,33);rect(ink,-48,-40,96,22);rect(gold,-44,-36,88,12);
+      jewel(0,24,22);break;
     case 1:
       chain(70,43,4,8,23);disc(ink,0,0,87);disc(steel,0,0,73);
       rim(gold,0,0,80,9);rim(glow,0,0,49,2);
