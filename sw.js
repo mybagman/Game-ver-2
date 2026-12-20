@@ -1,7 +1,7 @@
 // Activate only after the complete build is cached. Open games keep running
 // and get the new screen layout on their next navigation.
 const prefix='soul-circuit-'+self.registration.scope+'-';
-const version=prefix+'14';
+const version=prefix+'15';
 const files=[
   './drawing/transit.js',
   './king.js',

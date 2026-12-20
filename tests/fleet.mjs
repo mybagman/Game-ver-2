@@ -9,6 +9,7 @@ s.setCanvas({width:960,height:540});
 const p=s.player;
 function start(){
   s.resetGame();Object.assign(p,{x:480,y:270});s.goldStar.alive=false;
+  s.run.radio="GLITCH   /   Stay close.";s.run.radioUntil=-1000;
 }
 function tick(n){for(let i=0;i<n;i++){s.incrementFrameCount();updateEnemies();}}
 start();spawnRedSquares(1);
@@ -43,6 +44,7 @@ tick(45);assert.equal(s.lightning.length,count+2);
 tick(55);assert(escort.mirrors);
 spawnRedSquares(1);Object.assign(s.enemies.at(-1),{x:escort.x+50,y:escort.y});
 tick(1);assert(escort.shieldActive);assert(!escort.mirrors);
+assert.equal(s.run.radio,"GLITCH   /   Stay close.");
 start();s.setWave(10);spawnDiamondEnemy();
 const yard=s.diamonds[0];
 function hit(){
@@ -67,3 +69,20 @@ for(let rank=6;rank<=11;rank++){
   assert.equal(s.bullets.reduce((a,b)=>a+b.damage,0),rank>=10?23:rank>=8?20:18);
 }
 console.log('PASS locked rush, single shot, escort, orbit, launch, shield, defeat and aura ranks 6–11');
+
+start();spawnTriangles(1);
+const rook=s.enemies[0];
+Object.assign(rook,{rook:true,x:480,y:110,reload:1,health:360,maxHealth:360});
+s.run.radio='ROOK   /   Hold the shore.';
+tick(1);assert.deepEqual(rook.lanes,[-44,44]);
+tick(35);assert.equal(s.lightning.length,6);
+tick(13);assert.deepEqual(rook.lanes,[0]);
+p.x=695;tick(28);
+assert.equal(s.lightning.length,8);
+assert(Math.abs(s.lightning.at(-1).dx)<.001);
+rook.health=175;tick(62);assert(rook.x<300);
+tick(35+13);assert.deepEqual(rook.lanes,[-68,0,68]);
+Object.assign(s.goldStar,{alive:true,x:rook.x,y:rook.y});
+tick(2);assert.equal(rook.health,155);
+assert.equal(s.run.radio,'ROOK   /   Hold the shore.');
+console.log('PASS Rook tracks, locks, flanks, escalates and survives contact with Glitch');

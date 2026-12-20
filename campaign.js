@@ -5,7 +5,7 @@ import { mask, shape } from './drawing/ronin.js';
 import { spawnMiniDrone } from './minidrones.js';
 import { respawnGoldStar } from './utils.js';
 import {transmission,transit,controls} from './drawing/transit.js';
-import { scene, sfx, soundLabel,cabinMusic,nextTrack,trackName } from './sound.js';
+import { scene, sfx, soundLabel,nextTrack,trackName } from './sound.js';
 
 const shots=['Single','Faster single','Triple','Faster triple','Quad','Faster quad','Triple + 1 seeker','Faster triple + 1 seeker','1 seeker + push','Faster push + 1 seeker','Plasma + 1 seeker','Lightning + 1 seeker'];
 // Price ladder, live rank, purchase action, description and corresponding mask facet.
@@ -92,7 +92,7 @@ export function beginTravel(next,advance){
   for(const key of Object.keys(s.keys))s.keys[key]=false;
   Object.assign(s.player,{boosting:false,megaCannonCharging:false,megaCannonChargeTime:0});
   s.setWaveTransition(true);s.setWaveTransitionTimer(0);
-  scene('dock');cabinMusic(true);
+  scene('dock');
 }
 function travelAction(i){
   const r=s.run;
@@ -117,7 +117,7 @@ function leave(){
   scene('battle');
   if(r.travel){
     const {advance}=r.travel;r.travel=null;
-    cabinMusic(false);advance();
+    advance();
   }
 }
 function purchase(){

@@ -164,7 +164,7 @@ function coastalPass(r,now){
       spawns.spawnTriangles(1);
       const rook=state.enemies.at(-1);
       Object.assign(rook,{rook:true,elite:true,captain:true,mentor:r.chapter,
-        pilot:'Rook',bond:'Castle',size:48,health:190,speed:2.1,reload:32,
+        pilot:'Rook',bond:'Castle',size:48,health:360,maxHealth:360,reload:26,
         x:e.x,y:e.y,heading:Math.PI/2,entry:{a:{x:e.x,y:e.y},b:{x:w*.72,y:h*.43},age:0,bend:58,across:false}});
       r.notice='ROOK   /   ELITE BODYGUARD';r.until=now+132;sfx('launch');
     }
@@ -224,14 +224,7 @@ function missionTick(){
       const route=['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
       r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
       r.until=now+145;
-      const leader=state.wave===0?'Julius':r.chapter.name;
-      r.radio=state.wave===0?['','DISCIPLE   /   Julius taught us to step off the firing line.',
-        'DISCIPLE   /   Pawn advances. Close the files!',
-        'DISCIPLE   /   For the King! Hold the last rank!'][sector]:
-        ['','DISCIPLE   /   Remember what '+leader+' taught us.',
-        'DISCIPLE   /   Form up. Use '+r.chapter.power+'!',
-        'DISCIPLE   /   They’ll have to get through us to reach '+leader+'.'][sector];
-      r.radioUntil=now+198;
+
     }
   }
   return r.pending.length>0;

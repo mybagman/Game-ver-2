@@ -42,22 +42,31 @@ const start=events.length;
 for(let i=0;i<100;i++)audio.engine(true);
 assert.equal(events.length,start);
 audio.engine(true,true);assert(events.length>start);
-for(let i=0;i<4000;i++){
-  clock.currentTime+=.025;
-  schedule();
-  if(i===2100)assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
+function playFor(seconds){
+  for(let i=0;i<seconds*40;i++){clock.currentTime+=.025;schedule();}
 }
-assert(audio.soundLabel().includes('FATE ENGINE'));
-audio.nextTrack();assert(audio.soundLabel().includes('SKY BREAKER'));
-const fourth=events.length;
-for(let i=0;i<1840;i++){clock.currentTime+=.025;schedule();}
-assert(events.length>fourth+1000);
-assert(audio.soundLabel().includes('PACIFIC AFTERGLOW'));
+playFor(50);
+assert.equal(audio.trackName(),'PACIFIC AFTERGLOW');
+audio.scene('dock');audio.scene('battle');
+assert.equal(audio.trackName(),'PACIFIC AFTERGLOW');
 const city=events.length;
-for(let i=0;i<2890;i++){clock.currentTime+=.025;schedule();}
+playFor(71);
 assert(events.length>city+1000);
-assert(audio.soundLabel().includes('AFTERBURN'));
-audio.nextTrack();assert(audio.soundLabel().includes('BLACKOUT SIGNAL'));
+assert.equal(audio.trackName(),'BLACKOUT SIGNAL');
+playFor(41);
+assert.equal(audio.trackName(),'FATE ENGINE (LO-FI)');
+const chill=events.length;
+playFor(94);
+assert.equal(audio.trackName(),'FATE ENGINE (LO-FI)');
+assert(events.slice(chill).includes('noise'));
+assert(!events.slice(chill).includes('sawtooth'));
+playFor(2);
+assert.equal(audio.trackName(),'SKY BREAKER');
+const fourth=events.length;
+playFor(46);
+assert(events.length>fourth+1000);
+assert.equal(audio.trackName(),'AFTERBURN');
+audio.nextTrack();assert.equal(audio.trackName(),'PACIFIC AFTERGLOW');
 audio.toggleSound();
 const count=events.length;
 clock.currentTime+=1;schedule();audio.sfx('shot');

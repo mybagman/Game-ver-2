@@ -7,21 +7,41 @@ const strike=e=>e.type==='red-square'||e.type==='triangle';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const bearing=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const move=(e,a,v)=>{e.x+=Math.cos(a)*v;e.y+=Math.sin(a)*v;};
-function radio(e,words,priority=false){
-  if(!e.pilot || (!priority && s.run.radioUntil+100>s.frameCount))return;
-  s.run.radio=e.pilot+'   /   '+words;
-  s.run.radioUntil=s.frameCount+146;
-}
 function lock(e,frames){
   e.aim=bearing(e,s.player);e.windup=frames;
-  radio(e,e.type==='red-square'?['Cover me. I promised I’d come back.','On my way in. Watch my six.','Don’t follow me into this one.'][e.serial%3]:
-    ['One clear shot. Keep him steady.','I see him. Get clear of my line.','Hold on, I’ve got you covered.'][e.serial%3]);
+}
+// Castle moves along a rank, then locks its firing lanes until the volley ends.
+function flyRook(e,speed){
+  const hard=e.health<=e.maxHealth/2;
+  if(e.contactDelay>0)e.contactDelay--;
+  if(e.windup){
+    if(--e.windup)return;
+    const dx=Math.cos(e.aim),dy=Math.sin(e.aim);
+    for(const lane of e.lanes)for(let i=0;i<(lane===0?2:3);i++){
+      const v=lane===0?6.6:5.3;
+      s.pushLightning({x:e.x-lane*dy,y:e.y+lane*dx,dx:dx*v,dy:dy*v,
+        size:9,damage:lane===0?15:10,bondColor:lane===0?'#ff7154':'#ffbf53',wait:i*9});
+    }
+    sfx('shot');
+    e.follow=e.lanes.length===2;
+    e.reload=e.follow?13:hard?46:62;
+    if(!e.follow)e.flank=e.x<s.canvas.width/2 ? .76 : .24;
+    return;
+  }
+  if(!e.follow&&e.flank){
+    const gap=s.canvas.width*e.flank-e.x;
+    e.x+=Math.sign(gap)*Math.min(Math.abs(gap),speed*(hard?7:5));
+  }
+  if(--e.reload>0)return;
+  e.lanes=e.follow?(hard?[-68,0,68]:[0]):[-44,44];
+  lock(e,e.follow?28:35);
 }
 export function fly(e){
   const red=e.type==='red-square',p=s.player,d=distance(e,p);
   e.heading=bearing(e,p);
   const speed=e.slowTimer>0?1-(e.slowedBy||0):1;
   if(e.slowTimer>0)e.slowTimer--;
+  if(e.rook)return flyRook(e,speed);
   if(e.rush>0){
     move(e,e.aim,speed*(e.salvo?10:8.4));
     if(!--e.rush){e.recover=50;e.salvo=false;}
@@ -31,14 +51,7 @@ export function fly(e){
     if(!--e.windup){
       if(red){e.rush=36;sfx('turn');}
       else{
-        if(e.rook){
-          // Twin files of fire leave a narrow lane down the middle.
-          for(const side of [-1,1])for(let i=0;i<3;i++){
-            const a=e.aim,x=e.x-side*42*Math.sin(a),y=e.y+side*42*Math.cos(a);
-            s.pushLightning({x,y,dx:Math.cos(a)*5,dy:Math.sin(a)*5,size:9,
-              damage:9,bondColor:'#ffbf53',wait:i*10});
-          }
-        }else s.pushLightning({x:e.x,y:e.y,dx:Math.cos(e.aim)*6,dy:Math.sin(e.aim)*6,size:9,damage:16});
+        s.pushLightning({x:e.x,y:e.y,dx:Math.cos(e.aim)*6,dy:Math.sin(e.aim)*6,size:9,damage:16});
         e.reload=101+e.serial%39;
       }
     }
@@ -79,7 +92,6 @@ export function support(e){
     move(e,e.heading+Math.PI/2,(e.serial%2?1:-1)*1.25*slow);
   }
   const linked=!!ward&&distance(e,ward)<164;
-  if(linked&&!e.shieldActive)radio(e,'I’ve got you, '+(ward.pilot?.split(' ')[0]||'wingmate')+'. Make it home.');
   e.shieldActive=linked;
   if(!linked){
     e.freeTime=(e.freeTime??(e.serial%4)*9)+1;
@@ -112,7 +124,6 @@ export function support(e){
     e.integrity=Math.max(0,e.integrity-(b.damage||10));
     if(!e.integrity){
       e.overload=120;e.shieldActive=false;e.ward=null;
-      radio(e,'Mirror shattered! Break formation!',true);
       break;
     }
   }
@@ -134,7 +145,6 @@ function assemble(d){
     delete a.vx;delete a.vy;
   });
   d.phase='gather';d.clock=0;d.vulnerable=false;
-  radio(d,'Close ranks. Give the evacuation ships more time.',true);
 }
 export function fleetYard(d){
   if(!d.phase || (d.vulnerable&&d.clock>=155))assemble(d);
@@ -162,7 +172,6 @@ export function fleetYard(d){
   if(!d.attachments.length||d.clock>=232){
     for(const a of d.attachments)Object.assign(a,{attachedTo:null,rush:44,salvo:true,windup:0});
     d.attachments=[];d.vulnerable=true;d.phase='open';d.clock=0;sfx('launch');
-    radio(d,'Shield down! Get those pilots clear!',true);
   }else if(d.clock===92||d.clock===148){
     const spread=1+(d.stage||1);
     for(let j=-spread;j<=spread;j++){

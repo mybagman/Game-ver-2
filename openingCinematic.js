@@ -6,15 +6,15 @@ import { ronin, mask } from './drawing/ronin.js';
 import { unlock, sfx, soundLabel, beginTitle, audioSettings, toggleChannel, beginPrologue, endPrologue, dialogue, waitingForAudio } from './sound.js';
 
 const shots=[
-  [212,'AOTEAROA   /   FIRST LIGHT',''],
-  [239,'THE HOLLOW   /   VESPER',''],
-  [306,'ADMIRAL ELIAS KESTREL   /   THE HOLLOW','Earth left my daughter to die at Dock Nine. Now it’s my turn.',75],
+  [212,'Aotearoa',''],
+  [239,'Vesper, flagship of the Hollow',''],
+  [306,'ADMIRAL ELIAS KESTREL','You left my daughter at Dock Nine. Now Earth pays.',75],
   [207,'CHEETAH MAN','Not today, Elias.',93],
-  [156,'CHEETAH MAN','To me, my Glitch.',20],
-  [218,'STARBASE   /   LAUNCH BAY 01',''],
-  [268,'CHEETAH MAN','We have to get to the ship before the Hollow finishes us all.',4],
-  [308,'GLITCH   /   BIRTHBOUND AI','Stay close. Inside my ring, I can boost your guns and repair us both.',3],
-  [192,'STARBASE   /   ENGINE START',''],
+  [156,'CHEETAH MAN','Glitch, to me.',20],
+  [218,'Starbase',''],
+  [268,'CHEETAH MAN','If that’s Elias up there, we can end this.',4],
+  [308,'GLITCH','Stay inside my ring. We’re stronger together.',3],
+  [192,'',''],
   [166,'CHEETAH MAN','This is for you.',1],
   [128,'','']
 ];
@@ -317,7 +317,7 @@ function revenge(c,t){
     poly(c,'#0b0b19',286,303,305,109,383,66,480,92,480,439,319,438);
     c.restore();
   }
-  label(c,'VESPER  /  BRIDGE',24,80,17,'#b1efff');
+
   admiral(c,t);
   if(t===1)sfx('laugh');
   smoke(c,t,ease((t-224)/80));
@@ -421,7 +421,7 @@ function base(c,t){
     for(let n=0;n<4;n++)poly(c,'#f8ad49',x-17+10*n,184,x-11+10*n,169,x-7+10*n,169,x-13+10*n,184);
   }
   for(let i=0;i<22;i++)rect(c,'#ec964b',322+i*14,345,7,3);
-  label(c,'01   /   READY',403,114,16,'#fafff2');
+
   rect(c,'#111522',317,334,326,9);
   prow(c,480,276,1.17,t,false);
   for(const x of [336,359,667]){
@@ -484,15 +484,14 @@ function intel(c,t){
   mask(c,480,229,236+12*Math.sin(t*.058),true);
   const active=near>.64;
   if(t===102)sfx('comms');
-  label(c,'GLITCH   /   MASK AI',35,79,18,color);
+
   label(c,active?'LINK ACTIVE':'CLOSING DISTANCE',662,118,21,color,265);
   for(const [j,name] of ['FIREPOWER','REPAIR','FUSION'].entries()){
     const y=177+j*61;
     label(c,name,680,y,17,'#ceefff');
     for(let n=0;n<12;n++)rect(c,n<near*12?color:'#293251',680+n*17,y+9,13,8);
   }
-  label(c,'Q   GUARD  /  STAY CLOSE',638,378,17,'#99fbf3');
-  label(c,'UNLOCK IN WORKSHOP',680,342,13,'#abbad3');
+
 }
 function ignition(c,t){
   ruins(c,t);
@@ -551,7 +550,7 @@ function ignitionControls(c,t){
   poly(c,'#ffbd4d',px-87,py-12,px-70,py-17,px-41,py+32,px-58,py+41);
   poly(c,'#1f1830',px-66,py-17,px-25,py-28,px+6,py-7,px+9,py+4,px-17,py+9,px-12,py+25,px-48,py+36);
   rect(c,'#af5053',px-38,py-7,39,6);
-  label(c,t>=165?'ALL SYSTEMS GO':'PRE-FLIGHT   0'+(a+1),38,416,19,'#8fffe5');
+
 }
 function launch(c,t){
   if(t<27){
@@ -719,9 +718,10 @@ export function renderOpeningCinematic(c,w,h){
     scenes[i](c,t);
     if(!waiting&&t===cue&&line)dialogue(name,line);
     rect(c,'#05071a',0,0,960,40);rect(c,'#05071a',0,438,960,102);
-    label(c,touch.enabled?(waiting?'TAP FOR AUDIO':'ASHES OF EARTH'):soundLabel(),30,26,15,'#badaff');
+    if(waiting&&touch.enabled)label(c,'TAP FOR AUDIO',30,26,15,'#badaff');
     label(c,touch.enabled?'':'ENTER / ESC   SKIP',754,26,15,'#badaff');
-    const sub=t>=cue?line:i===2?'[Maniacal laughter]':'';
+    const sub=i===0?'At birth, each of us is given an object that holds an AI.':
+      i===4&&t>=65?'Mine lives in my mask.':t>=cue?line:'';
     label(c,name,42,sub?469:496,sub?17:22,i===2?'#ff7069':i===7?'#67fff2':'#ffcb65');
     if(sub)label(c,sub,42,509,23);
     rect(c,'#ffbe52',0,536,960/shots.length*(i+t/length),4);

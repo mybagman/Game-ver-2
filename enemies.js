@@ -1093,7 +1093,8 @@ export function updateEnemies() {
       e.y = Math.max(margin, Math.min(state.canvas.height - margin, e.y));
 
       const distToPlayer = Math.hypot(e.x-state.player.x, e.y-state.player.y);
-      if (distToPlayer < (e.size/2 + state.player.size/2)) {
+      if (!e.contactDelay && distToPlayer < (e.size/2 + state.player.size/2)) {
+        if(e.rook)e.contactDelay=45;
         if (state.player.ramMode) {
           // Ram Mode: Player damages enemy instead of taking damage
           e.health -= 60; // Ram damage
@@ -1113,13 +1114,13 @@ export function updateEnemies() {
         } else {
           applyPlayerDamage(e.salvo ? 28 : e.rush ? 23 : 15);
           createExplosion(e.x, e.y, "red");
-          e.health -= 100;
+          e.health -= e.rook?20:100;
         }
       }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
-      if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < (e.size/2 + state.goldStar.size/2)) {
+      if (!e.contactDelay && !state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < (e.size/2 + state.goldStar.size/2)) {
         state.goldStar.health -= e.rush ? 28 : 14;
-        e.health=0;
+        if(e.rook){e.health-=20;e.contactDelay=45;}else e.health=0;
         createExplosion(e.x, e.y, "orange");
         if (state.goldStar.health <= 0) { state.goldStar.alive = false; state.goldStar.respawnTimer = 0; createExplosion(state.goldStar.x, state.goldStar.y, "gold"); }
       }

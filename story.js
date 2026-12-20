@@ -1,6 +1,6 @@
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
 export const pages=[
-['The King’s gambit','Julius “The King” Alexander','Pawn chess piece','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','You see a pawn. I see my next queen.','Lure Pawn away from Julius to stop its shield recharging.','Pawn tips over. The board reveals a route to Vesper.'],
+['The King’s gambit','Julius “The King” Alexander','Pawn','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','This is where your luck runs out!','Lure Pawn away from Julius to stop its shield recharging.','Julius is down. We have a clear route to Vesper.'],
 ['Dead reckoning','Mira Senn','Range monocle','Lead shot','The convoy veers. Blue sights paint where we are going.','I tracked comets before I hunted ships.','Reverse course when her sights lock.','Her last shot lights up a hidden relay.'],
 ['Thread of home','Ko Park','Loom bracelet','Cross stitch','A relay is weaving civilian voices into a false SOS.','Mum taught me to weave. I never drop a thread.','Slip between the crossing diagonal volleys.','Glitch finds one real voice. A girl counting to nine.'],
 ['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],
@@ -136,8 +136,8 @@ export function cutIn(c,w,h,page,t){
       c.font='italic 900 '+size+'px sans-serif';c.fillStyle=fill;c.fillText(text,x,y,max);
     }
     caption(name.toUpperCase(),215,419,48,ink,402);
-    caption(item.toUpperCase(),712,390,38,'#fff',445);
-    caption(power.toUpperCase(),712,428,27,color,435);
+    caption(item.toUpperCase(),712,id===0?410:390,38,'#fff',445);
+    if(id!==0)caption(power.toUpperCase(),712,428,27,color,435);
     caption('“'+line+'”',480,507,32,'#fff',895);
   }
   c.restore();

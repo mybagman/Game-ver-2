@@ -121,26 +121,41 @@ const fate = [
   [[0,74,2],[2,71,2],[4,67,1],[5,71,1],[6,74,1],[7,77,1]],
   [[0,72,7]]
 ];
-const eighth=30/134;
+// Swing the offbeats, lay the snare behind the beat and double the keys
+// with a softly detuned sine. The second pass leaves room for the bass.
+const eighth=30/80;
 function symphony(i,t){
   const bar=Math.floor(i/8)%16,k=i%8;
   const root=[36,36,31,31,36,41,39,31,36,32,41,31,36,32,31,36][bar];
-  const tone=(n,len,vol,shape='triangle',delay=0)=>voice(band,shape,hz(n),hz(n),t+delay,eighth*len,vol);
-  for(const [at,n,len] of fate[bar])if(k===at){
-    tone(n,len*1.55,.135,'sawtooth');tone(n-12,len*1.8,.26);
-    tone(n+.08,len*1.3,.075,'square',.012);
-    if(bar<4)tone(n-24,len*1.4,.31);
-    if(i>=128)tone(n+12,len,.065,'sine',.024);
+  const chord={36:[51,55,58,62],31:[53,56,59,62],41:[51,55,56,60],
+    39:[50,55,58,65],32:[51,55,58,60]}[root];
+  const at=t+(k%2 ? .044 : 0);
+  function keys(n,d,v,delay=0){
+    const f=hz(n);
+    voice(band,'sine',f*1.003,f*.997,at+delay,d,v);
+    voice(band,'triangle',f*1.007,f,at+delay,.48*d,v*.34);
   }
-  if(bar<4 && i<128){
-    if(k===4 && bar%2===0)voice(band,'sine',162,33,t,.68,.58);
-    return;
+  if(k===0||k===5&&bar%2)chord.forEach((n,j)=>keys(n,k?1:2.3,k ? .044 : .075,j*.012));
+  for(const [pos,n,len] of fate[bar])if(k===pos){
+    keys(n-12,.32+len*.34,.23);
+    if(i<128||bar%4===0)keys(n,len*.28,.066,.01);
+    if(len>=3)keys(n-12,.48,.048,eighth*1.5);
   }
-  tone(root+(k%2?12:0),1.62,.38);
-  if(k%2===0)tone(root+19,1.25,.089,'sawtooth');
-  if(k%4===0||k===5)voice(band,'sine',173,36,t,.24,.58);
-  if(k%4===2 || (bar%4===3&&k>5))voice(band,'noise',0,0,t,.16,.23);
-  voice(band,'noise',0,0,t+eighth/2,.061,.06);
+  if(i>=128&&bar===15&&k>3)return;
+  if(k===0||k===4||k===7&&bar%2){
+    const f=hz(root+(k===7?7:0));
+    voice(band,'sine',f*1.04,f,at,k===7 ? .45 : 1.42,.39);
+  }
+  if(k===0||k===3||k===5&&bar%2===0||k===4&&bar%2){
+    voice(band,'sine',125,36,at,.36,.57);
+    voice(band,'noise',0,0,at,.032,.045);
+  }
+  if(k===2||k===6){
+    voice(band,'triangle',197,128,at+.022,.17,.17);
+    voice(band,'noise',0,0,at+.026,.19,.118);
+  }
+  voice(band,'noise',0,0,at,k===7 ? .105 : .054,k%2 ? .032 : .056);
+  if(k===7&&bar%4===3)voice(band,'noise',0,0,at+.145,.05,.031);
 }
 // Sky Breaker. Original 168 BPM anime-rock opening with brass calls,
 // muted rhythm guitar, octave bass and a harmonised final chorus.
@@ -230,10 +245,10 @@ function cityPop(i,t){
 }
 const tracks=[
   ['AFTERBURN',playStep,step,512],
+  ['PACIFIC AFTERGLOW',cityPop,cityStep,512],
   ['BLACKOUT SIGNAL',blackout,pocket,256],
-  ['FATE ENGINE',symphony,eighth,256],
-  ['SKY BREAKER',skyBreaker,stride,512],
-  ['PACIFIC AFTERGLOW',cityPop,cityStep,512]
+  ['FATE ENGINE (LO-FI)',symphony,eighth,256],
+  ['SKY BREAKER',skyBreaker,stride,512]
 ];
 // The prologue has its own score and leaves track one ready for combat.
 // "Neon Dawn" — a bright, syncopated attract loop in A major.
@@ -347,17 +362,6 @@ function cackle(t){
   });
 }
 export function trackName(){return tracks[track][0];}
-let flightMusic;
-export function cabinMusic(on){
-  if(on){
-    flightMusic={track,beat};
-    track=tracks.length-1;beat=0;
-  }else if(flightMusic){
-    if(track===tracks.length-1)({track,beat}=flightMusic);
-    flightMusic=null;
-  }
-  if(ac)next=ac.currentTime+.1;
-}
 export function nextTrack() {
   if(title||prologue)return;
   track=(track+1)%tracks.length;beat=0;

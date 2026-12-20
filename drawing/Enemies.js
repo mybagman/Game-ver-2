@@ -2051,13 +2051,13 @@ export function flightSignals(c){
     const point=n=>({x:e.x+n*Math.cos(e.aim),y:e.y+n*Math.sin(e.aim)});
     if(launch||e.windup){
       c.setLineDash([8,7]);if(e.rook){
-        for(const d of [-42,42]){
+        for(const d of e.lanes){
           const a={x:e.x-d*Math.sin(e.aim),y:e.y+d*Math.cos(e.aim)};
-          line(a,{x:a.x+720*Math.cos(e.aim),y:a.y+720*Math.sin(e.aim)},'#ffd461bc');
+          line(a,{x:a.x+720*Math.cos(e.aim),y:a.y+720*Math.sin(e.aim)},d===0?'#ff7154ef':'#ffd461bc');
         }
       }else line(e,point(launch?440:red?302:720),color+'ae');c.setLineDash([]);
       ring(e,21+(launch?232-e.attachedTo.clock:e.windup)*.42,color);
-      if(!launch)tag(e,e.pilot+' / '+e.bond+(red?'  RUSH':'  LOCK'),color,-33);
+      if(!launch&&!e.rook)tag(e,e.pilot+' / '+e.bond+(red?'  RUSH':'  LOCK'),color,-33);
     }else if(e.rush)line(e,point(-55),'#ff945988',7);
     if(e.overload)tag(e,'SHIELD BREAK','#ffd365',36);
     if(e.shieldActive&&e.ward&&e.ward.health>0){
