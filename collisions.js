@@ -198,10 +198,35 @@ function applyPlasmaAOE(bullet) {
   });
 }
 
+// Only intercept gunfire. Return a single bolt per burst so a spread
+// cannot wipe out a player at point-blank range.
+function pawnMirror(b,damage){
+  const pawn=state.run.pair?.ai,shield=pawn?.mirror;
+  if(!shield?.active||pawn.health<=0||b.megaCannon||Math.hypot(b.x-pawn.x,b.y-pawn.y)>40)return false;
+  const absorbed=Math.min(shield.charge,damage);
+  shield.charge-=absorbed;
+  const speed=Math.hypot(b.dx,b.dy);
+  if(!shield.echo&&speed){
+    state.pushLightning({x:b.x,y:b.y,dx:-5*b.dx/speed,dy:-5*b.dy/speed,
+      size:7,damage:6,bondColor:'#64faff',wait:8});
+    shield.echo=12;
+  }
+  if(!shield.charge){
+    shield.active=false;
+    createSparkEffect(b.x,b.y,10);
+    if(damage>absorbed)state.damageEnemy(pawn,damage-absorbed);
+  }
+  return true;
+}
+
 export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
+    if(pawnMirror(b,damage)){
+      state.bullets.splice(bi,1);
+      continue;
+    }
 
     for (let ti = state.tanks.length - 1; ti >= 0; ti--) {
       const tank = state.tanks[ti];

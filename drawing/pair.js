@@ -15,8 +15,9 @@ export function drawPair(c){
     c.strokeStyle=ink;c.lineWidth=weight;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
   }
   if(link){
-    path(pilot,ai,color+'65',2);
-    const u=(clock%48)/48;
+    const feeding=ai.mirror?.linked&&ai.mirror.charge<ai.mirror.max;
+    path(pilot,ai,feeding?'#68faff':color+'65',feeding?3:2);
+    const u=feeding?1-(clock%20)/20:(clock%48)/48;
     ring(c,ai.x+(pilot.x-ai.x)*u,ai.y+(pilot.y-ai.y)*u,3,color,3);
   }
   if(charging){
@@ -55,6 +56,16 @@ export function drawPair(c){
   }
   if(ai.health>0){
     c.save();c.translate(ai.x,ai.y);
+    const shield=ai.mirror;
+    if(shield){
+      if(shield.active){
+        c.fillStyle=shield.echo>8?'#9effff88':'#31efff24';
+        c.beginPath();c.arc(0,0,40,0,Math.PI*2);c.fill();
+      }
+      ring(c,0,0,40,'#172343',4);
+      c.strokeStyle=shield.active?'#6bffff':'#ff9763';c.lineWidth=4;
+      c.beginPath();c.arc(0,0,40,-Math.PI/2,Math.PI*(2*shield.charge/shield.max-.5));c.stroke();
+    }
     c.fillStyle='#090b20';c.beginPath();c.arc(0,0,29,0,Math.PI*2);c.fill();
     ring(c,0,0,30,'#292139',5);
     c.strokeStyle=ai.guard?'#fff':color;c.lineWidth=4;
@@ -66,9 +77,10 @@ export function drawPair(c){
       c.rotate(Math.PI*2/(ai.awakened?6:3));c.fillStyle=color;c.fillRect(-3,-37,6,4);
     }
     c.restore();
-    const label=pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
+    const refill=shield?.linked&&shield.charge<shield.max;
+    const label=pair.zen&&refill?'ZEN  /  CHARGING':refill?'PAWN  /  CHARGING':pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':shield?(shield.active?'PAWN  /  REFLECT':'PAWN  /  EXPOSED'):charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
     const width=label.length*7.5+14,x=Math.max(width/2,Math.min(s.canvas.width-width/2,ai.x));
-    const y=ai.y>s.canvas.height-115?ai.y-47:ai.y+53;
+    const y=ai.y>s.canvas.height-115?ai.y-(shield?52:47):ai.y+(shield?60:53);
     c.fillStyle='#090a1de8';c.fillRect(x-width/2,y-14,width,19);
     c.textAlign='center';c.font='bold 13px monospace';c.fillStyle=ai.guard?'#fff':color;
     c.fillText(label,x,y,width-6);

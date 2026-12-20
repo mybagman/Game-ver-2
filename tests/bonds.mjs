@@ -69,3 +69,24 @@ for(const page of pages){
 }
 assert.equal(patterns.size,34);
 console.log('PASS all 34 team attacks, AI hitboxes, awakening, delayed traps and both survivor paths');
+
+{
+  const pair=start(0),{pilot,ai}=pair,shield=ai.mirror;
+  function volley(damage){
+    s.pushBullet({owner:'player',damage,x:ai.x,y:ai.y+37,dx:0,dy:-10});
+    checkBulletCollisions();
+  }
+  volley(12);volley(12);
+  assert.equal(shield.charge,48);assert.equal(ai.health,ai.maxHealth);
+  assert.equal(s.lightning.length,1);assert.equal(s.lightning[0].dy,5);
+  volley(50);assert(!shield.active);assert.equal(ai.health,ai.maxHealth-2);
+  tick(20);assert.equal(shield.charge,0);
+  pair.clock=251;
+  tick(23);assert.equal(shield.charge,23);assert(!shield.active);
+  tick(1);assert(shield.active);tick(48);assert.equal(shield.charge,shield.max);
+  volley(20);
+  pilot.health=0;tick(20);
+  assert(!shield.linked);assert.equal(shield.charge,52);
+  assert(!start(1).ai.mirror);
+  console.log('PASS Pawn reflects, breaks, stays depleted at range, recharges together and loses the link after Julius falls');
+}

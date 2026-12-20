@@ -1,6 +1,6 @@
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
 export const pages=[
-['The King’s gambit','Julius “The King” Alexander','Pawn chess piece','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','You see a pawn. I see my next queen.','Break Pawn before Zen. A full Fury bar guarantees a hit.','Pawn tips over. The board reveals a route to Vesper.'],
+['The King’s gambit','Julius “The King” Alexander','Pawn chess piece','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','You see a pawn. I see my next queen.','Lure Pawn away from Julius to stop its shield recharging.','Pawn tips over. The board reveals a route to Vesper.'],
 ['Dead reckoning','Mira Senn','Range monocle','Lead shot','The convoy veers. Blue sights paint where we are going.','I tracked comets before I hunted ships.','Reverse course when her sights lock.','Her last shot lights up a hidden relay.'],
 ['Thread of home','Ko Park','Loom bracelet','Cross stitch','A relay is weaving civilian voices into a false SOS.','Mum taught me to weave. I never drop a thread.','Slip between the crossing diagonal volleys.','Glitch finds one real voice. A girl counting to nine.'],
 ['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],

@@ -109,23 +109,49 @@ export function signal(c,e){
   }
   c.restore();
 }
+// Local +X is the nose. Two nacelles straddle the armoured fuselage.
+function interceptor(c,t){
+  const ink='#070d21',hull='#364666',ivory='#fff3d3',gold='#ffad32';
+  const jet=8+3*Math.sin(t*.64);
+  for(const side of [-1,1]){
+    c.save();c.scale(1,side);
+    shape(c,'#1899ff88',-16,6,-30-jet,11,-16,16);
+    shape(c,'#8cffff',-17,8,-24-jet,11,-17,14);
+    shape(c,ink,18,3,-14,29,-23,29,-17,16,-25,5);
+    shape(c,hull,12,5,-15,27,-20,27,-13,15,-18,6);
+    shape(c,ivory,14,5,-14,26,-16,23,-5,10);
+    shape(c,gold,-9,18,-15,26,-20,26,-17,20);
+    shape(c,ink,-22,6,-21,16,-6,16,13,10,9,5);
+    shape(c,'#67799a',-18,7,-18,14,-7,14,10,9,6,7);
+    shape(c,gold,-13,8,-13,13,-6,13,9,9);
+    shape(c,'#7effff',-21,8,-21,14,-19,14,-19,8);
+    shape(c,ink,-9,17,6,17,6,19,-11,20);
+    shape(c,'#ff6541',4,17,7,17,7,19,4,19);
+    c.restore();
+  }
+  shape(c,ink,35,0,6,-9,-15,-8,-21,0,-15,8,6,9);
+  shape(c,ivory,32,0,6,-7,-13,-6,-16,0,-13,6,6,7);
+  shape(c,hull,32,0,-16,0,-13,6,6,7);
+  shape(c,gold,-17,-3,-5,-4,4,0,-5,4,-17,3);
+  shape(c,ink,-5,0,0,-6,9,-5,18,0,9,5,0,6);
+  shape(c,'#16a7dd',-2,0,2,-4,8,-4,15,0,8,3,2,4);
+  shape(c,'#baffff',0,-1,3,-4,9,-3,13,0);
+}
 export function drawLeader(c,e){
   const {id,color}=e.page;
   c.save();c.translate(e.x,e.y);c.scale(1.48,1.48);
+  if(id===0){
+    c.rotate(e.heading);interceptor(c,e.beat||0);c.restore();return;
+  }
   c.save();c.rotate(e.heading-Math.PI/2);
   for(const side of [-1,1]){
     c.scale(side,1);
-    const tip=id?5+id%6*4:35;
+    const tip=5+id%6*4;
     shape(c,'#131729',9,-18,26,-25,31,tip,12,8);
     shape(c,color,14,-15,24,-22,29,tip-5,19,0);
     shape(c,'#fff',23,-18,24,-22,29,tip-5);
   }
   c.restore();
   craft(c,{type:id%3===0?'red-square':id%3===1?'triangle':'reflector',x:0,y:0,heading:e.heading},e.beat);
-  if(!id){
-    shape(c,'#101024',-19,-11,-7,-4,0,-19,7,-4,19,-11,13,12,-13,12);
-    shape(c,'#ffdc78',-16,-8,-6,0,0,-15,6,0,16,-8,11,9,-11,9);
-    shape(c,'#952748',0,-5,4,2,0,7,-4,2);
-  }
   c.restore();
 }

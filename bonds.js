@@ -25,6 +25,7 @@ export function deployPair(pilot){
   const ai={type:'heirloom',size:54,health:hp,maxHealth:hp,fromBoss:true,
     x:s.canvas.width*(pilot.x<s.canvas.width*.5?.78:.22),y:s.canvas.height*.42,
     pilot:names[id],bond:page.item,awakened:false,guard:0};
+  if(id===0)ai.mirror={charge:72,max:72,active:true,linked:false,echo:0};
   s.pushEnemy(ai);
   s.run.pair={ai,pilot,page,move:moves[id],clock:0,beat:0,round:0,solo:null,cast:null};
 }
@@ -154,6 +155,16 @@ export function updatePair(hurt){
   if(page.id===0){
     if(ai.guard>0)ai.guard--;
     kingTurn(pair,hurt);
+    if(machine){
+      const shield=ai.mirror;
+      shield.linked=human&&Math.hypot(ai.x-pilot.x,ai.y-pilot.y)<=126;
+      if(shield.echo>0)shield.echo--;
+      if(shield.linked){
+        shield.charge=Math.min(shield.max,shield.charge+1);
+        // A broken mirror needs a third of its capacity before it can redeploy.
+        if(shield.charge>=shield.max/3)shield.active=true;
+      }
+    }
     return;
   }
   if(pair.breakTime>0){pair.breakTime--;return;}
