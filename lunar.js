@@ -1,3 +1,4 @@
+import {launch as scatterShell} from './goody.js';
 import {deactivateVoltron} from './voltron.js';
 import * as s from './state.js';
 import {dialogue,sfx} from './sound.js';
@@ -14,13 +15,19 @@ function radio(name,line){
 export function drift(p,x,y){
   const r=s.run,g=r.trio;
   const storm=g&&!g.done;
-  const response=p.boosting||p.dashing||p.ramMode ? .7 : storm ? .105 : .21-.064*(r.progress||0);
-  const coast=storm ? .954 : .915+.021*(r.progress||0);
+  const space=Math.min(1,(r.progress||0)*1.5);
+  const thrust=p.boosting||p.dashing||p.ramMode;
+  const braking=p.vx*r.glideX+p.vy*r.glideY<0;
+  const response=thrust ? .7 : braking ? .22 : storm ? .088 : .16-.045*space;
+  const coast=storm ? .984 : .955+.022*space;
   const input=p.vx||p.vy;
-  r.glideX=input?(r.glideX||0)*(1-response)+p.vx*response:(r.glideX||0)*coast;
-  r.glideY=input?(r.glideY||0)*(1-response)+p.vy*response:(r.glideY||0)*coast;
-  const gust=storm?wind(g.tick):0;
-  p.vx=r.glideX+gust;p.vy=r.glideY+gust*.22;
+  // Retain flight momentum on release, but disengage the high-speed thrusters.
+  const axis=(v,u)=>input?v+(u-v)*response:Math.max(-p.speed,Math.min(p.speed,v))*coast;
+  r.glideX=axis(r.glideX||0,p.vx);r.glideY=axis(r.glideY||0,p.vy);
+  const gust=storm&&!thrust?wind(g.tick):0;
+  const edge=(pos,limit)=>smooth((gust>0?limit-pos:pos)/105);
+  p.vx=r.glideX+gust*edge(x,s.canvas.width);
+  p.vy=r.glideY+gust*.38*edge(y,s.canvas.height);
   const pair=r.pair;
   if(pair?.pull>0){
     const {pilot,ai}=pair;
@@ -37,11 +44,11 @@ export function drift(p,x,y){
 }
 export function wind(t){
   const f=t%240,sign=Math.floor(t/240)%2?-1:1;
-  return sign*(.36+1.48*Math.max(0,Math.sin((f-66)*Math.PI/174)));
+  return sign*(.52+2.18*Math.max(0,Math.sin((f-66)*Math.PI/174)));
 }
 const friends=[
   ['L',218,'#58e4ff','H gave us a home. Hold the line.','Keep swimming, H.'],
-  ['Alan',162,'#ffc768','I’ve mapped your drift. L, fire ahead.','I missed one variable.'],
+  ['Alan',162,'#ffc768','L, M. Routing power to your engines and guns.','I missed one variable.'],
   ['M',148,'#9bffaf','We grew up with nothing. I can fix this.','H, take what’s left of my ship.']
 ];
 const live=e=>e?.health>0&&s.enemies.includes(e);
@@ -54,15 +61,11 @@ function addShield(group,owner,cap){
     health:24,maxHealth:24,size:38,fromBoss:true,screen:20};
   drones.push(d);s.pushEnemy(d);
 }
-function shield(d,x,y){
-  d.x=clip(x,s.canvas.width);d.y=clip(y,s.canvas.height);
-  if(!d.screen)return;
-  for(let j=s.bullets.length-1;j>=0;j--){
-    const b=s.bullets[j];
-    if(!b.megaCannon&&dist(d,b)<41){
-      s.bullets.splice(j,1);d.screen=Math.max(0,d.screen-(b.damage||10));break;
-    }
-  }
+function shield(d,ward,x,y){
+  d.x+=(clip(x,s.canvas.width)-d.x)*.19;
+  d.y+=(clip(y,s.canvas.height)-d.y)*.19;
+  d.ward=ward;
+  if(d.flash>0)d.flash--;
 }
 function evade(a,g,w){
   if(a.slowTimer>0){a.slowTimer--;a.dodge=0;return;}
@@ -79,20 +82,24 @@ function evade(a,g,w){
     }
   }
 }
+// The gunship crosses above the combat plane. Only its ordnance enters play.
 function backup(g,l,w,h){
   if(!g.army&&live(l)&&(g.tick>=115||l.health<l.maxHealth*.75)){
-    radio('L','Babe, bring your army gunship. I need you!');
-    g.army={called:g.tick,type:'army-support',lam:true,id:43,pilot:'Ranger',color:'#c4ef78',
-      last:'L… get out of here.',health:94,maxHealth:94,size:58,x:l.x,y:0,heading:Math.PI/2};
-    s.pushEnemy(g.army);sfx('launch');
+    radio('L','Ranger, I need a strafing pass!');
+    g.army={called:g.tick,id:43,pilot:'Ranger',color:'#c4ef78',lam:true,heading:.14};
   }
   const e=g.army;
-  if(!live(e))return;
-  if(g.tick-e.called===78)radio('Ranger','Right here, love. I’ve got your flank.');
-  e.x+=(clip((live(l)?l.x:w*.4)+115*Math.cos(g.tick*.024),w)-e.x)*.075;
-  e.y+=(h*.22-e.y)*.065;e.heading=aim(e,s.player);
-  if(g.tick%110===75)e.lock=e.heading;
-  if(e.lock!=null&&g.tick%110>=95&&g.tick%4===0)bolt(e,e.lock,6,8,e.color);
+  if(!e||e.gone)return;
+  const t=g.tick-e.called;
+  if(t===49){radio('Ranger','On it, love. Clear the sky!');sfx('launch');}
+  if(t<50)return;
+  const u=(t-50)/104;
+  if(u>=1){e.gone=true;return;}
+  e.x=-140+(w+280)*u;e.y=h*(.17+.29*u);
+  if(t>=70&&t<=134&&(t-70)%8===0){
+    const i=(t-70)/8;
+    scatterShell(e,{x:w*(.09+.1025*i),y:h*[.72,.43,.86][i%3]},0,true);
+  }
 }
 function engineer(g,m,alive){
   g.drones=(g.drones||[]).filter(live);
@@ -100,11 +107,11 @@ function engineer(g,m,alive){
     g.rebuild=g.repair=null;
     s.filterEnemies(e=>!g.drones.includes(e));g.drones=[];return;
   }
-  if(g.tick%190===44||g.link&&g.tick%60===0)addShield(g,m,2);
+  if(g.tick%(g.boost?150:190)===44||g.link&&g.tick%60===0)addShield(g,m,2);
   for(const d of g.drones){
-    const q=alive[d.index%alive.length];
-    if(g.tick%(g.link?55:155)===0)d.screen=g.link?34:18;
-    shield(d,q.x+54*Math.sin(g.tick*.04+d.index*Math.PI),q.y+52);
+    const q=alive[(d.index+Math.floor(g.tick/165))%alive.length];
+    if(g.tick%(g.link?55:g.boost?112:155)===0)d.screen=g.link?34:18;
+    shield(d,q,q.x+74*Math.sin(g.tick*.04+d.index*Math.PI),q.y-60);
   }
   const wreck=g.ships.find(e=>e!==m&&e.health<=0&&!e.rebuilt);
   if(!wreck)return;
@@ -130,6 +137,7 @@ export function friendsTurn(){
       s.pushEnemy(e);return e;
     });
     r.trio={ships,tick:0,intro:1};r.radioUntil=0;r.notice='L   /   ALAN   /   M      •      SOLAR WIND';r.until=s.frameCount+130;
+    for(let i=0;i<2;i++)addShield(r.trio,ships[2],2);
     sfx('intercept');dialogue('L','We promised H we’d come back together.');
   }
   const g=r.trio;
@@ -143,13 +151,16 @@ export function friendsTurn(){
     r.notice='CISLUNAR SPACE   /   COURSE RESTORED';r.until=s.frameCount+128;
     radio('H','Pin… bring my friends home.');return false;
   }
+  g.boost=alive.includes(a)&&alive.length>1;
+  g.phase=(g.phase||0)+(g.boost?1.48:1);
   const gather=alive.length===3&&t%504>=336&&f<140;
   for(const [i,e] of g.ships.entries()){
     if(!alive.includes(e))continue;
     if(t===[2,271,436][i])radio(e.pilot,e.line);
-    const goalX=gather?w*.5+(i-1)*84:w*(.22+.28*i+.125*Math.sin(t*.021+i*2));
-    const goalY=gather?h*.36+(i===1?-56:0):h*((i===1 ? .37 : .435)+.07*Math.cos(t*.028+i));
-    e.x+=(goalX-e.x)*.068;e.y+=(goalY-e.y)*.068;
+    const goalX=gather?w*.5+(i-1)*84:w*(.22+.28*i+.125*Math.sin(g.phase*.021+i*2));
+    const goalY=gather?h*.36+(i===1?-56:0):h*((i===1 ? .37 : .435)+.07*Math.cos(g.phase*.028+i));
+    const pace=g.boost&&e!==a ? .102 : .068;
+    e.x+=(goalX-e.x)*pace;e.y+=(goalY-e.y)*pace;
     if(e===a)evade(a,g,w);
     e.heading=aim(e,s.player);
   }
@@ -162,20 +173,21 @@ export function friendsTurn(){
   }
   if(f===70&&g.mark){
     if(alive.includes(l)){
-      for(const j of [-1,0,1])bolt(l,aim(l,g.mark)+j*.32,g.link?4.8:3.7,g.link?22:15,l.color,{water:j?12:20});
+      for(const j of [-1,0,1])bolt(l,aim(l,g.mark)+j*.32,g.link?5.3:g.boost?4.6:3.7,g.link?22:g.boost?18:15,l.color,{water:j?12:20});
       sfx('cannon');
     }
-    if(alive.includes(a))for(const j of (g.link?[-3,-1,1,3]:[-1,1]))bolt(a,aim(a,g.mark)+j*.09,5.4,8,a.color);
+    if(alive.includes(a)&&(!g.boost||g.link))for(const j of (g.link?[-3,-1,1,3]:[-1,1]))bolt(a,aim(a,g.mark)+j*.09,5.4,8,a.color);
     g.mark=null;
   }
-  if(alive.includes(a)&&f===116)bolt(a,a.heading,6.4,10,a.color);
+  if(g.boost&&alive.includes(l)&&f===108)bolt(l,l.heading,5,14,l.color,{water:16});
+  if(alive.includes(a)&&!g.boost&&f===116)bolt(a,a.heading,6.4,10,a.color);
   if(alive.includes(m)){
     if(f===95){
       const q=alive.filter(e=>e!==m&&e.health<e.maxHealth).sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
       if(q){q.health=Math.min(q.maxHealth,q.health+(g.link?28:12));g.repair=q;}
     }
     if(f===123||g.repair?.health<=0)g.repair=null;
-    if(f===10||f===130)for(let j=-1;j<=1;j++)bolt(m,m.heading+j*.26,4,7,m.color);
+    if(f===10||f===130||g.boost&&f===84)for(let j=-1;j<=1;j++)bolt(m,m.heading+j*.26,g.boost?5:4,g.boost?9:7,m.color);
   }else g.repair=null;
   return true;
 }
@@ -190,7 +202,7 @@ export function denial(b){
   if(pair?.page.id!==2||b.megaCannon)return 1;
   const {pilot:p,ai,threads}=pair;
   const wall=pair.wall;
-  if(ai.health>0&&wall?.hp>0&&segmentDistance(b,wall.a,wall.b)<12){
+  if(ai.health>0&&wall?.hp>0&&wall.points.some((v,i)=>i&&segmentDistance(b,wall.points[i-1],v)<11)){
     wall.hp=Math.max(0,wall.hp-(b.damage||10));return 0;
   }
   if(ai.health>0&&pair.reinforce>0&&dist(b,ai)<47){
@@ -228,10 +240,41 @@ function orbitShields(pair){
     const a=t*.022+d.index*Math.PI/2;
     if(t%175===0)d.screen=18;
     if(ai.health>0&&t%260===188)d.screen=38;
-    const x=p.x+114*Math.cos(a),y=p.y+88*Math.sin(a);
-    const avoid=ai.health>0&&Math.hypot(x-ai.x,y-ai.y)<52;
-    shield(d,avoid?(p.x+x)/2:x,avoid?(p.y+y)/2:y);
+    const ward=ai.health>0&&d.index%2?ai:p;
+    const radius=ward===ai?87:113;
+    shield(d,ward,ward.x+radius*Math.cos(a),ward.y+radius*.82*Math.sin(a));
+    // Keep the companion targetable even when the two formations cross.
+    if(ai.health>0&&dist(d,ai)<39)d.x=clip(ai.x+(ai.x>s.canvas.width/2?-44:44),s.canvas.width);
   }
+}
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+// Rendering and collisions share the same woven strands.
+function weave(net,ai){
+  const u=smooth(net.age/22),size=86*smooth((net.age-10)/28)*(1-.26*smooth((net.age-37)/14));
+  const x=ai.x+(net.x-ai.x)*u,y=ai.y+(net.y-ai.y)*u;
+  net.centre={x,y};net.lines=[];
+  let inner;
+  for(let j=1;j<=3;j++){
+    const loop=Array.from({length:8},(_,i)=>{
+      const a=i*Math.PI/4+(1-u)*1.2+net.age*.008;
+      return {x:x+Math.cos(a)*size*j/3,y:y+Math.sin(a)*size*j/3};
+    });
+    for(const [i,v] of loop.entries()){
+      net.lines.push([v,loop[(i+1)%8]],[v,inner?inner[i]:net.centre]);
+    }
+    inner=loop;
+  }
+}
+function unfold(wall,origin){
+  wall.age++;
+  wall.x+=(origin.x-wall.x)*.09;
+  wall.y+=(origin.y-wall.y)*.09;
+  const span=146*smooth(wall.age/17)*smooth((73-wall.age)/13);
+  wall.points=Array.from({length:17},(_,i)=>{
+    const offset=(i-8)/8;
+    return {x:wall.x+offset*span,y:wall.y+wall.side*(78-38*offset*offset)*span/146};
+  });
+  wall.a=wall.points[0];wall.b=wall.points[16];
 }
 function fortress(pair,together,hurt){
   const {pilot:p,ai,clock:t}=pair,f=t%260,q=s.player;
@@ -241,27 +284,23 @@ function fortress(pair,together,hurt){
     pair.wall=pair.net=pair.combo=pair.pull=null;return;
   }
   if(f===174){
-    const {x,y}=q,lines=[];
-    for(let i=-72;i<=72;i+=36){
-      lines.push([{x:x+i,y:y-72},{x:x+i,y:y+72}],[{x:x-72,y:y+i},{x:x+72,y:y+i}]);
-    }
-    pair.net={x,y,lines,age:0};sfx('switch');
+    pair.net={x:q.x,y:q.y,age:0};sfx('switch');
   }
   const net=pair.net;
   if(net){
-    net.age++;
+    net.age++;weave(net,ai);
     if(net.age>=48&&!net.hit&&net.lines.some(([a,b])=>segmentDistance(q,a,b)<12)){
       net.hit=true;hurt(13);
     }
     if(net.age>=71)pair.net=null;
   }
+  const origin=p.health>0?centre:ai;
   if(f===188){
-    const o=p.health>0?centre:ai;
-    const y=o.y+(q.y>o.y?69:-69);
     pair.reinforce=28;
-    pair.wall={a:{x:o.x-136,y},b:{x:o.x+136,y},hp:65};
+    pair.wall={...origin,side:q.y>origin.y?1:-1,hp:65,age:0};
     sfx('overdrive');
   }
+  if(pair.wall)unfold(pair.wall,origin);
   if(f===232)pair.reinforce=0;
   if(f===0||pair.wall?.hp<=0)pair.wall=null;
   if(!together){
@@ -275,7 +314,9 @@ function fortress(pair,together,hurt){
   }
   const cast=pair.combo;
   if(cast){
-    if(++cast.age===42){
+    cast.age++;
+    cast.travel=smooth((cast.age-12)/30)*smooth((53-cast.age)/11);
+    if(cast.age===42){
       sfx('cannon');
       const hit=cast.emp?dist(q,cast)<98:segmentDistance(q,centre,cast)<20;
       if(hit&&!q.invulnerable&&!q.boosting&&!q.dashing&&!q.ramMode){
@@ -287,7 +328,7 @@ function fortress(pair,together,hurt){
         }else pair.pull=30;
       }
     }
-    if(cast.age>=47)pair.combo=null;
+    if(cast.age>=53)pair.combo=null;
   }
 }
 export function pinTurn(pair,hurt){

@@ -598,6 +598,14 @@ export function damageEnemy(e,amount){
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
+  // Projected shields absorb damage at the recipient, including splash and rail shots.
+  const escorts=e.lam?run.trio?.drones:run.pair?.page.id===2?run.pair.drones:null;
+  if(escorts)for(const d of escorts){
+    if(d.ward!==e||d.health<=0||!d.screen||!enemies.includes(d))continue;
+    const absorbed=Math.min(amount,d.screen);
+    d.screen-=absorbed;amount-=absorbed;d.flash=9;
+    if(amount<=0)return;
+  }
   // Also protect against point-blank rounds, rams, splash and instant hits.
   if(e===run.pair?.pilot&&e.barrier>0&&run.pair.ai.health>0){
     drainLightBarrier(e,amount);return;

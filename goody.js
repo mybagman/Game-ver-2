@@ -17,16 +17,21 @@ const target=()=>({x:s.player.x,y:s.player.y});
 
 // The shell flies to the marked point even if the player moves. All
 // fragments share hit tracking to avoid stacking damage at the epicentre.
-function launch(o,to,power=0){
+export function launch(o,to,power=0,airstrike=false){
   const a=angleTo(o,to),speed=power?8:6;
   s.pushLightning({x:o.x,y:o.y,dx:speed*Math.cos(a),dy:speed*Math.sin(a),
-    destination:to,power,speed,bondColor:power?'#ff6345':'#ffb340'});
+    destination:to,airstrike,power,speed,bondColor:power?'#ff6345':'#ffb340'});
   sfx(power?'cannon':'blast');
 }
 export function advanceShell(l,factor){
   const end=l.destination,dist=Math.hypot(end.x-l.x,end.y-l.y),step=l.speed*factor;
   if(dist>step){
     l.x+=(end.x-l.x)*step/dist;l.y+=(end.y-l.y)*step/dist;return true;
+  }
+  if(l.airstrike){
+    for(const [radius,life,color] of [[32,10,'#ff78214d'],[19,7,'#ffaf48cd'],[10,5,'#fff7cd']]){
+      s.pushExplosion({...end,radius,life,color,dx:0,dy:0});
+    }
   }
   const count=6+4*l.power,speed=3+.36*l.power,hits=new Set();
   for(let i=0;i<count;i++){

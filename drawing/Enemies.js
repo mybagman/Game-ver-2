@@ -20,7 +20,7 @@ export function drawEnemies(units=state.enemies) {
       const c=state.ctx;
       c.save();c.translate(e.x,e.y);
       drone(c,e,state.frameCount,Math.atan2(state.player.y-e.y,state.player.x-e.x));
-      if(e.screen){c.beginPath();c.arc(0,0,41,0,7);c.strokeStyle='#af92ff';c.lineWidth=4;c.stroke();}
+
       c.restore();return;
     }
     if(e.flyby&&state.run.flyby?.closeup)return;
