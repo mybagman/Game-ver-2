@@ -147,6 +147,7 @@ assert.deepEqual(viewport(),[1000,746]);
 console.log('PASS portrait input and touch purchase without a second compatibility click');
 
 const hitSize=s.player.size;
+assert.equal(hitSize,22);
 s.setCanvas({width:1000,height:746,getBoundingClientRect:()=>({width:390,height:291,left:0,top:84})});
 assert.equal(playerVisibility(),2.1);
 s.setCanvas({width:1000,height:462,getBoundingClientRect:()=>({width:812,height:375,left:0,top:0})});

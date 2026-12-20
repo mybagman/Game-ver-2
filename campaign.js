@@ -50,7 +50,7 @@ const consumables=[
   ['Reserve ship',100,'One additional life.']
 ];
 const routes=[['Patrol',0,'Repair 25 hull. Standard formations.'],['Intercept',0,'Elite escort each wave. +20 salvage per clear.']];
-const shipParts=[[0,10],[-85,52],[0,-113],[0,75],[55,8],[-55,8],[85,52],[0,-30],[37,65],[-35,12],[-37,65],[0,43]];
+const shipParts=[[0,10],[-85,60],[0,-113],[0,75],[55,8],[-55,8],[85,60],[0,-30],[37,65],[-35,12],[-37,65],[0,43]];
 const tabs=['Mask AI','Your ship','Supplies'];
 function options(){
   const r=s.run;

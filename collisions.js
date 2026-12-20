@@ -1,4 +1,4 @@
-import {interceptDroneShield} from './goody.js';
+import {interceptDroneShield,advanceShell} from './goody.js';
 import {interceptLight} from './chameleon.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
@@ -34,9 +34,11 @@ export function updateLightning() {
     const {run:r,goldStar:g,goldStarAura:a}=state;
     const slow=r.slow;
     const factor=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
+    if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
 
-    if (Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2) {
+    if (!l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2) {
+      l.hits?.add(state.player);
       if (state.player.reflectAvailable) {
         state.pushLightning({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, size: l.size || 6, damage: l.damage || 15});
         state.pushReflectionEffect({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, life: 18, maxLife: 18});
@@ -49,7 +51,8 @@ export function updateLightning() {
       }
     }
 
-    if (state.goldStar.alive && !state.player.voltronMode && Math.hypot(l.x-state.goldStar.x, l.y-state.goldStar.y) < state.goldStar.size/2) {
+    if (!l.hits?.has(state.goldStar) && state.goldStar.alive && !state.player.voltronMode && Math.hypot(l.x-state.goldStar.x, l.y-state.goldStar.y) < state.goldStar.size/2) {
+      l.hits?.add(state.goldStar);
       if (state.goldStar.reflectAvailable) {
         state.pushLightning({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, size: l.size || 6, damage: l.damage || 15});
         state.pushReflectionEffect({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, life: 18, maxLife: 18});

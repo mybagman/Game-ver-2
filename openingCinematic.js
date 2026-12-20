@@ -1,3 +1,4 @@
+import {player as fighter} from './state.js';
 import {waves} from './waves.js';
 import {touch,enterFullscreen} from './touch.js';
 import {ascent} from './drawing/scroll.js';
@@ -592,7 +593,7 @@ function launch(c,t){
 }
 function handoff(c,w,h,t){
   ascent(c,w,h,t-127,0);
-  const u=ease(t/110),size=28+Math.min(w,h)*.59*(1-u)**2;
+  const u=ease(t/110),size=fighter.size+Math.min(w,h)*.59*(1-u)**2;
   drawPlayer8Bit(c,{x:w/2,y:h*(-.18+.68*u),size,rotation:-Math.PI/2,vy:1});
   if(t>66)mask(c,w/2-(w/4)*ease((t-66)/60),h/2,36*ease((t-66)/36));
   rect(c,'rgba(215,252,255,'+(1-ease(t/24))+')',0,0,w,h);

@@ -175,7 +175,9 @@ export function updateMiniDrones() {
     // Check if drone is hit by enemy bullets
     for (let li = state.lightning.length - 1; li >= 0; li--) {
       const l = state.lightning[li];
+      if(l.destination||l.hits?.has(drone))continue;
       if (Math.hypot(l.x - drone.x, l.y - drone.y) < drone.size / 2) {
+        l.hits?.add(drone);
         drone.health -= l.damage;
         state.lightning.splice(li, 1);
         createExplosion(drone.x, drone.y, "orange");

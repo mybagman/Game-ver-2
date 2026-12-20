@@ -79,7 +79,7 @@ export let player = {
   set score(value) { setScore(value); },
   x: 0,
   y: 0,
-  size: 28,
+  size: 22,
   speed: 4,
   health: 100,
   maxHealth: 100,
@@ -404,7 +404,7 @@ export function resetGame() {
   // reset player
   player.x = 0;
   player.y = 0;
-  player.size = 28;
+  player.size = 22;
   player.speed = 4;
   player.activeWeapon = null;
   player.weapons.goldStar.active = false;

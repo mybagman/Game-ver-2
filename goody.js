@@ -11,13 +11,126 @@ function radio(who,line){
   s.run.radio=who+'   /   '+line;s.run.radioUntil=s.frameCount+144;
   dialogue(who,line);
 }
-function fire(o,a,speed){
-  s.pushLightning({x:o.x,y:o.y,dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,
-    damage:o.drone?7:12,size:8,bondColor:o.drone?'#ffa35e':'#fb7882'});
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const angleTo=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+const target=()=>({x:s.player.x,y:s.player.y});
+
+// The shell flies to the marked point even if the player moves. All
+// fragments share hit tracking to avoid stacking damage at the epicentre.
+function launch(o,to,power=0){
+  const a=angleTo(o,to),speed=power?8:6;
+  s.pushLightning({x:o.x,y:o.y,dx:speed*Math.cos(a),dy:speed*Math.sin(a),
+    destination:to,power,speed,bondColor:power?'#ff6345':'#ffb340'});
+  sfx(power?'cannon':'blast');
+}
+export function advanceShell(l,factor){
+  const end=l.destination,dist=Math.hypot(end.x-l.x,end.y-l.y),step=l.speed*factor;
+  if(dist>step){
+    l.x+=(end.x-l.x)*step/dist;l.y+=(end.y-l.y)*step/dist;return true;
+  }
+  const count=6+4*l.power,speed=3+.36*l.power,hits=new Set();
+  for(let i=0;i<count;i++){
+    const a=tau*i/count+Math.atan2(l.dy,l.dx);
+    s.pushLightning({...end,dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,
+      damage:6+2*l.power,size:5,bondColor:l.bondColor,hits,scatter:true});
+  }
+  sfx('blast');return false;
 }
 
-// Hold the patrol clock until the commander is down. Only the gunners
-// break orbit to strafe. The other flights keep the formation alive.
+// Select a real incoming round by closest predicted approach, ignoring
+// retreating shots and shots that would pass outside the protected area.
+function incoming(o,radius){
+  let best=null,soon=30;
+  for(const b of s.bullets){
+    const dx=b.dx,dy=b.dy,v=dx*dx+dy*dy;
+    if(!v||b.megaCannon)continue;
+    const x=o.x-b.x,y=o.y-b.y,t=(x*dx+y*dy)/v;
+    if(t<=0||t>=soon||Math.abs(x*dy-y*dx)>radius*Math.sqrt(v))continue;
+    soon=t;best=b;
+  }
+  return best;
+}
+function dodge(d,b){
+  if(b>=d.ready){
+    const shot=incoming(d,27);
+    if(shot){
+      d.ready=b+74;d.bank=Math.atan2(shot.dy,shot.dx)+(d.slot%2?1:-1)*Math.PI/2;
+    }
+  }
+  if(b>=d.ready-74&&b<d.ready-46&&d.bank!=null){
+    const u=(b-d.ready+74)/28,k=44*Math.sin(u*Math.PI);
+    d.x+=Math.cos(d.bank)*k;d.y+=Math.sin(d.bank)*k;
+  }
+}
+function mend(d,units,amount,b){
+  d.links=[];
+  for(const q of units){
+    if(q.health<=0||q.health>=q.maxHealth)continue;
+    q.health=Math.min(q.maxHealth,q.health+amount);
+    d.links.push(q);
+  }
+  d.until=b+25;
+}
+
+function command(g,w,h,b){
+  const p=g.chief,f=b%420,away=ease((f-10)/44)*(1-ease((f-227)/49));
+  const deployed=f>=31&&f<253;
+  const guns=g.drones.filter(d=>d.role==='gun');
+  const repairs=g.drones.filter(d=>d.role==='repair');
+  const guards=g.drones.filter(d=>d.role==='shield');
+  const threat=deployed?null:incoming(p,78);
+  if(threat)g.focus=angleTo(p,threat);
+  if(f===0&&!threat)g.focus=p.heading;
+  for(const d of g.drones){
+    formation(d,p,w,h,b);
+    const lane=d.team,phase=b*.032+lane*2.1;
+    const x=w*(.19+lane*.31+.058*Math.sin(phase));
+    const y=h*(.51+.09*Math.cos(phase)+(lane===1 ? .07 : 0));
+    const offset=(d.role==='gun'?1:d.role==='shield'?-1:0);
+    d.x=mix(d.x,x+offset*40,away);
+    d.y=mix(d.y,y+(d.role==='repair'?-42:21)+offset*9*Math.sin(phase),away);
+    if(away>.85||(!away&&f>280&&f<323))dodge(d,b);
+    d.x=clamp(d.x,29,w-29);d.y=clamp(d.y,29,h-29);
+    if(b>=d.until)d.links=[];
+  }
+  // A projector splits its charge between both wingmates in flight.
+  // In orbit the surviving projectors concentrate around the incoming shot.
+  for(const [i,d] of guards.entries()){
+    if(f===0||f===31||f===145||f===276)d.charge=deployed?24:20;
+    d.panels=[];
+    if(deployed){
+      for(const q of g.drones){
+        if(q.team!==d.team||q===d)continue;
+        d.panels.push({q,a:angleTo(q,incoming(q,35)||s.player),r:32,span:1.29});
+      }
+    }else{
+      const a=(threat?g.focus:p.heading)+(i-(guards.length-1)/2)*(threat ? .62 : .93);
+      d.panels.push({q:p,a,r:78,span:threat ? .36 : .49});
+    }
+  }
+  if(f===95||f===196)for(const d of repairs){
+    mend(d,g.drones.filter(q=>q.team===d.team&&q!==d),5,b);
+  }
+  if(f===292&&repairs.length){
+    // One shared pulse, divided across the surviving repair beams.
+    const units=[p,...g.drones];
+    repairs.forEach((d,i)=>mend(d,units.filter((q,j)=>j%repairs.length===i),3*repairs.length,b));
+    sfx('switch');
+  }
+  for(const d of guns){
+    const age=f-67-d.team*25;
+    if(age===0||age===92)d.lock=target();
+    if((age===28||age===120)&&d.lock){launch(d,d.lock);d.lock=null;}
+  }
+  if(f===324&&guns.length){g.lock=target();sfx('switch');}
+  if(!guns.length)g.lock=null;
+  if(g.lock){
+    const a=angleTo(p,g.lock);
+    g.core={x:p.x+55*Math.cos(a),y:p.y+55*Math.sin(a),charge:(f-324)/48};
+    if(f===372){launch(g.core,g.lock,guns.length);g.lock=null;}
+  }
+}
+
 export function interception(reinforce){
   const r=s.run,{width:w,height:h}=s.canvas;
   if(!r.squad){
@@ -33,7 +146,7 @@ export function interception(reinforce){
     const chief=g.chief={type:'command-ship',goody:true,pilot:'Goody',size:86,x:w/2,y:h*.31,health:420,maxHealth:420};
     s.pushEnemy(chief);
     for(let i=0;i<9;i++){
-      const d={type:'satellite-drone',drone:true,slot:i,role:roles[Math.floor(i/3)],maxHealth:36,x:chief.x,y:chief.y,health:36,size:40,fromBoss:true};
+      const d={type:'satellite-drone',drone:true,slot:i,team:i%3,ready:0,links:[],role:roles[Math.floor(i/3)],maxHealth:36,x:chief.x,y:chief.y,health:36,size:40,fromBoss:true};
       g.drones.push(d);s.pushEnemy(d);
     }
     g.reveal=1;
@@ -41,7 +154,7 @@ export function interception(reinforce){
     sfx('launch');
   }
   const p=g.chief,b=t-146;
-  if(b===1)radio('GOODY','All nine. On my mark.');
+  if(b===1)radio('GOODY','Attack, my children!');
   if(!s.enemies.includes(p)||p.health<=0){
     s.filterEnemies(e=>!e.drone&&e!==p);
     g.done=true;s.addScore(250);r.cash+=10;sfx('clear');
@@ -50,7 +163,8 @@ export function interception(reinforce){
     return false;
   }
   g.drones=g.drones.filter(d=>d.health>0&&s.enemies.includes(d));
-  p.x=w*(.5+.235*Math.sin(b*.013));p.y=h*(.35+.066*Math.sin(b*.02));
+  p.travel=b?(p.travel||0)+.24+.76*p.health/p.maxHealth:0;
+  p.x=w*(.5+.235*Math.sin(p.travel*.013));p.y=h*(.275+.045*Math.sin(p.travel*.02));
   p.heading=bearing(p);
   // Stagger reinforcements between drone volleys. The formation limit
   // counts escorts separately from Goody and his nine satellites.
@@ -58,59 +172,23 @@ export function interception(reinforce){
     const count=s.enemies.filter(e=>e.escortFlight&&e.health>0).length;
     if(count<3)reinforce(Math.min(2,3-count),(b-90)/210);
   }
-  const phase=b%252;
-  for(const d of g.drones){
-    formation(d,p,w,h,b);
-    if(d.role==='shield'){
-      // Each projector owns one independently breakable panel.
-      d.angle=p.heading+(d.slot%3-1)*.94;
-      if(b>0&&(b-1)%180===0)d.charge=30;
-      continue;
-    }
-    if(d.role==='repair'){
-      if(b%150===30+50*(d.slot%3)){
-        let target=null;
-        for(const ally of s.enemies){
-          if(ally===d||!(ally.goody||ally.drone||ally.escortFlight))continue;
-          if(!(ally.health>0&&ally.health<ally.maxHealth))continue;
-          if(!target||ally.health/ally.maxHealth<target.health/target.maxHealth)target=ally;
-        }
-        if(target){
-          target.health=Math.min(target.maxHealth,target.health+6);
-          d.patient=target;d.until=b+26;
-        }
-      }
-      if(b>=d.until||d.patient?.health<=0)d.patient=null;
-      continue;
-    }
-    const f=b%126-60;
-    const sweep=ease((f-21)/24)*(1-ease((f-45)/36));
-    if(f===0)d.lock={x:s.player.x,y:s.player.y};
-    d.x+=(w*(.5+(d.slot%3-1)*.29)-d.x)*sweep;
-    d.y+=(h*.52-d.y)*sweep;
-    if(d.lock){
-      if(f===39||f===49)fire(d,Math.atan2(d.lock.y-d.y,d.lock.x-d.x),4.4);
-      if(f>=49)d.lock=null;
-    }
-  }
-  if(phase===222||(!g.drones.length&&phase%62===30)){
-    for(let j=-3;j<=3;j++)fire(p,p.heading+j*.23,4.2);
-    sfx('cannon');
-  }
+  command(g,w,h,b);
   return true;
 }
-const radius=74,halfArc=.47;
 export function interceptDroneShield(b,damage){
   const g=s.run.squad;
   if(!g?.chief||g.done||g.reveal||g.chief.health<=0||b.megaCannon)return false;
-  const x=b.x-g.chief.x,y=b.y-g.chief.y,r=Math.hypot(x,y);
-  if(Math.abs(r-radius)>8)return false;
   for(const d of g.drones){
-    if(!d.charge||d.health<=0||x*Math.cos(d.angle)+y*Math.sin(d.angle)<r*Math.cos(halfArc))continue;
-    d.charge=Math.max(0,d.charge-damage);
-    d.flash=s.frameCount+5;
-    if(!d.charge)sfx('switch');
-    return true;
+    if(!d.charge||d.health<=0)continue;
+    for(const {q,a,r,span} of d.panels){
+      if(q.health<=0)continue;
+      const x=b.x-q.x,y=b.y-q.y,dist=Math.hypot(x,y);
+      if(Math.abs(dist-r)>8||x*Math.cos(a)+y*Math.sin(a)<dist*Math.cos(span))continue;
+      d.charge=Math.max(0,d.charge-damage);
+      d.flash=s.frameCount+5;
+      if(!d.charge)sfx('switch');
+      return true;
+    }
   }
   return false;
 }
@@ -118,7 +196,7 @@ const roles=['gun','shield','repair'];
 const colours=['#ffad42','#a093ff','#61fae5'];
 const mix=(a,b,k)=>a+(b-a)*k;
 function formation(d,p,w,h,b){
-  const a=(d.slot%3*3+Math.floor(d.slot/3))*tau/9+b*.017;
+  const a=(d.slot%3*3+Math.floor(d.slot/3))*tau/9+b*.027;
   d.x=p.x+Math.cos(a)*Math.min(153,w*.2);
   d.y=p.y+Math.sin(a)*Math.min(102,h*.19);
 }
@@ -127,7 +205,7 @@ function formation(d,p,w,h,b){
 export function droneEntrance(c,w,h,g){
   const t=g.reveal++,p=g.chief,unit=Math.min(w/960,h/540);
   g.flybyTime=t;
-  const shade=ease(t/20)*(1-ease((t-212)/36));
+  const shade=ease(t/9)*(1-ease((t-84)/16));
   c.save();
   c.fillStyle='rgba(2,7,23,'+shade*.68+')';c.fillRect(0,0,w,h);
   c.save();c.translate(w/2,h/2);
@@ -142,15 +220,15 @@ export function droneEntrance(c,w,h,g){
   drawSquad(c,g,true);
   const sprites=[];
   for(const d of g.drones){
-    const i=d.slot,age=t-16-24*i;
+    const i=d.team*3+Math.floor(d.slot/3),age=t-3-10*i;
     const k=h>0.66*w?1.25:1;
-    const approach=ease(age/12),bank=ease((age-18)/14);
+    const approach=ease(age/7),bank=ease((age-9)/8);
     const depth=approach-bank;
     const swing=(i%2?1:-1)*(Math.sin(Math.PI*approach)-Math.sin(Math.PI*bank));
     const cx=mix(d.x,w*.5,depth)+swing*68*unit;
     const cy=mix(d.y,h*.5,depth)-Math.abs(swing)*28*unit;
     const size=mix(k,6.35*unit,depth);
-    if(age===5)sfx('dronePass',i);
+    if(age===2)sfx('dronePass',i);
     const heading=mix(bearing(d),Math.PI/2,depth);
     sprites.push({d,cx,cy,size,tilt:swing*.55,heading,age});
   }
@@ -158,7 +236,7 @@ export function droneEntrance(c,w,h,g){
   for(const {d,cx,cy,size,tilt,heading,age} of sprites){
     const colour=colours[Math.floor(d.slot/3)];
     c.save();c.translate(cx,cy);c.scale(size,size);c.rotate(tilt);
-    if(age>=8&&age<=22){
+    if(age>=4&&age<=12){
       c.save();c.rotate(age*.09);c.strokeStyle=colour+'ae';c.lineWidth=.5;
       for(let j=0;j<3;j++){
         c.rotate(tau/3);c.beginPath();c.arc(0,0,32,0,1.55);c.stroke();
@@ -169,7 +247,7 @@ export function droneEntrance(c,w,h,g){
     c.restore();
   }
   c.restore();
-  if(t>=248){g.reveal=0;sfx('overdrive');}
+  if(t>=100){g.reveal=0;sfx('overdrive');}
 }
 
 function drone(c,d,t,heading){
@@ -216,6 +294,9 @@ function drone(c,d,t,heading){
     }
     if(d.lock)ring(c,0,0,26+2*Math.sin(t*.33),'#ff6745',3);
 }
+function beam(c,from,to,ink,width){
+  c.strokeStyle=ink;c.lineWidth=width;c.beginPath();c.moveTo(from.x,from.y);c.lineTo(to.x,to.y);c.stroke();
+}
 export function drawSquad(c,g,reveal=false){
   if(!g||g.done)return;
   const {width:w,height:h}=s.canvas,t=s.frameCount-g.start;
@@ -232,25 +313,31 @@ export function drawSquad(c,g,reveal=false){
   if(!p){c.restore();return;}
   const ink='#090e25',gold='#ffbf58',red='#cc4939';
   if(!g.reveal)for(const d of g.drones){
-    if(d.charge){
-      const a=d.angle;
-      c.strokeStyle='#a093ff88';c.lineWidth=2;
-      c.beginPath();c.moveTo(d.x,d.y);c.lineTo(p.x+radius*Math.cos(a),p.y+radius*Math.sin(a));c.stroke();
-      c.beginPath();c.arc(p.x,p.y,radius,a-halfArc,a+halfArc);
-      c.strokeStyle='#8154ff73';c.lineWidth=12;c.stroke();
+    if(d.charge)for(const {q,a,r,span} of d.panels){
+      if(q.health<=0)continue;
+      beam(c,d,{x:q.x+r*Math.cos(a),y:q.y+r*Math.sin(a)},'#a093ff88',1.5);
+      c.beginPath();c.arc(q.x,q.y,r,a-span,a+span);
+      c.strokeStyle='#8154ff73';c.lineWidth=10;c.stroke();
       c.strokeStyle=d.flash>s.frameCount?'#fff':'#d1c6ff';c.lineWidth=1+d.charge/10;c.stroke();
     }
-    if(d.patient){
-      const q=d.patient,u=1-(d.until-(t-146))/26;
-      c.strokeStyle='#61fae5';c.lineWidth=3;
-      c.beginPath();c.moveTo(d.x,d.y);c.lineTo(q.x,q.y);c.stroke();
+    for(const q of d.links){
+      if(q.health<=0)continue;
+      const u=1-(d.until-(t-146))/25;
+      beam(c,d,q,'#61fae5',2);
       const x=mix(d.x,q.x,u),y=mix(d.y,q.y,u);
       c.fillStyle='#fff';c.fillRect(x-2,y-8,4,16);c.fillRect(x-8,y-2,16,4);
       ring(c,q.x,q.y,q.size*.6+5*u,'#61fae5',2);
     }
-    c.strokeStyle=d.lock?'#ffb863b0':'#58e5ff42';c.lineWidth=1.6;
-    c.beginPath();c.moveTo(d.x,d.y);c.lineTo(d.lock?.x??p.x,d.lock?.y??p.y);c.stroke();
-    if(d.lock)ring(c,d.lock.x,d.lock.y,19,'#ff7b5b');
+    if(d.lock){
+      beam(c,d,d.lock,'#ffb863b0',1.6);
+      ring(c,d.lock.x,d.lock.y,19,'#ff7b5b');
+    }
+    if(d.role==='repair'){
+      for(const q of g.drones)if(q.team===d.team&&q!==d)beam(c,d,q,'#9feeff66',1.6);
+    }
+    if(g.lock&&d.role==='gun')beam(c,d,g.core,'#ffb344',2+g.core.charge*3);
+  }
+  if(!g.reveal)for(const d of g.drones){
     c.save();c.translate(d.x,d.y);
     if(h>0.66*w)c.scale(1.25,1.25);
     drone(c,d,t,bearing(d));
@@ -271,6 +358,13 @@ export function drawSquad(c,g,reveal=false){
   shape(c,'#5bdffa',0,-13,13,-5,10,17,0,28,-10,17,-13,-5);
   c.restore();
   if(reveal){c.restore();return;}
+  if(g.lock){
+    const {x,y,charge}=g.core;
+    beam(c,g.core,g.lock,'#ff8c6977',2);
+    ring(c,g.lock.x,g.lock.y,45-19*charge,'#ff7857',3);
+    ring(c,x,y,9+16*charge,'#ff562d',6);
+    ring(c,x,y,5+8*charge,'#fff090',10+8*charge);
+  }
   c.fillStyle=ink;c.fillRect(p.x-37,p.y+47,74,19);
   c.fillStyle=gold;c.fillRect(p.x-37,p.y+64,74*p.health/p.maxHealth,3);
   c.font='bold 13px monospace';c.textAlign='center';
