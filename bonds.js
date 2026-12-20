@@ -151,6 +151,12 @@ export function updatePair(hurt){
     s.run.radio=machine?ai.pilot+'   /   I still have one order. Protect '+page.name+'.':
       page.name+'   /   '+ai.pilot+'? Stay with me!';
     s.run.radioUntil=s.frameCount+145;
+    if(page.id===0&&human){
+      pilot.rage=true;
+      tell('JULIUS   /   ETERNAL RAGE',160);
+      s.run.radio='JULIUS   /   Pawn? Answer me! You were my first friend.';
+      s.run.radioUntil=s.frameCount+200;
+    }
   }
   if(page.id===0){
     if(ai.guard>0)ai.guard--;

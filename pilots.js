@@ -110,7 +110,7 @@ export function signal(c,e){
   c.restore();
 }
 // Local +X is the nose. Two nacelles straddle the armoured fuselage.
-function interceptor(c,t){
+export function interceptor(c,t){
   const ink='#070d21',hull='#364666',ivory='#fff3d3',gold='#ffad32';
   const jet=8+3*Math.sin(t*.64);
   for(const side of [-1,1]){
@@ -141,6 +141,12 @@ export function drawLeader(c,e){
   const {id,color}=e.page;
   c.save();c.translate(e.x,e.y);const scale=e.flyby?.85:1.48;c.scale(scale,scale);
   if(id===0){
+    if(e.rage){
+      for(let i=0;i<9;i++){
+        c.rotate(Math.PI*2/9);
+        shape(c,'#ff324489',-9,18,0,44+9*Math.sin(i+e.beat*.21),9,18);
+      }
+    }
     c.rotate(e.heading);interceptor(c,e.beat||0);c.restore();return;
   }
   c.save();c.rotate(e.heading-Math.PI/2);

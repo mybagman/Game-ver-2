@@ -40,6 +40,7 @@ export function royalField(b){
 export function kingTurn(pair,hurt){
   const {pilot:k,ai,solo,clock:t,page}=pair,p=s.player;
   const king=k.health>0,pawn=ai.health>0;
+  ai.ramming=false;
   const wave=t%420;
   const meet=!solo&&wave>=204&&wave<324;
   pair.zen=meet&&wave>=252;
@@ -57,18 +58,20 @@ export function kingTurn(pair,hurt){
         hurt(12,true);pair.flash=18;pair.fury=0;sfx('launch');
       }
     }else{
-      pair.fury=Math.min(480,(pair.fury||0)+1+Math.max(0,(pair.hp??k.health)-k.health)*.45);
+      pair.fury=Math.min(480,(pair.fury||0)+(k.rage?1.65:1)+Math.max(0,(pair.hp??k.health)-k.health)*.45);
       if(pair.fury>=480){pair.check=60;sfx('alarm');}
     }
     pair.hp=k.health;
     if(!k.shift&&!meet&&!pair.breakTime){
       if(!sidestep(k)){
         const goal={x:s.canvas.width*(.5+.31*Math.sin(t*.014)),y:s.canvas.height*(.39+.08*Math.sin(t*.024))};
-        step(k,angle(k,goal),Math.min(2,distance(k,goal)));
+        step(k,angle(k,goal),Math.min(k.rage?3.6:2,distance(k,goal)));
       }
       k.y=Math.max(k.y,Math.min(158,s.canvas.height*.32));
-      if(t%(solo?55:92)===36){
-        for(let j=-1;j<=1;j++)fire(k,k.heading+j*.24,4);
+      if(t%(k.rage?48:92)===36){
+        const half=k.rage?2:1;
+        for(let j=-half;j<=half;j++)fire(k,k.heading+j*.24,k.rage?5:4);
+        if(k.rage)sfx('cannon');
       }
     }
   }
@@ -99,7 +102,8 @@ export function kingTurn(pair,hurt){
     sidestep(ai);
     if(beat===26)for(const side of [-1,1])fire(ai,angle(ai,p)+side*.22,3.8);
   }else if(beat>=62){
+    ai.ramming=true;
     step(ai,ai.aim,13);
-    if(!ai.hit&&distance(ai,p)<38){hurt(16);ai.hit=true;}
+    if(!ai.hit&&distance(ai,p)<38){hurt(28);ai.hit=true;}
   }
 }

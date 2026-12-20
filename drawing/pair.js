@@ -50,6 +50,10 @@ export function drawPair(c){
         for(const sign of [-1,1])path({x:p.x+sign*30,y:p.y-30},{x:p.x-sign*30,y:p.y+30},'#ff6462',3);
       }
     }
+    if(ai.ramming){
+      ring(c,ai.x,ai.y,43,'#fff5d1',5);
+      path(ai,{x:ai.x-83*Math.cos(ai.aim),y:ai.y-83*Math.sin(ai.aim)},'#ff5b3866',30);
+    }
     if(ai.health>0&&ai.target){
       c.setLineDash([8,6]);path(ai,{x:ai.x+156*Math.cos(ai.aim),y:ai.y+156*Math.sin(ai.aim)},'#ff7557',3);c.setLineDash([]);
     }
@@ -78,7 +82,7 @@ export function drawPair(c){
     }
     c.restore();
     const refill=shield?.linked&&shield.charge<shield.max;
-    const label=pair.zen&&refill?'ZEN  /  CHARGING':refill?'PAWN  /  CHARGING':pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':shield?(shield.active?'PAWN  /  REFLECT':'PAWN  /  EXPOSED'):charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
+    const label=ai.ramming?'RAM  /  ARMOURED':pair.zen&&refill?'ZEN  /  CHARGING':refill?'PAWN  /  CHARGING':pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':shield?(shield.active?'PAWN  /  REFLECT':'PAWN  /  EXPOSED'):charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
     const width=label.length*7.5+14,x=Math.max(width/2,Math.min(s.canvas.width-width/2,ai.x));
     const y=ai.y>s.canvas.height-115?ai.y-(shield?52:47):ai.y+(shield?60:53);
     c.fillStyle='#090a1de8';c.fillRect(x-width/2,y-14,width,19);

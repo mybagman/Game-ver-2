@@ -1,3 +1,4 @@
+import {select} from '../campaign.js';
 import {waves} from '../waves.js';
 import assert from 'node:assert/strict';
 import * as s from '../state.js';
@@ -80,7 +81,7 @@ for(const stage of [2,3]){
 hit(d,1000);assert.equal(s.diamonds.length,0);
 tryAdvanceWave();assert(s.cinematic.playing);
 for(let i=0;i<240;i++)renderCinematic(ctx,960,540);
-assert.equal(s.wave,11);assert(!s.cinematic.playing);
+assert.equal(s.run.page,'travel');select('enter');select('enter');assert.equal(s.wave,11);assert(!s.cinematic.playing);
 console.log('PASS menu, three heirlooms, both Vesper batteries, shield, reactor and wave 12 handoff');
 
 // Phase gates also apply to the later encounters and do not permanently

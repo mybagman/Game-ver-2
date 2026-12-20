@@ -346,7 +346,7 @@ function call(c,t){
   const u=ease((t-101)/55);
   if(u)mask(c,-350+830*u,232,122+545*u,true);
 }
-function prow(c,x,y,k,t,lit){
+export function prow(c,x,y,k,t,lit){
   c.save();c.translate(x,y);c.scale(k,k);
   const p=(...v)=>poly(c,...v);
   for(const side of [-1,1]){
@@ -497,6 +497,10 @@ function intel(c,t){
 function ignition(c,t){
   ruins(c,t);
   for(let i=0;i<5;i++)fire(c,535+i*98,305,(t+17*i)%100,72);
+  flightSeat(c,t);
+  ignitionControls(c,t);
+}
+export function flightSeat(c,t){
   poly(c,'#11162c',0,39,960,39,960,78,458,84,167,245,0,269);
   poly(c,'#101529',634,64,701,64,940,349,891,349);
   poly(c,'#45405e',657,67,685,67,902,329);
@@ -524,6 +528,8 @@ function ignition(c,t){
   c.restore();
   poly(c,'#0a1429',430,460,704,270,960,242,960,460);
   poly(c,'#3b4259',479,460,707,289,956,260,960,375);
+}
+function ignitionControls(c,t){
   const x=[555,638,713,790],y=[365,310,255,191];
   const a=Math.min(3,Math.floor(t/44)),v=ease((t%44)/18);
   for(let j=0;j<4;j++){

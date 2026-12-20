@@ -44,6 +44,7 @@ for(const page of pages){
     if(first==='ai')patterns.add(JSON.stringify(shots.map(l=>[l.dx,l.dy])));
     assert(s.lightning.some(l=>l.linked),page.name);
     if(first==='ai'){
+      if(ai.ramming)tick(15);
       shoot(ai);assert(ai.awakened&&ai.guard);assert.equal(ai.health,ai.maxHealth/2);
       shoot(ai);assert.equal(ai.health,ai.maxHealth/2);
       tick(30);shoot(ai);assert.equal(ai.health,0);
@@ -52,6 +53,10 @@ for(const page of pages){
       pilot.health=0;
     }
     tick(1);assert.equal(pair.solo,first==='ai'?pilot:ai);
+    if(page.id===0){
+      assert.equal(!!pilot.rage,first==='ai');
+      if(pilot.rage)assert(s.run.notice.includes('ETERNAL RAGE')&&s.run.radio.startsWith('JULIUS'));
+    }
     tryAdvanceWave();assert(!s.waveTransition&&!s.cinematic.playing&&!s.run.page);
     assert(!s.lightning.some(l=>l.bondColor&&l.wait>0));
     s.clearLightning();let fired=false;
@@ -61,7 +66,8 @@ for(const page of pages){
     assert(s.lightning.every(l=>Number.isFinite(l.x+l.y+l.dx+l.dy)));
     if(first==='pilot'){
       assert(ai.x>=44&&ai.x<=916&&ai.y>=44&&ai.y<=496);
-      shoot(ai);tick(31);shoot(ai);
+      if(ai.ramming)tick(15);
+      shoot(ai);tick(31);if(ai.ramming)tick(15);shoot(ai);
     }else pilot.health=0;
     tick(1);assert(!s.run.pair);
     if(page.id===0){tryAdvanceWave();assert(s.waveTransition);}
@@ -89,4 +95,14 @@ console.log('PASS all 34 team attacks, AI hitboxes, awakening, delayed traps and
   assert(!shield.linked);assert.equal(shield.charge,52);
   assert(!start(1).ai.mirror);
   console.log('PASS Pawn reflects, breaks, stays depleted at range, recharges together and loses the link after Julius falls');
+}
+{
+  const {ai}=start(0);
+  tick(62);assert(ai.ramming);
+  const charge=ai.mirror.charge,hp=ai.health;
+  shoot(ai);s.damageEnemy(ai,60);
+  assert.equal(ai.mirror.charge,charge);assert.equal(ai.health,hp);
+  tick(12);assert(!ai.ramming);
+  s.damageEnemy(ai,10);assert.equal(ai.health,hp-10);
+  console.log('PASS Pawn rush protects shield and hull only during the ram');
 }

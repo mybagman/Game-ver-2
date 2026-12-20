@@ -211,7 +211,10 @@ export function playerVisibility(){
 export function touchFrame(){
   if(!touch.enabled)return false;
   if(touch.paused)return true;
-  const next=s.gameOver?'end':s.run.page||s.run.transform?'off':s.cinematic.playing?
+  const r=s.run;
+  el('radioPad').hidden=!!(r.page||s.cinematic.playing||s.gameOver||r.transform||r.flyby?.closeup||!(r.radioUntil>s.frameCount));
+  el('travelPad').hidden=r.page!=='travel'||r.travel.tick<96;
+  const next=s.gameOver?'end':s.run.page||s.run.transform||r.flyby?.closeup?'off':s.cinematic.playing?
     (s.cinematic.openingPlayed?'off':s.cinematic.menuOpen?'menu':'intro'):'play';
   if(next!==mode){
     stop();mode=next;root.dataset.mode=mode;hp=s.player.health;

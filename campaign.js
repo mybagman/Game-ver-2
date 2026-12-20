@@ -4,7 +4,8 @@ import * as s from './state.js';
 import { mask, shape } from './drawing/ronin.js';
 import { spawnMiniDrone } from './minidrones.js';
 import { respawnGoldStar } from './utils.js';
-import { scene, sfx, soundLabel } from './sound.js';
+import {transmission,transit,controls} from './drawing/transit.js';
+import { scene, sfx, soundLabel,cabinMusic,nextTrack,trackName } from './sound.js';
 
 const shots=['Single','Faster single','Triple','Faster triple','Quad','Faster quad','Triple + 1 seeker','Faster triple + 1 seeker','1 seeker + push','Faster push + 1 seeker','Plasma + 1 seeker','Lightning + 1 seeker'];
 // Price ladder, live rank, purchase action, description and corresponding mask facet.
@@ -72,7 +73,7 @@ export function cleared(){
   if(r.cleared>=n||s.player.health<=0)return;
   r.cleared=n;r.cash+=15+(r.hard?20:0);
   sfx('clear');
-  if(n%3===0)openDock();
+  if(!r.chapter&&n%3===0)openDock();
 }
 export function launch(){
   const r=s.run,p=s.player,g=s.goldStar;
@@ -83,14 +84,41 @@ export function launch(){
   }
   if(g.alive)for(let i=s.miniDrones.length;i<r.escorts;i++)spawnMiniDrone(g.x,g.y);
 }
+export function beginTravel(next,advance){
+  const r=s.run;
+  r.travel={tick:0,next,advance,start:s.frameCount-r.scrollStart,
+    x:s.player.x/s.canvas.width*960,y:s.player.y/s.canvas.height*540};
+  r.page='travel';r.cursor=0;
+  for(const key of Object.keys(s.keys))s.keys[key]=false;
+  Object.assign(s.player,{boosting:false,megaCannonCharging:false,megaCannonChargeTime:0});
+  s.setWaveTransition(true);s.setWaveTransitionTimer(0);
+  scene('dock');cabinMusic(true);
+}
+function travelAction(i){
+  const r=s.run;
+  if(r.travel.tick<96){r.travel.tick=96;return;}
+  sfx('switch');
+  if(i===0)leave();
+  if(i===1||i===2){openDock();if(i===2)tab(2);}
+  if(i===3)nextTrack();
+}
 function leave(){
   const r=s.run;
+  if(r.travel&&r.page==='dock'){
+    r.page='travel';r.cursor=0;
+    if(touch.enabled)document.getElementById('dockPad').hidden=true;
+    return;
+  }
   if(r.cleared%6===0 && r.routeAt!==r.cleared){
     r.page='route';r.cursor=0;r.message='';return;
   }
   r.page=null;
   if(touch.enabled)document.getElementById('dockPad').hidden=true;
   scene('battle');
+  if(r.travel){
+    const {advance}=r.travel;r.travel=null;
+    cabinMusic(false);advance();
+  }
 }
 function purchase(){
   const r=s.run,p=s.player,g=s.goldStar,i=r.cursor;
@@ -122,6 +150,15 @@ export function select(key){
     if(key==='u'&&s.waveTransition&&!s.gameOver&&!s.cinematic.playing&&!r.transform){openDock();return true;}
     return false;
   }
+  if(r.page==='travel'){
+    const n=controls.length;
+    if(['arrowright','arrowdown','d','s'].includes(key))focus((r.cursor+1)%n);
+    if(['arrowleft','arrowup','a','w'].includes(key))focus((r.cursor+n-1)%n);
+    if(key==='u')travelAction(1);
+    if(key==='l')travelAction(0);
+    if(key==='enter'||key===' ')travelAction(r.cursor);
+    return true;
+  }
   const n=options().length;
   if(key==='arrowdown'||key==='s')focus((r.cursor+1)%n);
   if(key==='arrowup'||key==='w')focus((r.cursor+n-1)%n);
@@ -138,6 +175,16 @@ export function dockPointer(event,click){
   const r=s.run;
   if(!r.page)return;
   const box=s.canvas.getBoundingClientRect(),k=Math.min(box.width/1000,box.height/620);
+  if(r.page==='travel'){
+    const x=(event.clientX-box.left)*960/box.width,y=(event.clientY-box.top)*540/box.height;
+    const i=Math.floor((x-18)/233);
+    if(click&&r.travel.tick<96){r.travel.tick=96;return;}
+    if(touch.enabled&&document.body.classList.contains('portrait'))return;
+    if(i>=0&&i<controls.length&&y>=451&&y<=536){
+      focus(i);if(click)travelAction(i);
+    }
+    return;
+  }
   const x=(event.clientX-box.left-box.width/2)/k+500,y=(event.clientY-box.top-box.height/2)/k+310;
   if(y>=(touch.enabled?63:80)&&y<124&&x>=30&&x<510&&r.page==='dock'&&click)tab(Math.floor((x-30)/160));
   const dense=r.tab===1&&r.page==="dock";
@@ -174,6 +221,7 @@ function phoneDock(item,route){
   el('buyItem').textContent=route?'Confirm':item.cost===undefined?'Max rank':'Buy  '+item.cost;
   el('buyItem').onclick=()=>select('enter');
   el('leaveDock').hidden=route;
+  el('leaveDock').textContent=r.travel?'Cockpit':'Launch';
   el('leaveDock').onclick=()=>select('l');
 }
 function touchDescription(desc){
@@ -181,6 +229,23 @@ function touchDescription(desc){
   return desc.replace('Hold X','Hold Cannon').replace('Space burns','Bomb burns').replace('V at','Fuse at');
 }
 export function dock(c,w,h){
+  if(s.run.page==='travel'){
+    if(touch.enabled){
+      const pad=document.getElementById('travelPad'),r=s.run;
+      if(!pad.dataset.bound){
+        pad.dataset.bound='true';
+        pad.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>travelAction(i));
+      }
+      const song=trackName(),key=r.cleared+' / '+song;
+      if(pad.dataset.view!==key){
+        pad.dataset.view=key;
+        document.getElementById('destination').textContent='NEXT   /   '+r.travel.next.title.toUpperCase();
+        document.getElementById('debrief').textContent=r.chapter.end;
+        document.getElementById('playing').textContent='♫  '+song+'   •   '+r.cash+' salvage';
+      }
+    }
+    transit(c,w,h,touch.enabled&&document.body.classList.contains('portrait'));return;
+  }
   const r=s.run,k=Math.min(w/1000,h/620),list=options(),item=list[r.cursor],route=r.page==='route';
   if(touch.enabled)phoneDock(item,route);
   const gold='#ffcd61',mint='#73f4df',pale='#edf6ff',dim='#a3b7cc';
@@ -257,13 +322,13 @@ export function dock(c,w,h){
   if(touch.enabled){
     box(530,539,245,70,mint);
     text(route?'CONFIRM':item.cost===undefined?'MAX RANK':'BUY  '+item.cost,558,582,23,'#061728',210);
-    if(!route){box(790,539,180,70,'#a52c40');text('LAUNCH',833,582,23);}
+    if(!route){box(790,539,180,70,'#a52c40');text(r.travel?'COCKPIT':'LAUNCH',823,582,23);}
     text('Tap a part, then confirm.',30,590,21);
     c.restore();return;
   }
   box(530,550,245,47,mint);
   text(route?'ENTER   CONFIRM':item.cost===undefined?'MAX RANK':'ENTER   BUY  '+item.cost,549,581,18,'#061728',210);
-  if(!route){box(790,550,180,47,'#a52c40');text('L   LAUNCH',820,581,18);}
+  if(!route){box(790,550,180,47,'#a52c40');text(r.travel?'L  COCKPIT':'L   LAUNCH',820,581,18);}
   text('1–9 or ↑ ↓   Select     Enter   Confirm',30,573,16);
   if(!route&&!touch.enabled)text('← →   Switch tab     Esc   Leave',30,598,15,dim);
   c.restore();
@@ -289,7 +354,7 @@ export function status(ctx,w,h) {
     ctx.fillStyle='#170c1c';ctx.fillRect(w/2-155,63,310,23);
     ctx.fillStyle=check?'#c62141':'#9e3925';ctx.fillRect(w/2-155,63,310*(fury||0)/480,23);
     ctx.fillStyle='#fff5c3';ctx.font='bold 15px monospace';
-    ctx.fillText(check?'CHECKMATE  /  IMPACT IN '+Math.ceil(check/6)/10+'s':flash?'CHECKMATE':(zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
+    ctx.fillText(check?'CHECKMATE  /  IMPACT IN '+Math.ceil(check/6)/10+'s':flash?'CHECKMATE':(r.pair.pilot.rage?'ETERNAL RAGE  /  ':zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
     ctx.font='bold 12px monospace';
   }
   if(r.drawingCharge||r.burnout&&!s.player.voltronMode&&(s.goldStarAura.level||r.heal||r.slow)){
@@ -301,29 +366,13 @@ export function status(ctx,w,h) {
     ctx.fillStyle='#ffdb91';ctx.font='bold 17px monospace';
     ctx.fillText(r.chapter.end,w/2,h*.5+68,w*.7);
   }
-  if(r.radioUntil>s.frameCount && !s.waveTransition){
-    ctx.save();
-    const span=Math.min(760,w*(touch.enabled?.49:.78));
-    const lines=[r.radio];
-    if(touch.enabled&&r.radio.length>34){
-      const mid=Math.floor(r.radio.length/2);
-      const left=r.radio.lastIndexOf(' ',mid),right=r.radio.indexOf(' ',mid);
-      const split=mid-left<right-mid?left:right;
-      if(split>0)lines.splice(0,1,r.radio.slice(0,split),r.radio.slice(split+1));
-    }
-    ctx.font='bold 17px monospace';
-    const overlaps=unit=>unit?.health>0 && unit.y>h-78-22*lines.length && Math.abs(unit.x-w/2)<span/2+40;
-    if(r.chapter?.id===0&&!r.deployed&&overlaps(s.player)){
-      // The coastal intercept crosses the centre of the screen. Keep the
-      // transmission on a single line directly under the stage title.
-      ctx.translate(0,128-(h-44));
-      lines.splice(0,lines.length,r.radio);
-    }else if(overlaps(s.player)||overlaps(r.pair?.ai)||overlaps(r.pair?.pilot))ctx.globalAlpha*=.22;
-    ctx.fillStyle='#0b1022ed';ctx.fillRect((w-span)/2,h-40-22*lines.length,span,22*lines.length+4);
-    ctx.fillStyle='#f6c79c';
-    lines.forEach((line,i)=>ctx.fillText(line,w/2,h-44-22*(lines.length-i-1),span-12));
-    ctx.restore();
-    ctx.fillStyle='#bdecff';
+  if(r.radioUntil>s.frameCount&&!s.waveTransition){
+    const pad=touch.enabled&&document.getElementById('radioPad');
+    if(pad&&document.body.classList.contains('portrait')){
+      const pc=pad.getContext('2d');
+      pc.clearRect(0,0,pad.width,pad.height);
+      transmission(pc,pad.width,pad.height,null,true);
+    }else transmission(ctx,w,h);
   }
   if(r.pickupUntil>s.frameCount)ctx.fillText(r.pickup,w/2,h-(touch.enabled?17:32),300);
   if(!touch.enabled)ctx.fillText(soundLabel(),w/2,h-9,290);

@@ -1,3 +1,4 @@
+import {flyover} from './drawing/transit.js';
 import {touch,viewport,touchFrame,playerVisibility} from './touch.js';
 import {openingCinematicState} from './openingCinematic.js';
 import { dock, status, targets } from './campaign.js';
@@ -107,6 +108,13 @@ export function gameLoop(now) {
     return;
   }
 
+  if(state.run.flyby?.closeup&&!state.run.flyby.done){
+    if(ensureCanvas()){
+      renderFrame();drawPlayer(touch.enabled?playerVisibility():1);
+      flyover(state.ctx,state.canvas.width,state.canvas.height,state.run.flyby);
+    }
+    requestAnimationFrame(gameLoop);return;
+  }
   // Increment frame count if available
   if (typeof state.incrementFrameCount === 'function') {
     state.incrementFrameCount();

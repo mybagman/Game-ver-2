@@ -5,7 +5,7 @@ import {pages,cutIn} from './story.js';
 import {deployPilot} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
-import { launch, cleared } from './campaign.js';
+import { launch, cleared, beginTravel } from './campaign.js';
 import { scene, sfx, dialogue, engine } from './sound.js';
 import * as state from './state.js';
 import { waves } from './waves.js';
@@ -92,7 +92,7 @@ export function spawnWave(waveIndex) {
   sendFormations();
   r.notice=waveIndex===0?'01   /   CANTERBURY PLAINS    •    NZ':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
   r.until=state.frameCount+200;
-  r.radio=r.chapter.opening;r.radioUntil=state.frameCount+280;
+  r.radio='GLITCH   /   '+r.chapter.opening;r.radioUntil=state.frameCount+280;
 }
 
 function arrive(){
@@ -116,7 +116,7 @@ function arrive(){
   deployPair(officer);
   r.notice=(page.name+'  +  '+r.pair.ai.pilot).toUpperCase();
   r.until=state.frameCount+155;
-  r.radio=page.hint;r.radioUntil=state.frameCount+210;
+  r.radio='GLITCH   /   '+page.hint;r.radioUntil=state.frameCount+210;
 }
 
 function sendFormations(){
@@ -148,7 +148,7 @@ function coastalPass(r,now){
   if(!r.flyby){
     const ship={type:'interceptor',flyby:true,leader:true,fromBoss:true,page:r.chapter,
       pilot:r.chapter.name,size:38,health:80,x:w*.2,y:-48,heading:Math.PI/2};
-    state.pushEnemy(ship);r.flyby={ship,start:now};
+    state.pushEnemy(ship);r.flyby={ship,start:now,closeup:1};
     r.notice='JULIUS   /   COASTAL INTERCEPT';r.until=now+98;
     r.radio='JULIUS   /   Rook, hold the shore. I’ll take orbit.';
     r.radioUntil=now+170;sfx('intercept');
@@ -157,8 +157,7 @@ function coastalPass(r,now){
   if(pass.done)return;
   e.beat=t;
   if(!e.departing){
-    const u=Math.min(1,t/76),v=1-(1-u)**2;
-    e.x=w*(.2+.3*v);e.y=-48+(h*.41+48)*v;
+    e.x=w*(.5+.05*Math.sin(t*.032));e.y=h*(.41+.017*Math.sin(t*.06));
     e.heading=Math.atan2(state.player.y-e.y,state.player.x-e.x);
     if(!pass.launched&&(t>=88||e.health<=1||!state.enemies.includes(e))){
       pass.launched=true;pass.launchTime=t;
@@ -306,12 +305,7 @@ export function renderCinematic(ctx, width, height) {
     cinematicState.frame = 0;
     state.cinematic.playing = false;
     
-    // Advance to next wave immediately after cinematic completes
-    state.incrementWave();
-    if (state.wave < waves.length) {
-      spawnWave(state.wave);
-    }
-    
+    if(!state.run.page)beginTravel(pages[state.wave+1],advanceStage);
     return false;
   }
   
@@ -572,28 +566,18 @@ export function tryAdvanceWave() {
 
     // Signal victory instead of repeatedly advancing past the last wave.
     if (state.wave === waves.length - 1) return true;
-    state.setWaveTransition(true);
-    state.setWaveTransitionTimer(0);
+    if(!state.run.page)beginTravel(pages[state.wave+1],advanceStage);
   }
+}
 
-  if (state.waveTransition) {
-    state.incrementWaveTransitionTimer();
-    if (state.waveTransitionTimer >= state.WAVE_BREAK_MS / (1000/60)) {
-      state.incrementWave();
-      if (state.wave < waves.length) {
-        spawnWave(state.wave);
-
-        if (state.wave <= 10) {
-          const earthY = state.canvas.height * 0.85;
-          state.player.y += (earthY - state.player.y) * 0.15;
-          state.player.x += (state.canvas.width/2 - state.player.x) * 0.06;
-        }
-        
-        // A single supply drop complements the player's chosen build.
-        if ((state.wave+1)%2===0) spawns.spawnRandomPowerUp(state.canvas.width/2,state.canvas.height/2);
-      }
-      state.setWaveTransition(false);
-      state.setWaveTransitionTimer(0);
-    }
+function advanceStage(){
+  state.setWaveTransition(false);
+  state.setWaveTransitionTimer(0);
+  state.incrementWave();
+  spawnWave(state.wave);
+  if(state.wave<=10){
+    state.player.y+=(state.canvas.height*.85-state.player.y)*.15;
+    state.player.x+=(state.canvas.width/2-state.player.x)*.06;
   }
+  if((state.wave+1)%2===0)spawns.spawnRandomPowerUp(state.canvas.width/2,state.canvas.height/2);
 }

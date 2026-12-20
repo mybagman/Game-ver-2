@@ -203,6 +203,7 @@ function applyPlasmaAOE(bullet) {
 function pawnMirror(b,damage){
   const pawn=state.run.pair?.ai,shield=pawn?.mirror;
   if(!shield?.active||pawn.health<=0||b.megaCannon||Math.hypot(b.x-pawn.x,b.y-pawn.y)>40)return false;
+  if(pawn.ramming)return true;
   const absorbed=Math.min(shield.charge,damage);
   shield.charge-=absorbed;
   const speed=Math.hypot(b.dx,b.dy);
@@ -585,6 +586,7 @@ export function checkRamModeCollisions() {
   // Check collision with regular enemies
   for (let ei = state.enemies.length - 1; ei >= 0; ei--) {
     const enemy = state.enemies[ei];
+    if(enemy.ramming)continue;
     const dist = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
     
     if (dist < state.player.size + (enemy.size || 30) / 2) {

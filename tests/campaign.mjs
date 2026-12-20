@@ -18,12 +18,19 @@ assert.equal(ticks,2400);
 s.resetGame();
 spawnWave(0);
 const visited=new Set();
-let victory=false,shops=0,routes=0;
+let victory=false,shops=0,routes=0,cabins=0;
 for(let i=0;i<250000&&!victory;i++){
   const r=s.run;
   visited.add(s.wave);
   if(r.page){
     dock(dummy,960,540);
+    if(r.page==='travel'){
+      if(r.travel.tick===1){
+        cabins++;r.travel.tick=100;dock(dummy,960,540);
+        if(r.cleared%3===0){select('u');continue;}
+      }
+      select('enter');continue;
+    }
     if(r.page==='dock'){
       shops++;
       if(shops===1){select('4');select('enter');assert.equal(r.escorts,1);}
@@ -40,7 +47,7 @@ for(let i=0;i<250000&&!victory;i++){
   if(r.pending.length)assert(!s.waveTransition);
 }
 assert(victory);assert.equal(visited.size,waves.length);
-assert.equal(shops,11);assert.equal(routes,5);
+assert.equal(cabins,33);assert.equal(shops,11);assert.equal(routes,5);
 s.resetGame();assert.equal(s.run.cash,0);assert.equal(p.maxHealth,100);
 s.setWave(2);tryAdvanceWave();assert.equal(s.run.page,'dock');
 s.run.cash=0;select('enter');assert.equal(s.goldStarAura.level,0);

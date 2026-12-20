@@ -189,11 +189,51 @@ function skyBreaker(i,t){
   }
   if(k%2===0)voice(band,'noise',0,0,t,k===0&&bar%4===0 ? .56 : .055,.078);
 }
+// "Pacific Afterglow" — 108 BPM, 32 bars of electric piano, syncopated
+// octave bass, muted guitar upstrokes and a two-part brass hook.
+const cityStep=60/108/4;
+const changes=[
+  [38,54,57,61,64],[37,52,56,59,63],[35,50,54,57,61],[33,49,52,55,59],
+  [31,47,50,54,57],[30,46,49,52,56],[35,50,54,57,61],[40,56,59,62,66]
+];
+const hook=[
+  [69,0,0,73,76,0,78,0,0,76,0,73,0,69,0,0],
+  [68,0,71,0,0,75,0,76,0,0,73,0,71,0,0,0],
+  [66,0,0,69,73,0,76,0,0,78,0,81,0,78,0,0],
+  [76,0,0,0,0,73,0,71,0,67,0,64,0,0,0,0]
+];
+function cityPop(i,t){
+  const bar=i>>4,k=i%16,[bass,...chord]=changes[bar%8];
+  const note=(m,d,v,type='triangle',delay=0)=>voice(band,type,hz(m),hz(m),t+delay,d,v);
+  if([0,3,6,10,12,15].includes(k)){
+    const m=k===15?changes[(bar+1)%8][0]-1:bass+(k===3||k===10?12:k===6?7:0);
+    note(m,.22,.38);voice(band,'sine',hz(m)*1.08,hz(m),t,.19,.27);
+  }
+  if([0,6,11].includes(k))chord.forEach((m,n)=>{
+    note(m,.56,.105,'sine',n*.007);note(m+12,.16,.033,'triangle',n*.007);
+  });
+  if([2,7,10,14].includes(k))for(const m of chord.slice(1))note(m+12,.065,.027,'sawtooth');
+  if(bar%8>=4){
+    const m=hook[bar%4][k];
+    if(m){
+      note(m,.31,.15);note(m+.08,.24,.065,'sawtooth');
+      note(m,.22,.05,'triangle',cityStep*3);
+      if(bar>=16)note(m-7,.19,.052);
+    }
+  }else if([3,9,13].includes(k)){
+    const m=chord[(bar+k)%4]+12;
+    note(m,.5,.14,'sine');note(m+12,.34,.044,'sine');
+  }
+  if(k%4===0||k===11)voice(band,'sine',148,39,t,.23,.48);
+  if(k===4||k===12){voice(band,'noise',0,0,t,.18,.18);voice(band,'triangle',240,150,t,.12,.19);}
+  if(k%2===0||bar%4===3)voice(band,'noise',0,0,t,k===14?.17:.04,.06);
+}
 const tracks=[
   ['AFTERBURN',playStep,step,512],
   ['BLACKOUT SIGNAL',blackout,pocket,256],
   ['FATE ENGINE',symphony,eighth,256],
-  ['SKY BREAKER',skyBreaker,stride,512]
+  ['SKY BREAKER',skyBreaker,stride,512],
+  ['PACIFIC AFTERGLOW',cityPop,cityStep,512]
 ];
 // The prologue has its own score and leaves track one ready for combat.
 // "Neon Dawn" — a bright, syncopated attract loop in A major.
@@ -305,6 +345,18 @@ function cackle(t){
       if(h<=4)voice(effects,'sine',hz,hz*.7,start+.16,duration*1.4,gain*.38);
     }
   });
+}
+export function trackName(){return tracks[track][0];}
+let flightMusic;
+export function cabinMusic(on){
+  if(on){
+    flightMusic={track,beat};
+    track=tracks.length-1;beat=0;
+  }else if(flightMusic){
+    if(track===tracks.length-1)({track,beat}=flightMusic);
+    flightMusic=null;
+  }
+  if(ac)next=ac.currentTime+.1;
 }
 export function nextTrack() {
   if(title||prologue)return;

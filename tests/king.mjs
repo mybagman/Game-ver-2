@@ -35,7 +35,7 @@ function advance(n){
     pair.clock++;
     kingTurn(pair,(d,guaranteed)=>{
       if(guaranteed)applyPlayerDamage(d,true);
-      else if(d===16)rams++;
+      else if(d===28){assert(ai.ramming);rams++;}
     });
   }
 }

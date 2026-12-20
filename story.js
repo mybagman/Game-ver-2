@@ -41,7 +41,7 @@ import {shape} from './drawing/ronin.js';
 import {heirloom} from './drawing/heirlooms.js';
 import {admiral} from './openingCinematic.js';
 
-function portrait(c,{id,color},t){
+export function portrait(c,{id,color},t){
   if(id===33){c.translate(-480,-215);admiral(c,t);return;}
   const ink='#100e22',skin=['#f6ab77','#bd684c','#904e44','#ffd6af'][id%4];
   const hair=['#392848','#cf5342','#222543','#a7c8df','#5a3143','#18465c'][id%6];

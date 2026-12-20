@@ -12,6 +12,7 @@ export function drawEnemies() {
   
   state.enemies.forEach(e => {
     if (!e || e.type==='battery'||e.type==='heirloom') return;
+    if(e.flyby&&state.run.flyby?.closeup)return;
     if(e.leader){drawLeader(state.ctx,e);return;}
     if(e.ace){drawAce(state.ctx,e);return;}
     if(e.relic&&state.wave<=10){craft(state.ctx,e,state.frameCount);return;}
@@ -2036,7 +2037,7 @@ export function flightSignals(c){
     c.fillStyle=color;c.textAlign='center';c.font='bold 12px monospace';c.fillText(text,x,y,w-6);
   }
   for(const e of state.enemies){
-    if(e.flyby&&e.y>65)tag(e,'JULIUS  /  '+(e.departing?'WITHDRAWING':'THE KING'),'#ffe391',40);
+    if(e.flyby&&!state.run.flyby?.closeup&&e.y>65)tag(e,'JULIUS  /  '+(e.departing?'WITHDRAWING':'THE KING'),'#ffe391',40);
     if(e.rook)tag(e,'ROOK  /  '+Math.ceil(e.health)+' HP','#ffcc57',46);
     if(e.mentor){
       const x=e.x,y=e.y-25;
