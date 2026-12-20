@@ -265,7 +265,9 @@ export function renderFrame() {
   }
 
   const {ctx,canvas,run,wave,frameCount}=state;
-  scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0);
+  const squad=run.squad;
+  const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
+  scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm);
   if(wave===11||wave===12)drawReentryEffects();
 
   // 4) World objects: tunnels, ground, planet colliders

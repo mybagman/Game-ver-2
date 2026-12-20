@@ -323,10 +323,100 @@ function landscape(c,index,t,p){
   }
   if(cave)box(c,'rgba(170,36,11,'+fade((index+p-25)*.022)+')',0,0,960,540);
 }
-export function scroll(c,w,h,index,t,p){
+// Goody's storm is drawn behind the combat layer. Long local pulses keep
+// the bright discharges separate from weapon flashes and targeting cues.
+function glow(c,x,y,w,h,colour){
+  c.save();c.translate(x,y);c.scale(w,h);
+  const g=c.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,colour);g.addColorStop(1,colour.slice(0,7)+'00');
+  box(c,g,-1,-1,2,2);c.restore();
+}
+function discharge(c,x,y,age,seed,blue){
+  const u=age/114;
+  if(u<=0||u>=1)return;
+  c.save();c.translate(x,y);
+  c.globalAlpha*=fade(u*6)*fade((1-u)*2.2);
+  glow(c,0,0,120,57,'#818effb0');
+  if(blue){
+    // A narrow jet fans upwards from the illuminated cloud top.
+    c.rotate(.23*Math.sin(seed));c.scale(1,fade(u*4));
+    glow(c,0,-115,72,168,'#315effee');
+    const plume=c.createLinearGradient(0,0,0,-237);
+    plume.addColorStop(0,'#b7faff');plume.addColorStop(.45,'#579affc9');plume.addColorStop(1,'#3326ff00');
+    shape(c,plume,0,4,-71,-237,71,-237);
+    for(let i=0;i<16;i++){
+      const dx=(noise(seed+i)-.5)*123;
+      shape(c,plume,0,0,dx,-143-noise(i)*99,dx+3,-190);
+    }
+  }else{
+    // Red sprites form a cluster of columns with branching blue tips.
+    const top=-270+noise(seed)*45;
+    glow(c,0,top,126,91,'#e21f4d9e');
+    glow(c,0,top-50,140,24,'#fa32465c');
+    const plasma=c.createLinearGradient(0,top-75,0,-18);
+    for(const [k,ink] of [[0,'#fc364800'],[.25,'#ff435a'],[.39,'#ff9588'],[.53,'#df325b'],[.8,'#9d6cdb99'],[1,'#7080f000']])plasma.addColorStop(k,ink);
+    for(let i=-4;i<=4;i++){
+      const n=seed+11*i,dx=i*13,dy=top+noise(n)*40;
+      const reach=fade(u*4-noise(n)*.35);
+      shape(c,plasma,dx,top-80,dx+5,dy,dx+1,dy+54,dx-4,dy);
+      for(let j=-1;j<=1;j++){
+        const end=dy+reach*(116+noise(n+j)*106);
+        c.beginPath();c.moveTo(dx,dy);
+        for(let k=1;k<=8;k++)c.lineTo(dx+(j*5+i)*k+12*(noise(n+k+j)-.5),dy+(end-dy)*k/8);
+        c.lineWidth=j===0?2:1;c.strokeStyle=plasma;c.stroke();
+      }
+    }
+  }
+  c.restore();
+}
+function thunderheads(c,t){
+  sky(c,'#030517','#261c4b','#101533');
+  for(let i=0;i<85;i++)box(c,'#b6caff69',(noise(i)*960+t*.035)%960,noise(i+18)*342,1+i%2,1);
+  glow(c,470,392,660,145,'#455edbaf');
+  // A thin, expanding ELVE seen almost edge-on above the storm.
+  const u=(t%218)/218;
+  c.save();c.globalAlpha*=Math.sin(Math.PI*u);
+  c.translate(480+190*Math.sin(Math.floor(t/218)*4),89);
+  c.scale(1,.135);
+  for(const [width,ink] of [[57,'#ff253a21'],[23,'#ff426236'],[6,'#ff65768c']])
+    ring(c,0,0,40+490*Math.sqrt(u),ink,width);
+  c.restore();
+  for(let layer=0;layer<3;layer++){
+    const drift=t*(.17+layer*.26);
+    const rim=['#7877b7','#435796','#263968'][layer];
+    const base=['#414374','#283467','#0d1638'][layer];
+    // Batch the cloud silhouettes so only the leading edges catch light.
+    for(const offset of [0,5,22]){
+      c.fillStyle=offset===0?rim:offset===5?base:'#060f304f';
+      c.beginPath();
+      for(let i=Math.floor(drift/105)-1;i<=Math.floor(drift/105)+11;i++){
+        const x=i*105-drift,y=379+layer*65+31*noise(i+9*layer)+.00018*(x-480)**2;
+        c.rect(x-56,y+offset,112,180);
+        for(let j=-2;j<=2;j++){
+          const r=29+noise(i*7+j+layer)*33,cx=x+j*25,cy=y+offset+Math.abs(j)*7;
+          c.moveTo(cx+r,cy);c.ellipse(cx,cy,r,r*.68,0,0,7);
+        }
+      }
+      c.fill();
+    }
+    if(layer===0){
+      for(let i=0;i<3;i++){
+        const time=t+i*72,n=Math.floor(time/216),seed=n*31+i*71;
+        const x=[180,780,480][i]+(noise(seed)-.5)*170;
+        discharge(c,x,379+.00018*(x-480)**2,time%216,seed,(n+i)%3===1);
+      }
+    }
+  }
+  box(c,'#03061b33',0,0,960,540);
+}
+export function scroll(c,w,h,index,t,p,storm=0){
   if(index===0)return ascent(c,w,h,t,p);
   c.save();c.scale(w/960,h/540);
-  if(index<=10)orbit(c,index,t,p);
+  if(index===1&&storm>0){
+    if(storm<84)orbit(c,index,t,p);
+    c.globalAlpha=fade(storm/84);
+    thunderheads(c,storm);
+  }else if(index<=10)orbit(c,index,t,p);
   else if(index<=12){
     sky(c,'#101b4b','#405d86','#ffbc84');
     for(let i=0;i<32;i++){

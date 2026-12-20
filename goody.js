@@ -126,6 +126,7 @@ function formation(d,p,w,h,b){
 // Every pass starts and ends at its own combat position.
 export function droneEntrance(c,w,h,g){
   const t=g.reveal++,p=g.chief,unit=Math.min(w/960,h/540);
+  g.flybyTime=t;
   const shade=ease(t/20)*(1-ease((t-212)/36));
   c.save();
   c.fillStyle='rgba(2,7,23,'+shade*.68+')';c.fillRect(0,0,w,h);

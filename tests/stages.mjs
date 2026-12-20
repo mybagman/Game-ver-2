@@ -69,3 +69,19 @@ for(const early of [false,true]){
   assert(r.deployed&&r.pair.pilot.size===72&&r.pair.ai.pilot==='Pawn');
 }
 console.log('PASS coastal intercept, early departure, single elite deployment and full orbital rematch');
+
+// The storm replaces the orbital sky only in the Goody encounter.
+function skyColours(index,storm){
+  const colours=[];
+  const ctx=new Proxy(c,{set:(_,key,value)=>{
+    if(key==='fillStyle'&&typeof value==='string')colours.push(value);
+    return true;
+  }});
+  scroll(ctx,960,540,index,600,.5,storm);
+  return colours;
+}
+const orbit=skyColours(1);
+for(const age of [12,146,248,410,630])assert(skyColours(1,age).includes('#03061b33'));
+assert.deepEqual(skyColours(1,0),orbit);
+assert.deepEqual(skyColours(2,146),skyColours(2));
+console.log('PASS Goody storm stays in stage two and clears to the orbital route');
