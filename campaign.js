@@ -131,7 +131,7 @@ function purchase(){
   }
   if(cost===undefined)return deny('Maximum rank reached');
   if(cost>r.cash)return deny('Need '+(cost-r.cash)+' more salvage');
-  if(install)install();
+  if(install){install();r.level++;}
   else if(i===0){
     if(p.health>=p.maxHealth)return deny('Hull already full');
     p.health=Math.min(p.maxHealth,p.health+50);
@@ -140,7 +140,7 @@ function purchase(){
     if(!g.alive)respawnGoldStar();
     g.health=g.maxHealth;
   }else p.lives++;
-  r.cash-=cost;r.message=name+'   −'+cost;sfx('clear');
+  r.cash-=cost;r.message=name+'   −'+cost+(install?'   /   LV '+r.level:'');sfx('clear');
 }
 function focus(i){if(s.run.cursor!==i){s.run.cursor=i;s.run.message='';}}
 function tab(i){Object.assign(s.run,{tab:i,cursor:0,message:''});}
@@ -340,14 +340,22 @@ export function status(ctx,w,h) {
   if(r.chapter&&!r.deployed&&!r.visitor){
     ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,87,310,20);
     ctx.fillStyle=r.chapter.color;
-    if(!r.notice||s.frameCount>=r.until)ctx.fillText('DISCIPLES OF '+r.chapter.name.toUpperCase(),w/2,101,304);
+    if(!r.notice||s.frameCount>=r.until){
+      let label='DISCIPLES OF '+r.chapter.name.toUpperCase();
+      if(s.wave===2){
+        const distance=Math.round(100+383900*r.progress);
+        const zone=distance<2000?'LOW EARTH ORBIT':'CISLUNAR';
+        label=r.trio&&!r.trio.done?'L   /   A   /   M':zone+'   /   '+distance.toLocaleString('en-NZ')+' km';
+      }
+      ctx.fillText(label,w/2,101,304);
+    }
     ctx.fillStyle='#32425f';ctx.fillRect(w/2-155,83,310,4);
     ctx.fillStyle='#58dfeb';ctx.fillRect(w/2-155,83,310*r.progress,4);
     ctx.fillStyle='#ff9673';
     for(let i=1;i<=4;i++)ctx.fillRect(w/2-155+77.5*i-3,82,3,6);
   }
   ctx.fillStyle='#ffd374';
-  ctx.fillText(r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.guard?'GUARD':'SCOUT'))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
+  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.guard?'GUARD':'SCOUT'))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pair?.page.id===0&&r.pair.pilot.health>0){
     const {check,fury,zen,flash}=r.pair;

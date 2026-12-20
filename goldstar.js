@@ -1,6 +1,6 @@
 // goldstar.js
 import * as state from './state.js';
-import { createExplosion, spawnPowerUp, spawnRandomPowerUp, respawnGoldStar } from './utils.js';
+import { createExplosion, respawnGoldStar } from './utils.js';
 
 import { sfx } from './sound.js';
 
@@ -13,7 +13,7 @@ function safeCall(fn, ...args) {
 function collect(items) {
   if (!items.length) return;
   // Extra patrols increase drop frequency. Keep the early shop economy finite.
-  const r=state.run,value=items.length*(r.chapter&&!r.deployed?(state.wave<11?1:2):3);
+  const r=state.run,value=items.reduce((sum,p)=>sum+(p.value??(r.chapter&&!r.deployed?(state.wave<11?1:2):3)),0);
   r.cash+=value;
   for (const item of items) {
     for(let i=0;i<8;i++){
@@ -66,14 +66,12 @@ export function performRedPunch() {
       if (idx !== -1) {
         const e = state.enemies[idx];
         if (!e.fromBoss) {
-          if (e.type === "triangle") { safeCall(state.addScore, 10); safeCall(spawnRandomPowerUp, e.x, e.y); }
-          else if (e.type === "red-square") { safeCall(state.addScore, 10); safeCall(spawnRandomPowerUp, e.x, e.y); }
+          if (e.type === "triangle") { safeCall(state.addScore, 10); }
+          else if (e.type === "red-square") { safeCall(state.addScore, 10); }
           else if (e.type === "boss") safeCall(state.addScore, 100);
           else if (e.type === "mini-boss") safeCall(state.addScore, 50);
         }
         if (e.type === "reflector" && !e.fromBoss) {
-          safeCall(spawnPowerUp, e.x, e.y);
-          safeCall(spawnPowerUp, e.x, e.y);
           safeCall(state.addScore, 20);
         }
         state.enemies.splice(idx, 1);
@@ -105,7 +103,16 @@ export function performRedPunch() {
   }
 }
 
+export function bankDrops(all=false){
+  const items=state.powerUps.filter(p=>p.value&&(all||Math.hypot(p.x-state.player.x,p.y-state.player.y)<29));
+  if(!items.length)return;
+  collect(items);state.filterPowerUps(p=>!items.includes(p));
+  if(items.includes(state.goldStar.targetPowerUp)){
+    Object.assign(state.goldStar,{collecting:false,collectTimer:0,targetPowerUp:null});
+  }
+}
 export function updateGoldStar() {
+  bankDrops();
   // Read the goldStar and player objects from state; do NOT reassign exported bindings.
   const gs = state.goldStar;
   if (!gs) {

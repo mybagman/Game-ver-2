@@ -1,8 +1,9 @@
+import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
 import {interceptLight} from './chameleon.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
-import { createExplosion, spawnPowerUp, spawnRandomPowerUp } from './utils.js';
+import { createExplosion } from './utils.js';
 
 // Helper function to apply damage to player with shield absorption
 function applyPlayerDamage(damage, guaranteed=false) {
@@ -37,7 +38,7 @@ export function updateLightning() {
     if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
 
-    if (!l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2) {
+    if (!l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
       l.hits?.add(state.player);
       if (state.player.reflectAvailable) {
         state.pushLightning({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, size: l.size || 6, damage: l.damage || 15});
@@ -229,7 +230,7 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
-    if(interceptDroneShield(b,damage)||interceptLight(b,damage)||pawnMirror(b,damage)){
+    if(interceptDroneShield(b,damage)||interceptLight(b,damage)||pawnMirror(b,damage)||deflect(b,damage)){
       state.bullets.splice(bi,1);
       continue;
     }
@@ -382,8 +383,7 @@ export function checkBulletCollisions() {
             createExplosion(e.x, e.y, "purple"); 
             state.enemies.splice(ei,1); 
             if (!e.fromBoss) { 
-              state.addScore(20); 
-              for(let drop=0;drop<3;drop++) spawnPowerUp(e.x, e.y);
+              state.addScore(20);
             } 
           }
           break;
@@ -425,10 +425,10 @@ export function checkBulletCollisions() {
             if (!e.fromBoss) {
               if (e.type === "boss") state.addScore(100);
               else if (e.type === "mini-boss") state.addScore(50);
-              else if (e.type === "triangle") { state.addScore(10); spawnRandomPowerUp(e.x, e.y); }
-              else if (e.type === "red-square") { state.addScore(10); spawnRandomPowerUp(e.x, e.y); }
-              else if (e.type === "worm") { state.addScore(15); spawnRandomPowerUp(e.x, e.y); }
-              else if (e.type === "dinosaur") { state.addScore(25); spawnRandomPowerUp(e.x, e.y); }
+              else if (e.type === "triangle") { state.addScore(10); }
+              else if (e.type === "red-square") { state.addScore(10); }
+              else if (e.type === "worm") { state.addScore(15); }
+              else if (e.type === "dinosaur") { state.addScore(25); }
             }
           }
           break;
@@ -607,8 +607,8 @@ export function checkRamModeCollisions() {
       
       if (enemy.health <= 0) {
         if (!enemy.fromBoss) {
-          if (enemy.type === "triangle") { state.addScore(10); spawnRandomPowerUp(enemy.x, enemy.y); }
-          else if (enemy.type === "red-square") { state.addScore(10); spawnRandomPowerUp(enemy.x, enemy.y); }
+          if (enemy.type === "triangle") { state.addScore(10); }
+          else if (enemy.type === "red-square") { state.addScore(10); }
         }
         state.enemies.splice(ei, 1);
       }

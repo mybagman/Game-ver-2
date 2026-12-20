@@ -1,3 +1,4 @@
+import {lunarShip} from './drawing/lunar.js';
 import * as s from './state.js';
 import {craft,ring} from './drawing/armada.js';
 import {shape} from './drawing/ronin.js';
@@ -138,6 +139,7 @@ export function interceptor(c,t){
   shape(c,'#baffff',0,-1,3,-4,9,-3,13,0);
 }
 export function drawLeader(c,e){
+  if(e.page.id===2)return lunarShip(c,e);
   const {id,color}=e.page;
   c.save();c.translate(e.x,e.y);c.scale(leaderScale,leaderScale);
   if(id===0){

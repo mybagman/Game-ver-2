@@ -1,3 +1,4 @@
+import {drift,denial} from './lunar.js';
 import {royalField} from './king.js';
 import {touch,aim} from './touch.js';
 import { sfx } from './sound.js';
@@ -75,6 +76,7 @@ export function updatePlayerMovement() {
     slowMultiplier = 1.0 - (state.player.slowedBy || 0);
   }
 
+  const startX=pilot.x,startY=pilot.y;
   // Read input and apply movement.
   // NOTE: Movement is restricted to WASD to avoid arrow-key shooting also moving the player.
   let dirX = 0, dirY = 0;
@@ -130,6 +132,7 @@ export function updatePlayerMovement() {
     state.player.vy = 0;
   }
   
+  if(state.wave===2)drift(pilot,startX,startY);
   // Smoothly interpolate rotation towards target
   const rotationSpeed = 0.15; // How fast the ship rotates
   let rotationDiff = state.player.targetRotation - state.player.rotation;
@@ -441,7 +444,8 @@ export function updateBullets() {
       }
     }
     
-    const speed=royalField(b)?.48:1;
+    const speed=royalField(b) ? .48 : denial(b);
+    if(!speed)return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     
     // Track distance traveled for range-limited bullets

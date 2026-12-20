@@ -1,3 +1,5 @@
+import {friendsTurn} from './lunar.js';
+import {bankDrops} from './goldstar.js';
 import {prepareArrival} from './drawing/arrival.js';
 import {interception} from './goody.js';
 import {openStage,visit} from './chameleon.js';
@@ -71,7 +73,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   // Ground object spawning removed - city themes no longer used
 
   const r=state.run;
-  r.arrival=null;
+  r.arrival=null;r.trio=null;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);
   r.pending=[];
   r.objective=null;
@@ -97,7 +99,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   r.pending=plan.schedule.map(({delay,group})=>({at:r.stageStart+delay,group}));
   if(waveData.theme==='siege-defense')r.objective={hp:100};
   sendFormations();
-  r.notice=waveIndex===0?'01   /   CANTERBURY PLAINS    •    NZ':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
+  r.notice=waveIndex===2?'LOW EARTH ORBIT   /   ZERO-G':waveIndex===0?'01   /   CANTERBURY PLAINS    •    NZ':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
   r.until=r.stageStart+160;
   if(!r.visitor){r.radio='GLITCH   /   '+r.chapter.opening;r.radioUntil=state.frameCount+280;}
 }
@@ -230,7 +232,8 @@ function missionTick(){
   const next=r.pending[0],now=state.frameCount;
   if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
   const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
-  const hold=state.wave===1&&next.group.flight===8&&next.at<=now&&interception(goodyEscorts);
+  const hold=next.group.flight===8&&next.at<=now&&
+    ((state.wave===1&&interception(goodyEscorts))||(state.wave===2&&friendsTurn()));
   if(hold||next.at<=now && active>=(state.wave<3?6:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
     r.stageStart++;
@@ -245,7 +248,7 @@ function missionTick(){
       if(state.wave===0&&sector===2){r.sector=sector;return r.pending.length>0;}
       r.sector=sector;
       const climb=['','ŌTAUTAHI  /  CHRISTCHURCH','PACIFIC OCEAN','ATMOSPHERIC ASCENT'];
-      const route=state.wave===1?['','POLAR STORM','RELAY WRECKAGE','HIGH ORBIT']:['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
+      const route=state.wave===2?['LOW EARTH ORBIT','CISLUNAR SPACE','LUNAR TRANSFER','LUNAR ORBIT']:state.wave===1?['','POLAR STORM','RELAY WRECKAGE','HIGH ORBIT']:['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
       r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
       r.until=now+145;
 
@@ -564,6 +567,7 @@ export function tryAdvanceWave() {
     if(state.run.chapter&&!state.run.deployed){arrive();return;}
     if (state.run.objective?.hp>0) state.run.cash+=80;
     state.run.objective=null;
+    bankDrops(true);
     cleared();
     state.clearBullets();
     state.clearLightning();

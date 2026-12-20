@@ -250,7 +250,7 @@ export function droneEntrance(c,w,h,g){
   if(t>=100){g.reveal=0;sfx('overdrive');}
 }
 
-function drone(c,d,t,heading){
+export function drone(c,d,t,heading){
     const colour=colours[Math.floor(d.slot/3)],ink='#090e25';
     // All nine share the same armoured hub. Wing colours identify trios.
     ring(c,0,0,16,ink,10);

@@ -1,3 +1,5 @@
+import {friendsIntro} from './drawing/lunar.js';
+import {muster,tactics,salvage,insignia} from './ranks.js';
 import {watchCommand,beginDefeat,defeatFrame} from './drawing/defeat.js';
 import {droneEntrance} from './goody.js';
 import {beginLoss,lossFrame} from './drawing/loss.js';
@@ -129,6 +131,10 @@ export function gameLoop(now) {
     if(ensureCanvas())arrival(state.ctx,state.canvas.width,state.canvas.height,touch.enabled?playerVisibility():1);
     requestAnimationFrame(gameLoop);return;
   }
+  if(state.run.trio?.intro){
+    if(ensureCanvas())friendsIntro(state.ctx,state.canvas.width,state.canvas.height,state.run.trio);
+    requestAnimationFrame(gameLoop);return;
+  }
   if(state.run.squad?.reveal){
     if(ensureCanvas()){
       renderFrame();drawPlayer(touch.enabled?playerVisibility():1);
@@ -150,6 +156,8 @@ export function gameLoop(now) {
     state.frameCount++;
   }
 
+  state.run.ranked=muster();
+  tactics(state.run.ranked);
   const watched=watchCommand(),bossClock=state.run.pair?.clock;
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
@@ -177,6 +185,7 @@ export function gameLoop(now) {
   try { updateVoltron(); } catch (e) { console.error('[gameLoop] updateVoltron error:', e); }
   try { checkBulletCollisions(); } catch (e) { console.error('[gameLoop] checkBulletCollisions error:', e); }
   try { checkRamModeCollisions(); } catch (e) { console.error('[gameLoop] checkRamModeCollisions error:', e); }
+  salvage(state.run.ranked);
   if(beginDefeat(watched,bossClock)&&state.player.health>0){
     defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
     requestAnimationFrame(gameLoop);return;
@@ -231,6 +240,7 @@ export function gameLoop(now) {
   }
   if (state.ctx && state.canvas) {
     flightSignals(state.ctx);
+    insignia(state.ctx);
     targets(state.ctx,state.canvas.width,state.canvas.height);
     status(state.ctx,state.canvas.width,state.canvas.height);
     // Keep the fighter above boss tags, linked AI and radio captions on phones.
@@ -277,7 +287,7 @@ export function renderFrame() {
   const {ctx,canvas,run,wave,frameCount}=state;
   const squad=run.squad;
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
-  scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock);
+  scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.done?run.trio.tick:0);
   if(wave===11||wave===12)drawReentryEffects();
 
   // 4) World objects: tunnels, ground, planet colliders

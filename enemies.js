@@ -5,7 +5,7 @@ import {updateAce,batteriesActive,counterattack} from './command.js';
 import {fly,support,fleetYard} from './fleet.js';
 import { waves } from './waves.js';
 import * as state from './state.js';
-import { createExplosion, spawnPowerUp, spawnRandomPowerUp, spawnDebris, handleTunnelCollisionForEntity } from './utils.js';
+import { createExplosion, spawnDebris, handleTunnelCollisionForEntity } from './utils.js';
 import { applyPlayerDamage } from './collisions.js';
 
 // Helper function to constrain enemies to screen boundaries in the last stage
@@ -186,7 +186,6 @@ export function updateTanks() {
       spawnDebris(tank.x, tank.y, 8);
       state.tanks.splice(i, 1);
       state.addScore(30);
-      spawnRandomPowerUp(tank.x, tank.y);
     }
   }
 }
@@ -269,7 +268,6 @@ export function updateWalkers() {
       spawnDebris(walker.x, walker.y, 10);
       state.walkers.splice(i, 1);
       state.addScore(40);
-      spawnPowerUp(walker.x, walker.y);
     }
   }
 }
@@ -527,8 +525,6 @@ export function updateMechs() {
       }
       state.mechs.splice(i, 1);
       state.addScore(60);
-      spawnPowerUp(mech.x, mech.y);
-      spawnPowerUp(mech.x, mech.y);
     }
   }
 }
@@ -1045,12 +1041,12 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
-    if(e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
+    if(e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
     if(e.entry){flyIn(e);return true;}
     if(e.attachedTo||e.type==='battery')return true;
     if(e.lesson)discipleTurn(e);
     if(counterattack(e))return true;
-    if(e.page?.id>1&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
+    if(e.page?.id>2&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
     if(e.leader)return true;
     if(e.ace){updateAce(e,applyPlayerDamage);return e.health>0;}
     
@@ -1126,8 +1122,8 @@ export function updateEnemies() {
       }
       if (e.health <= 0) {
         if (!e.fromBoss) {
-          if (e.type === "triangle") { state.addScore(10); spawnRandomPowerUp(e.x, e.y); }
-          else if (e.type === "red-square") { state.addScore(10); spawnRandomPowerUp(e.x, e.y); }
+          if (e.type === "triangle") { state.addScore(10); }
+          else if (e.type === "red-square") { state.addScore(10); }
         }
         return false;
       }
@@ -1144,7 +1140,7 @@ export function updateEnemies() {
       e.x=Math.max(20,Math.min(state.canvas.width-20,e.x));
       e.y=Math.max(20,Math.min(state.canvas.height-20,e.y));
       const distToPlayer = Math.hypot(e.x-state.player.x, e.y-state.player.y);
-      if (distToPlayer < 30) { applyPlayerDamage(15); createExplosion(e.x, e.y, "magenta"); return false; }
+      if (distToPlayer < 30) { e.health=0;applyPlayerDamage(15); createExplosion(e.x, e.y, "magenta"); return false; }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
       if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < 30) {
         state.goldStar.health -= 15; e.health=0; createExplosion(e.x, e.y, "magenta");
@@ -1246,7 +1242,6 @@ export function updateDropships() {
       spawnDebris(dropship.x, dropship.y, 12);
       state.dropships.splice(i, 1);
       state.addScore(50);
-      spawnRandomPowerUp(dropship.x, dropship.y);
     }
   }
 }

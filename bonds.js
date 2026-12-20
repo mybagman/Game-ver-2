@@ -1,3 +1,4 @@
+import {pinTurn} from './lunar.js';
 import {brockTurn,spectaclesTurn} from './chameleon.js';
 import {kingTurn,sidestep} from './king.js';
 import * as s from './state.js';
@@ -9,11 +10,11 @@ const point=(o,a,d)=>({x:o.x+d*Math.cos(a),y:o.y+d*Math.sin(a)});
 const limit=(v,n)=>Math.max(44,Math.min(n-44,v));
 
 // The call signs belong to the minds inside the heirlooms.
-const names=['Pawn','Spectacles','Weft','Shard','Moor','Helios','Replay','Echo',
+const names=['Pawn','Spectacles','Pin','Shard','Moor','Helios','Replay','Echo',
   'Undertow','Chorus','Regent','Sundrop','Tempest','Noon','Briar','Pitch',
   'Cadence','Vector','Latch','Verdict','Rally','Gemini','Quill','Lullaby',
   'Wick','Piper','Plummet','Fossil','Haven','Sentry','Vigil','Cinder','Threshold','Coda'];
-const moves=['Royal advance','Magnifier','Silk trap','Glass teeth','Deep anchor',
+const moves=['Royal advance','Magnifier','Denial','Glass teeth','Deep anchor',
   'Sunbreaker','Tape loop','Prism split','Riptide','Harmonics','Broadside','Flare rain',
   'Storm eye','Shadow sweep','Thorn bloom','Resonance','Drum roll','Parallel lines',
   'Deadbolt','Final seal','Recall','Double helix','Ink stroke','Cradle song','Blackout',
@@ -135,11 +136,14 @@ export function updatePair(hurt){
   const {pilot,ai,page}=pair;
   const human=pilot.health>0&&(s.enemies.includes(pilot)||s.diamonds.includes(pilot));
   const machine=ai.health>0&&s.enemies.includes(ai);
-  if(!human&&!machine){s.run.pair=null;return;}
+  if(!human&&!machine){
+    if(page.id===2)s.filterEnemies(e=>!e.woven);
+    s.run.pair=null;return;
+  }
   pair.clock++;
   if(machine&&page.id){
     if(ai.guard>0)ai.guard--;
-    if(page.id!==1||(!human&&!pair.focus))fly(ai,pilot,page.id,pair.clock,!human);
+    if((page.id!==1&&page.id!==2)||(!human&&!pair.focus&&!pair.threads))fly(ai,pilot,page.id,pair.clock,!human);
   }
   if(!pair.solo&&(!machine||!human)){
     pair.solo=machine?ai:pilot;
@@ -186,6 +190,7 @@ export function updatePair(hurt){
     }
     return;
   }
+  if(page.id===2){pinTurn(pair,hurt);return;}
   if(page.id===1)spectaclesTurn(pair,hurt);
   if(page.id===1&&human){
     brockTurn(pair,hurt);

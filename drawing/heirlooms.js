@@ -48,13 +48,23 @@ export function heirloom(c,{id,color},t){
         c.restore();
       }
       jewel(0,-15,9);break;
-    case 2:case 21:
+    case 2:
+      c.rotate(.63);
+      poly(ink,-13,-68,13,-68,7,97,0,145,-8,99);
+      poly(white,-7,-68,6,-68,0,131);
+      poly(steel,0,-67,7,-67,0,131);
+      for(let i=0;i<3;i++){
+        c.beginPath();c.moveTo(-8,-71);c.bezierCurveTo(-220,8,122,42,71,114+i*11);
+        c.lineWidth=4;c.strokeStyle=i===1?white:color;c.stroke();
+      }
+      jewel(0,-78,45);break;
+    case 21:
       c.rotate(.9);
       for(const y of [-26,26]){
         rim(ink,0,y,98,25,52);rim(y<0?gold:color,0,y,98,14,52);rim(white,0,y-4,98,3,52);
-        if(id===2)for(let i=-3;i<=3;i++)rect(steel,i*21,y+35,8,22);
+
       }
-      if(id===2)jewel(0,50,32);else{jewel(62,68,18);jewel(-68,-60,17);}break;
+      jewel(62,68,18);jewel(-68,-60,17);break;
     case 3:
       for(let i=-6;i<=6;i++)poly(i%2?glow:white,i*16-6,-29,i*16+7,-29,i*16,75-5*Math.abs(i));
       poly(gold,-114,-24,-88,-56,0,-85,88,-56,114,-24);

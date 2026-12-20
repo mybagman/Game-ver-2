@@ -435,6 +435,7 @@ export function resetGoldStar() {
 }
 
 export function respawnPlayer() {
+  state.run.glideX=state.run.glideY=0;
   state.player.health = state.player.maxHealth;
   state.player.x = state.canvas.width/2;
   state.player.y = state.canvas.height/2;

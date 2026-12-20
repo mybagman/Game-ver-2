@@ -67,7 +67,7 @@ export function setupInputHandlers() {
     if(titleKey(key)){e.preventDefault();return;}
     if(starting && key!=='escape'){e.preventDefault();return;}
     if (key === "n") { nextTrack(); return; }
-    if (state.run.squad?.reveal||state.run.loss||state.run.defeat||state.run.transform||state.run.arrival) return;
+    if (state.run.squad?.reveal||state.run.trio?.intro||state.run.loss||state.run.defeat||state.run.transform||state.run.arrival) return;
     if (select(key)) { e.preventDefault(); return; }
     if (state.cinematic.playing) {
       if (!state.cinematic.openingPlayed && ['escape','enter',' '].includes(key)) skipOpeningCinematic();

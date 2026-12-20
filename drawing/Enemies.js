@@ -1,4 +1,5 @@
-import {drawSquad} from '../goody.js';
+import {lunarShip,moonSignals} from './lunar.js';
+import {drawSquad,drone} from '../goody.js';
 import {drawVisit} from '../chameleon.js';
 import {drawPair} from './pair.js';
 import {drawLeader,signal} from '../pilots.js';
@@ -14,6 +15,14 @@ export function drawEnemies(units=state.enemies) {
   
   units.forEach(e => {
     if (!e || e.goody||e.drone||e.type==='battery'||e.type==='heirloom') return;
+    if(e.lam){lunarShip(state.ctx,e);return;}
+    if(e.woven){
+      const c=state.ctx;
+      c.save();c.translate(e.x,e.y);
+      drone(c,e,state.frameCount,Math.atan2(state.player.y-e.y,state.player.x-e.x));
+      if(e.screen){c.beginPath();c.arc(0,0,41,0,7);c.strokeStyle='#af92ff';c.lineWidth=4;c.stroke();}
+      c.restore();return;
+    }
     if(e.flyby&&state.run.flyby?.closeup)return;
     if(e.leader){drawLeader(state.ctx,e);return;}
     if(e.ace){drawAce(state.ctx,e);return;}
@@ -2026,6 +2035,7 @@ export function flightSignals(c){
   if(state.run.visitor)drawVisit(c,state.run.visitor);
   drawSquad(c,state.run.squad);
   drawPair(c);
+  if(state.wave===2)moonSignals(c);
   for(const e of state.enemies)if(e.stage){if(e.page)signal(c,e);drawEncounter(c,e);}
   for(const d of state.diamonds)if(d.stage)drawEncounter(c,d);
   function ring(e,r,color){
