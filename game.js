@@ -1,4 +1,4 @@
-import {touch,viewport,touchFrame} from './touch.js';
+import {touch,viewport,touchFrame,playerVisibility} from './touch.js';
 import {openingCinematicState} from './openingCinematic.js';
 import { dock, status, targets } from './campaign.js';
 import { scene, engine, sfx } from './sound.js';
@@ -190,9 +190,9 @@ export function gameLoop(now) {
   }
 
   // draw player on top of many world objects (keep original drawPlayer if present)
-  if (typeof drawPlayer === 'function') {
+  if (!touch.enabled && typeof drawPlayer === 'function') {
     try { drawPlayer(); } catch (e) { console.error('[gameLoop] drawPlayer error:', e); }
-  } else if (state.player && state.ctx) {
+  } else if (!touch.enabled && state.player && state.ctx) {
     // fallback: simple player representation if drawPlayer helper isn't available.
     try {
       const p = state.player;
@@ -216,6 +216,8 @@ export function gameLoop(now) {
     flightSignals(state.ctx);
     targets(state.ctx,state.canvas.width,state.canvas.height);
     status(state.ctx,state.canvas.width,state.canvas.height);
+    // Keep the fighter above boss tags, linked AI and radio captions on phones.
+    if(touch.enabled)drawPlayer(playerVisibility());
   }
   if (!state.run.page && !state.cinematic.playing) {
     engine(state.player.vx || state.player.vy, state.player.dashing || state.player.boosting || state.player.ramMode, Math.atan2(state.player.vy,state.player.vx));

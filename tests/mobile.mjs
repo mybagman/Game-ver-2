@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {setupInputHandlers} from '../input.js';
-import {touch,touchFrame,viewport,aim} from '../touch.js';
+import {touch,touchFrame,viewport,aim,playerVisibility} from '../touch.js';
 import {updatePlayerMovement,handleShooting} from '../updates.js';
 import {dockPointer,select} from '../campaign.js';
 import * as s from '../state.js';
@@ -143,3 +143,11 @@ window.visualViewport={width:390,height:844};
 assert.equal(touchFrame(),false);
 assert.deepEqual(viewport(),[1000,746]);
 console.log('PASS portrait input and touch purchase without a second compatibility click');
+
+const hitSize=s.player.size;
+s.setCanvas({width:1000,height:746,getBoundingClientRect:()=>({width:390,height:291,left:0,top:84})});
+assert.equal(playerVisibility(),2.1);
+s.setCanvas({width:1000,height:462,getBoundingClientRect:()=>({width:812,height:375,left:0,top:0})});
+assert(playerVisibility()*34*.812>=35.9);
+assert.equal(s.player.size,hitSize);
+console.log('PASS adaptive mobile ship artwork preserves the collision size');

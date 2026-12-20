@@ -4,7 +4,7 @@ import {unlock, nextTrack, toggleSound, engine} from './sound.js';
 
 export const touch={enabled:false,paused:false,move:null,aim:null,auto:true,size:1,opacity:.72,haptic:true};
 const held=new Map();
-let root, panel, lastTap=-Infinity, down, up, mode='', hp;
+let playButtons=[],root, panel, lastTap=-Infinity, down, up, mode='', hp;
 const el=id=>document.getElementById(id);
 function bounds(){
   const v=window.visualViewport;
@@ -160,6 +160,7 @@ export function installTouch(pressKey,releaseKey){
   down=pressKey;up=releaseKey;touch.enabled=true;
   document.body.classList.add('mobile');
   root=el('controls');panel=el('settings');
+  playButtons=Array.from(root.querySelectorAll('.play button'));
   try{
     const saved=JSON.parse(localStorage.getItem('soul-controls'));
     if(saved){touch.auto=saved.autoVersion===2?saved.auto!==false:true;touch.haptic=!!saved.haptic;
@@ -182,6 +183,22 @@ export function installTouch(pressKey,releaseKey){
   for(const name of ['pointerup','pointercancel','lostpointercapture'])root.addEventListener(name,release);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&!s.gameOver)pause(true);});
   window.addEventListener('blur',()=>{if(!s.gameOver)pause(true);});
+}
+// Map the arena to CSS pixels, including the shorter portrait canvas.
+// Read all bounds before changing opacity so the buttons never move under a thumb.
+export function playerVisibility(){
+  const canvas=s.canvas,rect=canvas.getBoundingClientRect();
+  const scale=rect.width/canvas.width||1;
+  const zoom=Math.max(1.25,Math.min(2.1,36/(34*scale)));
+  const x=rect.left+s.player.x*scale,y=rect.top+s.player.y*rect.height/canvas.height;
+  const pad=(s.player.voltronMode?48:27*zoom)*scale;
+  const overlap=playButtons.map(button=>{
+    if(button.hidden)return false;
+    const b=button.getBoundingClientRect();
+    return x+pad>b.left&&x-pad<b.left+b.width&&y+pad>b.top&&y-pad<b.top+b.height;
+  });
+  playButtons.forEach((button,i)=>button.classList.toggle('over-ship',overlap[i]));
+  return zoom;
 }
 export function touchFrame(){
   if(!touch.enabled)return false;

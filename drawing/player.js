@@ -3,7 +3,7 @@ import { shape } from './ronin.js';
 import * as state from '../state.js';
 
 // Cheetah Man fighter
-export function drawPlayer8Bit(ctx, player) {
+export function drawPlayer8Bit(ctx, player, zoom=1) {
   // Draw in local coordinates
   const size = player.size || 28;
   
@@ -13,16 +13,34 @@ export function drawPlayer8Bit(ctx, player) {
   // Apply rotation transformation
   ctx.translate(player.x, player.y);
   ctx.rotate(player.rotation + Math.PI / 2);
+  if(zoom>1){
+    ctx.scale(zoom,zoom);
+    // One continuous rim reads against both the sunrise and deep space.
+    ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(0,-19);
+    for(const [x,y] of [[6,-6],[17,7],[15,13],[6,9],[2,15],[0,10],[-2,15],[-6,9],[-15,13],[-17,7],[-6,-6]])ctx.lineTo(x,y);
+    ctx.closePath();
+    ctx.strokeStyle='#04132c';ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle='#62ffdc';ctx.lineWidth=2.4;ctx.stroke();
+  }
   
   // Stepped twin exhaust, aligned with the moving fighter.
-  if (player.vx || player.vy) {
+  if (zoom>1 || player.vx || player.vy) {
     const boost = player.dashing || player.boosting || player.ramMode;
     const length = (boost ? 18 : 8) + 2 * (state.frameCount % 3);
-    for (const x of [-4, 4]) {
-      ctx.fillStyle = boost ? '#ff6535' : '#117eff';
-      ctx.fillRect(x - 2, size * .29, 4, length);
-      ctx.fillStyle = boost ? '#fff5a3' : '#82ffff';
-      ctx.fillRect(x - 1, size * .29, 2, length * .72);
+    if(zoom>1){
+      const end=14+(boost?16:player.vx||player.vy?9:4)+1.3*Math.sin(state.frameCount*.46);
+      for(const x of [-4,4]){
+        shape(ctx,boost?'#ff6925':'#00e9c0',x-3,11,x+3,11,x,end+3);
+        shape(ctx,'#ffffff',x-1.6,11,x+1.6,11,x,end);
+      }
+    }else{
+      for (const x of [-4, 4]) {
+        ctx.fillStyle = boost ? '#ff6535' : '#117eff';
+        ctx.fillRect(x - 2, size * .29, 4, length);
+        ctx.fillStyle = boost ? '#fff5a3' : '#82ffff';
+        ctx.fillRect(x - 1, size * .29, 2, length * .72);
+      }
     }
   }
   // Swept vermilion plates, gold leading edges and a bright split canopy.
@@ -41,6 +59,11 @@ export function drawPlayer8Bit(ctx, player) {
   }
 
 
+  if(zoom>1){
+    // Keep a stable white centre even as the nose turns.
+    ctx.fillStyle='#071021';ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,2.55,0,Math.PI*2);ctx.fill();
+  }
   // invulnerability flicker overlay
   if (player.invulnerable) {
     ctx.globalAlpha = 0.6;
@@ -79,7 +102,7 @@ function drawThrusterParticles(ctx, player) {
 }
 
 // replace drawPlayer rectangle with an 8-bit craft
-export function drawPlayer() {
+export function drawPlayer(zoom=1) {
   // ensure any lingering canvas state is reset before drawing player
   state.ctx.save();
   state.ctx.filter = 'none';
@@ -102,7 +125,7 @@ export function drawPlayer() {
     state.ctx.rotate(state.player.rotation+Math.PI/2);
     apex(state.ctx,0,0,.9,state.frameCount);
     state.ctx.restore();
-  } else drawPlayer8Bit(state.ctx, state.player);
+  } else drawPlayer8Bit(state.ctx, state.player,zoom);
   
   // Ram Mode visual effect - energy aura around player
   if (state.player.ramMode) {
@@ -140,7 +163,7 @@ export function drawPlayer() {
 
   // firing indicator (small dot) when gold star aura active and either shooting or moving
   if (state.goldStarAura.active && (state.shootCooldown > 0 || (state.keys["arrowup"] || state.keys["arrowdown"] || state.keys["arrowleft"] || state.keys["arrowright"]))) {
-    const indicatorDistance = state.player.size / 2 + 8;
+    const indicatorDistance = (state.player.size / 2 + 8)*zoom;
     const dotX = state.player.x + Math.cos(state.firingIndicatorAngle) * indicatorDistance;
     const dotY = state.player.y + Math.sin(state.firingIndicatorAngle) * indicatorDistance;
 
@@ -159,7 +182,7 @@ export function drawPlayer() {
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
     const shieldRotation = state.frameCount * 0.03;
     const shieldHealthRatio = state.player.shieldHealth / state.player.maxShieldHealth;
-    const shieldRadius = state.player.size/2 + 18;
+    const shieldRadius = Math.max(state.player.size/2 + 18,24*zoom);
     
     state.ctx.save();
     state.ctx.translate(state.player.x, state.player.y);
@@ -208,7 +231,7 @@ export function drawPlayer() {
     state.ctx.strokeStyle = "cyan";
     state.ctx.lineWidth = 2;
     state.ctx.beginPath(); 
-    state.ctx.arc(state.player.x, state.player.y, state.player.size/2 + 14, 0, Math.PI*2); 
+    state.ctx.arc(state.player.x, state.player.y, Math.max(state.player.size/2 + 14,23*zoom), 0, Math.PI*2); 
     state.ctx.stroke();
     state.ctx.restore();
   }

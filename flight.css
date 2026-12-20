@@ -10,6 +10,7 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 #controls button,.bank{position:absolute}
 #controls .play button{opacity:var(--alpha);font-size:clamp(10px,calc(2.8 * var(--unit)),15px)}
 #controls .play .cool{opacity:.37}
+#controls .play button.over-ship{opacity:.16}
 #pause,.intro,#config,#expand{top:max(5px,env(safe-area-inset-top));right:var(--edge);min-width:44px}
 #config{top:auto;bottom:var(--base)}
 #shop,.end{top:29%;left:50%;transform:translateX(-50%);color:#ffdb66;padding:0 20px}
