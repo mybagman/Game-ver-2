@@ -96,7 +96,7 @@ function julius(c,color,mood){
   }
 }
 
-function goody(c){
+function goody(c,mood){
   const p=(...a)=>shape(c,...a),ink='#1b1426';
   p(ink,-205,180,-149,83,-68,64,69,64,160,87,207,180);
   p('#a03932',-181,165,-133,97,0,144,137,96,180,165);
@@ -117,12 +117,18 @@ function goody(c){
     c.restore();
   }
   p('#bb5c44',-24,24,18,25,0,35);
-  p(ink,-60,42,15,52,58,36,38,66,-27,70);
-  p('#fff',-44,49,14,56,45,46,30,57,-20,61);
+  if(mood==='grief'){
+    p(ink,-48,66,-28,45,19,44,46,63,21,83,-23,80);
+    p('#fff',-34,59,-25,50,16,49,32,57);
+    p('#ba4c51',-22,74,2,66,23,76);
+  }else{
+    p(ink,-60,42,15,52,58,36,38,66,-27,70);
+    p('#fff',-44,49,14,56,45,46,30,57,-20,61);
+  }
   p('#ab5c4b',-47,94,14,108,59,86,23,114,-20,113);
 }
 
-function brockPortrait(c,color){
+function brockPortrait(c,color,mood){
   const p=(...a)=>shape(c,...a),ink='#0a1226';
   p(ink,-205,174,-157,110,-67,66,-51,5,48,8,63,72,152,101,212,174);
   p('#994e43',-44,26,44,24,54,86,8,151,-49,106);
@@ -149,11 +155,15 @@ function brockPortrait(c,color){
   }
   p(ink,-10,-22,11,-22,11,-14,-10,-14);
   p('#894038',-3,1,-14,31,4,36,-6,28);
-  p(ink,-26,51,10,49,33,42,17,53,-8,56);
+  if(mood==='grief'){
+    p(ink,-26,59,-10,46,20,48,29,59,5,54);
+    p('#fff',63,-26,45,-13,53,-9,27,5,46,-9,40,-13);
+    p('#fff',41,-13,28,-17,37,-12);
+  }else p(ink,-26,51,10,49,33,42,17,53,-8,56);
 }
 export function portrait(c,{id,color},t,mood){
-  if(id===-1)return goody(c);
-  if(id===1)return brockPortrait(c,color);
+  if(id===-1)return goody(c,mood);
+  if(id===1)return brockPortrait(c,color,mood);
   if(id===0)return julius(c,color,mood);
   if(id===33){c.translate(-480,-215);admiral(c,t);return;}
   const ink='#100e22',skin=['#f6ab77','#bd684c','#904e44','#ffd6af'][id%4];

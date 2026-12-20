@@ -34,7 +34,7 @@ function fragments(c,t){
   }
   c.restore();
 }
-function fireball(c,t){
+export function fireball(c,t){
   const u=ease(t/53),fade=1-ease((t-16)/40);
   c.save();c.globalAlpha=fade;
   ring(c,0,0,18+220*u,'#ffd781',7*(1-u)+1);

@@ -409,10 +409,140 @@ function thunderheads(c,t){
   }
   box(c,'#03061b33',0,0,960,540);
 }
-export function scroll(c,w,h,index,t,p,storm=0){
+// Twilight above the relay. The upper ripples move independently of the
+// slower, mother-of-pearl cloud banks on the planet's curved limb.
+function twilight(c,t){
+  sky(c,'#030921','#2e4279','#ff987f');
+  for(let i=0;i<100;i++){
+    const x=(noise(i)*960+t*.023)%960;
+    box(c,'#c5eaff88',x,noise(i+58)*270,1+i%2,1);
+  }
+  glow(c,754,431,420,275,'#ffab8877');
+  for(let band=0;band<3;band++){
+    const x=(band*550+385+t*.42)%1650-345;
+    const y=103+band*38+49*Math.sin(x*.006);
+    const silver=c.createLinearGradient(x-340,0,x+340,0);
+    silver.addColorStop(0,'#61b6ff00');silver.addColorStop(.38,'#81d8ff80');
+    silver.addColorStop(.65,'#c3edffae');silver.addColorStop(1,'#76e5ff00');
+    c.strokeStyle=silver;
+    for(let j=0;j<16;j++){
+      c.beginPath();
+      for(let k=-34;k<=34;k++){
+        const u=k*.17+j*.13+t*.005;
+        c.lineTo(x+k*10,y+j*4-k*1.6+15*Math.sin(u)+7*Math.cos(2.4*u+j*.2)+4*noise(k+j*17));
+      }
+      c.lineWidth=1+noise(j)*3;c.stroke();
+    }
+  }
+  for(let i=0;i<9;i++){
+    const x=1400-(i*213+t*(.32+.12*(i%3)))%1917;
+    const y=276+i%3*49+47*Math.sin(i*11)+.00023*(x-480)**2;
+    c.save();c.translate(x,y);c.rotate((x-480)*.0004-.12);
+    c.scale(.65+.55*noise(i),.55+noise(i+32));
+    const pearl=c.createLinearGradient(0,-34,0,36);
+    for(const [k,colour] of [[0,'#79cff600'],[.18,'#77dfe7bb'],[.32,'#ffdfb6cc'],[.5,'#f391b7bc'],[.71,'#bd97eea1'],[1,'#488ef800']])pearl.addColorStop(k,colour);
+    for(let j=0;j<5;j++){
+      const z=6*Math.sin(i+j+t*.005);
+      c.beginPath();c.moveTo(-283,j*3);
+      c.bezierCurveTo(-148,-18-j*8,14,-55+z,260,0);
+      c.bezierCurveTo(100,-10+z,30,58-j*9,-283,j*3);
+      c.fillStyle=pearl;c.globalAlpha=.48;c.fill();
+    }
+    c.restore();
+  }
+  const edge=c.createLinearGradient(0,419,0,540);
+  edge.addColorStop(0,'#ffbe9c');edge.addColorStop(.12,'#786ba2');edge.addColorStop(1,'#0a1a43');
+  c.fillStyle=edge;c.beginPath();c.arc(480,1640,1220,0,Math.PI*2);c.fill();
+  ring(c,480,1640,1220,'#ffdab2aa',4);
+}
+// Orbit the relay on an inclined path. Only the scenery uses this camera.
+function relay(c,t){
+  const tau=2*Math.PI,a=t*tau/1080+.23,cos=Math.cos(a),sin=Math.sin(a);
+  const pitch=.29+.15*Math.sin(a+.5),up=Math.cos(pitch),tilt=Math.sin(pitch);
+  c.save();c.translate(480,270);c.rotate(.082*sin);c.scale(1.18,1.18);
+  c.translate(-480-42*sin,-270+12*cos);
+  twilight(c,t+245*sin);c.restore();
+  c.save();c.translate(480+89*sin,271+37*cos);c.rotate(-.23+.16*Math.sin(a-.8));
+  const distance=1030+105*cos;
+  function point(x,y,z){
+    const depth=x*sin+z*cos,k=990/(distance-depth*up-y*tilt);
+    return [(x*cos-z*sin)*k,(y*up-depth*tilt)*k];
+  }
+  const dark='#0d162f',alloy='#92a3be';
+  function rod(start,end,width,colour){
+    c.beginPath();c.moveTo(...start);c.lineTo(...end);c.lineWidth=width;c.strokeStyle=colour;c.stroke();
+  }
+  function wing(side){
+    const p=(x,y)=>point(side*x,y,0);
+    function panel(x,y,w,h,ink){
+      shape(c,ink,...p(x,y),...p(x+w,y),...p(x+w,y+h),...p(x,y+h));
+    }
+    rod(p(0,0),p(415,0),19,dark);rod(p(0,-6),p(415,-6),4,alloy);
+    const front=cos>0;
+    for(let n=0;n<3;n++){
+      const x=101+n*106;
+      panel(x,-70,101,140,alloy);panel(x+2,-67,97,135,dark);
+      if(front){
+        for(let row=0;row<6;row++)for(let col=0;col<4;col++)
+          panel(x+5+col*23,-64+row*22,22,20,row===0?'#497db4':(row+col)%3?'#253566':'#344e80');
+        shape(c,'#9ddfff21',...p(x+3,-64),...p(x+70,-64),...p(x+97,-14),...p(x+97,16));
+      }else{
+        panel(x+5,-64,91,128,'#283754');
+        for(const sign of [-1,1])rod(p(x+5,sign*64),p(x+96,-sign*64),4,'#576884');
+      }
+    }
+    rod(p(415,-70),p(415,70),4,alloy);
+    rod(p(64,0),p(91,0),42,dark);rod(p(67,0),p(85,0),34,alloy);
+  }
+  const near=sin>=0?1:-1;
+  wing(-near);
+  for(const side of [-1,1]){
+    const tip=point(side*47,-161,-24);
+    rod(point(side*47,0,-24),tip,3,alloy);
+    rod(tip,point(side*47,-169,-24),6,'#fc9268');
+  }
+  // Facets of the thermal blanket and radiator louvers.
+  const hull=(i,y,r=70)=>point(r*Math.cos(i*tau/8),y,r*Math.sin(i*tau/8));
+  for(let i=0;i<8;i++){
+    const left=hull(i,0),right=hull(i+1,0);
+    if(left[0]<right[0])continue;
+    const face=(y,h,r,ink)=>shape(c,ink,...hull(i,y,r),...hull(i+1,y,r),...hull(i+1,y+h,r),...hull(i,y+h,r));
+    face(-71,152,70,['#925740','#c28b54','#91593e','#633c3d'][i%4]);
+    face(-70,12,71,alloy);face(65,16,71,dark);
+    for(let j=0;j<5;j++)face(16+j*9,5,71,'#202a44');
+    rod(hull(i,-71),hull(i,80),2,dark);
+    shape(c,dark,...hull(i,81),...hull(i+1,81),...point(0,81,0));
+  }
+  wing(near);
+  // A fixed parabolic antenna, with its feed in front of the bowl.
+  const dish=(i,r,y)=>point(r*Math.cos(i*tau/32),y+r*.59*Math.sin(i*tau/32),r*.807*Math.sin(i*tau/32));
+  const feed=point(0,-164,57);
+  function mast(){
+    for(const i of [0,11,21])rod(dish(i,87,-102),feed,3,alloy);
+    rod(feed,point(0,-178,67),13,'#edaf74');
+  }
+  const facing=.59*up*cos-.807*tilt>0;
+  if(!facing)mast();
+  for(let i=0;i<32;i++){
+    shape(c,'#52627f',...dish(i,89,-103),...dish(i+1,89,-103),...point(0,-70,0));
+    rod(dish(i,89,-103),dish(i+1,89,-103),3,alloy);
+  }
+  if(facing){
+    for(const [r,ink] of [[86,'#b0c6df'],[78,'#657ba2'],[58,'#465879']]){
+      c.beginPath();
+      for(let i=0;i<32;i++)c.lineTo(...dish(i,r,-103));
+      c.closePath();c.fillStyle=ink;c.fill();
+    }
+    mast();
+  }
+  c.restore();
+  box(c,'#04092260',0,0,960,540);
+}
+export function scroll(c,w,h,index,t,p,storm=0,bossClock){
   if(index===0)return ascent(c,w,h,t,p);
   c.save();c.scale(w/960,h/540);
-  if(index===1&&storm>0){
+  if(index===1&&bossClock!=null)relay(c,bossClock);
+  else if(index===1&&storm>0){
     if(storm<84)orbit(c,index,t,p);
     c.globalAlpha=fade(storm/84);
     thunderheads(c,storm);

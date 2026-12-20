@@ -7,12 +7,12 @@ import {drawAce,drawFlagship,drawEncounter} from '../command.js';
 
 import * as state from '../state.js';
 
-export function drawEnemies() {
+export function drawEnemies(units=state.enemies) {
   // Cache pulse value - calculated once per frame and reused for all red squares
   const redSquarePulse = Math.sin(state.frameCount * 0.1) * 0.3 + 0.7;
   const isSideView = state.wave >= 11;
   
-  state.enemies.forEach(e => {
+  units.forEach(e => {
     if (!e || e.goody||e.drone||e.type==='battery'||e.type==='heirloom') return;
     if(e.flyby&&state.run.flyby?.closeup)return;
     if(e.leader){drawLeader(state.ctx,e);return;}
@@ -1302,8 +1302,8 @@ export function drawMechs() {
 
 
 
-export function drawDiamonds() {
-  state.diamonds.forEach(d => {
+export function drawDiamonds(units=state.diamonds) {
+  units.forEach(d => {
     if(d.flagship){drawFlagship(state.ctx,d);return;}
     state.ctx.save(); 
     state.ctx.translate(d.x, d.y); 
