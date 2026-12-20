@@ -94,7 +94,7 @@ function optics(pair,hurt){
   const {ai,pilot:p}=pair;
   if(ai.health<=0){pair.focus=null;pair.screens=[];return;}
   const f=p.health>0?(pair.cycle||0):pair.clock%110;
-  if(f===0||f===188)ai.barrier=55;
+  if(f===0||f===188)ai.barrier=p.health>0?55:20;
   if(p.health>0&&f===0)p.barrier=105;
   // Restore the perimeter after Brock's rush and recovery. A broken
   // barrier stays down for the rest of that charge, cancelling Magnifier.

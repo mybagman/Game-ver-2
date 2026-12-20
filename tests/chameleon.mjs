@@ -90,3 +90,21 @@ ai.guard=0;pilot.health=0;fight(1);
 assert.deepEqual(aim(),{x:ai.x-s.player.x,y:ai.y-s.player.y});
 touch.enabled=false;
 console.log('PASS mobile fire targets Glasses through its shield and the complete perimeter absorbs damage');
+
+touch.enabled=true;
+for(const x of [80,480,880]){
+  const duo=boss();
+  s.player.x=x;s.player.y=427;s.player.health=5000;
+  duo.pilot.health=0;
+  s.filterEnemies(e=>e!==duo.pilot);
+  let sawGuard=false;
+  for(let i=0;i<1800&&duo.ai.health>0;i++){
+    if(duo.ai.guard)sawGuard=true;
+    assert(aim(),'lost solo Glasses at frame '+i);
+    handleShooting();updateBullets();fight(1);checkBulletCollisions();
+  }
+  assert(sawGuard);
+  assert(duo.ai.health<=0);
+}
+touch.enabled=false;
+console.log('PASS starting cannon tracks solo Glasses throughout awakening and defeats it from three lanes');

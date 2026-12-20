@@ -85,7 +85,9 @@ export function aim(){
       // fire away from the protected pilot, never from the projector itself.
       const pair=s.run.pair;
       if(e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
-      if(e.health<=0||protectedShips.has(e)||e.guard||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
+      // Keep tracking solo Glasses through its brief awakening immunity.
+      const soloGlasses=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
+      if(e.health<=0||protectedShips.has(e)||(e.guard&&!soloGlasses)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
           const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;
@@ -230,9 +232,9 @@ export function touchFrame(){
   if(!touch.enabled)return false;
   if(touch.paused)return true;
   const r=s.run;
-  el('radioPad').hidden=!!(r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.arrival||r.flyby?.closeup||!(r.radioUntil>s.frameCount));
+  el('radioPad').hidden=!!(r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.arrival||r.squad?.reveal||r.flyby?.closeup||!(r.radioUntil>s.frameCount));
   el('travelPad').hidden=r.page!=='travel'||r.travel.tick<96;
-  const next=s.gameOver?'end':s.run.page||s.run.transform||r.loss||r.arrival||r.flyby?.closeup?'off':s.cinematic.playing?
+  const next=s.gameOver?'end':s.run.page||s.run.transform||r.loss||r.arrival||r.squad?.reveal||r.flyby?.closeup?'off':s.cinematic.playing?
     (s.cinematic.openingPlayed?'off':s.cinematic.menuOpen?'menu':'intro'):'play';
   if(next!==mode){
     stop();mode=next;root.dataset.mode=mode;hp=s.player.health;

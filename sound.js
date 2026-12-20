@@ -598,13 +598,20 @@ export function engine(moving,fast=false,angle=0) {
   heading=power?angle:null;
   thrust=power;
 }
-export function sfx(id) {
+export function sfx(id,index=0) {
   if(!channels.effects || !ac || muted || ac.state!=='running') return;
   const t=ac.currentTime;
   if(t-(last.get(id)??-1)<(id==='blast' ? .11 : .065))return;
   last.set(id,t);
   const fx=(type,a,b,d,v,delay=0)=>voice(effects,type,a,b,t+delay,d,v);
   switch(id){
+    case 'dronePass':{
+      const pitch=hz([57,60,64,67,69,72,76,79,81][index]);
+      fx('triangle',pitch*.5,pitch,.11,.21);
+      fx('sine',pitch,pitch*.35,.23,.19,.085);
+      fx('noise',0,0,.18,.105,.05);
+      break;
+    }
     case 'comms':fx('noise',0,0,.13,.12);fx('sine',690,1370,.09,.17);break;
     case 'laugh':cackle(t);break;
     case 'missile':fx('noise',0,0,.52,.23);fx('triangle',1200,85,.63,.23);break;

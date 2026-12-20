@@ -1,3 +1,4 @@
+import {droneEntrance} from './goody.js';
 import {beginLoss,lossFrame} from './drawing/loss.js';
 import {arrival} from './drawing/arrival.js';
 import {flyover} from './drawing/transit.js';
@@ -121,6 +122,13 @@ export function gameLoop(now) {
 
   if(state.run.arrival){
     if(ensureCanvas())arrival(state.ctx,state.canvas.width,state.canvas.height,touch.enabled?playerVisibility():1);
+    requestAnimationFrame(gameLoop);return;
+  }
+  if(state.run.squad?.reveal){
+    if(ensureCanvas()){
+      renderFrame();drawPlayer(touch.enabled?playerVisibility():1);
+      droneEntrance(state.ctx,state.canvas.width,state.canvas.height,state.run.squad);
+    }
     requestAnimationFrame(gameLoop);return;
   }
   if(state.run.flyby?.closeup&&!state.run.flyby.done){

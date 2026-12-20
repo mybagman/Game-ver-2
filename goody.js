@@ -36,6 +36,7 @@ export function interception(reinforce){
       const d={type:'satellite-drone',drone:true,slot:i,x:chief.x,y:chief.y,health:36,size:40,fromBoss:true};
       g.drones.push(d);s.pushEnemy(d);
     }
+    g.reveal=1;
     r.notice='GOODY   /   SECOND IN COMMAND';r.until=s.frameCount+145;
     radio('GOODY','All nine. On my mark.');sfx('launch');
   }
@@ -58,11 +59,9 @@ export function interception(reinforce){
   }
   const phase=b%252;
   for(const d of g.drones){
-    const a=d.slot*tau/9+b*.017;
-    const k=ease(b/54),f=phase-60-47*Math.floor(d.slot/3);
+    const f=phase-60-47*Math.floor(d.slot/3);
     const sweep=ease((f-21)/24)*(1-ease((f-45)/36));
-    d.x=p.x+Math.cos(a)*k*Math.min(153,w*.2);
-    d.y=p.y+Math.sin(a)*k*Math.min(102,h*.19);
+    formation(d,p,w,h,b);
     if(f===0)d.lock={x:s.player.x,y:s.player.y};
     d.x+=(w*(.5+(d.slot%3-1)*.29)-d.x)*sweep;
     d.y+=(h*.52-d.y)*sweep;
@@ -77,32 +76,78 @@ export function interception(reinforce){
   }
   return true;
 }
-export function drawSquad(c,g){
-  if(!g||g.done)return;
-  const {width:w,height:h}=s.canvas,t=s.frameCount-g.start;
+const colours=['#ffad42','#a093ff','#61fae5'];
+const mix=(a,b,k)=>a+(b-a)*k;
+function formation(d,p,w,h,b){
+  const a=d.slot*tau/9+b*.017;
+  d.x=p.x+Math.cos(a)*Math.min(153,w*.2);
+  d.y=p.y+Math.sin(a)*Math.min(102,h*.19);
+}
+
+// Each flyby has its own approach, hero pose and banking departure.
+// The final dive ends at the exact positions used by the orbit simulation.
+export function droneEntrance(c,w,h,g){
+  const t=g.reveal++,p=g.chief,unit=Math.min(w/960,h/540);
+  const shade=ease(t/20)*(1-ease((t-168)/65));
   c.save();
-  if(t<201){
-    const u=ease(t/124),exit=ease((t-140)/61);
-    c.save();c.translate(w*.5,h*(-.42+.59*u-.72*exit));
-    const scale=w/238*(1+.56*u);
-    c.scale(scale,scale);c.globalAlpha=.85*u;
-    drawLeader(c,{x:0,y:0,heading:Math.PI/2,page:s.run.chapter,beat:t});
+  c.fillStyle='rgba(2,7,23,'+shade*.68+')';c.fillRect(0,0,w,h);
+  c.save();c.translate(w/2,h/2);
+  for(let j=0;j<64;j++){
+    c.rotate(2.4);
+    const dist=((t*14+j*71)%670)*unit;
+    c.globalAlpha=shade*Math.min(.54,dist/(850*unit));
+    c.fillStyle=j%3?'#65d5ff':'#fff3db';c.fillRect(dist+110*unit,0,dist*.45,unit*(1+j%3));
+  }
+  c.restore();
+  // Callous withdraws while his second in command takes the field.
+  drawSquad(c,g,true);
+  const sprites=[];
+  for(const d of g.drones){
+    const i=d.slot,age=t-18*i-4;
+    if(age<0)continue;
+    const dive=ease((t-176-5*i)/32),approach=ease(age/12),bank=ease((age-19)/17);
+    const sign=i%2?1:-1;
+    const rail=w*(.1+.1*i),top=h*.115+Math.abs(i-4)*3*unit;
+    const sweep=Math.sin(bank*Math.PI);
+    const x=mix(p.x,w*.5,approach)+sign*85*unit*Math.sin(approach*Math.PI);
+    const y=mix(p.y,h*.5,approach);
+    const k=h>0.66*w?1.25:1;
+    const size=mix(mix(.24,6.35*unit,approach),k,bank);
+    formation(d,p,w,h,0);
+    const cx=mix(mix(x,rail,bank)+sign*sweep*w*.21,d.x,dive);
+    const cy=mix(mix(y,top,bank)-sweep*h*.1,d.y,dive);
+    if(age===7)sfx('dronePass',i);
+    if(t===176+5*i&&i%3===0)sfx('turn');
+    const tilt=sign*(sweep*.78+(1-approach)*.63);
+    const heading=mix(Math.PI/2,bearing(d),dive);
+    sprites.push({d,cx,cy,size,tilt,heading,age,dive});
+  }
+  sprites.sort((a,b)=>a.size-b.size);
+  for(const {d,cx,cy,size,tilt,heading,age,dive} of sprites){
+    const colour=colours[Math.floor(d.slot/3)];
+    const trail=Math.sin(dive*Math.PI);
+    if(trail>0)shape(c,colour+'aa',cx-7,cy,cx+7,cy,cx,cy-h*.33*trail);
+    c.save();c.translate(cx,cy);c.scale(size,size);c.rotate(tilt);
+    if(age>=8&&age<=22){
+      c.save();c.rotate(age*.09);c.strokeStyle=colour+'ae';c.lineWidth=.5;
+      for(let j=0;j<3;j++){
+        c.rotate(tau/3);c.beginPath();c.arc(0,0,32,0,1.55);c.stroke();
+      }
+      c.restore();
+    }
+    drone(c,d,t,heading);
     c.restore();
   }
-  const p=g.chief;
-  if(!p){c.restore();return;}
-  const ink='#090e25',gold='#ffbf58',red='#cc4939';
-  for(const d of g.drones){
-    c.strokeStyle=d.lock?'#ffb863b0':'#58e5ff42';c.lineWidth=1.6;
-    c.beginPath();c.moveTo(d.x,d.y);c.lineTo(d.lock?.x??p.x,d.lock?.y??p.y);c.stroke();
-    if(d.lock)ring(c,d.lock.x,d.lock.y,19,'#ff7b5b');
-    const colour=['#ffad42','#a093ff','#61fae5'][Math.floor(d.slot/3)];
-    c.save();c.translate(d.x,d.y);
-    if(h>0.66*w)c.scale(1.25,1.25);
+  c.restore();
+  if(t>=248){g.reveal=0;sfx('overdrive');}
+}
+
+function drone(c,d,t,heading){
+    const colour=colours[Math.floor(d.slot/3)],ink='#090e25';
     // All nine share the same armoured hub. Wing colours identify trios.
     ring(c,0,0,16,ink,10);
     ring(c,0,0,16,colour,3);
-    c.save();c.rotate(bearing(d));
+    c.save();c.rotate(heading);
     for(const side of [-1,1]){
       c.save();c.scale(1,side);
       shape(c,ink,-21,9,-12,23,11,22,23,9,9,8,-9,7);
@@ -112,10 +157,42 @@ export function drawSquad(c,g){
     }
     shape(c,d.lock?'#fff0a3':colour,25,0,11,-6,11,6);
     c.restore();
+    // Paired vents and fasteners remain visible on the close pass.
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      for(let q=0;q<3;q++){
+        c.fillStyle=ink;c.fillRect(14,-4+q*3,5,1.4);
+      }
+      for(const y of [-9,9])ring(c,12,y,1.1,'#fff5cb',.7);
+      c.restore();
+    }
     c.fillStyle=ink;c.beginPath();c.arc(0,0,13,0,tau);c.fill();
     c.font='bold 21px monospace';c.textAlign='center';c.fillStyle='#fff';
     c.fillText(String(d.slot+1),0,7);
     if(d.lock)ring(c,0,0,26+2*Math.sin(t*.33),'#ff6745',3);
+}
+export function drawSquad(c,g,reveal=false){
+  if(!g||g.done)return;
+  const {width:w,height:h}=s.canvas,t=s.frameCount-g.start;
+  c.save();
+  if(t<201&&(!g.chief||g.reveal)){
+    const u=ease(t/124),exit=ease((t-140+(g.reveal||0))/61);
+    c.save();c.translate(w*.5,h*(-.42+.59*u-.72*exit));
+    const scale=w/238*(1+.56*u);
+    c.scale(scale,scale);c.globalAlpha=.85*u;
+    drawLeader(c,{x:0,y:0,heading:Math.PI/2,page:s.run.chapter,beat:t});
+    c.restore();
+  }
+  const p=g.chief;
+  if(!p){c.restore();return;}
+  const ink='#090e25',gold='#ffbf58',red='#cc4939';
+  if(!g.reveal)for(const d of g.drones){
+    c.strokeStyle=d.lock?'#ffb863b0':'#58e5ff42';c.lineWidth=1.6;
+    c.beginPath();c.moveTo(d.x,d.y);c.lineTo(d.lock?.x??p.x,d.lock?.y??p.y);c.stroke();
+    if(d.lock)ring(c,d.lock.x,d.lock.y,19,'#ff7b5b');
+    c.save();c.translate(d.x,d.y);
+    if(h>0.66*w)c.scale(1.25,1.25);
+    drone(c,d,t,bearing(d));
     c.restore();
   }
   c.save();c.translate(p.x,p.y);c.rotate(p.heading-Math.PI/2);
@@ -132,6 +209,7 @@ export function drawSquad(c,g){
   shape(c,ink,0,-37,21,-18,16,25,0,46,-16,25,-21,-18);
   shape(c,'#5bdffa',0,-13,13,-5,10,17,0,28,-10,17,-13,-5);
   c.restore();
+  if(reveal){c.restore();return;}
   c.fillStyle=ink;c.fillRect(p.x-77,p.y+57,154,23);
   c.fillStyle=gold;c.fillRect(p.x-77,p.y+77,154*p.health/p.maxHealth,3);
   c.font='bold 13px monospace';c.textAlign='center';
