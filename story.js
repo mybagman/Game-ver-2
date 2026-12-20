@@ -1,7 +1,7 @@
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
 export const pages=[
 ['The King’s gambit','Julius “The King” Alexander','Pawn','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','This is where your luck runs out!','Lure Pawn away from Julius to stop its shield recharging.','Julius is down. We have a clear route to Vesper.'],
-['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','You only saw what I let you see.','Break the barrier or hit Glasses. Dodge the rush.','The glare fades. A hidden relay comes into view.'],
+['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','You only saw what I let you see.','Flank the shields. Break his before they fire.','The glare fades. A hidden relay comes into view.'],
 ['Thread of home','Ko Park','Loom bracelet','Cross stitch','A relay is weaving civilian voices into a false SOS.','Mum taught me to weave. I never drop a thread.','Slip between the crossing diagonal volleys.','Glitch finds one real voice. A girl counting to nine.'],
 ['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],
 ['The empty berth','Orrin Fox','Harbour chain','Anchor pull','An empty lifeboat drifts past us. Dock Nine is burnt into its hull.','I hauled that boat out myself. Where were you?','Thrust away from the anchor before it collapses.','A name is scratched inside. Kestrel.'],
@@ -96,6 +96,32 @@ function julius(c,color,mood){
   }
 }
 
+function goody(c){
+  const p=(...a)=>shape(c,...a),ink='#1b1426';
+  p(ink,-205,180,-149,83,-68,64,69,64,160,87,207,180);
+  p('#a03932',-181,165,-133,97,0,144,137,96,180,165);
+  p(ink,-114,-72,-73,-135,55,-141,108,-98,129,22,104,92,45,135,-55,135,-113,83,-136,25);
+  p('#efac83',-104,-67,-65,-126,57,-130,98,-85,120,22,97,84,39,126,-49,123,-104,78,-125,21);
+  p('#ffd6b1',-89,-54,-44,-113,55,-112,78,-52,92,15,66,58,21,96,-34,92,-90,54,-117,19);
+  p(ink,-114,-21,-137,-100,-57,-150,91,-144,126,-98,105,-20,78,-78,-68,-72);
+  p('#ad5934',-115,-92,-57,-141,78,-137,111,-102,54,-116,-66,-94);
+  for(const d of [-1,1]){
+    c.save();c.scale(d,1);
+    p(ink,11,-21,72,-45,87,-36,19,-10);
+    p(ink,18,-4,76,-17,57,4,31,6);
+    p('#fff',28,-3,66,-11,48,2);
+    c.fillStyle=ink;c.fillRect(39,-7,12,10);
+    p('#e69673',35,18,84,7,96,25,56,34);
+    p(ink,101,-42,132,-47,142,35,108,52);
+    p('#ffb83c',111,-30,127,-33,131,29,113,38);
+    c.restore();
+  }
+  p('#bb5c44',-24,24,18,25,0,35);
+  p(ink,-60,42,15,52,58,36,38,66,-27,70);
+  p('#fff',-44,49,14,56,45,46,30,57,-20,61);
+  p('#ab5c4b',-47,94,14,108,59,86,23,114,-20,113);
+}
+
 function brockPortrait(c,color){
   const p=(...a)=>shape(c,...a),ink='#0a1226';
   p(ink,-205,174,-157,110,-67,66,-51,5,48,8,63,72,152,101,212,174);
@@ -126,6 +152,7 @@ function brockPortrait(c,color){
   p(ink,-26,51,10,49,33,42,17,53,-8,56);
 }
 export function portrait(c,{id,color},t,mood){
+  if(id===-1)return goody(c);
   if(id===1)return brockPortrait(c,color);
   if(id===0)return julius(c,color,mood);
   if(id===33){c.translate(-480,-215);admiral(c,t);return;}

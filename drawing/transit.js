@@ -46,7 +46,7 @@ export function transmission(c,w,h,age,pad=false){
   else if(machine){c.scale(.31,.31);heirloom(c,chapter,t);}
   else if(name==='CHEETAH MAN')ronin(c,0,0,.35,t,true,1,true);
   else{
-    const id=name==='Rook'||name==='ROOK'?14:1+[...name].reduce((n,ch)=>n*3%1024+ch.charCodeAt(0),0)%32;
+    const id=name==='GOODY'?-1:name==='Rook'||name==='ROOK'?14:1+[...name].reduce((n,ch)=>n*3%1024+ch.charCodeAt(0),0)%32;
     c.scale(.32,.32);portrait(c,leader?chapter:{id,color:ink},t,angry?r.pair.reaction:null);
   }
   c.restore();

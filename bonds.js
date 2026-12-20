@@ -1,4 +1,4 @@
-import {brockTurn} from './chameleon.js';
+import {brockTurn,glassesTurn} from './chameleon.js';
 import {kingTurn,sidestep} from './king.js';
 import * as s from './state.js';
 import {sfx,dialogue} from './sound.js';
@@ -139,11 +139,11 @@ export function updatePair(hurt){
   pair.clock++;
   if(machine&&page.id){
     if(ai.guard>0)ai.guard--;
-    fly(ai,pilot,page.id,pair.clock,!human);
+    if(page.id!==1||!human)fly(ai,pilot,page.id,pair.clock,!human);
   }
   if(!pair.solo&&(!machine||!human)){
     pair.solo=machine?ai:pilot;
-    if(page.id===1){pair.cycle=0;pair.ray=null;pilot.barrier=0;}
+    if(page.id===1){pair.cycle=0;pair.ray=null;pair.focus=null;pilot.barrier=0;}
     pair.cast=null;pair.beat=0;
     pair.breakTime=35;
     // Killing a partner cancels their unreleased traps, never bullets in flight.
@@ -186,6 +186,7 @@ export function updatePair(hurt){
     }
     return;
   }
+  if(page.id===1)glassesTurn(pair,hurt);
   if(page.id===1&&human){
     brockTurn(pair,hurt);
     return;

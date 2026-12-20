@@ -78,7 +78,7 @@ export function approach(c,w,h,wave,t,progress=0){
     c.fillRect(w*noise(i),((h*(1+noise(i+76))+t*(.1+z*.44))%h),1+z,1+z*2);
   }
   const r=Math.max(w,h)*.88,cy=h*(.63+depth*.97)+r;
-  if(cy-r<h){
+  if(wave!==1&&cy-r<h){
     const earth=c.createRadialGradient(w*.4,cy,0,w*.4,cy,r);
     earth.addColorStop(0,'#130d20');earth.addColorStop(.86,'#1a1e3c');earth.addColorStop(.97,'#bd5039');earth.addColorStop(1,'#ffce89');
     disc(c,w*.4,cy,r,earth);

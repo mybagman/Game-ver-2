@@ -1,3 +1,4 @@
+import {interceptLight} from './chameleon.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
 import { createExplosion, spawnPowerUp, spawnRandomPowerUp } from './utils.js';
@@ -224,7 +225,7 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
-    if(pawnMirror(b,damage)){
+    if(interceptLight(b,damage)||pawnMirror(b,damage)){
       state.bullets.splice(bi,1);
       continue;
     }

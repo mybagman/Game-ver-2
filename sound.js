@@ -515,7 +515,7 @@ export function testSound(){
 }
 function mix() {
   if (!ac) return;
-  band.gain.setTargetAtTime(channels.music?({dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
+  band.gain.setTargetAtTime(channels.music?({impact:.043,dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
   effects.gain.setTargetAtTime(channels.effects ? .52 : 0,ac.currentTime,.04);
   master.gain.setTargetAtTime(muted?0:.5,ac.currentTime,.015);
 }
@@ -573,6 +573,14 @@ export function sfx(id) {
     case 'boost':
       fx('sawtooth',78,465,.29,.14);fx('triangle',149,890,.4,.22,.035);
       fx('noise',0,0,.46,.18,.045);fx('sine',242,52,.39,.25,.14);break;
+    case 'rupture':
+      fx('triangle',1420,85,.33,.29);
+      fx('noise',0,0,.11,.26);
+      fx('sine',150,26,1.45,.86,.29);
+      fx('noise',0,0,1.3,.54,.3);
+      fx('triangle',204,34,.9,.45,.37);
+      for(let i=0;i<5;i++)fx('sine',1880-239*i,93,.34,.075,.35+i*.063);
+      break;
     case 'hit':fx('triangle',273,48,.145,.28);fx('noise',0,0,.05,.14);break;
     case 'blast':
       fx('noise',0,0,.135,.34);fx('sine',150,30,.49,.62);

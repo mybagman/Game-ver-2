@@ -1,3 +1,5 @@
+import {prepareArrival} from './drawing/arrival.js';
+import {interception} from './goody.js';
 import {openStage,visit} from './chameleon.js';
 import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
@@ -47,7 +49,7 @@ const spawnHandlers = {
   }
 };
 
-export function spawnWave(waveIndex) {
+export function spawnWave(waveIndex,withArrival=false) {
   console.log('[spawnWave] called with waveIndex:', waveIndex);
   if (waveIndex < 0 || waveIndex >= waves.length) {
     console.warn('[spawnWave] invalid waveIndex:', waveIndex, 'waves.length:', waves.length);
@@ -69,6 +71,8 @@ export function spawnWave(waveIndex) {
   // Ground object spawning removed - city themes no longer used
 
   const r=state.run;
+  r.arrival=null;
+  if(withArrival)prepareArrival(waveIndex);
   r.pending=[];
   r.objective=null;
   launch();
@@ -89,7 +93,7 @@ export function spawnWave(waveIndex) {
   r.stageStart=state.frameCount+openStage(r.chapter);
   r.stageLength=plan.length;
   r.progress=0;
-  r.sector=0;r.lastLesson=-1;r.flyby=null;
+  r.sector=0;r.lastLesson=-1;r.flyby=null;r.squad=null;
   r.pending=plan.schedule.map(({delay,group})=>({at:r.stageStart+delay,group}));
   if(waveData.theme==='siege-defense')r.objective={hp:100};
   sendFormations();
@@ -215,7 +219,8 @@ function missionTick(){
   const next=r.pending[0],now=state.frameCount;
   if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
   const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
-  if(next.at<=now && active>=(state.wave<3?6:10)){
+  const hold=state.wave===1&&next.group.flight===8&&next.at<=now&&interception();
+  if(hold||next.at<=now && active>=(state.wave<3?6:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
     r.stageStart++;
     for(const order of r.pending)order.at++;
@@ -229,7 +234,7 @@ function missionTick(){
       if(state.wave===0&&sector===2){r.sector=sector;return r.pending.length>0;}
       r.sector=sector;
       const climb=['','ŌTAUTAHI  /  CHRISTCHURCH','PACIFIC OCEAN','ATMOSPHERIC ASCENT'];
-      const route=['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
+      const route=state.wave===1?['','POLAR STORM','RELAY WRECKAGE','HIGH ORBIT']:['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
       r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
       r.until=now+145;
 
@@ -575,10 +580,6 @@ function advanceStage(){
   state.setWaveTransition(false);
   state.setWaveTransitionTimer(0);
   state.incrementWave();
-  spawnWave(state.wave);
-  if(state.wave<=10){
-    state.player.y+=(state.canvas.height*.85-state.player.y)*.15;
-    state.player.x+=(state.canvas.width/2-state.player.x)*.06;
-  }
+  spawnWave(state.wave,true);
   if((state.wave+1)%2===0)spawns.spawnRandomPowerUp(state.canvas.width/2,state.canvas.height/2);
 }

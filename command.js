@@ -243,7 +243,7 @@ export function drawEncounter(c,e){
   }
   c.restore();
   // These ships already have a dedicated health and phase readout.
-  if(e.ace||e.flagship||e.type==='molten-diamond'||e.type==='diamond')return;
+  if(e.page?.id===1||e.ace||e.flagship||e.type==='molten-diamond'||e.type==='diamond')return;
   const span=Math.min(195,w*.33),x=Math.max(span/2,Math.min(w-span/2,e.x));
   const y=e.y-radius<134?Math.min(h-100,e.y+radius+22):e.y-radius-10;
   text(c,e.shift?'SHIELD  /  EVADE   '+stage+' OF 3':callSign(e).toUpperCase()+'   '+stage+' / 3',x,y,ink,span);

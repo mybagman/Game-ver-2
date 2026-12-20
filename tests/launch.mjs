@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import * as s from '../state.js';
+import {spawnWave,tryAdvanceWave} from '../waveManager.js';
+import {arrival} from '../drawing/arrival.js';
+import {drawSquad} from '../goody.js';
+import {waves} from '../waves.js';
+const c=new Proxy(()=>c,{get:(_,k)=>k===Symbol.toPrimitive?()=>1:c});
+s.setCanvas({width:960,height:540});s.setCtx(c);
+const types=new Set();
+for(let i=1;i<waves.length;i++){
+  s.resetGame();s.setWave(i);spawnWave(i,true);
+  const r=s.run;
+  types.add(r.arrival.origin);
+  for(const tick of [0,35,63,99,141]){
+    r.arrival.tick=tick;arrival(c,960,540,1);
+  }
+  assert(!r.arrival&&s.player.x>0&&s.player.x<960&&s.goldStar.y<540);
+}
+assert.equal(types.size,4);
+s.resetGame();s.setWave(1);spawnWave(1);s.cinematic.playing=false;
+function step(n=1){while(n--){s.incrementFrameCount();tryAdvanceWave();}}
+for(let i=0;i<2600&&!s.run.squad;i++){s.enemies.length=0;step();}
+const g=s.run.squad;
+assert(g&&!g.chief);step(120);drawSquad(c,g);
+step(26);assert.equal(g.drones.length,9);
+assert.equal(s.enemies.filter(e=>e.drone).length,9);
+assert(s.run.radio.startsWith('GOODY'));
+const left=s.run.pending.length;
+s.damageEnemy(g.drones[0],100);
+step(99);drawSquad(c,g);
+assert.equal(g.drones.length,8);
+assert.equal(s.lightning.length,2);
+assert.equal(s.run.pending.length,left);
+s.damageEnemy(g.chief,999);step(2);
+assert(g.done&&!s.enemies.some(e=>e.drone||e.goody));
+assert(s.run.pending.length<left);
+console.log('PASS stage launches, Callous flyover, nine drones, casualties, firing and patrol restart');
+
+const {beginLoss,lossFrame}=await import('../drawing/loss.js');
+globalThis.document={createElement:()=>({getContext:()=>c})};
+s.resetGame();
+for(const lives of [2,1]){
+  s.run.loss=null;s.player.lives=lives;s.player.health=0;
+  beginLoss();beginLoss();
+  assert.equal(s.player.lives,lives-1);
+  assert.equal(s.run.loss.final,lives===1);
+  const duration=lives===1?140:121;
+  for(let i=1;i<=duration;i++)assert.equal(lossFrame(c,960,540),i===duration);
+}
+console.log('PASS loss timing and single life deduction');

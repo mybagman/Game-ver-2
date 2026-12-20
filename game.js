@@ -1,3 +1,5 @@
+import {beginLoss,lossFrame} from './drawing/loss.js';
+import {arrival} from './drawing/arrival.js';
 import {flyover} from './drawing/transit.js';
 import {touch,viewport,touchFrame,playerVisibility} from './touch.js';
 import {openingCinematicState} from './openingCinematic.js';
@@ -66,6 +68,20 @@ export function gameLoop(now) {
   lastTick = !Number.isFinite(lastTick) || now-lastTick>100 || now<lastTick ? now : lastTick+interval;
   state.cinematic.menuOpen=!!openingCinematicState.menu;
   if(touchFrame()){requestAnimationFrame(gameLoop);return;}
+  if(state.run.loss){
+    if(ensureCanvas()&&lossFrame(state.ctx,state.canvas.width,state.canvas.height)){
+      state.run.loss=null;
+      if(!state.player.lives){
+        state.setLastDeathWave(state.wave);state.setGameOver(true);
+        scene('end');sfx('loss');saveHighScoresOnGameOver();showGameOverUI();touchFrame();
+        return;
+      }
+      respawnPlayer();
+      state.player.rotation=-Math.PI/2;
+      scene(state.run.deployed?'boss':'battle');
+    }
+    requestAnimationFrame(gameLoop);return;
+  }
   if(state.run.transform){
     if(ensureCanvas()) fusionFrame(state.ctx,state.canvas.width,state.canvas.height);
     requestAnimationFrame(gameLoop);
@@ -91,13 +107,8 @@ export function gameLoop(now) {
           state.cinematic.playing=false;
           state.cinematic.openingPlayed=true;
           const stage=openingCinematicState.startStage||0;
-          if(stage){
-            const {width,height}=state.canvas;
-            Object.assign(state.player,{x:width/2,y:height*.68});
-            Object.assign(state.goldStar,{x:width*.35,y:height*.68});
-          }
           state.setWave(stage);
-          spawnWave(stage);
+          spawnWave(stage,stage>0);
         }
       } else {
         // Render other cinematics (Vesper, Planetfall, etc.)
@@ -108,6 +119,10 @@ export function gameLoop(now) {
     return;
   }
 
+  if(state.run.arrival){
+    if(ensureCanvas())arrival(state.ctx,state.canvas.width,state.canvas.height,touch.enabled?playerVisibility():1);
+    requestAnimationFrame(gameLoop);return;
+  }
   if(state.run.flyby?.closeup&&!state.run.flyby.done){
     if(ensureCanvas()){
       renderFrame();drawPlayer(touch.enabled?playerVisibility():1);
@@ -151,36 +166,12 @@ export function gameLoop(now) {
   let victory = false;
   try { victory = tryAdvanceWave() === true; } catch (e) { console.error('[gameLoop] tryAdvanceWave error:', e); }
 
-  // Player death handling
-  if (state.player && typeof state.player.health === 'number' && state.player.health <= 0) {
-    if (typeof state.player.lives === 'number') {
-      state.player.lives--;
-    } else {
-      state.player.lives = (state.player.lives || 1) - 1;
+  if(state.player.health<=0){
+    if(ensureCanvas()){
+      renderFrame();
+      beginLoss();
     }
-
-    if (state.player.lives > 0) {
-      try { respawnPlayer(); } catch (e) {}
-    } else {
-      // Store the current wave before game over
-      if (typeof state.setLastDeathWave === 'function') {
-        try { state.setLastDeathWave(state.wave); } catch (e) { state.lastDeathWave = state.wave; }
-      } else {
-        state.lastDeathWave = state.wave;
-      }
-
-      // set game over via setter if available
-      if (typeof state.setGameOver === 'function') {
-        try { state.setGameOver(true); } catch (e) {}
-      } else {
-        state.gameOver = true;
-      }
-
-      // Save/record high scores
-      try { saveHighScoresOnGameOver(); } catch (e) {}
-      // Show the game over UI overlay
-      try { showGameOverUI(); } catch (e) {}
-    }
+    requestAnimationFrame(gameLoop);return;
   }
 
   if (!ensureCanvas()) return;

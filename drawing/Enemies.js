@@ -1,3 +1,4 @@
+import {drawSquad} from '../goody.js';
 import {drawVisit} from '../chameleon.js';
 import {drawPair} from './pair.js';
 import {drawLeader,signal} from '../pilots.js';
@@ -12,7 +13,7 @@ export function drawEnemies() {
   const isSideView = state.wave >= 11;
   
   state.enemies.forEach(e => {
-    if (!e || e.type==='battery'||e.type==='heirloom') return;
+    if (!e || e.goody||e.drone||e.type==='battery'||e.type==='heirloom') return;
     if(e.flyby&&state.run.flyby?.closeup)return;
     if(e.leader){drawLeader(state.ctx,e);return;}
     if(e.ace){drawAce(state.ctx,e);return;}
@@ -2023,6 +2024,7 @@ export function drawDropship(mech) {
 export function flightSignals(c){
   c.save();
   if(state.run.visitor)drawVisit(c,state.run.visitor);
+  drawSquad(c,state.run.squad);
   drawPair(c);
   for(const e of state.enemies)if(e.stage){if(e.page)signal(c,e);drawEncounter(c,e);}
   for(const d of state.diamonds)if(d.stage)drawEncounter(c,d);

@@ -198,16 +198,81 @@ export function ascent(c,w,h,t,p){
   c.restore();
 }
 
+// The terminator passes beneath the squad before the flight crosses a
+// polar storm and reaches the shattered relay ring in high orbit.
+function polarNight(c,t,p){
+  const horizon=235+415*p,sun=697-340*p;
+  const bloom=c.createRadialGradient(sun,horizon,3,sun,horizon,320);
+  bloom.addColorStop(0,'#fffbd9');bloom.addColorStop(.11,'#ffb767ad');
+  bloom.addColorStop(.46,'#ba4c8052');bloom.addColorStop(1,'#6a286000');
+  c.fillStyle=bloom;c.fillRect(0,0,960,540);
+  const north=fade(1-Math.abs(p-.42)*2);
+  for(let i=0;i<120;i++){
+    const x=i*8,y=horizon-165+54*Math.sin(i*.053+t*.005)+26*Math.sin(i*.14-t*.013);
+    const height=61+42*Math.cos(i*.06+t*.003)+27*noise(i);
+    c.globalAlpha=(.23+.59*north)*(.5+.3*Math.sin(i*.18));
+    shape(c,i%3?'#2ddbbd':'#609ade',x,y,x+8,y+2,x+38,y-height,x+29,y-height);
+    box(c,'#97ffdf',x,y,9,3);
+  }
+  c.globalAlpha=1;
+  c.save();c.beginPath();c.arc(480,horizon+950,950,0,Math.PI*2);c.clip();
+  const sea=c.createLinearGradient(0,horizon,0,horizon+330);
+  sea.addColorStop(0,'#56c7ef');sea.addColorStop(.17,'#355693');sea.addColorStop(.62,'#122e56');sea.addColorStop(1,'#100f29');
+  c.fillStyle=sea;c.fillRect(0,0,960,540);
+  for(let i=0;i<37;i++){
+    const x=1150-(noise(i+18)*1450+t*(.2+.13*noise(i)))%1450;
+    const y=horizon+noise(77+i)*350;
+    if(y>600||x < -130||x>1090)continue;
+    c.globalAlpha=.14+noise(i)*.15;
+    cloud(c,x,y,.12+.44*noise(i*5),false);
+    if(i%3===0)for(let j=0;j<9;j++)box(c,'#ffd060',x+55*noise(j+i),y+17*noise(i-j),3,2);
+  }
+  c.globalAlpha=1;
+  const strike=Math.floor(t/141),burst=(t%141+141)%141;
+  if(burst<15&&(burst<6||burst>9)){
+    const x=noise(strike+50)*850+55,y=horizon+92+noise(strike)*112;
+    const glow=c.createRadialGradient(x,y,1,x,y,90);
+    glow.addColorStop(0,'#e5eaffde');glow.addColorStop(1,'#728aff00');
+    c.fillStyle=glow;c.fillRect(x-90,y-90,180,180);
+    c.beginPath();c.moveTo(x,y-38);
+    for(let i=0;i<9;i++)c.lineTo(x+noise(i+strike)*33-17,y-31+i*9);
+    c.strokeStyle='#dbe4ff';c.lineWidth=2;c.stroke();
+  }
+  c.restore();
+  for(const [width,ink] of [[26,'#4aaff832'],[11,'#5edfff6c'],[3,'#fcffff']])ring(c,480,horizon+950,950,ink,width);
+  if(p>.47){
+    c.save();c.globalAlpha=fade((p-.47)*5);c.translate(480,-530+1230*(p-.47));c.rotate(-.28);
+    for(let i=-8;i<=8;i++){
+      const x=i*92;
+      if(i===0||i===3)continue;
+      const y=x*x*.00033;
+      box(c,'#131933',x,y,89,69);box(c,'#485373',x,y,89,8);
+      box(c,'#242f4d',x+7,y+9,69,40);box(c,'#7badd1',x+6,y+19,18,3);
+      box(c,'#dc774e',x+70,y+57,8,4);
+    }
+    c.restore();
+  }
+  for(let i=0;i<12;i++){
+    const u=((t+123*i)%540+540)%540/540;
+    const x=1280*noise(i+92)-370*u,y=800*u-150;
+    shape(c,'#ff9d6a77',x,y,x+5,y+2,x+45,y-95);
+    box(c,'#ffd199',x,y,4,5);
+  }
+  box(c,'#040b243f',0,0,960,540);
+}
+
 // Additional near-field layers run faster than the distant orbital backdrop.
 function orbit(c,index,t,p){
   approach(c,960,540,index,t,p);
+  if(index===1)polarNight(c,t,p);
   for(let i=0;i<55;i++){
     const z=noise(i*8+index),y=(noise(i+89)*620+t*(1.3+z*4))%620-65;
     box(c,'#adeaff59',noise(i*2+32)*960,y,1+z,6+z*21);
   }
   for(let i=0;i<7;i++){
     const n=i+index*13,y=(t*2.1+noise(n)*1680)%1680-180;
-    const x=i%2?960-160*noise(n+1):160*noise(n+1);
+    if(index===1&&(i%2||p<.15))continue;
+    const x=(index===1?i%4:i%2)?960-160*noise(n+1):160*noise(n+1);
     c.save();c.translate(x,y);c.rotate(.1*Math.cos(n)+.03*Math.sin(t*.01));
     if(index<7){
       // Relay masts and paired solar sails.
