@@ -1,6 +1,6 @@
 import {kingTurn,sidestep} from './king.js';
 import * as s from './state.js';
-import {sfx} from './sound.js';
+import {sfx,dialogue} from './sound.js';
 
 const tau=2*Math.PI;
 const bearing=(o,p)=>Math.atan2(p.y-o.y,p.x-o.x);
@@ -154,12 +154,23 @@ export function updatePair(hurt){
     if(page.id===0&&human){
       pilot.rage=true;
       tell('JULIUS   /   ETERNAL RAGE',160);
-      s.run.radio='JULIUS   /   Pawn? Answer me! You were my first friend.';
-      s.run.radioUntil=s.frameCount+200;
+      pair.reaction='grief';
+      pair.lossFrame=s.frameCount;
+      const line='noooo! I can’t think without you……';
+      s.run.radio='JULIUS   /   '+line;
+      s.run.radioUntil=s.frameCount+174;
+      dialogue('JULIUS',line);
     }
   }
   if(page.id===0){
     if(ai.guard>0)ai.guard--;
+    if(human&&pair.reaction==='grief'&&s.frameCount-pair.lossFrame>=192){
+      pair.reaction='shout';
+      s.run.radio='JULIUS   /   Ragggghhh!';
+      s.run.radioUntil=s.frameCount+105;
+      dialogue('JULIUS','Ragggghhh!');
+      sfx('lastStand');
+    }
     kingTurn(pair,hurt);
     if(machine){
       const shield=ai.mirror;

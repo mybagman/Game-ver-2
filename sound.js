@@ -243,12 +243,69 @@ function cityPop(i,t){
   if(k===4||k===12){voice(band,'noise',0,0,t,.18,.18);voice(band,'triangle',240,150,t,.12,.19);}
   if(k%2===0||bar%4===3)voice(band,'noise',0,0,t,k===14?.17:.04,.06);
 }
+// "Low Tide at Dock Nine" — two choruses of a minor blues in D, 12/8.
+// Each row leaves space for the organ to answer the bent guitar notes.
+const bluesStep=60/72/3;
+const bluesChords={
+  D:[38,53,57,60,64],G:[31,53,58,62,69],
+  B:[34,53,57,62,65],A:[33,55,58,61,64]
+};
+const bluesChanges='DDDDGGDDBADA';
+const licks=[
+  [[2,69,1],[3,72,2],[5,73,5,74]],
+  [[6,77,1],[8,76,1],[9,74,3]],
+  [[0,65,2,66],[2,62,3],[8,60,1],[9,62,3]],
+  [[7,69,1],[8,72,1],[9,74,2],[11,77,1]],
+  [[0,79,5,81],[6,79,2],[8,77,1],[9,74,2]],
+  [[3,70,3],[8,65,1],[9,67,3]],
+  [[2,68,1],[3,69,4],[8,65,1],[9,62,3]],
+  [[6,74,1],[7,77,1],[8,79,1],[9,80,3,81]],
+  [[0,81,4],[5,77,1],[6,74,3]],
+  [[2,73,3],[6,70,2],[8,69,1],[9,67,2]],
+  [[0,65,2],[2,64,1],[3,62,6]],
+  [[6,57,2],[8,60,1],[9,61,3]]
+];
+function lowTide(i,t){
+  const bar=Math.floor(i/12)%12,k=i%12,late=i>=144;
+  const [root,...keys]=bluesChords[bluesChanges[bar]];
+  const note=(n,len,gain,delay=0,type='sine',end=n)=>
+    voice(band,type,hz(n),hz(end),t+delay,len*bluesStep,gain);
+  if(k===0||k===6||k===11){
+    const n=k===11?bluesChords[bluesChanges[(bar+1)%12]][0]-1:root+(k===6?7:0);
+    note(n,k===11?1.4:6,.42);note(n+12,1.6,.115,0,'triangle');
+  }
+  if(k===0||k===8||late&&k===5){
+    keys.forEach((n,j)=>{
+      note(n,k===0?10:3,k===0 ? .10 : .071,.011*j);
+      note(n+12,2,.028,.011*j,'triangle');
+    });
+  }
+  if(k===0||k===6||late&&k===11)voice(band,'sine',145,35,t,.35,.52);
+  if(k===3||k===9){
+    voice(band,'noise',0,0,t+.024,.24,.135);
+    voice(band,'triangle',192,122,t+.024,.13,.15);
+  }
+  if(k%3!==1)voice(band,'noise',0,0,t,k===0 ? .21 : .07,k%3 ? .032 : .052);
+  for(const [at,n,len,end=n] of licks[bar])if(k===at){
+    const bend=late&&len>=3&&end===n ? .65 : 0;
+    note(n-bend,len*1.34,.204,0,'triangle',end);
+    note(n+12-bend,len*.81,.071,.007,'sine',end+12);
+    note(end,len*.82,.059,bluesStep*1.5);
+    if(late&&len>=3)note(end-12,len,.12,.035,'triangle');
+  }
+  if(late&&k===3&&bar%2===1){
+    for(const n of keys.slice(1)){
+      note(n+12,3,.077,.04);note(n+19,2,.032,.055);
+    }
+  }
+}
 const tracks=[
   ['AFTERBURN',playStep,step,512],
   ['PACIFIC AFTERGLOW',cityPop,cityStep,512],
   ['BLACKOUT SIGNAL',blackout,pocket,256],
   ['FATE ENGINE (LO-FI)',symphony,eighth,256],
-  ['SKY BREAKER',skyBreaker,stride,512]
+  ['SKY BREAKER',skyBreaker,stride,512],
+  ['LOW TIDE AT DOCK NINE',lowTide,bluesStep,288]
 ];
 // The prologue has its own score and leaves track one ready for combat.
 // "Neon Dawn" — a bright, syncopated attract loop in A major.

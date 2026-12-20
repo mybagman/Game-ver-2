@@ -3,12 +3,13 @@ import {craft,ring} from './drawing/armada.js';
 import {shape} from './drawing/ronin.js';
 import {sfx} from './sound.js';
 
+export const leaderSize=72,leaderScale=1.48;
 const tau=2*Math.PI;
 const clamp=(v,max)=>Math.max(40,Math.min(max-40,v));
 const aim=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 export function deployPilot(page){
   const {width:w,height:h}=s.canvas;
-  const e={x:w/2,y:page.id?h*.25:h*.34,size:72,type:'mini-boss',health:260+page.id*30,
+  const e={x:w/2,y:page.id?h*.25:h*.34,size:leaderSize,type:'mini-boss',health:260+page.id*30,
     leader:true,heading:Math.PI/2};
   s.pushEnemy(e);
   return e;
@@ -139,7 +140,7 @@ export function interceptor(c,t){
 }
 export function drawLeader(c,e){
   const {id,color}=e.page;
-  c.save();c.translate(e.x,e.y);const scale=e.flyby?.85:1.48;c.scale(scale,scale);
+  c.save();c.translate(e.x,e.y);c.scale(leaderScale,leaderScale);
   if(id===0){
     if(e.rage){
       for(let i=0;i<9;i++){

@@ -54,7 +54,7 @@ for(const early of [false,true]){
   while(s.frameCount-r.stageStart<r.stageLength/2-1)step();
   assert(!r.flyby);step();
   const pass=r.flyby;
-  assert(pass&&pass.ship.size===38&&!r.deployed);
+  assert(pass&&pass.ship.size===72&&!r.deployed);
   for(let i=0;i<60;i++)step();
   if(early)s.damageEnemy(pass.ship,999);
   step();
@@ -62,6 +62,7 @@ for(const early of [false,true]){
   for(let i=0;i<150;i++)step();
   assert(pass.done&&!s.enemies.includes(pass.ship));
   assert.equal(s.enemies.filter(e=>e.rook).length,1);
+  assert.equal(s.enemies.find(e=>e.rook).size,64);
   for(let i=0;i<2100&&r.pending.length;i++)step();
   assert(!r.pending.length&&!r.deployed);
   s.enemies.length=0;step();

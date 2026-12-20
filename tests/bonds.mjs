@@ -106,3 +106,12 @@ console.log('PASS all 34 team attacks, AI hitboxes, awakening, delayed traps and
   s.damageEnemy(ai,10);assert.equal(ai.health,hp-10);
   console.log('PASS Pawn rush protects shield and hull only during the ram');
 }
+{
+  const pair=start(0);
+  pair.ai.health=0;tick(1);
+  assert.equal(s.run.radio,'JULIUS   /   noooo! I can’t think without you……');
+  tick(175);assert(s.run.radioUntil<s.frameCount);
+  tick(17);assert.equal(s.run.radio,'JULIUS   /   Ragggghhh!');
+  assert(pair.pilot.rage&&pair.reaction==='shout');
+  tick(106);assert(s.run.radioUntil<s.frameCount);
+}

@@ -2,7 +2,7 @@ import {deployPair} from './bonds.js';
 import {planStage,enterFlight} from './stages.js';
 import {warning} from './drawing/scroll.js';
 import {pages,cutIn} from './story.js';
-import {deployPilot} from './pilots.js';
+import {deployPilot,leaderSize} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
 import { launch, cleared, beginTravel } from './campaign.js';
@@ -147,7 +147,7 @@ function coastalPass(r,now){
   const {width:w,height:h}=state.canvas;
   if(!r.flyby){
     const ship={type:'interceptor',flyby:true,leader:true,fromBoss:true,page:r.chapter,
-      pilot:r.chapter.name,size:38,health:80,x:w*.2,y:-48,heading:Math.PI/2};
+      pilot:r.chapter.name,size:leaderSize,health:80,x:w*.2,y:-48,heading:Math.PI/2};
     state.pushEnemy(ship);r.flyby={ship,start:now,closeup:1};
     r.notice='JULIUS   /   COASTAL INTERCEPT';r.until=now+98;
     r.radio='JULIUS   /   Rook, hold the shore. I’ll take orbit.';
@@ -164,7 +164,7 @@ function coastalPass(r,now){
       spawns.spawnTriangles(1);
       const rook=state.enemies.at(-1);
       Object.assign(rook,{rook:true,elite:true,captain:true,mentor:r.chapter,
-        pilot:'Rook',bond:'Castle',size:48,health:360,maxHealth:360,reload:26,
+        pilot:'Rook',bond:'Castle',size:64,health:360,maxHealth:360,reload:26,
         x:e.x,y:e.y,heading:Math.PI/2,entry:{a:{x:e.x,y:e.y},b:{x:w*.72,y:h*.43},age:0,bend:58,across:false}});
       r.notice='ROOK   /   ELITE BODYGUARD';r.until=now+132;sfx('launch');
     }

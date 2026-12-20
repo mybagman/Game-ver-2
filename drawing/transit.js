@@ -1,7 +1,7 @@
 import * as s from '../state.js';
 import {shape,mask,ronin} from './ronin.js';
 import {scroll} from './scroll.js';
-import {interceptor} from '../pilots.js';
+import {interceptor,leaderScale} from '../pilots.js';
 import {portrait} from '../story.js';
 import {heirloom} from './heirlooms.js';
 import {flightSeat,prow} from '../openingCinematic.js';
@@ -45,7 +45,7 @@ export function transmission(c,w,h,age,pad=false){
   else if(name==='CHEETAH MAN')ronin(c,0,0,.35,t,true,1,true);
   else{
     const id=name==='Rook'||name==='ROOK'?14:1+[...name].reduce((n,ch)=>n*3%1024+ch.charCodeAt(0),0)%32;
-    c.scale(.32,.32);portrait(c,leader?chapter:{id,color:ink},t);
+    c.scale(.32,.32);portrait(c,leader?chapter:{id,color:ink},t,angry?r.pair.reaction:null);
   }
   c.restore();
   box(c,94,0,3,84,ink);
@@ -71,7 +71,7 @@ export function flyover(c,w,h,pass){
   box(c,0,0,w,h,'rgba(6,7,24,'+(.54*(1-u))+')');
   for(let i=0;i<53;i++)box(c,(i*217)%w,(i*79+t*24)%(h+170)-170,2,50+i%7*15,'#defaff42');
   c.save();c.translate(w*.5,y);c.rotate(Math.PI/2+.11*Math.sin(t*.077)*(1-u));
-  const z=scale*(1-u)+.85*u;c.scale(z,z);interceptor(c,t);
+  const z=scale*(1-u)+leaderScale*u;c.scale(z,z);interceptor(c,t);
   for(const side of [-1,1]){
     c.save();c.scale(1,side);
     shape(c,'#202c4d',-18,18,-12,21,-14,24,-19,25);

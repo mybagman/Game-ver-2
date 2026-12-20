@@ -394,8 +394,8 @@ export function targets(ctx,w,h){
   }
   for(const e of s.enemies)if(e.elite){
     ctx.strokeStyle=ctx.fillStyle='#ff704d';
-    ctx.beginPath();ctx.arc(e.x,e.y,32,0,Math.PI*2);ctx.stroke();
-    ctx.fillText('ELITE',e.x,e.y-38);
+    ctx.beginPath();ctx.arc(e.x,e.y,e.rook?45:32,0,Math.PI*2);ctx.stroke();
+    if(!e.rook)ctx.fillText('ELITE',e.x,e.y-38);
   }
   ctx.restore();
 }

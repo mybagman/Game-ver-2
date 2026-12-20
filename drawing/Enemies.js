@@ -2037,8 +2037,8 @@ export function flightSignals(c){
     c.fillStyle=color;c.textAlign='center';c.font='bold 12px monospace';c.fillText(text,x,y,w-6);
   }
   for(const e of state.enemies){
-    if(e.flyby&&!state.run.flyby?.closeup&&e.y>65)tag(e,'JULIUS  /  '+(e.departing?'WITHDRAWING':'THE KING'),'#ffe391',40);
-    if(e.rook)tag(e,'ROOK  /  '+Math.ceil(e.health)+' HP','#ffcc57',46);
+    if(e.flyby&&!state.run.flyby?.closeup&&e.y>65)tag(e,'JULIUS  /  '+(e.departing?'WITHDRAWING':'THE KING'),'#ffe391',61);
+    if(e.rook)tag(e,'ROOK  /  '+Math.ceil(e.health)+' HP','#ffcc57',58);
     if(e.mentor){
       const x=e.x,y=e.y-25;
       c.strokeStyle=e.mentor.color;c.lineWidth=2.5;
