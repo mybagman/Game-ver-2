@@ -18,7 +18,7 @@ function fire(o,a,speed){
 
 // Hold the patrol clock until the commander is down. Each flight of
 // three locks the player's position before breaking from the orbit.
-export function interception(){
+export function interception(reinforce){
   const r=s.run,{width:w,height:h}=s.canvas;
   if(!r.squad){
     if(s.enemies.length)return true;
@@ -33,7 +33,7 @@ export function interception(){
     const chief=g.chief={type:'command-ship',goody:true,pilot:'Goody',size:86,x:w/2,y:h*.31,health:420,maxHealth:420};
     s.pushEnemy(chief);
     for(let i=0;i<9;i++){
-      const d={type:'satellite-drone',drone:true,slot:i,x:chief.x,y:chief.y,health:36,size:30,fromBoss:true};
+      const d={type:'satellite-drone',drone:true,slot:i,x:chief.x,y:chief.y,health:36,size:40,fromBoss:true};
       g.drones.push(d);s.pushEnemy(d);
     }
     r.notice='GOODY   /   SECOND IN COMMAND';r.until=s.frameCount+145;
@@ -50,6 +50,12 @@ export function interception(){
   g.drones=g.drones.filter(d=>d.health>0&&s.enemies.includes(d));
   p.x=w*(.5+.235*Math.sin(b*.013));p.y=h*(.35+.066*Math.sin(b*.02));
   p.heading=bearing(p);
+  // Stagger reinforcements between drone volleys. The formation limit
+  // counts escorts separately from Goody and his nine satellites.
+  if(b>=90&&(b-90)%210===0){
+    const count=s.enemies.filter(e=>e.escortFlight&&e.health>0).length;
+    if(count<3)reinforce(Math.min(2,3-count),(b-90)/210);
+  }
   const phase=b%252;
   for(const d of g.drones){
     const a=d.slot*tau/9+b*.017;
@@ -90,10 +96,27 @@ export function drawSquad(c,g){
     c.strokeStyle=d.lock?'#ffb863b0':'#58e5ff42';c.lineWidth=1.6;
     c.beginPath();c.moveTo(d.x,d.y);c.lineTo(d.lock?.x??p.x,d.lock?.y??p.y);c.stroke();
     if(d.lock)ring(c,d.lock.x,d.lock.y,19,'#ff7b5b');
-    c.save();c.translate(d.x,d.y);c.rotate(bearing(d));
-    shape(c,ink,20,0,-13,-15,-9,0,-13,15);
-    shape(c,d.lock?'#fff396':'#ff7c51',15,0,-9,-10,-3,0,-9,10);
-    ring(c,0,0,5,ink,4);ring(c,0,0,3,'#baffff',3);c.restore();
+    const colour=['#ffad42','#a093ff','#61fae5'][Math.floor(d.slot/3)];
+    c.save();c.translate(d.x,d.y);
+    if(h>0.66*w)c.scale(1.25,1.25);
+    // All nine share the same armoured hub. Wing colours identify trios.
+    ring(c,0,0,16,ink,10);
+    ring(c,0,0,16,colour,3);
+    c.save();c.rotate(bearing(d));
+    for(const side of [-1,1]){
+      c.save();c.scale(1,side);
+      shape(c,ink,-21,9,-12,23,11,22,23,9,9,8,-9,7);
+      shape(c,d.lock?'#ff4b33':colour,-15,11,-10,19,10,18,17,11,5,14,-7,13);
+      shape(c,'#fff',-11,12,-8,16,4,15);
+      c.restore();
+    }
+    shape(c,d.lock?'#fff0a3':colour,25,0,11,-6,11,6);
+    c.restore();
+    c.fillStyle=ink;c.beginPath();c.arc(0,0,13,0,tau);c.fill();
+    c.font='bold 21px monospace';c.textAlign='center';c.fillStyle='#fff';
+    c.fillText(String(d.slot+1),0,7);
+    if(d.lock)ring(c,0,0,26+2*Math.sin(t*.33),'#ff6745',3);
+    c.restore();
   }
   c.save();c.translate(p.x,p.y);c.rotate(p.heading-Math.PI/2);
   for(const side of [-1,1]){

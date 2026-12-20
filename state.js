@@ -588,11 +588,20 @@ export function consumeLightningStrike() {
 }
 // All sources of damage honour the same stage boundaries, including a
 // point-blank fusion volley, the mask, splash damage and ram attacks.
+export function drainLightBarrier(unit,amount){
+  unit.barrier=Math.max(0,unit.barrier-amount);
+  unit.flashAt=run.pair.clock;
+  if(!unit.barrier)sfx('switch');
+}
 export function damageEnemy(e,amount){
   // The coastal encounter strips his escort armour and forces an early exit.
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
+  // Also protect against point-blank rounds, rams, splash and instant hits.
+  if(e===run.pair?.pilot&&e.barrier>0&&run.pair.ai.health>0){
+    drainLightBarrier(e,amount);return;
+  }
   if(e.type==='heirloom'){
     if(e.guard)return;
     e.health=Math.max(0,e.health-amount);

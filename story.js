@@ -1,7 +1,7 @@
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
 export const pages=[
 ['The King’s gambit','Julius “The King” Alexander','Pawn','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','This is where your luck runs out!','Lure Pawn away from Julius to stop its shield recharging.','Julius is down. We have a clear route to Vesper.'],
-['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','You only saw what I let you see.','Flank the shields. Break his before they fire.','The glare fades. A hidden relay comes into view.'],
+['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','You only saw what I let you see.','Glasses shields Brock. Take out the lenses.','The glare fades. A hidden relay comes into view.'],
 ['Thread of home','Ko Park','Loom bracelet','Cross stitch','A relay is weaving civilian voices into a false SOS.','Mum taught me to weave. I never drop a thread.','Slip between the crossing diagonal volleys.','Glitch finds one real voice. A girl counting to nine.'],
 ['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],
 ['The empty berth','Orrin Fox','Harbour chain','Anchor pull','An empty lifeboat drifts past us. Dock Nine is burnt into its hull.','I hauled that boat out myself. Where were you?','Thrust away from the anchor before it collapses.','A name is scratched inside. Kestrel.'],

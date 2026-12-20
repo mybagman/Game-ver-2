@@ -71,19 +71,21 @@ function screens(pair){
     const a=angle(unit)+1.17*Math.sin(clock*.048+phase);
     pair.screens.push({unit,radius,a});
   };
-  add(p,74,0);add(ai,54,Math.PI);
+  if(p.health>0&&p.barrier>0){
+    // One closed perimeter, with three rotating panels fed by Glasses.
+    pair.screens.push({unit:p,radius:61,a:clock*.042,closed:true});
+  }
+  add(ai,51,Math.PI);
 }
 export function interceptLight(b,damage){
   const pair=s.run.pair;
   if(!pair?.screens||pair.ai.health<=0)return false;
-  for(const {unit,radius,a} of pair.screens){
+  for(const {unit,radius,a,closed} of pair.screens){
     if(!unit.barrier||unit.health<=0)continue;
     const dx=b.x-unit.x,dy=b.y-unit.y,d=Math.hypot(dx,dy);
     if(Math.abs(d-radius)>8)continue;
-    if(dx*Math.cos(a)+dy*Math.sin(a)<d*Math.cos(.82))continue;
-    unit.barrier=Math.max(0,unit.barrier-damage);
-    unit.flashAt=pair.clock;
-    if(!unit.barrier)sfx('switch');
+    if(!closed&&dx*Math.cos(a)+dy*Math.sin(a)<d*Math.cos(.82))continue;
+    s.drainLightBarrier(unit,damage);
     return true;
   }
   return false;
@@ -93,6 +95,10 @@ function optics(pair,hurt){
   if(ai.health<=0){pair.focus=null;pair.screens=[];return;}
   const f=p.health>0?(pair.cycle||0):pair.clock%110;
   if(f===0||f===188)ai.barrier=55;
+  if(p.health>0&&f===0)p.barrier=105;
+  // Restore the perimeter after Brock's rush and recovery. A broken
+  // barrier stays down for the rest of that charge, cancelling Magnifier.
+  if(p.health>0&&f===273&&!p.barrier)p.barrier=70;
   if(f===12||f===207){
     pair.focus={x:ai.x,y:ai.y,a:angle(ai),kind:'focus',time:0,hit:false};
     sfx('switch');
@@ -131,7 +137,7 @@ export function brockTurn(pair,hurt){
   const f=pair.cycle??0;
   p.beat=pair.clock;
   if(f===0){
-    p.barrier=linked?105:0;pair.ray=null;
+    pair.ray=null;
     pair.homeX=w*(pair.round%2 ? .7 : .3);
   }
   if(!linked){
@@ -201,10 +207,27 @@ export function drawVisit(c,v){
 export function drawBrock(c,pair){
   const {pilot:p,ai,ray,cycle:f=0}=pair;
   if(pair.focus&&ai.health>0)rayArt(c,pair.focus);
-  for(const {unit,radius,a} of pair.screens||[]){
+  for(const {unit,radius,a,closed} of pair.screens||[]){
     if(!unit.barrier||ai.health<=0||unit.health<=0)continue;
     c.save();c.translate(unit.x,unit.y);c.rotate(a);
     const flash=pair.clock-unit.flashAt<6;
+    if(closed){
+      const energy=unit.barrier/105;
+      c.fillStyle=flash?'#afffff66':'#2ebcf51f';c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
+      ring(c,0,0,radius,'#6becff',2);
+      for(let j=0;j<3;j++){
+        c.rotate(Math.PI*2/3);
+        c.beginPath();c.arc(0,0,radius,-.99,.99);
+        c.lineWidth=3+energy*5;c.strokeStyle=flash?'#fff':'#24bde0';c.stroke();
+        c.fillStyle='#fff5ae';c.fillRect(radius-4,-4,8,8);
+      }
+      c.restore();
+      c.beginPath();c.moveTo(ai.x,ai.y);c.lineTo(unit.x,unit.y);
+      c.strokeStyle='#62eaffb0';c.lineWidth=2;c.stroke();
+      const u=(pair.clock%36)/36;
+      ring(c,ai.x+(unit.x-ai.x)*u,ai.y+(unit.y-ai.y)*u,5,'#bfffff',3);
+      continue;
+    }
     for(const [width,ink] of [[18,'#3bdfff40'],[8,flash?'#ffffff':'#14cbe8'],[3,'#eaffff']]){
       c.beginPath();c.arc(0,0,radius,-.82,.82);c.strokeStyle=ink;c.lineWidth=width;c.stroke();
     }
@@ -219,7 +242,7 @@ export function drawBrock(c,pair){
     }
     rayArt(c,ray);
   }
-  const label=p.shift?'EVADE':ray?.kind==='beam'?'MAGNIFIER':ray?'RUSH':f>=239?'EXPOSED':p.barrier?'BARRIER':'CHARGING';
+  const label=p.shift?'EVADE':ray?.kind==='beam'?'MAGNIFIER':ray?'RUSH':p.barrier?'BARRIER':f>=239?'EXPOSED':'CHARGING';
   const x=within(p.x,s.canvas.width),y=p.y>s.canvas.height-102?p.y-75:p.y+74;
   c.fillStyle='#060b20';c.fillRect(x-49,y-12,98,22);
   c.fillStyle='#ff745b';c.fillRect(x-49,y-15,98*p.health/p.maxHealth,4);

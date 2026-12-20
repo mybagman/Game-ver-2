@@ -299,13 +299,69 @@ function lowTide(i,t){
     }
   }
 }
+// "Quiet Orbit" — 32 bars at 80 BPM. Rootless electric piano voicings,
+// a brushed backbeat and a flugelhorn answer drifting bell echoes.
+const orbitStep=30/80;
+const jazzChanges=[
+  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,55,61,65,70],
+  [38,53,57,60,64],[31,53,59,63,68],[36,52,57,62,67],[36,52,58,62,69],
+  [41,52,57,60,67],[34,50,56,60,65],[40,55,59,62,66],[33,55,61,65,70],
+  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,69],[33,55,61,65,70]
+];
+const orbitMelody=[
+  [[2,69,2],[4,72,1],[5,76,3]],[[1,74,3],[6,71,1],[7,69,1]],
+  [[0,67,5],[6,64,1]],[[3,67,1],[4,70,2],[7,73,1]],
+  [[0,72,2],[2,69,1],[5,65,3]],[[3,68,1],[4,71,2],[7,68,1]],
+  [[0,67,4],[5,62,1],[6,64,2]],[],
+  [[1,72,1],[2,76,3],[6,79,2]],[[1,77,2],[4,74,1],[5,72,3]],
+  [[0,71,4],[6,66,1],[7,67,1]],[[2,70,2],[5,73,1],[6,77,2]],
+  [[1,76,2],[3,72,1],[4,69,3]],[[0,67,2],[3,71,1],[4,74,2],[7,71,1]],
+  [[0,72,6]],[[4,64,1],[5,67,1],[6,70,1],[7,73,1]]
+];
+function quietOrbit(i,t){
+  const bar=(i>>3)%16,k=i%8,second=i>=128;
+  const [bass,...keys]=jazzChanges[bar],at=t+(k%2 ? .052 : 0);
+  function tone(n,d,g,delay=0,shape='sine',slide=0){
+    voice(band,shape,hz(n+slide),hz(n),at+delay,d,g);
+  }
+  if(k===0||k===5&&bar%2===0||k===3&&bar%2){
+    keys.forEach((n,j)=>{
+      tone(n,k ? .98 : 2.9,k ? .063 : .095,.012*j,'sine',-.065);
+      tone(n+12,.25,.024,.012*j,'triangle');
+    });
+  }
+  if(k===0||k===4||k===7&&bar%2){
+    const n=k===7?jazzChanges[(bar+1)%16][0]-1:bass+(k===4?7:0);
+    tone(n,k===7 ? .55 : 1.58,.36,0,'sine',.6);
+    tone(n+12,.48,.072,0,'triangle');
+  }
+  if(k===0||k===5||second&&k===3&&bar%2===0)voice(band,'sine',115,34,at,.34,.48);
+  if(k===2||k===6){
+    voice(band,'noise',0,0,at+.027,.25,.09);
+    tone(53,.14,.11,.03,'triangle',1);
+  }
+  voice(band,'noise',0,0,at,k===7 ? .13 : .056,k%2 ? .019 : .039);
+  for(const [beat,n,d] of orbitMelody[bar])if(k===beat){
+    const pitch=n-(second?12:0);
+    tone(pitch,d*.54,.185,.015,second?'triangle':'sine',second?-.35:.03);
+    tone(pitch+12,d*.28,.048,.02);
+    tone(n,d*.33,.054,orbitStep*1.5);
+    tone(n+12,d*.32,.025,orbitStep*3);
+  }
+  if(k===1&&bar%2===1){
+    const bell=keys[3]+12;
+    tone(bell,2.7,.074);tone(bell+.09,2.3,.044);
+    tone(bell+7,1.9,.039,.54);tone(bell+12,1.4,.025,1.08);
+  }
+}
 const tracks=[
   ['AFTERBURN',playStep,step,512],
   ['PACIFIC AFTERGLOW',cityPop,cityStep,512],
   ['BLACKOUT SIGNAL',blackout,pocket,256],
   ['FATE ENGINE (LO-FI)',symphony,eighth,256],
   ['SKY BREAKER',skyBreaker,stride,512],
-  ['LOW TIDE AT DOCK NINE',lowTide,bluesStep,288]
+  ['LOW TIDE AT DOCK NINE',lowTide,bluesStep,288],
+  ['QUIET ORBIT',quietOrbit,orbitStep,256]
 ];
 // The prologue has its own score and leaves track one ready for combat.
 // "Neon Dawn" — a bright, syncopated attract loop in A major.

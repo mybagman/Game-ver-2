@@ -81,7 +81,10 @@ export function aim(){
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      if(e.barrier>0&&s.run.pair?.ai.health>0&&!s.run.pair.ai.guard)continue;
+      // Glasses can be shot through its own moving shield. Only redirect
+      // fire away from the protected pilot, never from the projector itself.
+      const pair=s.run.pair;
+      if(e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
       if(e.health<=0||protectedShips.has(e)||e.guard||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
