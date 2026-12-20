@@ -72,7 +72,7 @@ function screens(pair){
     pair.screens.push({unit,radius,a});
   };
   if(p.health>0&&p.barrier>0){
-    // One closed perimeter, with three rotating panels fed by Glasses.
+    // One closed perimeter, with three rotating panels fed by Spectacles.
     pair.screens.push({unit:p,radius:61,a:clock*.042,closed:true});
   }
   add(ai,51,Math.PI);
@@ -110,7 +110,7 @@ function optics(pair,hurt){
   }
   screens(pair);
 }
-export function glassesTurn(pair,hurt){
+export function spectaclesTurn(pair,hurt){
   const {pilot:p,ai}=pair;
   const f=pair.cycle||0;
   if(ai.health>0&&p.health>0&&!p.shift&&!pair.focus){
@@ -128,7 +128,7 @@ export function glassesTurn(pair,hurt){
   if(!p.shift||p.health<=0)optics(pair,hurt);
 }
 
-// Glasses protects Brock while he stores energy. The exposed AI is a
+// Spectacles protects Brock while he stores energy. The exposed AI is a
 // second target. Breaking the barrier early interrupts the Magnifier.
 export function brockTurn(pair,hurt){
   const {pilot:p,ai}=pair,w=s.canvas.width,h=s.canvas.height;

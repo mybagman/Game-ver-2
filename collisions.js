@@ -1,3 +1,4 @@
+import {interceptDroneShield} from './goody.js';
 import {interceptLight} from './chameleon.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
@@ -225,7 +226,7 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
-    if(interceptLight(b,damage)||pawnMirror(b,damage)){
+    if(interceptDroneShield(b,damage)||interceptLight(b,damage)||pawnMirror(b,damage)){
       state.bullets.splice(bi,1);
       continue;
     }

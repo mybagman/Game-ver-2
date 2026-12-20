@@ -81,13 +81,13 @@ export function aim(){
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      // Glasses can be shot through its own moving shield. Only redirect
+      // Spectacles can be shot through its own moving shield. Only redirect
       // fire away from the protected pilot, never from the projector itself.
       const pair=s.run.pair;
       if(e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
-      // Keep tracking solo Glasses through its brief awakening immunity.
-      const soloGlasses=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
-      if(e.health<=0||protectedShips.has(e)||(e.guard&&!soloGlasses)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
+      // Keep tracking solo Spectacles through its brief awakening immunity.
+      const soloSpectacles=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
+      if(e.health<=0||protectedShips.has(e)||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
           const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;

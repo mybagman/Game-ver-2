@@ -1,4 +1,4 @@
-import {brockTurn,glassesTurn} from './chameleon.js';
+import {brockTurn,spectaclesTurn} from './chameleon.js';
 import {kingTurn,sidestep} from './king.js';
 import * as s from './state.js';
 import {sfx,dialogue} from './sound.js';
@@ -9,7 +9,7 @@ const point=(o,a,d)=>({x:o.x+d*Math.cos(a),y:o.y+d*Math.sin(a)});
 const limit=(v,n)=>Math.max(44,Math.min(n-44,v));
 
 // The call signs belong to the minds inside the heirlooms.
-const names=['Pawn','Glasses','Weft','Shard','Moor','Helios','Replay','Echo',
+const names=['Pawn','Spectacles','Weft','Shard','Moor','Helios','Replay','Echo',
   'Undertow','Chorus','Regent','Sundrop','Tempest','Noon','Briar','Pitch',
   'Cadence','Vector','Latch','Verdict','Rally','Gemini','Quill','Lullaby',
   'Wick','Piper','Plummet','Fossil','Haven','Sentry','Vigil','Cinder','Threshold','Coda'];
@@ -186,7 +186,7 @@ export function updatePair(hurt){
     }
     return;
   }
-  if(page.id===1)glassesTurn(pair,hurt);
+  if(page.id===1)spectaclesTurn(pair,hurt);
   if(page.id===1&&human){
     brockTurn(pair,hurt);
     return;

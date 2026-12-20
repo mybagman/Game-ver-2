@@ -197,7 +197,7 @@ function goodyEscorts(total,flight){
     const type=(slot+flight)%2?'triangle':'red-square';
     spawnHandlers[type]({count:1});
     const ship=state.enemies.at(-1);
-    ship.escortFlight=true;
+    ship.escortFlight=true;ship.maxHealth=ship.health;
     ship.mentor=state.run.chapter;
     enterFlight(ship,{shape:3+flight%2,slot,total},state.canvas.width,state.canvas.height,1);
   }
