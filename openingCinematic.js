@@ -713,16 +713,16 @@ export function renderOpeningCinematic(c,w,h){
     scenes[i](c,t);
     if(!waiting&&t===cue&&line)dialogue(name,line);
     rect(c,'#05071a',0,0,960,40);rect(c,'#05071a',0,438,960,102);
-    label(c,soundLabel(),30,26,15,'#badaff');
+    label(c,touch.enabled?(waiting?'TAP FOR AUDIO':'ASHES OF EARTH'):soundLabel(),30,26,15,'#badaff');
     label(c,touch.enabled?'':'ENTER / ESC   SKIP',754,26,15,'#badaff');
     const sub=t>=cue?line:i===2?'[Maniacal laughter]':'';
     label(c,name,42,sub?469:496,sub?17:22,i===2?'#ff7069':i===7?'#67fff2':'#ffcb65');
     if(sub)label(c,sub,42,509,23);
     rect(c,'#ffbe52',0,536,960/shots.length*(i+t/length),4);
-    if(waiting)label(c,'CLICK TO ENABLE SOUND   /   M FOR SILENT PLAY',192,287,21);
+    if(waiting&&!touch.enabled)label(c,'CLICK TO ENABLE SOUND   /   M FOR SILENT PLAY',192,287,21);
   }
   c.restore();
-  if(waiting)return true;
+  if(waiting&&!touch.enabled)return true;
   if(++seq.sceneFrame>=length){seq.sceneFrame=0;seq.sceneIndex++;}
   if(seq.sceneIndex===shots.length)skipOpeningCinematic();
   return seq.active;

@@ -30,6 +30,7 @@ export function getRamSpeedMultiplier(level) {
 export function setupInputHandlers() {
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('pointerup', unlock);
+  window.addEventListener('touchend',unlock,{capture:true,passive:true});
   installTouch(key=>keyDown({key,preventDefault(){}}),key=>keyUp({key}));
   window.addEventListener("pointermove", e => {
     if(e.target===state.canvas&&e.pointerType!=='touch')titlePointer(e,false)||dockPointer(e,false);

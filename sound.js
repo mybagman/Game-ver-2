@@ -205,9 +205,11 @@ export function toggleChannel(name){
   if(name==='voices'&&!channels.voices)hush();
   if(ac)mix();
 }
+const touchAudio=()=>!!(globalThis.navigator?.maxTouchPoints||globalThis.matchMedia?.('(pointer: coarse)').matches);
 export function beginTitle(){
   title=true;prologue=false;beat=0;next=0;scene('title');
-  if(typeof window!=='undefined')unlock();
+  // On touch devices create Web Audio inside the first real gesture.
+  if(typeof window!=='undefined'&&!touchAudio())unlock();
 }
 const fanfare=[
   [76,0,73,76,81,0,80,76],[78,0,76,73,76,0,0,73],
@@ -237,7 +239,7 @@ export function beginPrologue(){
   if(typeof window!=='undefined')unlock();
 }
 export function waitingForAudio(){
-  return !muted && ac?.state==='suspended';
+  return !muted && !!(globalThis.window?.AudioContext||globalThis.window?.webkitAudioContext) && ac?.state!=='running';
 }
 function hush(){
   if(speaking)globalThis.speechSynthesis?.cancel();
@@ -310,7 +312,7 @@ export function nextTrack() {
   if(ac)next=ac.currentTime+.15;
 }
 function schedule() {
-  if (ac.state!=='running' || muted || document.hidden) return;
+  if (ac?.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
   while (next<ac.currentTime+.14) {
     if(title){neon(beat++,next);next+=30/148;continue;}
@@ -324,25 +326,79 @@ function schedule() {
     if(++beat===length){beat=0;track=(track+1)%tracks.length;}
   }
 }
-export function unlock() {
+let installed=false;
+function session(type){
+  if(!touchAudio())return;
+  try{
+    const audio=globalThis.navigator?.audioSession;
+    if(audio&&audio.type!==type)audio.type=type;
+  }catch{/* Older browsers use their default audio route. */}
+}
+function resume(){
+  if(!ac||muted||document.hidden)return;
+  session('playback');
+  if(ac.state==='running')return;
+  if(ac.state==='suspended'||ac.state==='interrupted'){
+    try{ac.resume().catch(()=>{});}catch{/* Retry on the next user gesture. */}
+  }
+}
+function visibility(){
+  if(!ac)return;
+  if(document.hidden){
+    hush();
+    ac.suspend().catch(()=>{});
+    session('auto');
+  }else resume();
+}
+export function unlock(){
   const Context=window.AudioContext||window.webkitAudioContext;
-  if (!Context || muted) return;
-  if (!ac) {
-    try { ac=new Context(); } catch { return; }
-    master=ac.createGain(); master.gain.value=.5;
+  if(!Context||muted||document.hidden)return;
+  if(!ac||ac.state==='closed'){
+    session('playback');
+    try{ac=new Context();}catch{return;}
+    master=ac.createGain();master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
-    band=ac.createGain(); band.connect(master);
-    effects=ac.createGain(); effects.gain.value=.52; effects.connect(master);
+    band=ac.createGain();band.connect(master);
+    effects=ac.createGain();effects.gain.value=.52;effects.connect(master);
     noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
     const data=noise.getChannelData(0);
-    for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
-    mix(); setInterval(schedule,25);
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden) ac.suspend();
-      else if(!muted) ac.resume();
-    });
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    next=0;last.clear();mix();
+    if(!installed){
+      installed=true;
+      setInterval(schedule,25);
+      document.addEventListener('visibilitychange',visibility);
+      window.addEventListener?.('pageshow',resume);
+      window.addEventListener?.('focus',resume);
+    }
   }
-  if(ac.state==='suspended') ac.resume().catch(()=>{});
+  resume();
+  // Start a buffer synchronously on the gesture, before fullscreen or speech.
+  if(touchAudio()&&(ac.state!=='running'||!ac.currentTime)){
+    const pulse=ac.createBufferSource();
+    pulse.buffer=ac.createBuffer(1,1,ac.sampleRate);
+    pulse.connect(master);pulse.start(0);
+  }
+}
+export function soundButton(){
+  return muted?'Unmute sound':waitingForAudio()?'Enable sound':'Mute sound';
+}
+export function testSound(){
+  // A new output graph also recovers from a stalled device route. Retain
+  // music position, effects settings and the single scheduling timer.
+  muted=false;
+  if(ac){
+    const previous=ac;
+    master.disconnect();
+    if(previous.state!=='closed')previous.close().catch(()=>{});
+    ac=null;
+  }
+  unlock();
+  if(!ac)return;
+  const now=ac.currentTime;
+  for(const [i,hz] of [523,659,784].entries()){
+    voice(master,'sine',hz,hz,now+.04+.14*i,.24,.32);
+  }
 }
 function mix() {
   if (!ac) return;
@@ -352,7 +408,7 @@ function mix() {
 }
 export function toggleSound() {
   muted=!muted;
-  if(muted)hush();else unlock();
+  if(muted){hush();session('auto');}else unlock();
   mix();
 }
 export function soundLabel() { return muted?'M   UNMUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }

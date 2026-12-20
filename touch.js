@@ -1,6 +1,6 @@
 import * as s from './state.js';
 import {canActivateVoltron} from './voltron.js';
-import {unlock, nextTrack, toggleSound, engine} from './sound.js';
+import {soundButton,testSound,unlock, nextTrack, toggleSound, engine} from './sound.js';
 
 export const touch={enabled:false,paused:false,move:null,size:1,opacity:.72,haptic:true};
 const held=new Map();
@@ -105,6 +105,7 @@ function stop(){
 }
 function pause(on){
   stop();touch.paused=on;panel.hidden=!on;
+  if(on)el('sound').textContent=soundButton();
   if(on)engine(false);
 }
 function settings(){
@@ -171,7 +172,17 @@ export function installTouch(pressKey,releaseKey){
   }
   el('rumble').onclick=()=>{touch.haptic=!touch.haptic;settings();buzz(18);};
   setupDisplay();
-  el('sound').onclick=toggleSound;el('track').onclick=nextTrack;
+  function refreshAudio(){
+    el('sound').textContent=soundButton();
+    setTimeout(()=>{el('sound').textContent=soundButton();},350);
+  }
+  el('sound').onclick=()=>{
+    if(el('sound').textContent==='Enable sound')unlock();
+    else toggleSound();
+    refreshAudio();
+  };
+  el('testSound').onclick=()=>{testSound();refreshAudio();};
+  el('track').onclick=nextTrack;
   el('resume').onclick=()=>{unlock();pause(false);};
   el('config').onclick=()=>pause(true);
   settings();
