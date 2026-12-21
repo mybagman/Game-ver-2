@@ -103,9 +103,10 @@ const fly=n=>{while(n--){s.incrementFrameCount();friendsTurn();}};
 fly(93);
 s.pushBullet({x:alan.x,y:alan.y+90,dx:0,dy:-9,damage:10});
 fly(1);assert(alan.dodge>0);
-fly(120);assert(squad.army.x>0&&!s.enemies.includes(squad.army));
-moonSignals(c);fly(180);
-assert(squad.link&&squad.army.gone&&squad.drones.length===4);
+fly(300);
+assert(squad.link&&squad.drones.length===4);
+fly(100);assert(squad.army.x>0&&!s.enemies.includes(squad.army));
+moonSignals(c);fly(80);assert(squad.army.gone);
 const barrage=s.lightning.filter(b=>b.airstrike);
 assert.equal(barrage.length,9);
 assert(barrage[8].destination.x-barrage[0].destination.x>750);
@@ -115,10 +116,14 @@ assert.equal(s.lightning.filter(b=>b.scatter).length,54);
 assert(s.lightning.some(b=>b.water===20&&b.damage===18));
 moonSignals(c);
 leader.health=0;fly(1);assert(!squad.link&&squad.rebuild);
-mechanic.health-=12;fly(1);assert(!squad.rebuild);
-fly(255);const rebuilt=squad.ships[0];
+mechanic.health-=24;fly(1);assert(!squad.rebuild);
+fly(297);assert(!squad.ships[0].health);fly(3);const rebuilt=squad.ships[0];
 assert(rebuilt!==leader&&rebuilt.rebuilt&&rebuilt.paid&&rebuilt.health>0);
-rebuilt.health=0;fly(150);assert(!squad.rebuild);
+for(let i=2;i<=3;i++){
+  squad.ships[0].health=0;fly(239);assert(squad.rebuild);
+  fly(1);assert.equal(squad.ships[0].rebuilds,i);
+}
+squad.ships[0].health=0;fly(150);assert(!squad.rebuild);
 alan.health=mechanic.health=0;fly(1);assert(squad.done&&!s.enemies.some(e=>e.woven||e===squad.army));
 s.enemies.length=0;s.run.pending=[];tryAdvanceWave();
 s.run.panel=352;renderCinematic(c,960,540);
@@ -172,7 +177,7 @@ assert(s.lightning.some(b=>b.destination&&!b.airstrike));
 const gun=team.drones[2];
 gun.health=2;fly(43);assert(gun.health>2);
 gun.health=0;s.filterEnemies(e=>e!==gun);
-fly(555);
+fly(700);
 assert(team.drones.length===4&&team.drones.some(e=>e.role==='gun'&&e!==gun));
 assert.equal(s.lightning.filter(b=>b.airstrike).length,18);
 team.ships[0].health=0;team.ships[2].health=0;fly(1);
@@ -201,7 +206,22 @@ for(const echo of [false,true]){
   const restored=s.run.trio;
   assert.deepEqual(restored.ships.map(e=>e.pilot),['L','A','M']);
   assert(restored.ships.every(e=>e.health>0&&s.enemies.includes(e)&&e.rebuilt));
-  for(let t=0;t<330;t++){s.incrementFrameCount();updateEnemies();tryAdvanceWave();}
+  const wards=new Set();
+  for(let t=0;t<330;t++){
+    s.incrementFrameCount();updateEnemies();tryAdvanceWave();
+    for(const d of pair.drones)wards.add(d.ward);
+    if(t===45){
+      assert.equal(pair.spiral.pilots.length,4);moonSignals(c);
+      const hp=pilot.health;s.damageEnemy(pilot,30);
+      assert.equal(pair.spiral.shield,130);assert.equal(hp,pilot.health);
+    }
+    if(t===195){
+      const pulses=s.lightning.filter(b=>b.spiral);
+      assert.equal(pulses.length,36);assert.equal(new Set(pulses.map(b=>b.hits)).size,3);
+    }
+  }
+  for(const e of [pilot,...restored.ships,...(echo?[]:[ai])])assert(wards.has(e));
+  assert(!pair.spiral);
   assert(!pair.fate&&restored===s.run.trio&&restored.tick===330);
   assert.equal(restored.drones.length,4);
   assert.equal(pair.drones.length,4);

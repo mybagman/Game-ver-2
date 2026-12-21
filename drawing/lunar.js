@@ -193,29 +193,79 @@ function airstrike(c,g){
   c.scale(2.1,2.1);
   lunarShip(c,{...e,x:0,y:0,heading:0});c.restore();
 }
+function drawSpiral(c,u){
+  const t=u.age,colors=['#ff5367','#89ffbb','#ffc865','#58ddff'];
+  c.save();
+  bloom(c,u.x,u.y,138,'#ff47755a');
+  if(u.shield>0){
+    const radius=u.radius+47;
+    for(let j=0;j<4;j++){
+      const start=t*.043+j*tau/4;
+      c.beginPath();c.arc(u.x,u.y,radius,start,start+1.5);
+      c.strokeStyle=colors[j];c.lineWidth=2+4*u.shield/160;c.stroke();
+    }
+  }
+  for(const [i,path] of u.trails.entries()){
+    const e=u.pilots[i];
+    for(let j=1;j<path.length;j++){
+      c.globalAlpha=j/path.length*.65;
+      line(c,path[j-1],path[j],colors[i],1+j*.49);
+    }
+    c.globalAlpha=1;
+    line(c,e,u.pilots[(i+1)%4],colors[i]+'aa',2);
+    if(u.shield>0)ring(c,e.x,e.y,40,'#9bffce',2);
+  }
+  if(t>=70&&t<112){
+    c.setLineDash([8,8]);
+    for(let i=0;i<4;i++){
+      const a=u.bearing+i*tau/4;
+      line(c,u,{x:u.x+1200*Math.cos(a),y:u.y+1200*Math.sin(a)},'#ffe290c0');
+    }
+    c.setLineDash([]);
+  }
+  c.restore();
+}
+export function spiralBanner(c,u){
+  const t=u.age;
+  c.save();
+  const y=s.player.y>s.canvas.height*.55?s.canvas.height*.16:s.canvas.height*.83;
+  c.translate(s.canvas.width/2,y);const k=Math.min(1,s.canvas.width/670);c.scale(k,k);
+  c.fillStyle='#07091eee';c.fillRect(-290,-30,580,60);
+  if(t<108){
+    for(const [i,id] of [2,40,42,41].entries()){
+      c.save();c.translate([-250,-186,186,250][i],0);
+      c.beginPath();c.rect(-30,-30,60,60);c.clip();c.scale(.217,.217);
+      lunarFace(c,id,t);c.restore();
+    }
+  }
+  c.fillStyle='#fff4d2';c.font='italic 900 23px sans-serif';c.textAlign='center';
+  c.fillText(t<108?'“You can’t stop us now!”':'FATE SPIRAL',0,7,303);
+  c.fillStyle='#76ffc5';c.fillRect(-290,26,580*u.shield/160,4);
+  c.restore();
+}
 export function moonSignals(c){
   const {trio:g,pair}=s.run;
   c.save();c.textAlign='center';c.font='bold 15px monospace';
   if(g&&!g.done){
     const [l,a,m]=g.ships;
     projected(c,g);
-    if(g.boost&&a.health>0)for(const q of [l,m])if(q.health>0)pulse(c,a,q,g.tick,'#ffcc57');
-    if(g.link){
+    if(!pair?.spiral&&g.boost&&a.health>0)for(const q of [l,m])if(q.health>0)pulse(c,a,q,g.tick,'#ffcc57');
+    if(g.link&&!pair?.spiral){
       for(const [x,y] of [[l,a],[a,m],[m,l]])line(c,x,y,'#fff49b',4);
       c.fillStyle='#fff49b';c.fillText('AMPLIFIED',(l.x+m.x)/2,Math.max(l.y,m.y)+80);
     }
     if(g.rebuild){
-      const {wreck,time}=g.rebuild;
+      const {wreck,time,duration}=g.rebuild;
       line(c,m,wreck,'#8affbf',3);
-      c.save();c.globalAlpha=.28+time/180;lunarShip(c,wreck);c.restore();
+      c.save();c.globalAlpha=.28+time/duration*.7;lunarShip(c,wreck);c.restore();
       ring(c,wreck.x,wreck.y,45,'#82ffb4');
-      c.fillStyle='#acffdd';c.fillText('REBUILD '+Math.floor(time/1.2)+'%',wreck.x,wreck.y+63);
+      c.fillStyle='#acffdd';c.fillText('REBUILD '+Math.floor(100*time/duration)+'%',wreck.x,wreck.y+63);
     }
     if(a.dodge&&a.health>0){
       c.save();c.globalAlpha=.32;lunarShip(c,{...a,x:a.x-a.slide*4});c.restore();
     }
     airstrike(c,g);
-    for(const e of g.ships){
+    if(!pair?.spiral)for(const e of g.ships){
       if(e.health<=0)continue;
       if(g.mark&&(e===l||e===a))line(c,e,g.mark,e.color+'84');
       if(g.repair&&e.pilot==='M')line(c,e,g.repair,'#82ffe7',4);
@@ -230,6 +280,7 @@ export function moonSignals(c){
   if(pair?.page.id===2){
     const {ai,pilot:p,threads,cosmic:r,clock}=pair;
     projected(c,pair);
+    if(pair.spiral)drawSpiral(c,pair.spiral);
     const {wall,combo,net}=pair;
     const label=(x,y,text,color)=>{
       const width=text.length*10+18;

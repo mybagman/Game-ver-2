@@ -450,7 +450,7 @@ export function endPrologue(){
 export function dialogue(actor,line){
   hush();
   if(!channels.voices||!line||muted||!ac||document.hidden)return;
-  if(touchAudio()){
+  if(touchAudio()||actor==='H + L + M + A'){
     resume();
     if(actor.startsWith('GLITCH'))sfx('comms');
     playRadio(line,cueId);return;

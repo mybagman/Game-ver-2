@@ -115,7 +115,7 @@ export function discipleTurn(e){
 
 function fly(ai,pilot,id,t,solo){
   const {width:w,height:h}=s.canvas;
-  const angle=t*(.016+.002*(id%4))*(id%2?-1:1)+id;
+  const angle=t*(id===1?1.24:1)*(.016+.002*(id%4))*(id%2?-1:1)+id;
   let x,y;
   if(solo){
     x=w*(.5+.37*Math.sin(angle));y=h*(.43+.24*Math.cos(angle*1.7));
@@ -126,7 +126,7 @@ function fly(ai,pilot,id,t,solo){
     case 3:x=w*(.5+.31*Math.sin(angle));y=h*.77-pilot.y*.38+65*Math.cos(angle);break;
   }
   const d=Math.hypot(x-ai.x,y-ai.y)||1;
-  const v=Math.min(.075,(solo?5:3.5)/d)*(ai.slowTimer>0?1-ai.slowedBy:1);
+  const v=Math.min(id===1?.11:.075,(solo?(id===1?7:5):3.5)/d)*(ai.slowTimer>0?1-ai.slowedBy:1);
   if(ai.slowTimer>0)ai.slowTimer--;
   ai.x=limit(ai.x+(x-ai.x)*v,w);ai.y=limit(ai.y+(y-ai.y)*v,h);
 }
@@ -144,11 +144,11 @@ export function updatePair(hurt){
   pair.clock++;
   if(machine&&page.id){
     if(ai.guard>0)ai.guard--;
-    if((page.id!==1&&page.id!==2)||(!human&&!pair.focus&&!pair.threads))fly(ai,pilot,page.id,pair.clock,!human);
+    if((page.id!==1&&page.id!==2)||(!human&&!pair.focus&&!pair.threads&&!pair.twin))fly(ai,pilot,page.id,pair.clock,!human);
   }
   if(!pair.solo&&(!machine||!human)){
     pair.solo=machine?ai:pilot;
-    if(page.id===1){pair.cycle=0;pair.ray=null;pair.focus=null;pilot.barrier=0;}
+    if(page.id===1){pair.cycle=0;pair.ray=null;pair.focus=null;pair.twin=null;pilot.barrier=0;}
     pair.cast=null;pair.beat=0;
     pair.breakTime=35;
     // Killing a partner cancels their unreleased traps, never bullets in flight.

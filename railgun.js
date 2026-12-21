@@ -1,3 +1,4 @@
+import {mirrorHit} from './chameleon.js';
 // railgun.js - Rail gun weapon system for Gold Star (replaces homing missiles)
 import * as state from './state.js';
 import { createExplosion } from './utils.js';
@@ -66,6 +67,7 @@ export function updateRailGunShots() {
     // Update position
     shot.x += shot.vx;
     shot.y += shot.vy;
+    if(mirrorHit(shot,shot.damage))return false;
     
     // Check bounds
     if (shot.x < -50 || shot.x > state.canvas.width + 50 ||

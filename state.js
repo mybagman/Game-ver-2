@@ -598,13 +598,22 @@ export function damageEnemy(e,amount){
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
+  if(e.superMode)amount*=.75;
   // Projected shields absorb damage at the recipient, including splash and rail shots.
-  const escorts=e.lam?run.trio?.drones:run.pair?.page.id===2?run.pair.drones:null;
-  if(escorts)for(const d of escorts){
-    if(d.ward!==e||d.health<=0||!d.screen||!enemies.includes(d))continue;
-    const absorbed=Math.min(amount,d.screen);
-    d.screen-=absorbed;amount-=absorbed;d.flash=9;
+  const lunar=run.pair?.page.id===2?run.pair:null;
+  const spiral=lunar?.spiral;
+  if(spiral?.shield>0&&spiral.pilots.includes(e)&&spiral.pilots.every(p=>p.health>0)){
+    const block=Math.min(spiral.shield,amount);
+    spiral.shield-=block;amount-=block;
     if(amount<=0)return;
+  }
+  if(e.lam||lunar&&(e===lunar.pilot||e===lunar.ai)){
+    for(const fleet of [run.trio,lunar])for(const d of fleet?.drones||[]){
+      if(d.ward!==e||d.health<=0||!d.screen||!enemies.includes(d))continue;
+      const absorbed=Math.min(amount,d.screen);
+      d.screen-=absorbed;amount-=absorbed;d.flash=9;
+      if(amount<=0)return;
+    }
   }
   // Also protect against point-blank rounds, rams, splash and instant hits.
   if(e===run.pair?.pilot&&e.barrier>0&&run.pair.ai.health>0){

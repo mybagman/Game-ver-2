@@ -1,4 +1,4 @@
-import {friendsIntro,fateFrame} from './drawing/lunar.js';
+import {friendsIntro,fateFrame,spiralBanner} from './drawing/lunar.js';
 import {muster,tactics,salvage,insignia} from './ranks.js';
 import {watchCommand,beginDefeat,defeatFrame} from './drawing/defeat.js';
 import {droneEntrance} from './goody.js';
@@ -248,6 +248,7 @@ export function gameLoop(now) {
     insignia(state.ctx);
     targets(state.ctx,state.canvas.width,state.canvas.height);
     status(state.ctx,state.canvas.width,state.canvas.height);
+    if(state.run.pair?.spiral)spiralBanner(state.ctx,state.run.pair.spiral);
     // Keep the fighter above boss tags, linked AI and radio captions on phones.
     if(touch.enabled)drawPlayer(playerVisibility());
   }

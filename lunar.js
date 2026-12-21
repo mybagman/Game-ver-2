@@ -85,15 +85,24 @@ function evade(a,g,w){
   }
 }
 // The gunship crosses above the combat plane. Only its ordnance enters play.
+function comms(g,name,line){
+  radio(name,line);
+  g.nextVoice=g.tick+195;
+  s.run.radioUntil=s.frameCount+170;
+}
 function backup(g,l,w,h){
-  if(live(l)&&(!g.army?g.tick>=115||l.health<l.maxHealth*.75:g.tick-g.army.called>=600)){
-    radio('L','Ranger, I need a strafing pass!');
-    g.army={called:g.tick,id:43,pilot:'Ranger',color:'#c4ef78',lam:true,heading:.14};
+  const first=!g.army;
+  if(live(l)&&(first?g.tick>=260&&g.tick>=g.nextVoice:g.tick-g.army.called>=600)){
+    if(first)comms(g,'L','Ranger, I need a strafing pass!');
+    g.army={first,called:g.tick,id:43,pilot:'Ranger',color:'#c4ef78',lam:true,heading:.14};
   }
   const e=g.army;
   if(!e||e.gone)return;
-  const t=g.tick-e.called;
-  if(t===49){radio('Ranger','On it, love. Clear the sky!');sfx('launch');}
+  const t=g.tick-e.called-(e.first?146:0);
+  if(t===49){
+    if(e.first)comms(g,'Ranger','On it, love. Clear the sky!');
+    sfx('launch');
+  }
   if(t<50)return;
   const u=(t-50)/104;
   if(u>=1){e.gone=true;return;}
@@ -102,6 +111,13 @@ function backup(g,l,w,h){
     const i=(t-70)/8;
     scatterShell(e,{x:w*(.09+.1025*i),y:h*[.72,.43,.86][i%3]},0,true);
   }
+}
+// Both fleets use the same living recipients. M starts at the far end
+// of H's rotation so the fifth pilot can be covered as well.
+function formation(pair,group){
+  const pilots=pair?[pair.pilot,pair.ai]:[];
+  if(group?.returned&&!group.done)pilots.push(...group.ships);
+  return pilots.filter(live);
 }
 function engineer(g,m,alive){
   g.drones=(g.drones||[]).filter(live);
@@ -112,6 +128,9 @@ function engineer(g,m,alive){
   if(g.tick>=(g.nextDeploy||115)){
     addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?85:g.boost?125:170);
   }
+  const pair=g.returned?s.run.pair:null;
+  const allies=pair?formation(pair,g):alive;
+  const offset=pair?Math.floor(pair.clock/165)+(pair.drones?.length||0):Math.floor(g.tick/165);
   for(const d of g.drones){
     if(d.role!=='shield'){
       const gun=d.role==='gun',a=g.tick*.035+(gun?0:Math.PI);
@@ -123,7 +142,7 @@ function engineer(g,m,alive){
         if(f===96&&d.lock){scatterShell(d,d.lock);d.lock=null;}
       }else{
         if(g.tick%98===19){
-          d.healing=[...alive,...g.drones].filter(e=>e!==d&&live(e)&&e.health<e.maxHealth)
+          d.healing=[...allies,...g.drones].filter(e=>e!==d&&live(e)&&e.health<e.maxHealth)
             .sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
           if(d.healing)d.healing.health=Math.min(d.healing.maxHealth,d.healing.health+(g.link?12:7));
         }
@@ -131,20 +150,25 @@ function engineer(g,m,alive){
       }
       continue;
     }
-    const q=alive[(d.index+Math.floor(g.tick/165))%alive.length];
+    const q=allies[(d.index+offset)%allies.length];
     if(g.tick%(g.link?55:g.boost?112:155)===0)d.screen=g.link?34:18;
     shield(d,q,q.x+74*Math.sin(g.tick*.04+d.index*Math.PI),q.y-60);
   }
-  const wreck=g.ships.find(e=>e!==m&&e.health<=0&&!e.rebuilt);
+  if(g.returned)return;
+  const wreck=g.ships.find(e=>e!==m&&e.health<=0&&(e.rebuilds||0)<3);
   if(!wreck)return;
   if(!g.rebuild&&g.tick>=(g.retry||0)){
-    g.rebuild={wreck,life:m.health,time:0};radio('M','Cover me. I can rebuild '+wreck.pilot+'!');
+    g.rebuild={wreck,life:m.health,time:0,duration:240};
+    if(g.tick>=g.nextVoice&&g.tick>=(g.nextRepairCall||0)&&(!g.army||g.tick-g.army.called>=195)){
+      comms(g,'M','Cover me. I can rebuild '+wreck.pilot+'!');
+      g.nextRepairCall=g.tick+600;
+    }
   }
   const job=g.rebuild;
   if(!job)return;
-  if(job.life-m.health>=10){g.retry=g.tick+130;g.rebuild=null;return;}
-  if(++job.time>=120){
-    const e={...job.wreck,rebuilt:true,paid:true,shownDefeat:false,health:Math.ceil(job.wreck.maxHealth*.45)};
+  if(job.life-m.health>=24){g.retry=g.tick+60;g.rebuild=null;return;}
+  if(++job.time>=job.duration){
+    const e={...job.wreck,rebuilds:(job.wreck.rebuilds||0)+1,rebuilt:true,paid:true,shownDefeat:false,health:Math.ceil(job.wreck.maxHealth*.45)};
     g.ships[g.ships.indexOf(job.wreck)]=e;s.pushEnemy(e);g.rebuild=null;sfx('launch');
   }
 }
@@ -156,7 +180,7 @@ function squad(returned){
       nationality:i===1?'Chinese':undefined,rebuilt:returned,paid:returned,
       id:40+i,x:w*(.22+.28*i),y:returned?h*.27:46,size:i?56:78,heading:Math.PI/2};
   });
-  return {ships,tick:0,intro:returned?0:1,returned};
+  return {ships,tick:0,nextVoice:65,intro:returned?0:1,returned};
 }
 function deployTrio(g){
   s.run.trio=g;
@@ -210,10 +234,13 @@ export function friendsTurn(){
   }
   g.boost=alive.includes(a)&&alive.length>1;
   g.phase=(g.phase||0)+(g.boost?1.48:1);
+  if(g.returned&&r.pair?.spiral){
+    engineer(g,m,alive);return true;
+  }
   const gather=alive.length===3&&t%504>=336&&f<140;
   for(const [i,e] of g.ships.entries()){
     if(!alive.includes(e))continue;
-    if(!g.returned&&t===[2,271,436][i])radio(e.pilot,e.line);
+
     const goalX=gather?w*.5+(i-1)*84:w*(.22+.28*i+.125*Math.sin(g.phase*.021+i*2));
     const goalY=gather?h*.36+(i===1?-56:0):h*((i===1 ? .37 : .435)+.07*Math.cos(g.phase*.028+i));
     const pace=g.boost&&e!==a ? .102 : .068;
@@ -222,7 +249,14 @@ export function friendsTurn(){
     e.heading=aim(e,s.player);
   }
   g.link=gather&&dist(a,l)<130&&dist(a,m)<130&&dist(l,m)<200;
-  if(!g.returned)backup(g,l,w,h);
+  if(!g.returned){
+    backup(g,l,w,h);
+    // First request and reply reserve the radio. Skip lines from fallen pilots.
+    if(t>=g.nextVoice){
+      const speaker=alive.find(e=>!e.spoken&&(g.army?t-g.army.called>=195:e===l||!live(l)));
+      if(speaker){speaker.spoken=true;comms(g,speaker.pilot,speaker.line);}
+    }
+  }
   engineer(g,m,alive);
   if(g.returned&&t<72)return true;
   if(f===30){
@@ -295,11 +329,12 @@ function orbitShields(pair){
     s.filterEnemies(e=>!pair.drones.includes(e));pair.drones=[];return;
   }
   if(t&&t%270===0)addDrone(pair,p,4);
-  for(const d of pair.drones){
+  const allies=formation(pair,s.run.trio);
+  for(const [i,d] of pair.drones.entries()){
     const a=t*.022+d.index*Math.PI/2;
     if(t%175===0)d.screen=18;
     if(ai.health>0&&t%260===188)d.screen=38;
-    const ward=ai.health>0&&d.index%2?ai:p;
+    const ward=allies[(i+Math.floor(t/165))%allies.length]||p;
     const radius=ward===ai?87:113;
     shield(d,ward,ward.x+radius*Math.cos(a),ward.y+radius*.82*Math.sin(a));
     // Keep the companion targetable even when the two formations cross.
@@ -390,7 +425,62 @@ function fortress(pair,together,hurt){
     if(cast.age>=53)pair.combo=null;
   }
 }
+// H threads the four hulls together. M supplies the common shield, A locks
+// the bearing and L feeds water rounds into the rotating thread volleys.
+function spiralTurn(pair){
+  const g=s.run.trio,p=pair.pilot;
+  if(!g?.returned||g.done||![p,...g.ships].every(live)){
+    pair.spiral=null;return false;
+  }
+  if(!pair.spiral){
+    if(p.shift||pair.clock<(pair.nextSpiral||1))return false;
+    const [l,a,m]=g.ships;
+    const pilots=[p,m,a,l];
+    pair.spiral={pilots,start:pilots.map(({x,y})=>({x,y})),age:0,shield:160,
+      x:s.canvas.width*.5,y:s.canvas.height*.4,trails:pilots.map(()=>[])};
+    pair.nextSpiral=pair.clock+900;
+    pair.combo=pair.pull=pair.threads=pair.cosmic=pair.wall=pair.net=null;
+    pair.reinforce=0;p.denial=false;g.mark=g.repair=null;g.link=false;
+    s.run.radioUntil=0;s.run.until=0;
+    dialogue('H + L + M + A','You can’t stop us now!');sfx('overdrive');
+  }
+  const u=pair.spiral,t=++u.age;
+  const join=smooth(t/40),contract=smooth((t-35)/85),split=smooth((t-202)/38);
+  u.radius=(Math.min(s.canvas.width*.29,s.canvas.height*.29)-76)*(1-contract+split)+76;
+  const spin=t*.029+contract*2.2;
+  for(const [i,e] of u.pilots.entries()){
+    const theta=spin+(i-1)*Math.PI/2,from=u.start[i];
+    e.x=from.x+(u.x+u.radius*Math.cos(theta)-from.x)*join;
+    e.y=from.y+(u.y+u.radius*Math.sin(theta)-from.y)*join;
+    e.heading=theta+Math.PI/2;
+    const path=u.trails[i];path.push({x:e.x,y:e.y});if(path.length>22)path.shift();
+  }
+  if(live(pair.ai)){
+    pair.ai.x+=(u.x-pair.ai.x)*.11;pair.ai.y+=(u.y-pair.ai.y)*.11;
+  }
+  orbitShields(pair);
+  if(t===70){
+    const q=s.player;
+    u.bearing=aim(u,{x:q.x+q.vx*18,y:q.y+q.vy*18});
+    sfx('switch');
+  }
+  if(t>=112&&t<=192&&(t-112)%40===0){
+    const wave=(t-112)/40,hits=new Set();
+    for(let i=0;i<20;i++){
+      if(i%5===2||i%5===3)continue;
+      const a=u.bearing+i*Math.PI/10+.095*wave;
+      const origin={x:u.x+60*Math.cos(a),y:u.y+60*Math.sin(a)};
+      const water=i%5===0;
+      bolt(origin,a,3.6+.35*wave,water?18:11,water?'#5bdfff':'#ff639c',
+        {water:water?12:0,spiral:true,hits});
+    }
+    sfx('cannon');
+  }
+  if(t>=240){pair.spiral=null;return false;}
+  return true;
+}
 export function pinTurn(pair,hurt){
+  if(spiralTurn(pair))return;
   const {pilot:p,ai,clock:t}=pair,{width:w,height:h}=s.canvas;
   const human=p.health>0,machine=ai.health>0,f=t%260;
   if(human&&!p.shift){

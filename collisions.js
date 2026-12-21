@@ -1,6 +1,6 @@
 import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
-import {interceptLight} from './chameleon.js';
+import {interceptLight,mirrorHit} from './chameleon.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
 import { createExplosion } from './utils.js';
@@ -37,6 +37,7 @@ export function updateLightning() {
     const factor=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
     if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
+    if(mirrorHit(l,l.damage||15))return false;
 
     if (!l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
       l.hits?.add(state.player);
@@ -230,7 +231,7 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
-    if(interceptDroneShield(b,damage)||interceptLight(b,damage)||pawnMirror(b,damage)||deflect(b,damage)){
+    if(mirrorHit(b,damage)||interceptDroneShield(b,damage)||interceptLight(b,damage)||pawnMirror(b,damage)||deflect(b,damage)){
       state.bullets.splice(bi,1);
       continue;
     }

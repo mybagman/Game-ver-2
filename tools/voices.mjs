@@ -19,7 +19,7 @@ const moon=read('lunar');
 for(const [,actor,line,last] of moon.matchAll(/\['([LAM])',\d+,'#[^']+','([^']+)','([^']+)'/g)){
   add(actor,line);add(actor,last);
 }
-for(const [,actor,line] of moon.matchAll(/(?:radio|dialogue)\('([^']+)','([^']+)'\)/g))add(actor,line);
+for(const [,actor,line] of moon.matchAll(/(?:(?:radio|dialogue)\(|comms\(g,)'([^']+)','([^']+)'\)/g))add(actor,line);
 add('H',moon.match(/fateLine='([^']+)'/)[1]);
 for(const pilot of ['L','A'])add('M','Cover me. I can rebuild '+pilot+'!');
 for(const [actor,...script] of [
@@ -52,6 +52,17 @@ try{
       '-af',filter.join(','),'-c:a','libmp3lame','-b:a','32k','-f','mp3','pipe:1'],{cwd:dir});
     index[line]=[offset,clip.length];clips.push(clip);offset+=clip.length;
   }
+  // Match the four pilots' vowel timing while retaining separate pitches.
+  const line='You can’t stop us now!';
+  writeFileSync(join(dir,'line.txt'),"You can't stop us now!");
+  const layers=[['slt',1.06],['slt',.94],['slt',1],['rms',1.11]];
+  const inputs=layers.map(([voice,rate],i)=>
+    'flite=textfile=line.txt:voice='+voice+',aresample=16000,asetrate='+Math.round(16000*rate)+
+    ',aresample=16000,atempo='+(1/rate)+',adelay='+(i*13)+'[v'+i+']');
+  const mix='[v0][v1][v2][v3]amix=inputs=4:normalize=0,highpass=f=115,acompressor=threshold=0.16:ratio=3:makeup=1.8,alimiter=limit=0.88:level=0';
+  const chorus=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',[...inputs,mix].join(';'),
+    '-c:a','libmp3lame','-b:a','48k','-f','mp3','pipe:1'],{cwd:dir});
+  index[line]=[offset,chorus.length];clips.push(chorus);offset+=chorus.length;
   const meta=Buffer.from(JSON.stringify(index)),size=Buffer.alloc(4);size.writeUInt32LE(meta.length);
   writeFileSync('voices.bin',Buffer.concat([size,meta,...clips]));
   console.log(clips.length+' dialogue clips, '+offset+' bytes');

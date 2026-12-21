@@ -48,8 +48,8 @@ function strike(arc,damage){
   checkBulletCollisions();
 }
 assert.equal(team.screens.length,2);
-strike(team.screens[1],20);assert.equal(team.ai.barrier,35);
-strike(team.screens[0],105);fight(1);
+strike(team.screens[1],20);assert.equal(team.ai.barrier,65);
+strike(team.screens[0],125);fight(1);
 assert.equal(team.pilot.health,hp);assert.equal(team.pilot.barrier,0);assert(!team.ray);
 fight(78);assert.equal(team.ray.kind,'rush');assert.equal(s.player.health,83);
 s.player.x=90;fight(75);assert.equal(s.player.health,66);
@@ -75,10 +75,10 @@ assert(pilot.barrier&&ai.barrier);
 assert.deepEqual(aim(),{x:ai.x-s.player.x,y:ai.y-s.player.y});
 const hull=pilot.health;
 s.damageEnemy(pilot,10);
-assert.equal(pilot.health,hull);assert.equal(pilot.barrier,95);
+assert.equal(pilot.health,hull);assert.equal(pilot.barrier,115);
 const shield=protectedTeam.screens.find(arc=>arc.unit===pilot);
 strike({...shield,a:shield.a+Math.PI},20);
-assert.equal(pilot.barrier,75);
+assert.equal(pilot.barrier,95);
 s.setShootCooldown(0);
 handleShooting();assert.equal(s.bullets.length,1);
 const before=ai.health+ai.barrier;
@@ -108,3 +108,34 @@ for(const x of [80,480,880]){
 }
 touch.enabled=false;
 console.log('PASS starting cannon tracks solo Glasses throughout awakening and defeats it from three lanes');
+
+const {updateLightning}=await import('../collisions.js');
+const {drawBrock,mirrorHit}=await import('../chameleon.js');
+const superTeam=boss(),brock=superTeam.pilot;
+s.player.health=5000;
+brock.stage=2;brock.health=brock.maxHealth*.5+1;fight(1);assert(!brock.superMode);
+brock.health--;fight(1);assert(brock.superMode);
+brock.barrier=0;
+const old=brock.health;s.damageEnemy(brock,20);assert.equal(brock.health,old-15);
+fight(45);
+Object.assign(s.player,{x:brock.x,y:brock.y});
+const health=s.player.health;fight(1);assert.equal(s.player.health,health-9);
+const beamWaves=new Set();
+for(let i=0;i<400;i++){
+  fight(1);assert(superTeam.mirrors.length<=4);
+  if(superTeam.twin?.rays.some(r=>r.active)){
+    assert.equal(superTeam.twin.rays.length,2);beamWaves.add(superTeam.twin.wave);drawBrock(c,superTeam);
+  }
+}
+assert.equal(beamWaves.size,2);assert.equal(superTeam.mirrors.length,4);
+const mirror=superTeam.mirrors[0];
+s.clearLightning();s.pushLightning({x:mirror.x-2,y:mirror.y,dx:2,dy:0,damage:8});
+updateLightning();
+const reflected=s.lightning[0];assert(reflected.reflected&&reflected.wait&&reflected.damage===16);
+mirror.cool=0;assert(!mirrorHit(reflected,16));
+s.pushBullet({x:mirror.x,y:mirror.y,owner:'player',damage:10});
+checkBulletCollisions();assert.equal(s.lightning.at(-1).damage,20);
+assert(!s.bullets.length);mirror.cool=0;
+assert(mirrorHit(mirror,10));assert.equal(superTeam.mirrors.length,3);
+brock.health=0;fight(1);assert.equal(superTeam.mirrors.length,0);
+console.log('PASS super armour, aura, double beam, mirror caps, reflected damage and cleanup');

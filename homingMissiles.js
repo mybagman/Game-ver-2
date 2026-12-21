@@ -1,3 +1,4 @@
+import {mirrorHit} from './chameleon.js';
 // homingMissiles.js - Homing missile system for reflector power-up
 import * as state from './state.js';
 import { createExplosion } from './utils.js';
@@ -96,6 +97,7 @@ export function updateHomingMissiles() {
     // Update position
     missile.x += missile.vx;
     missile.y += missile.vy;
+    if(mirrorHit(missile,AOE_DAMAGE))return false;
     
     // Add trail point (reduced trail length for performance)
     if (!missile.trail) missile.trail = [];
