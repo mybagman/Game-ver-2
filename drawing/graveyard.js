@@ -1,4 +1,4 @@
-import {sfx} from '../sound.js';
+import {sfx,dialogue,crewLine} from '../sound.js';
 import {muzzle} from '../graveyard.js';
 import * as s from '../state.js';
 import {shape as poly} from './ronin.js';
@@ -429,6 +429,7 @@ export function assemblyFrame(c,w,h,pair){
   const rise=smooth(t/60),split=smooth((t-54)/52),dock=smooth((t-148)/58);
   const zoom=1+rise*2.65-dock*2.65;
   if(t===1)sfx('boost');
+  if(t===63)dialogue('Kharn',crewLine);
   if(t===55)sfx('rupture');
   if(t===108)sfx('overdrive');
   if(t===154)sfx('launch');
@@ -478,10 +479,23 @@ export function assemblyFrame(c,w,h,pair){
     }
     c.restore();
   }
+  if(t>=55&&t<204){
+    const crew=[['RANGI',amber],['USO','#ff6557'],['RAJ','#5cffe2']];
+    for(const [i,[name,color]] of crew.entries()){
+      const k=smooth((t-55-i*9)/18)*smooth((204-t)/24);
+      c.save();c.translate(-190+i*190,300-140*k);
+      c.transform(1,0,-.15,1,0,0);
+      rect(c,color,-89,-58,178,116);rect(c,ink,-86,-55,172,110);
+      c.beginPath();c.rect(-85,-54,170,88);c.clip();
+      c.scale(.4,.4);operatorFace(c,44+i,color,false);c.restore();
+      c.fillStyle=color;c.textAlign='center';c.font='bold 17px monospace';
+      c.fillText(name,-190+i*190,350-140*k);
+    }
+  }
   rect(c,ink,-480,-270,960,36);rect(c,ink,-480,234,960,36);
-  if(t>94){
+  if(t>=63){
     c.fillStyle=ice;c.textAlign='center';c.font='italic 900 20px monospace';
-    c.fillText(t<174?'KHARN':'WARP CANNON   //   DESTROY BOTH ARMS',0,258);
+    c.fillText(t<205?'KHARN   /   '+crewLine:'WARP CANNON   //   DESTROY BOTH ARMS',0,258);
   }
   for(const beat of [55,205])if(t>=beat&&t<beat+10){
     c.globalAlpha=1-(t-beat)/10;rect(c,'#e3faff',-480,-270,960,540);
@@ -606,22 +620,32 @@ export function yardSignals(c){
     c.save();c.translate(b.x,b.y);c.rotate(b.spin);c.globalAlpha=Math.min(1,b.life/12);
     poly(c,b.hot?'#ffbf43':edge,-7,-3,7,-1,1,6);rect(c,steel,-3,-2,6,2);c.restore();
   }
-  if(y.crew){
-    const [hook,saw,cell]=y.crew;
+  if(y.crew||pair?.pilot.turret){
+    const [leader,saw,cell]=y.crew||[];
+    const hook=pair?.pilot.turret?pair.pilot:leader;
     if(y.mist){
-      const m=y.mist,k=m.age;
-      c.save();c.globalAlpha=Math.min(1,k/32,(156-k)/24);
-      for(let i=0;i<23;i++){
-        const a=i*2.4+k*.015,r=m.radius*(i%6)/7;
-        const x=m.x+Math.cos(a)*r,z=m.y+Math.sin(a)*r;
-        c.fillStyle='#5aefbd27';c.beginPath();c.arc(x,z,m.radius*.34,0,7);c.fill();
+      const m=y.mist;
+      c.save();c.translate(m.x,m.y);c.rotate(m.gap);
+      const radius=m.radius||28+1.5*m.age;
+      if(!m.radius)c.setLineDash([6,5]);
+      for(const [width,color] of [[46,'#41f8bd33'],[22,'#8affdc55'],[3,'#a0ffdc']]){
+        c.beginPath();c.arc(0,0,radius,.39,Math.PI*2-.39);
+        c.strokeStyle=color;c.lineWidth=width;c.stroke();
       }
-      ring(c,m.x,m.y,m.radius,'#68ffd8',2);
-      c.fillStyle='white';c.fillText(m.inside?'CORROSIVE MIST  /  SLOW':'MIST',m.x,m.y-m.radius+19);
+      for(let i=0;i<65;i++){
+        const a=.42+i*.085,r=radius+13*Math.sin(i*12+m.age*.2);
+        c.fillStyle='#9bffdc47';c.beginPath();c.arc(r*Math.cos(a),r*Math.sin(a),6+i%8,0,7);c.fill();
+      }
       c.restore();
     }
+    if(y.mistSlow){c.fillStyle=ice;c.fillText('MIST  /  SLOW',s.player.x,s.player.y-46);}
+    if(hook.absorbing){
+      ring(c,hook.x,hook.y,170,'#50ffbd40',48);
+      ring(c,hook.x,hook.y,195,ice,2);
+      c.fillStyle=ice;c.fillText('ABSORB  '+Math.round(y.energy)+'%',hook.x,hook.y-200);
+    }
     for(const [i,b] of (y.links||[]).entries()){
-      c.save();c.translate(b.x,b.y);c.rotate(y.age*.029+i%9*.175);
+      c.save();c.translate(b.x,b.y);c.rotate(b.a);
       c.scale(.6,1);ring(c,0,0,8,ink,7);
       ring(c,0,0,8,hook.flash?'white':i%2?ice:amber,4);c.restore();
     }
@@ -663,14 +687,14 @@ export function yardSignals(c){
       ring(c,0,0,10,ink,11);ring(c,0,0,13,'#ff6745',3);ring(c,0,0,5,b.rushing?'white':amber,5);
       c.restore();rect(c,'#ff6745',b.x-18,b.y-26,36*b.health/b.maxHealth,3);
     }
-    if(saw.health>0&&saw.cut&&saw.cut.age<32)target(c,saw,saw.cut,'#ff7053');
-    if(cell.health>0){
+    if(saw?.health>0&&saw.cut&&saw.cut.age<32)target(c,saw,saw.cut,'#ff7053');
+    if(cell?.health>0){
       c.beginPath();c.arc(cell.x,cell.y,49,-Math.PI/2,-Math.PI/2+Math.PI*2*
         (cell.remaining??1));
       c.strokeStyle=cell.collecting?ice:amber;c.lineWidth=4;c.stroke();
       if(!cell.collecting){c.fillStyle=amber;c.fillText('CORE OPEN',cell.x,cell.y+61);}
     }
-    if(cell.health>0&&cell.collecting){
+    if(cell?.health>0&&cell.collecting){
       ring(c,cell.x,cell.y,43,cell.flash?'white':ice,4);
       c.fillStyle=ice;c.fillText(cell.remaining<.2?'VENTING SOON':'ABSORB',cell.x,cell.y+61);
     }
@@ -691,9 +715,10 @@ export function yardSignals(c){
     target(c,rock,{x:rock.x+400*Math.cos(a),y:rock.y+400*Math.sin(a)},'#ffa368a0');
     scrap(c,{...rock,kind:0,spin:rock.age*.06,r:18,thrown:true});
   }
+  if(pair?.freeze||pair?.grab)clawStrike(c,pair);
   if(pair?.freeze){
     const f=pair.freeze;
-    if(!f.held)target(c,pair.ai,f,ice);
+    if(!f.held)target(c,pair.ai,f.lock||f,ice);
     else{
       ring(c,f.x,f.y,43,ice,6);
       for(let i=0;i<8;i++){
@@ -712,6 +737,27 @@ export function yardSignals(c){
   c.restore();
 }
 
+// The jaws open on approach, close around the fighter, then vent ice.
+function clawStrike(c,{ai,freeze,grab}){
+  const f=freeze||grab,lock=f.lock||f.held;
+  const a=Math.atan2(f.y-ai.y,f.x-ai.x),color=freeze?ice:amber;
+  const shut=smooth((f.held||0)/8),reach=42+28*smooth(f.age/26)-34*shut;
+  c.save();c.translate(ai.x,ai.y);c.rotate(a);
+  if(f.age>29&&!f.held)poly(c,color,-20,-9,-95-15*Math.sin(f.age),0,-20,9);
+  for(const side of [-1,1]){
+    c.save();c.scale(1,side);
+    const elbow={x:-12,y:reach},tip={x:37,y:reach-7};
+    for(const [u,v] of [[{x:-31,y:17},elbow],[elbow,tip]]){
+      line(c,u,v,ink,17);line(c,u,v,steel,11);line(c,u,v,color,4);
+    }
+    ring(c,-12,reach,7,amber,5);
+    c.translate(tip.x,tip.y);c.rotate(-.84*shut);
+    poly(c,ink,-9,10,14,8,22,-8,10,-37,1,-11,-11,-6);
+    poly(c,lock?'#ff764d':color,-4,5,10,4,16,-8,10,-30,5,-8,-5,-4);
+    c.restore();
+  }
+  c.restore();
+}
 function drawEmitter(c,{reactor:r,pilot:p,ai}){
   const k=r.age;
   if(k<=100){
@@ -736,6 +782,21 @@ function drawEmitter(c,{reactor:r,pilot:p,ai}){
   const b=r.ray;
   if(!b)return;
   const firing=b.age>=82;
+  for(const {root,end} of b.forks||[]){
+    c.save();
+    if(!firing)c.setLineDash([10,8]);
+    line(c,root,end,firing?'#916bff9c':'#ff7788',firing?25:3);
+    if(firing){
+      line(c,root,end,ice,10);
+      let u=root;
+      for(let j=1;j<=21;j++){
+        const v={x:root.x+(end.x-root.x)*j/21+6*Math.sin(j*21+k),
+          y:root.y+(end.y-root.y)*j/21+6*Math.cos(j*13+k)};
+        line(c,u,v,'white',4);u=v;
+      }
+    }
+    c.restore();
+  }
   if(!firing){
     const m=b.mark,col=b.age<26?amber:'#ff5273';
     ring(c,m.x,m.y,21+60*(1-b.age/82),col,3);

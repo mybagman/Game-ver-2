@@ -609,6 +609,9 @@ export function damageEnemy(e,amount){
     e.health=Math.max(0,e.health-amount);
     if(!e.health&&pair){
       pair.ai.health=0;
+      const yard=run.yard;
+      for(const saw of yard.saws||[])saw.health=0;
+      yard.links=[];yard.saws=[];yard.blades=[];yard.chain=yard.mist=null;yard.mistSlow=0;
       pair.freeze=pair.reactor=null;pair.spikes=[];
     }
     return;

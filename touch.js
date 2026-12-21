@@ -88,6 +88,7 @@ export function aim(){
       // Keep tracking solo Spectacles through its brief awakening immunity.
       const soloSpectacles=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
       // A renewable escort should not consume every auto-fire lock.
+      if(e.sawDrone&&pair?.pilot.turret&&pair.pilot.health>0)continue;
       if(e===pair?.ai&&pair.pilot.turret&&pair.pilot.health>0&&s.enemies.includes(pair.pilot))continue;
       if(e.turret&&pair?.servos?.some(u=>u.health>0))continue;
       if(e.plates&&s.run.yard?.pursuit&&!s.run.yard.unlocked)continue;

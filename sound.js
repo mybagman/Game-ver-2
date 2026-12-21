@@ -412,6 +412,7 @@ export function waitingForAudio(){
 }
 // On phones speech must share the game's AudioContext. Native speech can
 // take audio focus away from Web Audio even while the game is foregrounded.
+export const crewLine='This is for, my crew!';
 let bank,radioBus,radioSource,cueId=0;
 function loadVoices(){
   if(!bank)bank=fetch(new URL('./voices.bin',import.meta.url)).then(async response=>{
@@ -426,11 +427,20 @@ function loadVoices(){
 async function playRadio(line,id){
   const context=ac;
   try{
-    const pack=await loadVoices();
-    const entry=pack?.clips[line];
-    if(!entry||id!==cueId||context!==ac)return;
-    const [offset,length]=entry,from=pack.start+offset;
-    const decoded=await context.decodeAudioData(pack.bytes.slice(from,from+length));
+    let bytes;
+    if(line===crewLine){
+      const response=await fetch(new URL('./kharn.mp3',import.meta.url));
+      if(!response.ok)return;
+      bytes=await response.arrayBuffer();
+    }else{
+      const pack=await loadVoices();
+      const entry=pack?.clips[line];
+      if(!entry)return;
+      const [offset,length]=entry,from=pack.start+offset;
+      bytes=pack.bytes.slice(from,from+length);
+    }
+    if(id!==cueId||context!==ac)return;
+    const decoded=await context.decodeAudioData(bytes);
     if(id!==cueId||context!==ac||document.hidden||muted||!channels.voices)return;
     const source=context.createBufferSource();
     source.buffer=decoded;source.connect(radioBus);
@@ -450,7 +460,7 @@ export function endPrologue(){
 export function dialogue(actor,line){
   hush();
   if(!channels.voices||!line||muted||!ac||document.hidden)return;
-  if(touchAudio()||actor==='H + L + M + A'){
+  if(touchAudio()||line===crewLine||actor==='H + L + M + A'){
     resume();
     if(actor.startsWith('GLITCH'))sfx('comms');
     playRadio(line,cueId);return;

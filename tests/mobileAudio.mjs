@@ -68,4 +68,11 @@ toggleChannel('voices');assert.equal(stopped,1);
 toggleChannel('voices');dialogue('H','I’ll undo the thread of fate!');
 toggleChannel('voices');await flush();assert.equal(started,1);
 current.state='interrupted';current.onstatechange();assert.equal(current.state,'running');
+const crew=readFileSync(new URL('../kharn.mp3',import.meta.url));
+globalThis.fetch=async url=>{
+  assert(url.pathname.endsWith('/kharn.mp3'));
+  return {ok:true,arrayBuffer:async()=>crew.buffer.slice(crew.byteOffset,crew.byteOffset+crew.byteLength)};
+};
+toggleChannel('voices');dialogue('Kharn','This is for, my crew!');
+await flush();assert.equal(started,2);assert.equal(nativeCalls,0);
 console.log('PASS mobile voice bank, concurrent effects, cancellation and audio route recovery');

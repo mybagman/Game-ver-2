@@ -101,12 +101,47 @@ function lash(y,hook,q,hurt){
   if(chain.caught&&k>73&&!q.ramMode&&!q.dashing)steer(q,hook.x,hook.y,y.power?5:3);
   if(k>=94)y.chain=null;
 }
+function discharge(y,source){
+  y.mist={x:source.x,y:source.y,age:0,radius:0,gap:aim(source,s.player)+.84};
+  y.energy=0;sfx('overdrive');
+}
+function mistTurn(y,hurt){
+  const m=y.mist,q=s.player;
+  if(!m)return;
+  m.radius=5*Math.max(0,++m.age-28);
+  const inBand=Math.abs(distance(m,q)-m.radius)<23;
+  if(!m.hit&&m.age>28&&inBand&&Math.cos(aim(m,q)-m.gap)<Math.cos(.39)&&canHit(q)){
+    hurt(12);m.hit=true;y.mistSlow=55;
+  }
+  if(m.radius>Math.hypot(s.canvas.width,s.canvas.height)+30)y.mist=null;
+}
+function guardLinks(y,source,t,r){
+  y.links=Array.from({length:18},(_,i)=>{
+    const a=t*.029+Math.floor(i/9)*Math.PI+(i%9)*.175;
+    return {...point(source,a,r),a};
+  });
+  if(source.flash)source.flash--;
+}
+function sawVolley(y,saw,q,hurt,w,h,fire){
+    if(fire){
+      const angle=aim(saw,q);
+      y.blades=[-.32,0,.32].map(offset=>({...point(saw,angle+offset,saw.turret?85:38),a:angle+offset,age:0}));
+      sfx('switch');
+    }
+    y.blades=(y.blades||[]).filter(b=>{
+      if(++b.age<26)return true;
+      if(b.age===26&&b===y.blades[0])sfx('launch');
+      Object.assign(b,point(b,b.a,y.power?8:6));
+      if(canHit(q)&&distance(b,q)<22){hurt(16);return false;}
+      return b.x>-24&&b.x<w+24&&b.y>-24&&b.y<h+24;
+    });
+}
 function crewTurn(y,hurt,w,h){
   const [hook,saw,cell]=y.crew,q=s.player,t=++y.age;
   if(y.power>0)y.power--;
   if(y.energy>=100&&!y.power){
-    if(alive(cell))y.mist={x:cell.x,y:cell.y,mark:{x:q.x,y:q.y},age:0};
-    y.power=150;y.energy=0;sfx('overdrive');
+    if(alive(cell))discharge(y,cell);
+    y.power=150;y.energy=0;
     for(const e of y.crew.filter(alive)){
       if(e!==cell)e.health=Math.min(e.maxHealth,e.health+24);
       for(let j=-2;j<=2;j++){
@@ -135,35 +170,14 @@ function crewTurn(y,hurt,w,h){
     }
   }
   if(!alive(cell))y.mist=null;
-  if(y.mist){
-    const m=y.mist,k=++m.age;
-    m.x+=(m.mark.x-m.x)*.06;m.y+=(m.mark.y-m.y)*.06;
-    m.radius=Math.min(144,k*3);
-    m.inside=k>=32&&distance(m,q)<m.radius&&!q.dashing&&!q.ramMode;
-    if(m.inside&&k%30===2)hurt(5);
-    if(k>=155)y.mist=null;
-  }
   if(alive(hook)){
-    // Two rotating arcs of links leave open firing lanes.
-    y.links=Array.from({length:18},(_,i)=>point(hook,t*.029+Math.floor(i/9)*Math.PI+(i%9)*.175,77));
-    if(hook.flash)hook.flash--;
+    guardLinks(y,hook,t,77);
     if(t%187===90)y.chain={x:q.x,y:q.y,age:0};
     if(y.chain)lash(y,hook,q,hurt);
   }else{y.chain=null;y.links=[];}
   launchSaws(y,saw,t,w,h);
   if(alive(saw)){
-    if(t%187===82){
-      const angle=aim(saw,q);
-      y.blades=[-.32,0,.32].map(offset=>({...point(saw,angle+offset,38),a:angle+offset,age:0}));
-      sfx('switch');
-    }
-    y.blades=(y.blades||[]).filter(b=>{
-      if(++b.age<26)return true;
-      if(b.age===26&&b===y.blades[0])sfx('launch');
-      Object.assign(b,point(b,b.a,y.power?8:6));
-      if(canHit(q)&&distance(b,q)<22){hurt(16);return false;}
-      return b.x>-24&&b.x<w+24&&b.y>-24&&b.y<h+24;
-    });
+    sawVolley(y,saw,q,hurt,w,h,t%187===82);
     if(t%187===129)saw.cut={x:q.x,y:q.y,age:0};
     const cut=saw.cut;
     if(cut){
@@ -227,7 +241,9 @@ export function yardTurn(hurt){
   const {yard:y,pair}=s.run;
   if(!y)return;
   const q=s.player,{width:w,height:h}=s.canvas,t=++y.tick;
+  if(y.mistSlow>0)y.mistSlow--;
   if(y.crew?.some(alive))crewTurn(y,hurt,w,h);
+  mistTurn(y,hurt);
   if(y.shards)y.shards=y.shards.filter(b=>{
     b.x+=b.dx;b.y+=b.dy;b.spin+=.17;return --b.life>0;
   });
@@ -343,7 +359,7 @@ function reflectShot(b,source){
   source.flash=12;
 }
 export function servoField(b){
-  const y=s.run.yard,hook=y?.crew?.[0];
+  const y=s.run.yard,hook=s.run.pair?.pilot.turret?s.run.pair.pilot:y?.crew?.[0];
   if(!b.megaCannon&&alive(hook)&&y.links?.some(link=>distance(link,b)<13)){
     reflectShot(b,hook);return 0;
   }
@@ -351,6 +367,10 @@ export function servoField(b){
   if(!p||!alive(p)||b.megaCannon||!pair.servos?.length)return 1;
   const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy);
   if(d>228||dx*b.dx+dy*b.dy>=0)return 1;
+  if(p.absorbing&&d<195&&d>145){
+    y.energy=Math.min(100,y.energy+Math.max(8,b.damage||10)*1.6);
+    p.flash=8;return 0;
+  }
   for(const unit of pair.servos){
     if(unit.health<=0||unit.arm||unit.cool||!unit.end||distance(b,unit.end)>54)continue;
     unit.charge-=Math.max(8,b.damage||10);
@@ -424,19 +444,23 @@ function operateArm(pair,unit,hurt){
 function freezeTurn(pair,k,hurt){
   const ai=pair.ai,q=s.player;
   if(!alive(ai)||q.invulnerable||q.health<=0){pair.freeze=null;return false;}
-  if(k%420===204&&!ai.guard){
+  if(k%315===204&&!ai.guard){
     pair.freeze={x:q.x,y:q.y,age:0};sfx('alarm');
   }
   const f=pair.freeze;
   if(!f)return false;
   const age=++f.age;
-  if(age<44)return true;
   if(!f.held){
-    const a=aim(ai,f),step=Math.min(18,distance(ai,f));
-    Object.assign(ai,point(ai,a,step));
+    f.x=q.x;f.y=q.y;
+    if(age<32)return true;
+    if(age===32)sfx('launch');
+    // Pursue continuously, then commit to the last short lunge.
+    if(!f.lock&&(distance(ai,q)<110||age>=114))f.lock={x:q.x,y:q.y};
+    const target=f.lock||q;
+    Object.assign(ai,point(ai,aim(ai,target),Math.min(f.lock?13:8.8,distance(ai,target))));
     if(distance(ai,q)<36&&canHit(q)&&!q.voltronMode){
       f.held=1;f.x=q.x;f.y=q.y;hurt(12);sfx('hit');
-    }else if(step<1||age>=112)pair.freeze=null;
+    }else if(f.lock&&distance(ai,f.lock)<1||age>=145)pair.freeze=null;
   }
   if(f.held){
     ai.x=q.x=f.x;ai.y=q.y=f.y;q.vx=q.vy=0;
@@ -482,13 +506,24 @@ function reactorTurn(pair,y,hurt){
   }
   spikeTurn(pair,hurt);
   servoTurn(pair,hurt);
+  launchSaws(y,p,k,w,h);
+  guardLinks(y,p,k,111);
+  // Alternate the crew specials in the gaps between cannon volleys.
+  if((k-100)%420===125)y.chain={x:s.player.x,y:s.player.y,age:0};
+  if(y.chain)lash(y,p,s.player,hurt);
+  sawVolley(y,p,s.player,hurt,w,h,(k-100)%420===335);
+  // Bounded intake periods prevent the shield from permanently blocking fire.
+  const phase=(k-100)%360;
+  if(phase===157)p.absorbing=true;
+  if(p.absorbing&&y.energy>=100){p.absorbing=false;discharge(y,p);}
+  if(phase===235)p.absorbing=false;
   const f=(k-101)%210;
   core.guns=Array.from({length:6},(_,i)=>{
     const b=point(p,i*Math.PI/3+k*.008,78);
     const a=aim(b,s.player);
-    const fire=f===134+10*i;
+    const fire=(k-100)%60===10*i;
     if(fire)s.pushLightning({...b,dx:4.5*Math.cos(a),dy:4.5*Math.sin(a),
-      size:7,damage:8,bondColor:'#ffb848',battery:true});
+      size:7,damage:6,bondColor:'#ffb848',battery:true});
     return {...b,a,fire};
   });
   if(f===0){
@@ -501,10 +536,25 @@ function reactorTurn(pair,y,hurt){
   ray.age=f;
   if(f<26){ray.angle=aim(core,s.player);ray.mark={x:s.player.x,y:s.player.y};}
   if(f===82)sfx('blast');
+  if(f>=58&&f<124){
+    const sweep=Math.max(0,f-82)/42;
+    ray.forks=[-1,1].map(sign=>{
+      const root=point(point(core,ray.angle,125+120*sweep),ray.angle+sign*Math.PI/2,40);
+      const dir=ray.angle+sign*(.26+.64*sweep);
+      const end=point(root,dir,420);
+      const q=s.player,dx=q.x-root.x,dy=q.y-root.y;
+      const along=dx*Math.cos(dir)+dy*Math.sin(dir);
+      if(f>=82&&!ray.hit&&!ray.forkHit&&canHit(q)&&along>=0&&along<=420&&
+          Math.abs(dx*Math.sin(dir)-dy*Math.cos(dir))<17){
+        hurt(16);ray.forkHit=true;
+      }
+      return {root,end};
+    });
+  }
   if(f>=82&&f<124){
     const q=s.player,dx=q.x-core.x,dy=q.y-core.y;
     const a=Math.cos(ray.angle),b=Math.sin(ray.angle);
-    if(!ray.hit&&canHit(q)&&dx*a+dy*b>=0&&Math.abs(dx*b-dy*a)<ray.width+6){
+    if(!ray.hit&&!ray.forkHit&&canHit(q)&&dx*a+dy*b>=0&&Math.abs(dx*b-dy*a)<ray.width+6){
       hurt(46);ray.hit=true;
     }
   }
@@ -563,7 +613,7 @@ export function crusher(pair,hurt){
   if(!pair.grab){
     steer(ai,p.x+114*Math.cos(t*.026),p.y+88*Math.sin(t*.026),5);
     ai.x=clamp(ai.x,w);ai.y=clamp(ai.y,h);
-    if(!q.invulnerable&&!pair.arm?.close&&!pair.shells.length&&t>=(pair.ready||45)&&distance(p,q)<235){
+    if(!q.invulnerable&&!pair.arm?.close&&!pair.shells.length&&t>=(pair.ready||45)&&(distance(p,q)<235||t%390>=260)){
       pair.arm=null;pair.servos=[];
       pair.grab={x:q.x,y:q.y,age:0};sfx('switch');
     }
@@ -572,10 +622,14 @@ export function crusher(pair,hurt){
   if(q.invulnerable){pair.grab=null;return;}
   const g=pair.grab;
   if(++g.age>=31&&!g.held){
+    if(!g.lock){
+      g.x=q.x;g.y=q.y;
+      if(distance(ai,q)<95)g.lock=true;
+    }
     steer(ai,g.x,g.y,14);
     if(distance(ai,q)<36&&!q.ramMode&&!q.dashing&&!q.boosting&&!q.voltronMode){
       g.held=1;sfx('hit');
-    }else if(g.age>=65){pair.grab=null;pair.ready=t+112;}
+    }else if(g.age>=112){pair.grab=null;pair.ready=t+112;}
   }
   if(g.held){
     const a=aim(p,ai),mouth=point(p,a,42);

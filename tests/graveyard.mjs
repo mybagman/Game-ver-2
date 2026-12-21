@@ -51,10 +51,11 @@ assert(y.power>0);yardSignals(c);rig(c,hook);
 assert(y.mist&&y.links.length===18);
 assert.equal(servoField({...y.links[0]}),0);
 assert(s.lightning.some(b=>b.reflected));
-p.x=y.mist.mark.x;p.y=y.mist.mark.y;p.dashing=p.ramMode=false;
+p.x=y.mist.x+40*Math.cos(y.mist.gap+Math.PI);
+p.y=y.mist.y+40*Math.sin(y.mist.gap+Math.PI);p.dashing=p.ramMode=false;
 const mistHP=p.health;
 for(let i=0;i<31;i++)yardTurn(hurt);
-assert(y.mist.inside&&p.health<mistHP);
+assert(y.mist.hit&&y.mistSlow>0&&p.health<mistHP);
 const watched=watchCommand();for(const e of y.crew)e.health=0;
 assert(beginDefeat(watched));assert.equal(s.run.defeat.queue.length,3);
 assert.deepEqual(s.run.defeat.queue.map(shot=>shot.name),['Rangi','Uso','Raj']);
@@ -253,9 +254,21 @@ for(const withoutClaw of [false,true]){
   assert.equal(fast.reactor.ray.angle,angle);
   assert.equal(p.health,withoutClaw?100:54);
   assert(s.run.yard.unlocked);
+  assert.equal(fast.reactor.ray.forks.length,2);
+  if(withoutClaw){
+    const {root,end}=fast.reactor.ray.forks[0];
+    p.x=root.x+(end.x-root.x)*.1;p.y=root.y+(end.y-root.y)*.1;
+    tick();assert(fast.reactor.ray.forkHit);assert.equal(p.health,84);
+    p.x=750;p.y=490;
+  }
+  assert.equal(s.run.yard.saws.length,2);assert.equal(s.run.yard.links.length,18);
+  while(fast.reactor.age<259)tick();
+  assert(fast.pilot.absorbing&&s.run.yard.chain);
+  for(let i=0;i<7;i++)assert.equal(servoField({x:650,y:270,dx:-10,dy:0,damage:10}),0);
+  tick();assert(s.run.yard.mist&&!fast.pilot.absorbing);
   while(fast.reactor.age<311)tick();
   assert.equal(fast.reactor.ray.age,0);
-  assert.equal(s.lightning.filter(l=>l.battery).length,6);
+  assert.equal(s.lightning.filter(l=>l.battery).length,22);
   assert(s.lightning.some(l=>l.plasma));
   touch.enabled=true;
   Object.assign(fast.ai,{x:p.x-40,y:p.y});
@@ -276,15 +289,16 @@ for(const withoutClaw of [false,true]){
     assert.equal(fast.pilot.x,480);assert.equal(fast.pilot.y,270);
   }
   assert(fast.servos.every(u=>u.health<=0));
-  fast.reactor.age=623;
+  fast.reactor.age=518;
   p.health=100;
   tick();assert(fast.freeze);
+  p.x=360;tick();assert.equal(fast.freeze.x,p.x);
   for(let i=0;i<112&&!fast.freeze?.held;i++)tick();
   assert(fast.freeze?.held&&p.health<100);
   const oldX=p.x;s.keys.d=true;updatePlayerMovement();s.keys.d=false;assert.equal(p.x,oldX);
   yardSignals(c);
   s.damageEnemy(fast.pilot,1e5);assert.equal(fast.pilot.health,0);
-  assert(!fast.freeze&&fast.ai.health===0);
+  assert(!fast.freeze&&fast.ai.health===0&&!s.run.yard.saws.length&&!s.run.yard.links.length);
   for(let i=0;i<320;i++)tick();
   assert(!fast.reactor&&!active().length);
 }

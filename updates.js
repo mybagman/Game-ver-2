@@ -136,7 +136,7 @@ export function updatePlayerMovement() {
     state.player.vy = 0;
   }
   
-  if(state.run.yard?.mist?.inside){
+  if(state.run.yard?.mistSlow>0){
     pilot.vx*=.45;pilot.vy*=.45;
     state.run.glideX*=.82;state.run.glideY*=.82;
   }
