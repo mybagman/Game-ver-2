@@ -15,7 +15,7 @@ if(final.length!==pages.length)throw Error('Check defeat dialogue');
 for(const page of pages){
   add(page.name,page.line);add(page.name,final[page.id].slice(1,-1));
 }
-const moon=read('lunar');
+const moon=read('lunar')+read('drawing/lunar');
 for(const [,actor,line,last] of moon.matchAll(/\['([LAM])',\d+,'#[^']+','([^']+)','([^']+)'/g)){
   add(actor,line);add(actor,last);
 }
@@ -28,7 +28,10 @@ for(const [actor,...script] of [
   ['Kharn','Crew, strip that fighter for parts.','Cut the chain!','My saw is jammed!','Core overload!'],
   ['Goody','Attack, my children!','I’ll have my revenge!'],
   ['Rook','My king… I held the line.'],
-  ['GLITCH','Cheetah? Answer me.','Stay with me, Cheetah!']
+  ['CHEETAH MAN','What is this sorcery?'],
+  ['GLITCH','We’re entering an area of high solar winds.','It seems she can change the course of time.',
+    'M seems to be the key to their survival. Take her down and we can defeat the rest.',
+    'Cheetah! Cheetahhhhhh!','It’s not over yet!','Cheetah? Answer me.','Stay with me, Cheetah!']
 ])for(const line of script)add(actor,line);
 
 const dir=mkdtempSync(join(tmpdir(),'circuit-'));
@@ -41,13 +44,14 @@ try{
       actor.startsWith('Julius')?['rms',.91]:actor.startsWith('Brock')?['awb',1.06]:
       actor==='H'?['slt',1.06]:actor==='L'?['slt',.94]:actor==='M'?['slt',1]:
       actor==='Kharn'?['awb',.86]:actor==='A'?['rms',1.11]:actor==='Goody'?['kal16',.95]:['rms',1];
-    const text=line.replaceAll('’',"'").replaceAll('…',', ').replace(/no{3,}/i,'No')
+    const text=line.replace('Cheetahhhhhh!', 'Cheetah!').replaceAll('’',"'").replaceAll('…',', ').replace(/no{3,}/i,'No')
       .replace(/Rag+hh+h|Naaargghh/i,'Aaargh').replace(/\bL\b/g,'Ell').replace(/\bM\b/g,'Em')
       .replace(/rebuild A!/,'rebuild Ay!').replace(/^A, Em/,'Ay, Em');
     writeFileSync(join(dir,'line.txt'),text);
     const filter=['silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.025',
       'aresample=16000','asetrate='+Math.round(16000*rate),'aresample=16000',
       'highpass=f=115','acompressor=threshold=0.09:ratio=3:makeup=2.2',
+      ...(line.includes('Cheetahhh')?['atempo=0.76']:[]),
       ...(tech?['aecho=0.86:0.85:38:0.26']:[]),'alimiter=limit=0.88:level=0'];
     const clip=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','flite=textfile=line.txt:voice='+voice,
       '-af',filter.join(','),'-c:a','libmp3lame','-b:a','32k','-f','mp3','pipe:1'],{cwd:dir});

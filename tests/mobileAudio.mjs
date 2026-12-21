@@ -44,6 +44,13 @@ console.log('PASS gesture retry, Safari interruption, background, mute, resume a
 // Mobile speech must be cancellable without taking over system audio.
 const {readFileSync}=await import('node:fs');
 const bytes=readFileSync(new URL('../voices.bin',import.meta.url));
+const bank=JSON.parse(bytes.subarray(4,4+bytes.readUInt32LE(0)));
+for(const line of ['We’re entering an area of high solar winds.','We can take this clown!',
+    'M seems to be the key to their survival. Take her down and we can defeat the rest.',
+    'Cheetah! Cheetahhhhhh!','It’s not over yet!','What is this sorcery?',
+    'It seems she can change the course of time.']){
+  assert(bank[line]?.[1]>500,line);
+}
 globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)});
 const {dialogue,toggleChannel,sfx}=await import('../sound.js');
 const current=contexts.at(-1);

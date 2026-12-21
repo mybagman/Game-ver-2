@@ -15,7 +15,18 @@ export function beginLoss(){
   const still=document.createElement('canvas');
   still.width=s.canvas.width;still.height=s.canvas.height;
   still.getContext('2d').drawImage(s.canvas,0,0);
-  s.run.loss={tick:0,still,final:!p.lives};
+  const r=s.run,g=r.trio;
+  const calls=['Cheetah! Cheetahhhhhh!','It’s not over yet!','Stay with me, Cheetah!','Cheetah? Answer me.'];
+  const count=r.lossCount=(r.lossCount||0)+1;
+  let line=calls[(count-1)%calls.length],hint=false;
+  if(g&&!g.done&&!g.returned){
+    g.losses=(g.losses||0)+1;
+    if(g.losses>=2&&!g.hinted&&g.ships[2].health>0&&p.lives){
+      hint=g.hinted=true;
+      line='M seems to be the key to their survival. Take her down and we can defeat the rest.';
+    }
+  }
+  r.loss={tick:0,still,final:!p.lives,line,hint};
   engine(false);scene('impact');sfx('rupture');
 }
 
@@ -56,7 +67,8 @@ export function fireball(c,t){
 }
 
 export function lossFrame(c,w,h){
-  const {loss}=s.run,{final,still}=loss,t=loss.tick++,p=s.player;
+  const {loss}=s.run,{final,still,line,hint}=loss,frame=loss.tick++,p=s.player;
+  const t=hint&&frame>80?Math.max(80,frame-227):frame;
   const k=Math.min(w/960,h/540),focus=ease(t/18),blast=t-18;
   const returnToPlay=final?0:ease((t-86)/34);
   const zoom=1+focus*(1-returnToPlay)*.76;
@@ -75,7 +87,7 @@ export function lossFrame(c,w,h){
     shape(c,'#fff5bc',-410,10,-10,-6,409,-10,10,6);
   }
   c.restore();
-  const line=final?'Cheetah? Answer me.':'Stay with me, Cheetah!';
+
   if(t===41)dialogue('GLITCH',line);
   if(t>=35&&(final||t<102)){
     c.save();if(!final)c.globalAlpha=1-ease((t-87)/15);c.translate(w/2,h*.73+32*k*(1-ease((t-35)/11)));c.scale(k,k);
@@ -84,7 +96,11 @@ export function lossFrame(c,w,h){
     mask(c,-257,12,96,true);
     c.textAlign='left';c.font='italic 900 34px sans-serif';
     c.fillStyle='#fff2d6';c.fillText(final?'SIGNAL LOST':'SHIP DESTROYED',-189,4);
-    c.font='bold 21px monospace';c.fillStyle='#85ffff';c.fillText(line,-189,40);
+    c.font='bold 21px monospace';c.fillStyle='#85ffff';
+    if(hint){
+      const [first,last]=line.split('. ');
+      c.font='bold 20px sans-serif';c.fillText(first+'.',-189,31,492);c.fillText(last,-189,56,492);
+    }else c.fillText(line,-189,40,492);
     c.fillStyle='#ffd680';c.fillText('× '+p.lives,227,2);c.restore();
   }
   if(!final&&t>=86){

@@ -24,17 +24,25 @@ export function drift(p,x,y){
   // Retain flight momentum on release, but disengage the high-speed thrusters.
   const axis=(v,u)=>input?v+(u-v)*response:Math.max(-p.speed,Math.min(p.speed,v))*coast;
   r.glideX=axis(r.glideX||0,p.vx);r.glideY=axis(r.glideY||0,p.vy);
-  const gust=storm&&!thrust?wind(g.tick):0;
-  const edge=(pos,limit)=>smooth((gust>0?limit-pos:pos)/105);
-  p.vx=r.glideX+gust*edge(x,s.canvas.width);
-  p.vy=r.glideY+gust*.38*edge(y,s.canvas.height);
+  const {width:w,height:h}=s.canvas;
+  const omega=storm&&!thrust?wind(g.tick):0;
+  // Rotate about the eye in screen-relative coordinates. Ease out the
+  // component pointing into a wall so a pilot can always fly back out.
+  const gustX=-(y/h-.5)*w*omega,gustY=(x/w-.5)*h*omega;
+  const edge=(pos,limit,v)=>smooth((v>0?limit-pos:pos)/96);
   const pair=r.pair;
+  if(pair?.snare>0){
+    if(thrust||p.invulnerable)pair.snare=0;
+    else{pair.snare--;r.glideX*=.86;r.glideY*=.86;}
+  }
+  p.vx=r.glideX+gustX*edge(x,w,gustX);
+  p.vy=r.glideY+gustY*edge(y,h,gustY);
   if(pair?.pull>0){
     const {pilot,ai}=pair;
-    if(p.boosting||p.dashing||p.invulnerable||pilot.health<=0||ai.health<=0)pair.pull=0;
+    if(thrust||p.invulnerable||pilot.health<=0||(!pair.spiral&&ai.health<=0))pair.pull=0;
     else{
-      const dx=(pilot.x+ai.x)/2-x,dy=(pilot.y+ai.y)/2-y;
-      const force=Math.min(6,Math.max(0,Math.hypot(dx,dy)-85))/Math.max(1,Math.hypot(dx,dy));
+      const dx=pilot.x-x,dy=pilot.y-y,d=Math.hypot(dx,dy);
+      const force=1.55*smooth((d-74)/64)/Math.max(1,d);
       p.vx+=dx*force;p.vy+=dy*force;pair.pull--;
     }
   }
@@ -43,8 +51,7 @@ export function drift(p,x,y){
   if(p.y<p.size/2||p.y>s.canvas.height-p.size/2)r.glideY=0;
 }
 export function wind(t){
-  const f=t%240,sign=Math.floor(t/240)%2?-1:1;
-  return sign*(.52+2.18*Math.max(0,Math.sin((f-66)*Math.PI/174)));
+  return smooth(t/150)*(.0036+.00065*Math.sin(t*.009));
 }
 const friends=[
   ['L',218,'#58e4ff','There’s no way you’re defeating us!','Naaargghh!'],
@@ -193,7 +200,7 @@ export function fateTurn(){
   if(pair?.page.id===2&&!pair.rewound&&live(p)&&p.health<=p.maxHealth*.5&&s.player.health>0){
     pair.rewound=true;
     pair.fate={tick:0,echo:!live(pair.ai),group:squad(true)};
-    pair.net=pair.wall=pair.pull=pair.combo=pair.threads=pair.cosmic=null;
+    pair.snare=0;pair.net=pair.wall=pair.pull=pair.combo=pair.threads=pair.cosmic=null;
     pair.reinforce=0;p.denial=false;
     r.radioUntil=0;
     s.clearLightning();s.clearBullets();
@@ -216,7 +223,7 @@ export function friendsTurn(){
     s.clearLightning();
     deployTrio(squad(false));r.radioUntil=0;
     r.notice='L   /   A   /   M      •      SOLAR WIND';r.until=s.frameCount+130;
-    sfx('intercept');dialogue('L','We can take this clown!');
+    sfx('intercept');
   }
   const g=r.trio;
   if(g.done)return false;
@@ -264,8 +271,14 @@ export function friendsTurn(){
   for(const [i,e] of g.ships.entries()){
     if(!alive.includes(e))continue;
 
-    const goalX=gather?w*.5+(i-1)*84:w*(.22+.28*i+.125*Math.sin(g.phase*.021+i*2));
-    const goalY=gather?h*.36+(i===1?-56:0):h*((i===1 ? .37 : .435)+.07*Math.cos(g.phase*.028+i));
+    let goalX=gather?w*.5+(i-1)*84:w*(.22+.28*i+.125*Math.sin(g.phase*.021+i*2));
+    let goalY=gather?h*.36+(i===1?-56:0):h*((i===1 ? .37 : .435)+.07*Math.cos(g.phase*.028+i));
+    if(!g.returned&&!gather){
+      const a=t*.0036+i*2*Math.PI/3+Math.PI;
+      const blend=smooth(t/150);
+      goalX+=(w*(.5+.303*Math.cos(a))-goalX)*blend;
+      goalY+=(h*(.5+.245*Math.sin(a))-goalY)*blend;
+    }
     const pace=g.boost&&e!==a ? .102 : .068;
     e.x+=(goalX-e.x)*pace;e.y+=(goalY-e.y)*pace;
     if(e===a)evade(a,g,w);
@@ -367,9 +380,9 @@ function orbitShields(pair){
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 // Rendering and collisions share the same woven strands.
 function weave(net,ai){
-  const u=smooth(net.age/22),size=86*smooth((net.age-10)/28)*(1-.26*smooth((net.age-37)/14));
+  const u=smooth(net.age/22),size=151*smooth((net.age-10)/28)*(1-.26*smooth((net.age-37)/14));
   const x=ai.x+(net.x-ai.x)*u,y=ai.y+(net.y-ai.y)*u;
-  net.centre={x,y};net.lines=[];
+  net.radius=size;net.centre={x,y};net.lines=[];
   let inner;
   for(let j=1;j<=3;j++){
     const loop=Array.from({length:8},(_,i)=>{
@@ -380,6 +393,13 @@ function weave(net,ai){
       net.lines.push([v,loop[(i+1)%8]],[v,inner?inner[i]:net.centre]);
     }
     inner=loop;
+  }
+}
+function ensnare(pair,net,hurt){
+  const q=s.player;
+  if(net.age<48||net.age>=71||net.hit||q.invulnerable||q.boosting||q.dashing||q.ramMode)return;
+  if(net.lines.some(([a,b])=>segmentDistance(q,a,b)<12)){
+    net.hit=true;hurt(20);pair.snare=96;sfx('switch');
   }
 }
 function unfold(wall,origin){
@@ -406,9 +426,7 @@ function fortress(pair,together,hurt){
   const net=pair.net;
   if(net){
     net.age++;weave(net,ai);
-    if(net.age>=48&&!net.hit&&net.lines.some(([a,b])=>segmentDistance(q,a,b)<12)){
-      net.hit=true;hurt(13);
-    }
+    ensnare(pair,net,hurt);
     if(net.age>=71)pair.net=null;
   }
   const origin=p.health>0?centre:ai;
@@ -442,7 +460,7 @@ function fortress(pair,together,hurt){
           s.run.empUntil=s.frameCount+180;q.boostMeter=Math.max(0,q.boostMeter-50);
           s.goldStarAura.active=s.run.drawingCharge=false;
           q.fireRateBoost=1;q.auraDamageReduction=0;
-        }else pair.pull=30;
+        }else pair.pull=240;
       }
     }
     if(cast.age>=53)pair.combo=null;
@@ -496,9 +514,7 @@ function spiralTurn(pair,hurt){
   if(t===62||t===139)u.webs.push({x:q.x,y:q.y,age:0});
   for(const net of u.webs){
     net.age++;weave(net,u);
-    if(net.age>=48&&net.age<71&&!net.hit&&net.lines.some(([a,b])=>segmentDistance(q,a,b)<12)){
-      net.hit=true;if(!q.dashing&&!q.ramMode)hurt(15);
-    }
+    ensnare(pair,net,hurt);
   }
   u.webs=u.webs.filter(n=>n.age<71);
   if([75,121,167].includes(t)){
@@ -509,12 +525,8 @@ function spiralTurn(pair,hurt){
   if(fan&&++fan.age>=34&&fan.age<=42&&!fan.hit){
     const tip=fan.tips.find(v=>segmentDistance(q,u,v)<10);
     if(tip&&!q.dashing&&!q.ramMode&&!q.invulnerable&&!q.boosting){
-      fan.hit=true;hurt(14);if(tip===fan.tips[2])u.tether=22;
+      fan.hit=true;hurt(14);if(tip===fan.tips[2])pair.pull=240;
     }
-  }
-  if(u.tether>0){
-    if(q.dashing||q.ramMode)u.tether=0;
-    else{u.tether--;q.x+=(u.x-q.x)*.021;q.y+=(u.y-q.y)*.021;}
   }
   if(t>=112&&t<=192&&(t-112)%40===0){
     const wave=(t-112)/40,hits=new Set();

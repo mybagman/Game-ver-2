@@ -1,7 +1,7 @@
 import * as s from '../state.js';
 import {dialogue,scene,sfx} from '../sound.js';
 import {portrait} from '../story.js';
-import {drawSquad} from '../goody.js';
+import {drawSquad,destroySquad} from '../goody.js';
 import {drawEnemies,drawDiamonds} from './Enemies.js';
 import {scroll} from './scroll.js';
 import {fireball} from './loss.js';
@@ -41,6 +41,7 @@ export function watchCommand(){
 export function beginDefeat(watched,bossClock){
   const fallen=watched.filter(e=>e.health<=0);
   if(!fallen.length)return false;
+  if(fallen.includes(s.run.squad?.chief))destroySquad(s.run.squad);
   const queue=fallen.map(e=>{
     e.shownDefeat=true;
     const ai=e.type==='heirloom',page=e.page||s.run.chapter;

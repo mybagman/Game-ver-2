@@ -136,7 +136,41 @@ function command(g,w,h,b){
   }
 }
 
-export function interception(reinforce){
+// Local hardpoints track with the hull. Each barrel locks a position
+// before firing so the player can sidestep the burst.
+function batteries(p,b){
+  p.turrets??=[-1,0,1].map(side=>({side}));
+  for(const gun of p.turrets){
+    const a=p.heading,along=gun.side?8:22,cross=gun.side*43;
+    gun.x=p.x+along*Math.cos(a)-cross*Math.sin(a);
+    gun.y=p.y+along*Math.sin(a)+cross*Math.cos(a);
+    const phase=b%420-132-(gun.side+1)*54;
+    if(phase===-32)gun.lock=target();
+    gun.angle=gun.lock?angleTo(gun,gun.lock):bearing(gun);
+    if(phase===0){
+      const dx=Math.cos(gun.angle),dy=Math.sin(gun.angle);
+      s.pushLightning({x:gun.x+17*dx,y:gun.y+17*dy,dx:6*dx,dy:6*dy,
+        size:14,bondColor:'#ff9438',damage:14,turret:gun.side+1});
+      gun.lock=null;sfx('cannon');
+    }
+  }
+}
+export function destroySquad(g){
+  if(!g?.chief||g.done)return;
+  for(const d of g.drones){
+    if(d.health<=0)continue;
+    d.health=0;
+    for(let i=0;i<9;i++)s.pushExplosion({x:d.x,y:d.y,dx:3*Math.cos(i*tau/9),
+      dy:3*Math.sin(i*tau/9),radius:4,color:'#ffad45',life:25});
+  }
+  s.filterEnemies(e=>e!==g.chief&&!e.drone);
+  g.drones=[];g.done=true;
+  const r=s.run;
+  s.addScore(250);r.cash+=10;sfx('clear');
+  r.notice='GOODY DOWN   /   +10 SALVAGE';r.until=s.frameCount+105;
+  r.radioUntil=0;r.sector=2;
+}
+export function interception(){
   const r=s.run,{width:w,height:h}=s.canvas;
   if(!r.squad){
     if(s.enemies.length)return true;
@@ -161,22 +195,14 @@ export function interception(reinforce){
   const p=g.chief,b=t-146;
   if(b===1)radio('GOODY','Attack, my children!');
   if(!s.enemies.includes(p)||p.health<=0){
-    s.filterEnemies(e=>!e.drone&&e!==p);
-    g.done=true;s.addScore(250);r.cash+=10;sfx('clear');
-    r.notice='GOODY DOWN   /   +10 SALVAGE';r.until=s.frameCount+105;
-    r.radioUntil=0;r.sector=2;
+    destroySquad(g);
     return false;
   }
   g.drones=g.drones.filter(d=>d.health>0&&s.enemies.includes(d));
   p.travel=b?(p.travel||0)+.24+.76*p.health/p.maxHealth:0;
   p.x=w*(.5+.235*Math.sin(p.travel*.013));p.y=h*(.275+.045*Math.sin(p.travel*.02));
   p.heading=bearing(p);
-  // Stagger reinforcements between drone volleys. The formation limit
-  // counts escorts separately from Goody and his nine satellites.
-  if(b>=90&&(b-90)%210===0){
-    const count=s.enemies.filter(e=>e.escortFlight&&e.health>0).length;
-    if(count<3)reinforce(Math.min(2,3-count),(b-90)/210);
-  }
+  batteries(p,b);
   command(g,w,h,b);
   return true;
 }
@@ -363,6 +389,18 @@ export function drawSquad(c,g,reveal=false){
   shape(c,'#5bdffa',0,-13,13,-5,10,17,0,28,-10,17,-13,-5);
   c.restore();
   if(reveal){c.restore();return;}
+  for(const gun of p.turrets||[]){
+    if(gun.lock){
+      c.setLineDash([6,5]);beam(c,gun,gun.lock,'#ffb64eb0',2);c.setLineDash([]);
+      ring(c,gun.lock.x,gun.lock.y,16,'#ff9d47',2);
+    }
+    c.save();c.translate(gun.x,gun.y);c.rotate(gun.angle);
+    ring(c,0,0,6,ink,10);ring(c,0,0,9,gold,2);
+    c.fillStyle='#738295';c.fillRect(0,-4,19,8);
+    c.fillStyle=gun.lock?'#fff1a2':gold;c.fillRect(14,-5,6,10);
+    if(gun.lock)ring(c,18,0,7+Math.sin(t*.25)*2,'#ff7253',3);
+    c.restore();
+  }
   if(g.lock){
     const {x,y,charge}=g.core;
     beam(c,g.core,g.lock,'#ff8c6977',2);

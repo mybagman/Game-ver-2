@@ -43,7 +43,10 @@ Object.assign(s.player,{x:480,y:420,health:9999});
 s.keys.d=true;updatePlayerMovement();s.keys.d=false;
 const v=s.player.vx;updatePlayerMovement();
 assert(v>0&&v<s.player.speed&&s.player.vx>0&&s.player.vx<v);
-assert(wind(153)>1.5&&wind(393)<-1.5);
+for(let i=1;i<1800;i++){
+  assert(wind(i)>=0&&wind(i)<.005);
+  assert(Math.abs(wind(i)-wind(i-1))<.00006);
+}
 const step=n=>{while(n--){s.incrementFrameCount();tryAdvanceWave();}};
 for(let i=0;i<2400&&!s.run.trio;i++){s.enemies.length=0;step(1);}
 const g=s.run.trio,frame=s.frameCount;
@@ -84,7 +87,7 @@ s.player.x=r.x+r.k*s.player.y;
 for(let i=0;i<46;i++){pair.clock++;pinTurn(pair,n=>damage+=n);}
 assert.equal(damage,16);
 ai.health=0;updateEnemies();assert(!pair.threads&&pair.drones.every(d=>d.health>0&&d.ward===p));
-console.log('PASS lunar drift, CME reversal, friends, repairs, water shots, H and Pin, breakable threads and ray damage');
+console.log('PASS lunar drift, continuous vortex, friends, repairs, water shots, H and Pin, breakable threads and ray damage');
 
 // Simulate full formation cycles and hit both combo targets while stationary.
 const {friendsTurn,drift}=await import('../lunar.js');
@@ -138,13 +141,15 @@ function until(t){
     assert(boss.drones.length<=4&&boss.drones.every(e=>e.role==='shield'));
   }
 }
-until(95);assert.equal(boss.pull,30);moonSignals(c);
+until(95);assert.equal(boss.pull,240);moonSignals(c);
 const y=s.player.y;s.run.glideX=s.run.glideY=s.player.vx=s.player.vy=0;
-drift(s.player,s.player.x,y);assert(s.player.y<y);boss.pull=0;
+drift(s.player,s.player.x,y);assert(s.player.y<y);assert.equal(boss.pull,239);
+assert(Math.abs(s.player.y-y)<2);
+s.player.dashing=true;drift(s.player,s.player.x,s.player.y);assert(!boss.pull);s.player.dashing=false;
 until(188);assert(boss.net.lines.length===48&&boss.wall.points.length===17);assert(boss.wall&&boss.net&&boss.drones.every(d=>d.screen===38));moonSignals(c);
 assert.equal(denial({...boss.wall.a,damage:90}),0);assert.equal(boss.wall.hp,0);
 assert.equal(denial({...boss.ai,damage:40}),0);assert.equal(boss.reinforce,0);
-until(242);assert.equal(hits.filter(n=>n===13).length,1);
+until(242);assert(boss.net.radius>105&&boss.snare===96);moonSignals(c);assert.equal(hits.filter(n=>n===20).length,1);
 boss.drones[0].health=0;until(244);assert.equal(boss.drones.length,3);
 until(270);assert.equal(boss.drones.length,4);
 until(355);assert.equal(s.player.boostMeter,40);assert.equal(s.run.empUntil,s.frameCount+180);
@@ -164,8 +169,11 @@ for(let i=0;i<30;i++){
 }
 assert(s.player.x>560&&s.player.vx>1.8);
 s.run.trio={tick:153};s.run.glideX=0;
-s.player.vx=s.player.vy=0;drift(s.player,480,260);assert(s.player.vx>2.5);
-s.run.glideX=s.player.vx=s.player.vy=0;drift(s.player,930,260);assert(s.player.vx<.7);
+s.player.vx=s.player.vy=0;drift(s.player,480,60);assert(s.player.vx>1.4);
+drift(s.player,480,480);assert(s.player.vx< -1.4);
+drift(s.player,850,270);assert(s.player.vy>.8);
+drift(s.player,110,270);assert(s.player.vy<-.8);
+s.run.glideX=s.player.vx=s.player.vy=0;drift(s.player,930,60);assert(s.player.vx<.7);
 console.log('PASS airstrike, projected shields, support fire, cislunar inertia and edge damping');
 
 s.resetGame();s.setWave(2);spawnWave(2);s.enemies.length=0;
@@ -200,7 +208,7 @@ for(const echo of [false,true]){
   s.damageEnemy(pilot,1);tryAdvanceWave();
   assert(pair.fate&&pair.fate.echo===echo);
   const time=s.frameCount;
-  for(let t=0;t<=192;t++)fateFrame(c,960,540,pair);
+  for(let t=0;t<=467;t++)fateFrame(c,960,540,pair);
   assert.equal(time,s.frameCount);assert(!pair.fate&&pair.rewound);
   assert.equal(ai.health===0,echo);
   const restored=s.run.trio;

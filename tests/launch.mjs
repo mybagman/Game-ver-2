@@ -66,8 +66,10 @@ assert.equal(s.lightning.length,6);
 assert(s.lightning.every(l=>l.x===480&&l.y===460&&l.scatter));
 s.clearLightning();
 const escorts=()=>s.enemies.filter(e=>e.escortFlight);
-assert.deepEqual(escorts().map(e=>e.type),['red-square','triangle']);
+assert.equal(escorts().length,0);assert.equal(g.chief.turrets.length,3);
 step(195);
+assert.deepEqual(s.lightning.filter(b=>b.turret!=null).map(b=>b.turret),[0,1,2]);
+assert(s.enemies.every(e=>e.goody||e.drone));
 assert.equal(s.lightning.filter(l=>l.destination).length,5);
 s.clearLightning();
 g.drones.forEach(d=>d.health=22);
@@ -94,9 +96,10 @@ assert.equal(s.player.health,hp-12);
 s.clearLightning();
 s.damageEnemy(shield,100);s.damageEnemy(gun,100);
 step(100);assert.equal(g.drones.length,7);
-assert.equal(escorts().length,3);
+assert.equal(escorts().length,0);const survivors=g.drones.slice();
 assert(!g.done);
 s.damageEnemy(g.chief,999);step(2);
+assert(survivors.every(d=>d.health===0));
 assert(g.done&&!s.enemies.some(e=>e.drone||e.goody));
 assert(s.run.pending.length<left);
 console.log('PASS launch, triads, shields, dodging, repair, scatter volleys, command speed and patrol restart');
@@ -112,4 +115,17 @@ for(const lives of [2,1]){
   const duration=lives===1?140:121;
   for(let i=1;i<=duration;i++)assert.equal(lossFrame(c,960,540),i===duration);
 }
+s.resetGame();
+s.run.trio={ships:[{},{},{health:70}]};
+const calls=new Set();
+for(let i=0;i<4;i++){
+  s.player.lives=3;s.run.loss=null;beginLoss();
+  const loss=s.run.loss;
+  assert.equal(loss.hint,i===1);calls.add(loss.line);
+  if(loss.hint){
+    assert.match(loss.line,/M seems to be the key/);
+    for(let j=0;j<348;j++)assert.equal(lossFrame(c,960,540),j===347);
+  }
+}
+assert.equal(calls.size,4);
 console.log('PASS loss timing and single life deduction');

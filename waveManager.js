@@ -196,17 +196,6 @@ function coastalPass(r,now){
   }
 }
 
-function goodyEscorts(total,flight){
-  for(let slot=0;slot<total;slot++){
-    const type=(slot+flight)%2?'triangle':'red-square';
-    spawnHandlers[type]({count:1});
-    const ship=state.enemies.at(-1);
-    ship.escortFlight=true;ship.maxHealth=ship.health;
-    ship.mentor=state.run.chapter;
-    enterFlight(ship,{shape:3+flight%2,slot,total},state.canvas.width,state.canvas.height,1);
-  }
-}
-
 function missionTick(){
   const r=state.run;
   if(!r.deployed&&r.objective?.hp>0){
@@ -235,7 +224,7 @@ function missionTick(){
   if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
   const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
   const hold=next.group.flight===8&&next.at<=now&&
-    ((state.wave===3&&crewPass())||(state.wave===1&&interception(goodyEscorts))||(state.wave===2&&friendsTurn()));
+    ((state.wave===3&&crewPass())||(state.wave===1&&interception())||(state.wave===2&&friendsTurn()));
   if(hold||next.at<=now && active>=(state.wave<3?6:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
     r.stageStart++;

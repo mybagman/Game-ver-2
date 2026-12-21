@@ -1,8 +1,8 @@
-import {sfx} from '../sound.js';
-import {shape} from './ronin.js';
+import {sfx,dialogue} from '../sound.js';
+import {shape,ronin,mask} from './ronin.js';
 import {ring} from './armada.js';
 import {heirloom} from './heirlooms.js';
-import {wind,fateLine,finishFate} from '../lunar.js';
+import {fateLine,finishFate} from '../lunar.js';
 import * as s from '../state.js';
 
 const tau=Math.PI*2,ink='#070c22';
@@ -100,20 +100,21 @@ export function moonSky(c,t,p,storm,boss){
   if(!boss)planet(c,211-135*p,735-p*276,571-525*p,true);
   planet(c,735+80*Math.cos(p*3),118+53*p,boss?138:15+p*p*103,false);
   if(storm){
-    const v=wind(storm),side=v>0?1:-1;
-    c.save();if(side<0){c.translate(960,0);c.scale(-1,1);}
-    bloom(c,0,233,618,'#ea4523a1');
-    for(let j=0;j<18;j++){
-      c.beginPath();c.ellipse(17,131+15*j,139+65*Math.sin(storm*.027+j*.22),88+j*2,.22,0,tau);
-      c.strokeStyle=j%3?'#ff7e384f':'#ffdc8257';c.lineWidth=3;c.stroke();
+    c.save();c.translate(480,270);
+    bloom(c,0,0,400,'#ff542391');
+    c.rotate(storm*.0036);
+    for(let j=0;j<8;j++){
+      c.rotate(tau/8);c.beginPath();c.moveTo(22,0);
+      c.bezierCurveTo(18,140,380,165,570,-170);
+      c.strokeStyle=j%2?'#ffbd624d':'#ff6a3950';c.lineWidth=16;c.stroke();
+      c.strokeStyle='#ffdf9466';c.lineWidth=2;c.stroke();
     }
-    disc(c,-260,240,327,'#ff884b');disc(c,-272,240,330,'#ffdc88');
-    for(let i=0;i<82;i++){
-      const x=(rand(i)*1200+storm*(3+rand(i+60)*9))%1200-140;
-      const y=rand(i+6)*680-115+x*.18;
-      shape(c,'#ffb46277',x,y,x+68*Math.abs(v),y+13*Math.abs(v),x,y+2);
+    for(let i=0;i<86;i++){
+      const a=rand(i)*tau+storm*.0015,r=36+rand(i+91)*495;
+      c.beginPath();c.arc(0,0,r,a,a+.055+rand(i+17)*.14);
+      c.strokeStyle='#ffcc8270';c.lineWidth=i%3+1;c.stroke();
     }
-    c.restore();
+    disc(c,0,0,24,'#200e26');ring(c,0,0,28,'#ffdd86',5);c.restore();
   }
   lunarTraffic(c,t,p);
   c.fillStyle='#02092046';c.fillRect(0,0,960,540);
@@ -224,7 +225,7 @@ function drawSpiral(c,u){
     for(const [i,v] of u.fan.tips.entries())line(c,u,v,i===2?'#ffcf65':hot?'#ff4182':'#ffabceae',hot?6:2);
     c.setLineDash([]);
   }
-  if(u.tether>0)line(c,u,s.player,'#ffdc72',5);
+
   if(t>=70&&t<112){
     c.setLineDash([8,8]);
     for(let i=0;i<4;i++){
@@ -291,8 +292,7 @@ export function moonSignals(c){
       c.fillText(e===a&&g.boost?'A ↑':e.pilot,e.x,e.y+53);
     }
     if(g.mark)ring(c,g.mark.x,g.mark.y,25,'#fff3aa');
-    const v=wind(g.tick);
-    if(!g.returned){c.fillStyle='#ffc57f';c.fillText((v<0?'◀◀  ':'')+(Math.abs(v)>1?'CME SURGE':'SOLAR WIND')+(v>0?'  ▶▶':''),s.canvas.width/2,129);}
+    if(!g.returned){c.fillStyle='#ffcf90';c.fillText('↻  SOLAR VORTEX',s.canvas.width/2,129);}
   }
   if(pair?.page.id===2){
     const {ai,pilot:p,threads,cosmic:r,clock}=pair;
@@ -325,17 +325,36 @@ export function moonSignals(c){
     if(net){
       const hot=net.age>=48;
       c.save();c.globalAlpha=Math.min(1,(71-net.age)/10);
-      if(!hot)ring(c,net.x,net.y,65,'#ffafc990');
+      if(!hot)ring(c,net.x,net.y,116,'#ffafc990');
       if(net.age<25)pulse(c,ai,net.centre,clock,'#ff91c1');
       for(const [a,b] of net.lines)line(c,a,b,hot?'#ff477d':'#ffafd3ac',hot?3:1.6);
-      if(hot)disc(c,net.x,net.y,62,'#ff397027');
+      if(hot)disc(c,net.x,net.y,net.radius,'#ff397027');
       c.restore();
+    }
+    if(pair.snare>0){
+      const q=s.player;
+      for(let i=0;i<3;i++){
+        c.beginPath();c.ellipse(q.x,q.y,30,12,clock*.04+i*Math.PI/3,0,tau);
+        c.strokeStyle='#ff729f';c.lineWidth=2;c.stroke();
+      }
+      label(q.x,q.y+49,'SNARED','#ffaace');
     }
     if(combo||pair.pull){
       const end=pair.pull?s.player:combo,hot=pair.pull||combo.age>=42;
       const emp=combo?.emp,col=emp?'#72f4ff':'#ff7da6';
-      const origin={x:(ai.x+p.x)/2,y:(ai.y+p.y)/2};
-      for(const e of [ai,p])line(c,e,origin,col,4);
+      const origin=pair.pull?p:{x:(ai.x+p.x)/2,y:(ai.y+p.y)/2};
+      if(!pair.pull)for(const e of [ai,p])line(c,e,origin,col,4);
+      if(pair.pull){
+        const a=Math.atan2(end.y-p.y,end.x-p.x),len=Math.hypot(end.x-p.x,end.y-p.y);
+        c.save();c.translate(p.x,p.y);c.rotate(a);
+        shape(c,'#ff478837',0,-6,len,-26,len,26,0,6);
+        for(let i=0;i<8;i++){
+          const u=(i+1-(clock%40)/40)/8;
+          c.beginPath();c.ellipse(len*u,0,5,6+20*u,0,0,tau);
+          c.strokeStyle='#ffb1de';c.lineWidth=2;c.stroke();
+        }
+        c.restore();
+      }
       if(!hot)c.setLineDash([9,7]);
       if(emp){
         disc(c,end.x,end.y,98,hot?'#83edff88':'#37bbff25');
@@ -351,7 +370,7 @@ export function moonSignals(c){
         ring(c,end.x,end.y,20,col,3);
       }
       c.setLineDash([]);
-      label(end.x,end.y-(emp?102:35),emp?'EMP':pair.pull?'PULL':'TETHER',col);
+      label(end.x,end.y-(emp?102:35),emp?'EMP':pair.pull?'TRACTOR  '+Math.ceil(pair.pull/60)+'s':'TRACTOR LOCK',col);
     }
     if(s.run.empUntil>s.frameCount){
       label(s.canvas.width/2,115,'AI + DRONES OFFLINE  '+((s.run.empUntil-s.frameCount)/60).toFixed(1)+'s','#77ecff');
@@ -452,9 +471,20 @@ export function lunarFace(c,id,t,mood){
 }
 
 export function friendsIntro(c,w,h,g){
-  const t=g.intro++;
+  const t=g.intro++-156;
+  if(t<0){
+    const warning='We’re entering an area of high solar winds.';
+    if(t===-155)dialogue('GLITCH',warning);
+    c.save();c.scale(w/960,h/540);moonSky(c,s.frameCount+t-123,.5,t-124,false);
+    shape(c,ink,0,340,960,316,960,540,0,540);
+    mask(c,143,430,148,true);
+    c.fillStyle='#86fffa';c.font='italic 900 27px sans-serif';c.fillText('GLITCH',251,398);
+    c.fillStyle='white';c.font='bold 31px sans-serif';c.fillText(warning,250,453,655);
+    c.restore();return;
+  }
+  if(t===0)dialogue('L','We can take this clown!');
   c.save();c.scale(w/960,h/540);
-  moonSky(c,t,.5,t,false);
+  moonSky(c,s.frameCount+t-123,.5,t-124,false);
   for(const [i,e] of g.ships.entries()){
     const u=Math.min(1,Math.max(0,(t-i*12)/18));
     c.save();c.translate(320*i,(i===1?-1:1)*590*((1-u)**3));
@@ -477,7 +507,9 @@ export function friendsIntro(c,w,h,g){
 
 // Combat is frozen while Pin stitches three missing pilots back into the scene.
 export function fateFrame(c,w,h,pair){
-  const scene=pair.fate,t=scene.tick++;
+  const scene=pair.fate,frame=scene.tick++;
+  // Hold the restored pilots on screen for the cockpit exchange.
+  const t=frame<165?frame:Math.max(165,frame-275);
   const ease=(start,length)=>{
     const x=Math.max(0,Math.min(1,(t-start)/length));
     return x*x*(3-2*x);
@@ -485,13 +517,13 @@ export function fateFrame(c,w,h,pair){
   if(t===55)sfx('boost');
   if(t===118)sfx('cannon');
   c.save();c.scale(w/960,h/540);
-  moonSky(c,s.frameCount+t,1,0,true);
+  moonSky(c,s.frameCount+frame,1,0,true);
   const rush=ease(48,59),reveal=ease(117,22);
   c.fillStyle='#09051caa';c.fillRect(0,0,960,540);
   c.save();c.translate(480,255);
   for(let i=0;i<88;i++){
     c.rotate(2.4);
-    const r=90+(i*113+t*(5+14*rush))%540;
+    const r=90+(i*113+Math.min(frame,165)*(5+14*rush)+Math.max(0,frame-165)*3)%540;
     c.fillStyle=i%3?'#ff70a743':'#fff5d87a';
     c.fillRect(r,0,20+100*rush,i%4+1);
   }
@@ -536,11 +568,11 @@ export function fateFrame(c,w,h,pair){
     c.save();c.translate(x,245);
     const span=147*open;
     shape(c,e.color,-span+42,-178,span+42,-178,span-42,174,-span-42,174);
-    c.clip();c.translate(0,leave*-260);
-    c.save();c.scale(1.17,1.17);lunarFace(c,e.id,t);c.restore();
+    c.clip();c.translate(0,leave*-260+6*Math.sin(frame*.047+i));
+    c.save();c.scale(1.17,1.17);lunarFace(c,e.id,frame);c.restore();
     c.restore();
     if(t>=143){
-      c.save();c.translate(x,440-208*leave);
+      c.save();c.translate(x,440-208*leave+12*Math.sin(frame*.056+i));
       bloom(c,0,0,87,e.color+'a8');
       const z=.3+ease(143,25)*1.5;
       c.scale(z,z);lunarShip(c,{...e,x:0,y:0});c.restore();
@@ -556,5 +588,19 @@ export function fateFrame(c,w,h,pair){
   // One continuous bloom, then a gentle dissolve into the returning formation.
   c.fillStyle='rgba(255,248,238,'+(ease(91,27)*(1-reveal))+')';c.fillRect(0,0,960,540);
   c.restore();
+  if(frame>=165&&frame<440){
+    const ai=frame>=275;
+    const speaker=ai?'GLITCH':'CHEETAH MAN';
+    const line=ai?'It seems she can change the course of time.':'What is this sorcery?';
+    if(frame===165||frame===275)dialogue(speaker,line);
+    c.save();c.scale(w/960,h/540);
+    shape(c,ink,0,395,960,358,960,540,0,540);
+    c.save();c.beginPath();c.rect(0,390,216,150);c.clip();
+    if(ai)mask(c,110,464,146,true);else ronin(c,110,461,.59,frame,true,1,true);
+    c.restore();c.textAlign='left';c.font='italic 900 26px sans-serif';
+    c.fillStyle=ai?'#8affee':'#ffbf51';c.fillText(speaker,231,432);
+    c.fillStyle='white';c.font='bold 35px sans-serif';c.fillText(line,230,490,690);
+    c.restore();
+  }
   if(t>=192)finishFate(pair);
 }
