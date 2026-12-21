@@ -10,7 +10,7 @@ const point=(o,a,d)=>({x:o.x+d*Math.cos(a),y:o.y+d*Math.sin(a)});
 const limit=(v,n)=>Math.max(44,Math.min(n-44,v));
 
 // The call signs belong to the minds inside the heirlooms.
-const names=['Pawn','Spectacles','Pin','Shard','Moor','Helios','Replay','Echo',
+const names=['Pawn','Glasses','Pin','Shard','Moor','Helios','Replay','Echo',
   'Undertow','Chorus','Regent','Sundrop','Tempest','Noon','Briar','Pitch',
   'Cadence','Vector','Latch','Verdict','Rally','Gemini','Quill','Lullaby',
   'Wick','Piper','Plummet','Fossil','Haven','Sentry','Vigil','Cinder','Threshold','Coda'];
@@ -138,7 +138,7 @@ export function updatePair(hurt){
   const human=pilot.health>0&&(s.enemies.includes(pilot)||s.diamonds.includes(pilot));
   const machine=ai.health>0&&s.enemies.includes(ai);
   if(!human&&!machine){
-    if(page.id===2)s.filterEnemies(e=>!e.woven);
+    if(page.id===2)s.filterEnemies(e=>!pair.drones.includes(e));
     s.run.pair=null;return;
   }
   pair.clock++;
@@ -156,7 +156,7 @@ export function updatePair(hurt){
     sfx('lastStand');
     tell(pair.solo.pilot.toUpperCase()+'   /   LAST STAND',126);
     s.run.radio=machine?ai.pilot+'   /   I still have one order. Protect '+page.name+'.':
-      page.name+'   /   '+ai.pilot+'? Stay with me!';
+      page.id===2?'H   /   It’s not over yet.':page.name+'   /   '+ai.pilot+'? Stay with me!';
     s.run.radioUntil=s.frameCount+145;
     if(page.id===0&&human){
       pilot.rage=true;

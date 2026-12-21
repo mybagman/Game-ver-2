@@ -27,7 +27,7 @@ step(111);assert.equal(s.lightning.length,15);assert(!s.enemies.length);
 step(85);assert(!s.run.visitor&&s.enemies.length);
 for(const dodge of [false,true]){
   start(1);assert.match(s.run.radio,/So you have defeated Julius/);
-  step(115);assert.match(s.run.radio,/I see you now!/);
+  step(115);assert.match(s.run.radio,/I can feel it!/);
   if(dodge)s.player.x+=100;
   step(75);assert.equal(s.player.health,dodge?100:76);
   step(52);assert(!s.run.visitor&&s.enemies.length);
@@ -39,7 +39,7 @@ function boss(){
 }
 function fight(n){while(n--){s.incrementFrameCount();updateEnemies();}}
 const team=boss();
-assert.equal(team.ai.pilot,'Spectacles');
+assert.equal(team.ai.pilot,'Glasses');
 fight(90);assert.equal(team.ray.kind,'beam');
 const hp=team.pilot.health;
 function strike(arc,damage){
@@ -89,7 +89,7 @@ assert.deepEqual(aim(),{x:pilot.x-s.player.x,y:pilot.y-s.player.y});
 ai.guard=0;pilot.health=0;fight(1);
 assert.deepEqual(aim(),{x:ai.x-s.player.x,y:ai.y-s.player.y});
 touch.enabled=false;
-console.log('PASS mobile fire targets Spectacles through its shield and the complete perimeter absorbs damage');
+console.log('PASS mobile fire targets Glasses through its shield and the complete perimeter absorbs damage');
 
 touch.enabled=true;
 for(const x of [80,480,880]){
@@ -100,11 +100,11 @@ for(const x of [80,480,880]){
   let sawGuard=false;
   for(let i=0;i<1800&&duo.ai.health>0;i++){
     if(duo.ai.guard)sawGuard=true;
-    assert(aim(),'lost solo Spectacles at frame '+i);
+    assert(aim(),'lost solo Glasses at frame '+i);
     handleShooting();updateBullets();fight(1);checkBulletCollisions();
   }
   assert(sawGuard);
   assert(duo.ai.health<=0);
 }
 touch.enabled=false;
-console.log('PASS starting cannon tracks solo Spectacles throughout awakening and defeats it from three lanes');
+console.log('PASS starting cannon tracks solo Glasses throughout awakening and defeats it from three lanes');

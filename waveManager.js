@@ -1,4 +1,4 @@
-import {friendsTurn} from './lunar.js';
+import {friendsTurn,fateTurn} from './lunar.js';
 import {bankDrops} from './goldstar.js';
 import {prepareArrival} from './drawing/arrival.js';
 import {interception} from './goody.js';
@@ -160,7 +160,7 @@ function coastalPass(r,now){
       pilot:r.chapter.name,size:leaderSize,health:80,x:w*.2,y:-48,heading:Math.PI/2};
     state.pushEnemy(ship);r.flyby={ship,start:now,closeup:1};
     r.notice='JULIUS   /   COASTAL INTERCEPT';r.until=now+98;
-    r.radio='JULIUS   /   Rook, hold the shore. I’ll take orbit.';
+    r.radio='JULIUS   /   I will sacrifice my rook!';
     r.radioUntil=now+170;sfx('intercept');
   }
   const pass=r.flyby,e=pass.ship,t=now-pass.start;
@@ -559,6 +559,7 @@ export function tryAdvanceWave() {
   }
   
   if (state.run.page || missionTick()) return;
+  if(state.wave===2&&state.run.deployed)fateTurn();
   const allEnemiesClear = state.enemies.length === 0 && state.diamonds.length === 0 && state.tunnels.length === 0 && 
                           state.tanks.length === 0 && state.walkers.length === 0 && state.mechs.length === 0;
 

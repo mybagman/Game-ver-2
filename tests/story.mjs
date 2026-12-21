@@ -27,6 +27,7 @@ for(const page of pages){
   const labels=[];
   cutIn(new Proxy(c,{get:(target,key)=>key==='fillText'?label=>labels.push(label):target[key]}),960,540,page,120);
   if(page.id===0)assert.deepEqual(labels,[page.name.toUpperCase(),"PAWN","“This is where your luck runs out!”"]);
+  else if(page.id<3)assert.deepEqual(labels,[page.name.toUpperCase(),page.item.toUpperCase(),'“'+page.line+'”']);
   else assert.deepEqual(labels,[page.name.toUpperCase(),page.item.toUpperCase(),page.power.toUpperCase(),'“'+page.line+'”']);
   s.run.panel=352;renderCinematic(c,960,540);assert(!s.cinematic.playing);
   Object.assign(p,{x:480,y:409,health:99999});

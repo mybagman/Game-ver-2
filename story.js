@@ -2,7 +2,7 @@ import {lunarFace} from './drawing/lunar.js';
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
 export const pages=[
 ['The King’s gambit','Julius “The King” Alexander','Pawn','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','This is where your luck runs out!','Lure Pawn away from Julius to stop its shield recharging.','Julius is down. We have a clear route to Vesper.'],
-['Blind spot','Brock “The Chameleon” Callous','Spectacles','Magnifier','Brock guards the relay. His spectacles turn sunlight into a weapon.','You only saw what I let you see.','Spectacles shields Brock. Take out the lenses.','The glare fades. A hidden relay comes into view.'],
+['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','I can feel the evil in my heart awakening.','Glasses protects Brock. Take out the lenses.','The glare fades. A hidden relay comes into view.'],
 ['Threads of home','H','Pin','Denial','H and her friends guard the route to the Moon. Release thrust early to coast.','Who invades my fortress!','Break Pin’s threads. Fire when the red field falls.','Pin caught a transmission. A girl counting to nine.'],
 ['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],
 ['The empty berth','Orrin Fox','Harbour chain','Anchor pull','An empty lifeboat drifts past us. Dock Nine is burnt into its hull.','I hauled that boat out myself. Where were you?','Thrust away from the anchor before it collapses.','A name is scratched inside. Kestrel.'],
@@ -255,8 +255,8 @@ export function cutIn(c,w,h,page,t){
       c.font='italic 900 '+size+'px sans-serif';c.fillStyle=fill;c.fillText(text,x,y,max);
     }
     caption(name.toUpperCase(),215,419,48,ink,402);
-    caption(item.toUpperCase(),712,id===0?410:390,38,'#fff',445);
-    if(id!==0)caption(power.toUpperCase(),712,428,27,color,435);
+    caption(item.toUpperCase(),712,id<3?410:390,38,'#fff',445);
+    if(id>=3)caption(power.toUpperCase(),712,428,27,color,435);
     caption('“'+line+'”',480,507,32,'#fff',895);
   }
   c.restore();

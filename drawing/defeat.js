@@ -10,8 +10,8 @@ import {shape} from './ronin.js';
 import {carrier,ring} from './armada.js';
 
 const finalLines=[
-  'Pawn… what’s my next move?', 'I never saw you coming.',
-  'Pin… keep us together.', 'The last shuttle made it.',
+  'Pawn… what’s my next move?', 'I can get way stronger.',
+  'I did nothing of the sort!', 'The last shuttle made it.',
   'Look under the console.', 'He lost her at Dock Nine.',
   'That voice… you were there.', 'Remember us like this.',
   'Please. Spare my sister.', 'It’s a loop. Take the code.',
@@ -45,7 +45,7 @@ export function beginDefeat(watched,bossClock){
     e.shownDefeat=true;
     const ai=e.type==='heirloom',page=e.page||s.run.chapter;
     const face=e.lam?e:e.rook?{id:14,color:'#ff7849'}:e.goody?{id:-1,color:'#ffc052'}:page;
-    const line=e.lam?e.last:e.rook?'My king… I held the line.':e.goody?'Callous… I’m going down!':
+    const line=e.lam?e.last:e.rook?'My king… I held the line.':e.goody?'I’ll have my revenge!':
       e.page?finalLines[page.id]:null;
     const name=e.page?page.name:e.pilot||'Hollow';
     return {e,ai,page,face,line,name,tick:0,blast:ai?14:line?79:29};
@@ -121,7 +121,7 @@ export function defeatFrame(c,w,h){
   const focus=ease(t/(ai?11:22)),fade=ease((b-30)/31);
   // The electrical storm ends on the killing blow. The relay remains
   // visible behind both partners, regardless of who falls first.
-  scroll(c,w,h,s.wave,s.frameCount-(s.run.scrollStart??0),s.run.progress||0,0,event.clock,s.run.trio&&!s.run.trio.done?s.run.trio.tick:0);
+  scroll(c,w,h,s.wave,s.frameCount-(s.run.scrollStart??0),s.run.progress||0,0,event.clock,s.run.trio&&!s.run.trio.returned&&!s.run.trio.done?s.run.trio.tick:0);
   c.save();c.fillStyle='rgba(3,6,21,'+(.28+.49*focus-.5*fade)+')';c.fillRect(0,0,w,h);
   const k=Math.min(w/960,h/540);
   const x=e.x+(w/2-e.x)*focus,y=e.y+(h*(line ? .36 : .5)-e.y)*focus;

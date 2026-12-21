@@ -52,7 +52,7 @@ export function visit(v,hurt){
   if(!e.page.id){
     if([54,82,110].includes(t)){volley(e,5,.3,4.3,7);sfx('cannon');}
   }else{
-    if(t===114){say(e.page.name,'I see you now!',95);lock(v,'beam');}
+    if(t===114){say(e.page.name,'I can feel it!',95);lock(v,'beam');}
     if(t>=162&&t<184&&v.ray)beam(v,hurt,24);
     if(t>=184)v.ray=null;
   }
@@ -72,7 +72,7 @@ function screens(pair){
     pair.screens.push({unit,radius,a});
   };
   if(p.health>0&&p.barrier>0){
-    // One closed perimeter, with three rotating panels fed by Spectacles.
+    // One closed perimeter, with three rotating panels fed by Glasses.
     pair.screens.push({unit:p,radius:61,a:clock*.042,closed:true});
   }
   add(ai,51,Math.PI);
@@ -128,7 +128,7 @@ export function spectaclesTurn(pair,hurt){
   if(!p.shift||p.health<=0)optics(pair,hurt);
 }
 
-// Spectacles protects Brock while he stores energy. The exposed AI is a
+// Glasses protects Brock while he stores energy. The exposed AI is a
 // second target. Breaking the barrier early interrupts the Magnifier.
 export function brockTurn(pair,hurt){
   const {pilot:p,ai}=pair,w=s.canvas.width,h=s.canvas.height;

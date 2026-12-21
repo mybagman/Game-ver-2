@@ -14,7 +14,7 @@ function radio(name,line){
 }
 export function drift(p,x,y){
   const r=s.run,g=r.trio;
-  const storm=g&&!g.done;
+  const storm=g&&!g.done&&!g.returned;
   const space=Math.min(1,(r.progress||0)*1.5);
   const thrust=p.boosting||p.dashing||p.ramMode;
   const braking=p.vx*r.glideX+p.vy*r.glideY<0;
@@ -47,18 +47,20 @@ export function wind(t){
   return sign*(.52+2.18*Math.max(0,Math.sin((f-66)*Math.PI/174)));
 }
 const friends=[
-  ['L',218,'#58e4ff','H gave us a home. Hold the line.','Keep swimming, H.'],
-  ['Alan',162,'#ffc768','L, M. Routing power to your engines and guns.','I missed one variable.'],
-  ['M',148,'#9bffaf','We grew up with nothing. I can fix this.','H, take what’s left of my ship.']
+  ['L',218,'#58e4ff','There’s no way you’re defeating us!','Naaargghh!'],
+  ['A',162,'#ffc768','L, M. Routing power to your engines and guns.','I’m going down!'],
+  ['M',148,'#9bffaf','I’ve come this far, you cannot stop us!','Noooooo!']
 ];
 const live=e=>e?.health>0&&s.enemies.includes(e);
-function addShield(group,owner,cap){
+function addDrone(group,owner,cap){
   const drones=group.drones??=[];
   if(drones.length>=cap)return;
   let index=0;
   while(drones.some(d=>d.index===index))index++;
-  const d={type:'woven',woven:true,role:'shield',slot:3,index,x:owner.x,y:owner.y,
-    health:24,maxHealth:24,size:38,fromBoss:true,screen:20};
+  const role=group.ships?['shield','shield','gun','repair'][index]:'shield';
+  const slot={shield:3,gun:0,repair:6}[role];
+  const d={type:'woven',woven:true,role,slot,index,x:owner.x,y:owner.y,
+    health:24,maxHealth:24,size:38,fromBoss:true,screen:role==='shield'?20:0};
   drones.push(d);s.pushEnemy(d);
 }
 function shield(d,ward,x,y){
@@ -84,7 +86,7 @@ function evade(a,g,w){
 }
 // The gunship crosses above the combat plane. Only its ordnance enters play.
 function backup(g,l,w,h){
-  if(!g.army&&live(l)&&(g.tick>=115||l.health<l.maxHealth*.75)){
+  if(live(l)&&(!g.army?g.tick>=115||l.health<l.maxHealth*.75:g.tick-g.army.called>=600)){
     radio('L','Ranger, I need a strafing pass!');
     g.army={called:g.tick,id:43,pilot:'Ranger',color:'#c4ef78',lam:true,heading:.14};
   }
@@ -107,8 +109,28 @@ function engineer(g,m,alive){
     g.rebuild=g.repair=null;
     s.filterEnemies(e=>!g.drones.includes(e));g.drones=[];return;
   }
-  if(g.tick%(g.boost?150:190)===44||g.link&&g.tick%60===0)addShield(g,m,2);
+  if(g.tick>=(g.nextDeploy||115)){
+    addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?85:g.boost?125:170);
+  }
   for(const d of g.drones){
+    if(d.role!=='shield'){
+      const gun=d.role==='gun',a=g.tick*.035+(gun?0:Math.PI);
+      d.x+=(clip(m.x+81*Math.cos(a),s.canvas.width)-d.x)*.16;
+      d.y+=(clip(m.y+74*Math.sin(a),s.canvas.height)-d.y)*.16;
+      if(gun){
+        const f=g.tick%(g.boost?122:150);
+        if(f===65)d.lock={x:s.player.x,y:s.player.y};
+        if(f===96&&d.lock){scatterShell(d,d.lock);d.lock=null;}
+      }else{
+        if(g.tick%98===19){
+          d.healing=[...alive,...g.drones].filter(e=>e!==d&&live(e)&&e.health<e.maxHealth)
+            .sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
+          if(d.healing)d.healing.health=Math.min(d.healing.maxHealth,d.healing.health+(g.link?12:7));
+        }
+        if(g.tick%98===44||!live(d.healing))d.healing=null;
+      }
+      continue;
+    }
     const q=alive[(d.index+Math.floor(g.tick/165))%alive.length];
     if(g.tick%(g.link?55:g.boost?112:155)===0)d.screen=g.link?34:18;
     shield(d,q,q.x+74*Math.sin(g.tick*.04+d.index*Math.PI),q.y-60);
@@ -126,19 +148,51 @@ function engineer(g,m,alive){
     g.ships[g.ships.indexOf(job.wreck)]=e;s.pushEnemy(e);g.rebuild=null;sfx('launch');
   }
 }
+function squad(returned){
+  const {width:w,height:h}=s.canvas;
+  const ships=friends.map(([pilot,base,color,line,last],i)=>{
+    const health=returned?Math.ceil(base*.45):base;
+    return {type:'lunar-wing',pilot,health,maxHealth:health,color,line,last,lam:true,
+      nationality:i===1?'Chinese':undefined,rebuilt:returned,paid:returned,
+      id:40+i,x:w*(.22+.28*i),y:returned?h*.27:46,size:i?56:78,heading:Math.PI/2};
+  });
+  return {ships,tick:0,intro:returned?0:1,returned};
+}
+function deployTrio(g){
+  s.run.trio=g;
+  for(const e of g.ships)s.pushEnemy(e);
+  for(let i=0;i<2;i++)addDrone(g,g.ships[2],4);
+}
+export const fateLine='I’ll undo the thread of fate!';
+export function fateTurn(){
+  const r=s.run,pair=r.pair,p=pair?.pilot;
+  if(pair?.page.id===2&&!pair.rewound&&live(p)&&p.health<=p.maxHealth*.5&&s.player.health>0){
+    pair.rewound=true;
+    pair.fate={tick:0,echo:!live(pair.ai),group:squad(true)};
+    pair.net=pair.wall=pair.pull=pair.combo=pair.threads=pair.cosmic=null;
+    pair.reinforce=0;p.denial=false;
+    r.radioUntil=0;
+    s.clearLightning();s.clearBullets();
+    dialogue('H',fateLine);sfx('overdrive');
+  }
+  if(r.trio?.returned&&!r.trio.done)friendsTurn();
+}
+export function finishFate(pair){
+  const g=pair.fate.group;
+  pair.fate=null;pair.clock=0;
+  deployTrio(g);
+  s.run.glideX=s.run.glideY=0;
+  s.run.notice='L   /   A   /   M';s.run.until=s.frameCount+98;
+  sfx('launch');
+}
 export function friendsTurn(){
   const r=s.run,{width:w,height:h}=s.canvas;
   if(!r.trio){
     if(s.enemies.length)return true;
     s.clearLightning();
-    const ships=friends.map(([pilot,health,color,line,last],i)=>{
-      const e={type:'lunar-wing',pilot,health,maxHealth:health,color,line,last,lam:true,
-        id:40+i,x:w*(.22+.28*i),y:46,size:i?56:78,heading:Math.PI/2};
-      s.pushEnemy(e);return e;
-    });
-    r.trio={ships,tick:0,intro:1};r.radioUntil=0;r.notice='L   /   ALAN   /   M      •      SOLAR WIND';r.until=s.frameCount+130;
-    for(let i=0;i<2;i++)addShield(r.trio,ships[2],2);
-    sfx('intercept');dialogue('L','We promised H we’d come back together.');
+    deployTrio(squad(false));r.radioUntil=0;
+    r.notice='L   /   A   /   M      •      SOLAR WIND';r.until=s.frameCount+130;
+    sfx('intercept');dialogue('L','We can take this clown!');
   }
   const g=r.trio;
   if(g.done)return false;
@@ -147,16 +201,19 @@ export function friendsTurn(){
   if(!alive.length){
     s.filterEnemies(e=>e!==g.army&&!g.drones?.includes(e));
     g.link=false;g.intro=0;
-    g.done=true;r.glideX=r.glideY=0;
+    g.done=true;if(g.returned)return false;
+    r.glideX=r.glideY=0;
     r.notice='CISLUNAR SPACE   /   COURSE RESTORED';r.until=s.frameCount+128;
-    radio('H','Pin… bring my friends home.');return false;
+    radio('H','A, M, L… What has he done to you? Now I am alone in my fortress of solitude.');
+    r.radioUntil=s.frameCount+315;
+    return false;
   }
   g.boost=alive.includes(a)&&alive.length>1;
   g.phase=(g.phase||0)+(g.boost?1.48:1);
   const gather=alive.length===3&&t%504>=336&&f<140;
   for(const [i,e] of g.ships.entries()){
     if(!alive.includes(e))continue;
-    if(t===[2,271,436][i])radio(e.pilot,e.line);
+    if(!g.returned&&t===[2,271,436][i])radio(e.pilot,e.line);
     const goalX=gather?w*.5+(i-1)*84:w*(.22+.28*i+.125*Math.sin(g.phase*.021+i*2));
     const goalY=gather?h*.36+(i===1?-56:0):h*((i===1 ? .37 : .435)+.07*Math.cos(g.phase*.028+i));
     const pace=g.boost&&e!==a ? .102 : .068;
@@ -165,7 +222,9 @@ export function friendsTurn(){
     e.heading=aim(e,s.player);
   }
   g.link=gather&&dist(a,l)<130&&dist(a,m)<130&&dist(l,m)<200;
-  backup(g,l,w,h);engineer(g,m,alive);
+  if(!g.returned)backup(g,l,w,h);
+  engineer(g,m,alive);
+  if(g.returned&&t<72)return true;
   if(f===30){
     const lead=alive.includes(a)?25:0;
     g.mark={x:clip(s.player.x+s.player.vx*lead,w),y:clip(s.player.y+s.player.vy*lead,h)};
@@ -226,7 +285,7 @@ export function denial(b){
   return .48;
 }
 export function initFortress(pair){
-  for(let i=0;i<4;i++)addShield(pair,pair.pilot,4);
+  for(let i=0;i<4;i++)addDrone(pair,pair.pilot,4);
   orbitShields(pair);
 }
 function orbitShields(pair){
@@ -235,7 +294,7 @@ function orbitShields(pair){
   if(p.health<=0){
     s.filterEnemies(e=>!pair.drones.includes(e));pair.drones=[];return;
   }
-  if(t&&t%270===0)addShield(pair,p,4);
+  if(t&&t%270===0)addDrone(pair,p,4);
   for(const d of pair.drones){
     const a=t*.022+d.index*Math.PI/2;
     if(t%175===0)d.screen=18;

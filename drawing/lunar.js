@@ -1,6 +1,8 @@
+import {sfx} from '../sound.js';
 import {shape} from './ronin.js';
 import {ring} from './armada.js';
-import {wind} from '../lunar.js';
+import {heirloom} from './heirlooms.js';
+import {wind,fateLine,finishFate} from '../lunar.js';
 import * as s from '../state.js';
 
 const tau=Math.PI*2,ink='#070c22';
@@ -117,7 +119,7 @@ export function moonSky(c,t,p,storm,boss){
   c.fillStyle='#02092046';c.fillRect(0,0,960,540);
 }
 export function lunarShip(c,e){
-  const l=e.pilot==='L',a=e.pilot==='Alan',h=!e.lam,col=e.color||'#ff2345';
+  const l=e.pilot==='L',a=e.pilot==='A',h=!e.lam,col=e.color||'#ff2345';
   c.save();c.translate(e.x,e.y);c.rotate(e.heading-Math.PI/2);
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
@@ -161,6 +163,10 @@ function pulse(c,a,b,t,col){
 function projected(c,group){
   const wards=new Set();
   for(const d of group?.drones||[]){
+    if(d.health>0&&d.healing) pulse(c,d,d.healing,s.frameCount,'#7eff9e');
+    if(d.health>0&&d.lock){
+      line(c,d,d.lock,'#ff985766');ring(c,d.lock.x,d.lock.y,15,'#ff9857');
+    }
     const q=d.ward;
     if(!q||q.health<=0||d.health<=0||!d.screen&&!d.flash)continue;
     pulse(c,d,q,s.frameCount+d.index*9,'#bfadff');
@@ -215,11 +221,11 @@ export function moonSignals(c){
       if(g.repair&&e.pilot==='M')line(c,e,g.repair,'#82ffe7',4);
       c.fillStyle=ink;c.fillRect(e.x-30,e.y+39,60,20);
       c.fillStyle=e.color;c.fillRect(e.x-30,e.y+56,60*e.health/e.maxHealth,3);
-      c.fillText(e===a&&g.boost?'ALAN ↑':e.pilot,e.x,e.y+53);
+      c.fillText(e===a&&g.boost?'A ↑':e.pilot,e.x,e.y+53);
     }
     if(g.mark)ring(c,g.mark.x,g.mark.y,25,'#fff3aa');
     const v=wind(g.tick);
-    c.fillStyle='#ffc57f';c.fillText((v<0?'◀◀  ':'')+(Math.abs(v)>1?'CME SURGE':'SOLAR WIND')+(v>0?'  ▶▶':''),s.canvas.width/2,129);
+    if(!g.returned){c.fillStyle='#ffc57f';c.fillText((v<0?'◀◀  ':'')+(Math.abs(v)>1?'CME SURGE':'SOLAR WIND')+(v>0?'  ▶▶':''),s.canvas.width/2,129);}
   }
   if(pair?.page.id===2){
     const {ai,pilot:p,threads,cosmic:r,clock}=pair;
@@ -321,9 +327,9 @@ export function lunarFace(c,id,t,mood){
   const hair=h?'#d92735':a?'#141828':l?'#ffce7d':'#754237';
   const shade=h?'#811334':a?'#070c1a':l?'#ad6339':'#3d2032';
   const trim=h?'#ff596d':l?'#5addff':a?'#ffc768':'#9bffaf';
-  const skin=h?'#ffd1ae':a?'#e7a479':'#ffddca';
+  const skin=h?'#ffd1ae':a?'#ffd2aa':'#ffddca';
   const p=(...v)=>shape(c,...v);
-  c.save();c.scale(l?1.19:1,1);
+  c.save();c.scale(l ? 1.19 : a ? .95 : 1,a ? .94 : 1);
   if(!a&&id!==43){
     p(ink,-101,-93,71,-126,155,-29,122,46,203,112,67,97,73,151,-138,129,-109,68,-159,93);
     p(shade,-88,-86,78,-100,140,-28,111,54,175,104,47,80,-107,115,-91,48,-138,77);
@@ -340,7 +346,7 @@ export function lunarFace(c,id,t,mood){
     c.save();c.scale(side,1);
     p(ink,13,-6,45,-18,79,-23,63,3,28,5);
     p('#fff9ec',20,-5,46,-13,68,-16,58,0,32,2);
-    disc(c,42,-7,10,ink);disc(c,42,-6,6,a?'#54cdfc':'#935236');disc(c,39,-10,3,'#fff');
+    disc(c,42,-7,10,ink);disc(c,42,-6,6,a?'#613a2c':'#935236');disc(c,39,-10,3,'#fff');
     p(shade,11,sad?-36:-20,54,-39,73,-32,48,-29,15,-15);
     p(ink,79,-12,104,-31,115,20,85,39);
     p(trim,91,-9,102,-21,108,13,89,27);
@@ -353,8 +359,12 @@ export function lunarFace(c,id,t,mood){
   p(ink,-98,6,-133,-94,-78,-162,22,-157,113,-114,123,-30,86,9,51,-66,-49,-57);
   p(hair,-98,-14,-122,-91,-72,-151,17,-148,103,-109,114,-39,82,-15,55,-82,-69,-43);
   if(a){
-    p(hair,-111,-83,-141,-146,-82,-121,-77,-178,-3,-148,55,-179,54,-119);
-    p('#445574',-90,-102,-54,-142,27,-132,-46,-116);
+    // A, the trio’s young Chinese tactician. Side part and a gold comms clip.
+    p(hair,-102,-79,-97,-125,-39,-162,37,-158,88,-119,96,-38,60,-56,34,-93,-8,-39,1,-70,-62,-26,-44,-62);
+    p('#384164',-90,-93,-54,-135,27,-141,-21,-118,-12,-126);
+    p('#617094',45,-131,78,-109,95,-66,76,-90);
+    p(trim,66,-62,93,-73,95,-67,69,-56);
+    p('#89d7e7',-11,-15,11,-15,11,-11,-11,-11);
   }else{
     p(hair,-104,-92,-89,55,-54,-34,40,-83,80,-65,30,-124);
     p(hair,-40,-100,-21,-18,28,-64,12,-107);
@@ -393,6 +403,90 @@ export function friendsIntro(c,w,h,g){
     c.restore();
   }
   c.textAlign='center';c.font='italic 900 28px sans-serif';c.fillStyle='#fff2d4';
-  if(t>36)c.fillText('“We promised H we’d come back together.”',480,476);
+  if(t>36)c.fillText('“We can take this clown!”',480,476);
   c.restore();if(t>=123)g.intro=0;
+}
+
+// Combat is frozen while Pin stitches three missing pilots back into the scene.
+export function fateFrame(c,w,h,pair){
+  const scene=pair.fate,t=scene.tick++;
+  const ease=(start,length)=>{
+    const x=Math.max(0,Math.min(1,(t-start)/length));
+    return x*x*(3-2*x);
+  };
+  if(t===55)sfx('boost');
+  if(t===118)sfx('cannon');
+  c.save();c.scale(w/960,h/540);
+  moonSky(c,s.frameCount+t,1,0,true);
+  const rush=ease(48,59),reveal=ease(117,22);
+  c.fillStyle='#09051caa';c.fillRect(0,0,960,540);
+  c.save();c.translate(480,255);
+  for(let i=0;i<88;i++){
+    c.rotate(2.4);
+    const r=90+(i*113+t*(5+14*rush))%540;
+    c.fillStyle=i%3?'#ff70a743':'#fff5d87a';
+    c.fillRect(r,0,20+100*rush,i%4+1);
+  }
+  c.restore();
+  if(t<96){
+    const exit=ease(53,42);
+    c.save();c.translate(-620*exit,0);
+    shape(c,'#ff3157',0,40,562,40,353,480,0,480);c.clip();
+    for(let i=0;i<38;i++)shape(c,'#831643',0,i*13,270+(i*33)%260,240,0,i*13+6);
+    c.translate(208,245);const z=1.51+t*.004;c.scale(z,z);lunarFace(c,2,t);
+    c.restore();
+    c.save();c.translate(-620*exit,0);
+    shape(c,'#fff8ca',562,40,570,40,361,480,353,480);
+    c.restore();
+  }
+  const x=723-rush*243,y=222+rush*40;
+  if(t<130){
+    for(let i=0;i<3;i++){
+      const u=ease(24+i*11,49);
+      const endX=160+i*320;
+      c.save();c.beginPath();c.moveTo(x,y);
+      c.bezierCurveTo(x-265,10+i*70,endX+135,560,endX,52);
+      c.setLineDash([1800*u,1801]);
+      for(const [width,color] of [[12,'#ff457644'],[4,'#ff5482'],[1.6,'#fffbe3']]){
+        c.strokeStyle=color;c.lineWidth=width;c.stroke();
+      }
+      c.restore();
+      for(let j=0;j<18*u;j++){
+        const yy=72+23*j;
+        line(c,{x:endX-16,y:yy+10},{x:endX+16,y:yy-6},'#ffbcd5',3);
+      }
+    }
+    bloom(c,x,y,160+rush*390,'#ff475fb9');
+    c.save();c.translate(x,y);
+    c.rotate(.15-rush*1.71);
+    const k=.78+.24*ease(0,52)+4.5*rush**4;
+    c.scale(k,k);if(scene.echo)c.globalAlpha=.52;
+    heirloom(c,pair.page,t);c.restore();
+  }
+  if(t>=118)for(const [i,e] of scene.group.ships.entries()){
+    const x=160+320*i,open=ease(118+i*4,22),leave=ease(166,27);
+    c.save();c.translate(x,245);
+    const span=147*open;
+    shape(c,e.color,-span+42,-178,span+42,-178,span-42,174,-span-42,174);
+    c.clip();c.translate(0,leave*-260);
+    c.save();c.scale(1.17,1.17);lunarFace(c,e.id,t);c.restore();
+    c.restore();
+    if(t>=143){
+      c.save();c.translate(x,440-208*leave);
+      bloom(c,0,0,87,e.color+'a8');
+      const z=.3+ease(143,25)*1.5;
+      c.scale(z,z);lunarShip(c,{...e,x:0,y:0});c.restore();
+    }
+  }
+  c.fillStyle=ink;c.fillRect(0,0,960,39);c.fillRect(0,492,960,48);
+  if(t<112){
+    shape(c,ink,0,402,960,370,960,540,0,540);
+    c.fillStyle='#ff617f';c.font='italic 900 28px sans-serif';c.fillText('H',48,444);
+    c.fillStyle='#fff8e2';c.font='italic 900 43px sans-serif';
+    c.fillText('“'+fateLine+'”',46,499,865);
+  }
+  // One continuous bloom, then a gentle dissolve into the returning formation.
+  c.fillStyle='rgba(255,248,238,'+(ease(91,27)*(1-reveal))+')';c.fillRect(0,0,960,540);
+  c.restore();
+  if(t>=192)finishFate(pair);
 }

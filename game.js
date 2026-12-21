@@ -1,4 +1,4 @@
-import {friendsIntro} from './drawing/lunar.js';
+import {friendsIntro,fateFrame} from './drawing/lunar.js';
 import {muster,tactics,salvage,insignia} from './ranks.js';
 import {watchCommand,beginDefeat,defeatFrame} from './drawing/defeat.js';
 import {droneEntrance} from './goody.js';
@@ -88,6 +88,10 @@ export function gameLoop(now) {
   }
   if(state.run.defeat){
     if(ensureCanvas())defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
+    requestAnimationFrame(gameLoop);return;
+  }
+  if(state.run.pair?.fate){
+    if(ensureCanvas())fateFrame(state.ctx,state.canvas.width,state.canvas.height,state.run.pair);
     requestAnimationFrame(gameLoop);return;
   }
   if(state.run.transform){
@@ -288,7 +292,7 @@ export function renderFrame() {
   const {ctx,canvas,run,wave,frameCount}=state;
   const squad=run.squad;
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
-  scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.done?run.trio.tick:0);
+  scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0);
   if(wave===11||wave===12)drawReentryEffects();
 
   // 4) World objects: tunnels, ground, planet colliders
