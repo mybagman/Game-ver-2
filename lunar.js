@@ -128,7 +128,7 @@ function formation(pair,group){
 }
 function engineer(g,m,alive){
   g.drones=(g.drones||[]).filter(live);
-  if(!live(m)){
+  if(g.assist||!live(m)){
     g.rebuild=g.repair=null;
     s.filterEnemies(e=>!g.drones.includes(e));g.drones=[];return;
   }
@@ -311,7 +311,7 @@ export function friendsTurn(){
   if(g.boost&&alive.includes(l)&&f===108)bolt(l,l.heading,5,14,l.color,{water:16});
   if(alive.includes(a)&&!g.boost&&f===116)bolt(a,a.heading,6.4,10,a.color);
   if(alive.includes(m)){
-    if(f===95){
+    if(f===95&&!g.assist){
       const q=alive.filter(e=>e!==m&&e.health<e.maxHealth).sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
       if(q){q.health=Math.min(q.maxHealth,q.health+(g.link?28:12));g.repair=q;}
     }
@@ -361,7 +361,7 @@ export function initFortress(pair){
 function orbitShields(pair){
   const {pilot:p,ai,clock:t}=pair;
   pair.drones=(pair.drones||[]).filter(live);
-  if(p.health<=0){
+  if(s.run.trio?.assist||p.health<=0){
     s.filterEnemies(e=>!pair.drones.includes(e));pair.drones=[];return;
   }
   if(t&&t%270===0)addDrone(pair,p,4);
@@ -470,7 +470,7 @@ function fortress(pair,together,hurt){
 // the bearing and L feeds water rounds into the rotating thread volleys.
 function spiralTurn(pair,hurt){
   const g=s.run.trio,p=pair.pilot;
-  if(!g?.returned||g.done||![p,...g.ships].every(live)){
+  if(!g?.returned||g.assist||g.done||![p,...g.ships].every(live)){
     pair.spiral=null;return false;
   }
   if(!pair.spiral){

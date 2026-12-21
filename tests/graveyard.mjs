@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as s from '../state.js';
 import {spawnWave,tryAdvanceWave,renderCinematic} from '../waveManager.js';
 import {updateEnemies} from '../enemies.js';
-import {updatePlayerMovement,handleShooting} from '../updates.js';
+import {updatePlayerMovement,handleShooting,updateBullets} from '../updates.js';
 import {touch,aim} from '../touch.js';
 import {checkBulletCollisions,checkRamModeCollisions} from '../collisions.js';
 import {crewPass,crusher,yardTurn} from '../graveyard.js';
@@ -120,7 +120,7 @@ fire(rock);assert.equal(rock.hp,0);assert(yard.shards.length);
 yardTurn(hurt);assert(!yard.scrap.includes(rock));
 crewPass();
 let covered=0,cutting=false;
-for(let i=1;i<=180;i++){
+for(let i=1;i<=250;i++){
   yardTurn(hurt);
   if(yard.crew[2].collecting)covered++;
   if(yard.saws?.some(d=>d.rushing))cutting=true;
@@ -134,6 +134,18 @@ for(let i=1;i<=180;i++){
 assert.equal(covered,135);assert(cutting);assert.equal(yard.saws.length,2);
 fire(yard.saws[0],1000);assert(yard.saws[0].health<=0);
 yard.crew[1].health=0;yardTurn(hurt);assert(!s.enemies.some(e=>e.sawDrone));
+// No self-healing on overdrive, even when a late shot charges the capacitor.
+const raj=yard.crew[2];
+yard.crew[0].health=0;
+raj.health-=10;
+yard.energy=100;yard.power=0;yardTurn(hurt);
+assert.equal(raj.health,raj.maxHealth-10);
+touch.enabled=true;Object.assign(p,{x:42,y:506,invulnerable:true});
+for(let i=0;i<2400&&raj.health>0;i++){
+  s.incrementFrameCount();yardTurn(hurt);handleShooting();updateBullets();checkBulletCollisions();
+}
+touch.enabled=false;
+assert(raj.health<=0,'stock mobile auto-fire should finish solo Raj from across the arena');
 const commander=boss();
 commander.clock=120;yardTurn(hurt);
 const wall=s.run.yard.gate,plate=wall.plates[0];
@@ -183,4 +195,14 @@ Object.assign(p,{x:solo.spikes[0].x,y:solo.spikes[0].y});
 runAttack(solo,87);assert.equal(p.health,86);
 solo.ai.awakened=true;runAttack(solo,246);assert.equal(solo.spikes.length,5);
 solo.ai.health=0;runAttack(solo,247);assert.equal(solo.spikes.length,0);
+const voyage=boss();
+for(const clock of [1,300,600,900,1200,1590]){
+  voyage.clock=clock;crusher(voyage,hurt);
+  wreckage(c,clock,1,clock);
+  for(let j=0;j<50;j++)crusher(voyage,hurt);
+  assert.equal(s.run.yard.route,Math.min(clock/300,4));
+}
+const fast=boss();fast.pilot.stage=3;
+for(let i=0;i<180;i++){fast.clock++;crusher(fast,hurt);}
+assert.equal(s.run.yard.route,4);
 console.log('PASS Claw deflection and spikes, plasma, servo crush, paired blast radius and EMP stun limit');

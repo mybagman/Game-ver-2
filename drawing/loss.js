@@ -19,6 +19,17 @@ export function beginLoss(){
   const calls=['Cheetah! Cheetahhhhhh!','It’s not over yet!','Stay with me, Cheetah!','Cheetah? Answer me.'];
   const count=r.lossCount=(r.lossCount||0)+1;
   let line=calls[(count-1)%calls.length],hint=false;
+  // The revived formation survives Continue, but is discarded on a new wave.
+  if(g?.returned && !g.assist && (!g.done || r.pair)){
+    g.losses=(g.losses||0)+1;
+    if(g.losses===3){
+      g.assist=true;
+      g.repair=null;
+      if(r.pair)r.pair.spiral=null;
+      r.notice='GLITCH   /   DAMAGE REDUCED   •   DRONES OFFLINE';
+      r.until=s.frameCount+280;
+    }
+  }
   if(g&&!g.done&&!g.returned){
     g.losses=(g.losses||0)+1;
     if(g.losses>=2&&!g.hinted&&g.ships[2].health>0&&p.lives){

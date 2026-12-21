@@ -4,7 +4,8 @@ import {spawnWave,tryAdvanceWave,renderCinematic} from '../waveManager.js';
 import {select} from '../campaign.js';
 import {updatePlayerMovement,updateBullets} from '../updates.js';
 import {updateEnemies} from '../enemies.js';
-import {checkBulletCollisions} from '../collisions.js';
+import {beginLoss} from '../drawing/loss.js';
+import {applyPlayerDamage,checkBulletCollisions} from '../collisions.js';
 import {bankDrops} from '../goldstar.js';
 import {muster,tactics,deflect,salvage,fleetLevel} from '../ranks.js';
 import {wind,denial,pinTurn} from '../lunar.js';
@@ -233,10 +234,25 @@ for(const echo of [false,true]){
   assert(!pair.fate&&restored===s.run.trio&&restored.tick===330);
   assert.equal(restored.drones.length,4);
   assert.equal(pair.drones.length,4);
+  if(!echo){
+    globalThis.document={createElement:()=>({getContext:()=>c})};
+    Object.assign(s.player,{lives:3,health:100,invulnerable:false,boosting:false,shieldActive:false});
+    for(let i=1;i<=3;i++){
+      beginLoss();beginLoss();
+      assert.equal(restored.losses,i);assert.equal(!!restored.assist,i===3);
+      s.run.loss=null;s.player.health=100;
+    }
+    assert.equal(s.player.lives,0);
+    applyPlayerDamage(20);assert.equal(s.player.health,87);
+    pair.clock=1800;updateEnemies();tryAdvanceWave();
+    assert(!pair.spiral&&!restored.drones.length&&!pair.drones.length);
+    assert(!s.enemies.some(e=>e.woven));
+  }
   pilot.health=ai.health=0;updateEnemies();tryAdvanceWave();
   assert(!s.run.pair&&restored.drones.every(d=>s.enemies.includes(d)));
   for(const e of restored.ships)e.health=0;
   updateEnemies();tryAdvanceWave();
   assert(restored.done&&!s.enemies.some(d=>d.woven));
 }
+spawnWave(3);assert(!s.run.trio);
 console.log('PASS halfway scene, Pin echo, restored pilots, independent drone fleets and final cleanup');

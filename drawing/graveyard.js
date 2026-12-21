@@ -112,13 +112,93 @@ export function wreckage(c,t,p,boss){
   }else hulk(c,boss);
 }
 
-// Track the same broken spine from the engine bells to the bow. Raised
-// structures move farther than their shadows as the camera banks past.
+const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+function flare(c,x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);g.addColorStop(1,color+'00');
+  rect(c,g,x-r,y-r,2*r,2*r);
+}
+
+// The drive train burns out from the outside in. The last escape pods
+// launch through a torn flight deck before the power surge reaches the bow.
+function abandonShip(c,u){
+  for(let i=0;i<6;i++){
+    const x=(i%2?1:-1)*(252-98*Math.floor(i/2)),y=927+25*Math.floor(i/2);
+    const f=(u-.56-i*.105)*2.5;
+    if(f<0||f>1)continue;
+    const h=260*Math.sin(Math.PI*f);
+    flare(c,x,y,h*.6,'#ff561b');
+    poly(c,'#ff842f',x-32,y,x+32,y,x+9,y+h*.63,x,y+h);
+    poly(c,'#fff2ae',x-18,y,x+18,y,x,y+h*.54);
+  }
+  c.save();c.translate(0,420);
+  rect(c,ink,-108,-130,216,260);
+  for(let i=0;i<12;i++){
+    const x=(i%2?1:-1)*90,y=Math.floor(i/2)*41-114;
+    rect(c,steel,x-10,y,20,33);rect(c,amber,x-9,y,18,4);
+  }
+  for(let i=0;i<5;i++){
+    const v=Math.max(0,(u-1.48-i*.115)*1.55),side=i%2?1:-1;
+    if(v>1)continue;
+    c.save();c.translate(side*(38+540*v*v),-80+40*i-390*v);c.rotate(side*Math.atan(2.77*v));
+    if(v)poly(c,'#6cf4ff',-5,10,5,10,0,14+55*v);
+    poly(c,'#b7d5e6',-11,12,-10,-6,0,-20,10,-6,11,12);
+    rect(c,'#154058',-7,-8,14,8);rect(c,'#fa763d',-11,4,22,4);c.restore();
+  }
+  c.restore();
+  for(const side of [-1,1]){
+    for(let i=0;i<26;i++){
+      const y=235-i*23,x=side*(74+Math.max(0,i-10)*3);
+      const f=u-2.24-i*.04;
+      rect(c,ink,x-11,y,22,24);
+      rect(c,f<0?steel:f<.28?'#ffb74e':'#593331',x-6,y,12,19);
+      if(f>0&&f<.4)flare(c,x,y,76*Math.sin(f*Math.PI/.4),'#ff792c');
+    }
+  }
+}
+
+function warpCore(c,t,u){
+  c.save();c.translate(0,-490);
+  const power=smooth((u-3.13)*1.5),pulse=Math.sin(t*.044);
+  ring(c,0,0,96,ink,191);
+  ring(c,0,0,168,steel,22);
+  for(let i=0;i<24;i++){
+    c.rotate(Math.PI/12);
+    poly(c,i%3?'#263951':'#647791',-16,-181,-9,-145,9,-145,16,-181);
+    rect(c,edge,-12,-180,24,3);
+    rect(c,power>.3?ice:amber,-7,-159,14,5);
+    if(i%3===0)rect(c,ink,-6,-191,12,26);
+  }
+  c.globalAlpha=.18+.82*power;
+  flare(c,0,0,265+pulse*18,'#6052ff');
+  for(let j=0;j<3;j++){
+    c.save();c.rotate(t*(j===1?-.009:.005)+j*2);
+    const r=132-j*24;
+    ring(c,0,0,r,'#152448',15);
+    for(let i=0;i<6;i++){
+      c.rotate(Math.PI/3);
+      c.beginPath();c.arc(0,0,r,.035,.94);
+      c.strokeStyle=j===1?'#c387ff':'#53c9ff';c.lineWidth=5;c.stroke();
+      rect(c,ice,r-6,-4,12,8);
+      c.beginPath();c.moveTo(0,0);
+      for(let k=1;k<=8;k++)c.lineTo(k*r/8,Math.sin(t*.14+k*4+i)*k);
+      c.strokeStyle='#9edfff80';c.lineWidth=1.6;c.stroke();
+    }
+    c.restore();
+  }
+  flare(c,0,0,92+10*pulse,'#48ecff');
+  ring(c,0,0,37+4*pulse,'#bcffff',7);
+  ring(c,0,0,15,'#f3ffff',29);
+  c.restore();
+}
+
+// One continuous flight path, then a sustained orbit over the reactor.
 function hulk(c,t){
-  const a=t*Math.PI/330,close=(1-Math.cos(a))*.5;
-  const zoom=.42+1.22*close;
-  const x=188*Math.sin(a*2),y=-855*Math.sin(a);
-  const roll=1.25*(1-close)+.22*Math.sin(a*2);
+  const u=s.run.yard?.route??Math.min(4,t/300),a=t*.005;
+  const path=[[0,0,.4,1.21],[-86,873,1.04,.19],[75,420,1.27,-.18],
+    [-60,-14,1.25,.21],[95*Math.cos(a),-490+59*Math.sin(a),1.18+.09*Math.cos(a),.45*Math.sin(a)]];
+  const i=Math.min(3,Math.floor(u)),f=smooth(u-i);
+  const [x,y,zoom,roll]=path[i].map((v,j)=>v+(path[i+1][j]-v)*f);
   const paint=(...args)=>poly(c,...args);
   const lift=z=>c.translate(z*(.38*Math.cos(a)-x/460),z*(.22-y/1050));
   c.save();c.translate(480,270);c.rotate(roll);c.scale(zoom,zoom);c.translate(-x,-y);
@@ -212,6 +292,8 @@ function hulk(c,t){
     c.lineWidth=5;c.strokeStyle=j%2?'#0e1523':'#674034';c.stroke();
   }
   c.restore();
+  abandonShip(c,u);
+  if(y+490<560/zoom+270)warpCore(c,t,u);
   c.restore();
   rect(c,'#03091a60',0,0,960,540);
 }
@@ -365,13 +447,13 @@ export function yardSignals(c){
     if(saw.health>0&&saw.cut&&saw.cut.age<32)target(c,saw,saw.cut,'#ff7053');
     if(cell.health>0){
       c.beginPath();c.arc(cell.x,cell.y,49,-Math.PI/2,-Math.PI/2+Math.PI*2*
-        (cell.collecting?(135-cell.cycle)/135:(180-cell.cycle)/45));
+        (cell.remaining??1));
       c.strokeStyle=cell.collecting?ice:amber;c.lineWidth=4;c.stroke();
-      if(!cell.collecting){c.fillStyle=amber;c.fillText('OPEN',cell.x,cell.y+61);}
+      if(!cell.collecting){c.fillStyle=amber;c.fillText('CORE OPEN',cell.x,cell.y+61);}
     }
     if(cell.health>0&&cell.collecting){
       ring(c,cell.x,cell.y,43,cell.flash?'white':ice,4);
-      c.fillStyle=ice;c.fillText('ABSORB',cell.x,cell.y+61);
+      c.fillStyle=ice;c.fillText(cell.remaining<.2?'VENTING SOON':'ABSORB',cell.x,cell.y+61);
     }
     if(y.age>104&&y.crew.some(e=>e.health>0)){
       rect(c,ink,s.canvas.width/2-95,89,190,22);

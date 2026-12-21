@@ -100,7 +100,7 @@ function crewTurn(y,hurt,w,h){
   if(y.energy>=100&&!y.power){
     y.power=150;y.energy=0;sfx('overdrive');
     for(const e of y.crew.filter(alive)){
-      e.health=Math.min(e.maxHealth,e.health+24);
+      if(e!==cell)e.health=Math.min(e.maxHealth,e.health+24);
       for(let j=-2;j<=2;j++){
         const a=aim(e,q)+j*.23;
         s.pushLightning({x:e.x,y:e.y,dx:4*Math.cos(a),dy:4*Math.sin(a),damage:10,size:9,bondColor:'#79ffde',wait:18});
@@ -110,16 +110,20 @@ function crewTurn(y,hurt,w,h){
   for(const [i,e] of y.crew.entries()){
     if(!alive(e))continue;
     const x=w*(.28+.22*i+.083*Math.sin(t*.021+i)),z=h*(.398+.053*Math.sin(t*.029+i));
-    if(!e.cut&&!e.collecting)steer(e,x,z,t<65?7:y.power?6:4);
+    if(!e.cut&&(e!==cell||t<=40))steer(e,x,z,t<65?7:y.power?6:4);
     e.heading=aim(e,q);
   }
   if(alive(cell)){
-    cell.cycle=(t+140)%180;
-    cell.collecting=cell.cycle<135;
+    // Park while venting so even a stock shot from the far corner can land.
+    const absorb=135,vent=115;
+    const cycle=(t+absorb+vent-40)%(absorb+vent);
+    cell.collecting=cycle<absorb;
+    cell.remaining=cell.collecting?(absorb-cycle)/absorb:(absorb+vent-cycle)/vent;
     if(cell.flash)cell.flash--;
     if(cell.collecting){
       const ally=alive(saw)?saw:alive(hook)?hook:null;
       if(ally)steer(cell,(ally.x+q.x)*.5,(ally.y+q.y)*.5,6);
+      else steer(cell,w*(.5+.23*Math.sin(t*.021)),h*.32,4);
     }
   }
   if(alive(hook)){
@@ -215,7 +219,7 @@ export function yardTurn(hurt){
   // before the bow arrives, then scroll the same geometry through the battle.
   if(!pair){y.gate=null;return;}
   const f=pair.clock%330;
-  if(f===120)y.gate=bulkhead(w*(.5+.21*Math.sin(pair.clock*.013)),w);
+  if(f===120&&!(y.route>=4))y.gate=bulkhead(w*(.5+.21*Math.sin(pair.clock*.013)),w);
   const gate=y.gate;
   if(gate){
     if(f>=180)gate.y+=6;
@@ -331,6 +335,11 @@ export function crusher(pair,hurt){
   const {ai,pilot:p,clock:t}=pair,q=s.player,{width:w,height:h}=s.canvas;
   const y=s.run.yard;
   if(!y)return;
+  // Advance along one wreck. Armour breaks speed up the approach, while
+  // a prolonged fight still reaches the reactor. Never reverse on a kill.
+  const damage=1-Math.max(0,p.health)/p.maxHealth;
+  const goal=Math.min(4,Math.max(t/300,damage*6,p.stage===3?4:0));
+  y.route=Math.max(y.route||0,Math.min(goal,(y.route||0)+.023));
   if(alive(p)){
     if(p.exposed)p.exposed--;
     // Kharn dives through the opening first. The pilot has the remaining
