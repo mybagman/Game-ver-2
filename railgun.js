@@ -1,3 +1,4 @@
+import {hitWreck} from './graveyard.js';
 import {mirrorHit} from './chameleon.js';
 // railgun.js - Rail gun weapon system for Gold Star (replaces homing missiles)
 import * as state from './state.js';
@@ -68,6 +69,10 @@ export function updateRailGunShots() {
     shot.x += shot.vx;
     shot.y += shot.vy;
     if(mirrorHit(shot,shot.damage))return false;
+    const wreck=hitWreck(shot,shot.damage);
+    if(wreck){shot.hitEnemies.push(wreck);shot.damage*=.75;
+      if(--shot.pierceCount<=0)return false;
+    }
     
     // Check bounds
     if (shot.x < -50 || shot.x > state.canvas.width + 50 ||

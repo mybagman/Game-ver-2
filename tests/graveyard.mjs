@@ -3,7 +3,8 @@ import * as s from '../state.js';
 import {spawnWave,tryAdvanceWave,renderCinematic} from '../waveManager.js';
 import {updateEnemies} from '../enemies.js';
 import {updatePlayerMovement,handleShooting} from '../updates.js';
-import {checkRamModeCollisions} from '../collisions.js';
+import {touch,aim} from '../touch.js';
+import {checkBulletCollisions,checkRamModeCollisions} from '../collisions.js';
 import {crewPass,crusher,yardTurn} from '../graveyard.js';
 import {friendsTurn,fateTurn,finishFate,pinTurn} from '../lunar.js';
 import {yardSignals,rig,wreckage} from '../drawing/graveyard.js';
@@ -96,3 +97,47 @@ for(let i=0;i<135;i++){h.clock++;pinTurn(h,hurt);}
 assert(!h.spiral);h.clock=1000;pinTurn(h,hurt);assert(!h.spiral);
 h.clock=1801;pinTurn(h,hurt);assert(h.spiral&&!h.spiral.speak);
 console.log('PASS stock impacts, Ram, Graveyard crew, armour, Claw, bulkheads, repulsion and repeated spiral');
+
+function fire(o,damage=10){
+  s.pushBullet({x:o.x,y:o.y,owner:'player',damage,size:6,dx:0,dy:-10});
+  checkBulletCollisions();
+}
+const flights=[];
+for(const i of [2,3]){
+  reset(i);s.run.progress=.8;s.keys.d=true;
+  for(let j=0;j<12;j++)updatePlayerMovement();
+  s.keys.d=false;const x=p.x;updatePlayerMovement();
+  assert(p.x>x);flights.push([p.x,p.y,p.vx,p.vy]);
+}
+assert.deepEqual(flights[0],flights[1]);
+assert.match(s.run.radio,/Watch out for floating debris/);
+yardTurn(hurt);
+const yard=s.run.yard,rock=yard.scrap[0];
+Object.assign(rock,{x:p.x,y:p.y-92,dx:0,dy:3});
+touch.enabled=true;assert(aim().y<0);touch.enabled=false;
+fire(rock);assert.equal(rock.hp,10);
+fire(rock);assert.equal(rock.hp,0);assert(yard.shards.length);
+yardTurn(hurt);assert(!yard.scrap.includes(rock));
+crewPass();
+let covered=0,cutting=false;
+for(let i=1;i<=180;i++){
+  yardTurn(hurt);
+  if(yard.crew[2].collecting)covered++;
+  if(yard.saws?.some(d=>d.rushing))cutting=true;
+  if(i===139){
+    const link=yard.chain.paths[0][10];
+    p.x=link.x;p.y=link.y;
+    const hp=p.health;yardTurn(hurt);assert(yard.chain.caught&&p.health<hp);
+    i++;covered++;
+  }
+}
+assert.equal(covered,135);assert(cutting);assert.equal(yard.saws.length,2);
+fire(yard.saws[0],1000);assert(yard.saws[0].health<=0);
+yard.crew[1].health=0;yardTurn(hurt);assert(!s.enemies.some(e=>e.sawDrone));
+const commander=boss();
+commander.clock=120;yardTurn(hurt);
+const wall=s.run.yard.gate,plate=wall.plates[0];
+wall.y=plate.y=p.y-6;p.x=plate.x;
+fire(plate,30);assert.equal(plate.hp,0);
+const hp=p.health;commander.clock=182;yardTurn(hurt);assert.equal(p.health,hp);
+console.log('PASS matched drift, debris targeting, damage, chain whip, saw drones, Raj cycle and hull breach');

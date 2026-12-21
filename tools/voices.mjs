@@ -15,6 +15,7 @@ if(final.length!==pages.length)throw Error('Check defeat dialogue');
 for(const page of pages){
   add(page.name,page.line);add(page.name,final[page.id].slice(1,-1));
 }
+add('GLITCH',pages[3].opening);
 const moon=read('lunar')+read('drawing/lunar');
 for(const [,actor,line,last] of moon.matchAll(/\['([LAM])',\d+,'#[^']+','([^']+)','([^']+)'/g)){
   add(actor,line);add(actor,last);

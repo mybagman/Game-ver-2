@@ -124,6 +124,7 @@ export function arrival(c,w,h,zoom){
   c.restore();
   if(t>=141){
     r.arrival=null;
+    if(r.chapter.id===3)dialogue('GLITCH',r.chapter.opening);
     if(r.visitor)dialogue(r.chapter.name,r.radio.split('   /   ')[1]);
   }
 }

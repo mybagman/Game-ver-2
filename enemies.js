@@ -14,7 +14,7 @@ function hullContact(e){
   p.x=Math.max(16,Math.min(state.canvas.width-16,e.x+Math.cos(a)*(reach+46)));
   p.y=Math.max(16,Math.min(state.canvas.height-16,e.y+Math.sin(a)*(reach+46)));
   r.glideX=r.glideY=0;
-  applyPlayerDamage(e.rush||e.leader||e.operator?38:30,true);
+  applyPlayerDamage(e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true);
   createExplosion(e.x,e.y,'orange');
 }
 
@@ -1055,7 +1055,7 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
-    if(e.operator||e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
+    if(e.sawDrone||e.operator||e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
     if(e.entry){flyIn(e);return true;}
     if(e.attachedTo||e.type==='battery')return true;
     if(e.lesson)discipleTurn(e);

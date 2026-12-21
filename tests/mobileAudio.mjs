@@ -45,7 +45,7 @@ console.log('PASS gesture retry, Safari interruption, background, mute, resume a
 const {readFileSync}=await import('node:fs');
 const bytes=readFileSync(new URL('../voices.bin',import.meta.url));
 const bank=JSON.parse(bytes.subarray(4,4+bytes.readUInt32LE(0)));
-for(const line of ['We’re entering an area of high solar winds.','We can take this clown!',
+for(const line of ['We are entering a ship graveyard. Watch out for floating debris.','We’re entering an area of high solar winds.','We can take this clown!',
     'M seems to be the key to their survival. Take her down and we can defeat the rest.',
     'Cheetah! Cheetahhhhhh!','It’s not over yet!','What is this sorcery?',
     'It seems she can change the course of time.']){

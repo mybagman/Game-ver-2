@@ -7,7 +7,7 @@ import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, 
 import { triggerTunnelCollision } from './drawing/Effects.js';
 
 export function updatePlayerMovement() {
-  if(state.run.pair?.grab?.held)return;
+  if(state.run.pair?.grab?.held){state.run.glideX=state.run.glideY=0;return;}
   // Update dash timers
   if (state.player.dashing) {
     state.player.dashTimer--;
@@ -133,7 +133,7 @@ export function updatePlayerMovement() {
     state.player.vy = 0;
   }
   
-  if(state.wave===2)drift(pilot,startX,startY);
+  if(state.wave===2||state.wave===3)drift(pilot,startX,startY);
   // Smoothly interpolate rotation towards target
   const rotationSpeed = 0.15; // How fast the ship rotates
   let rotationDiff = state.player.targetRotation - state.player.rotation;

@@ -1,3 +1,4 @@
+import {hitWreck,splashWreck} from './graveyard.js';
 import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
 import {interceptLight,mirrorHit} from './chameleon.js';
@@ -113,6 +114,7 @@ function applyPlasmaAOE(bullet) {
   const aoeRadius = bullet.aoeRadius;
   const aoeDamage = bullet.megaCannon ? (bullet.damage || 50) * 0.5 : (bullet.damage || 25) * 0.6;
   
+  splashWreck(bullet,aoeRadius,aoeDamage);
   // Create explosion visual
   const explosionColor = bullet.megaCannon ? "megashot" : "plasma";
   createExplosion(bullet.x, bullet.y, explosionColor);
@@ -231,6 +233,10 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
+    if(hitWreck(b,damage)){
+      applyPlasmaAOE(b);
+      state.bullets.splice(bi,1);continue;
+    }
     if(mirrorHit(b,damage)||interceptDroneShield(b,damage)||interceptLight(b,damage)||pawnMirror(b,damage)||deflect(b,damage)){
       state.bullets.splice(bi,1);
       continue;

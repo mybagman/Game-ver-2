@@ -103,6 +103,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   sendFormations();
   r.notice=waveIndex===2?'LOW EARTH ORBIT   /   ZERO-G':waveIndex===0?'01   /   CANTERBURY PLAINS    •    NZ':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
   r.until=r.stageStart+160;
+  if(waveIndex===3&&!r.arrival)dialogue('GLITCH',r.chapter.opening);
   if(!r.visitor){r.radio='GLITCH   /   '+r.chapter.opening;r.radioUntil=state.frameCount+280;}
 }
 

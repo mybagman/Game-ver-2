@@ -1,3 +1,4 @@
+import {hitWreck,splashWreck} from './graveyard.js';
 import {mirrorHit} from './chameleon.js';
 // homingMissiles.js - Homing missile system for reflector power-up
 import * as state from './state.js';
@@ -98,6 +99,9 @@ export function updateHomingMissiles() {
     missile.x += missile.vx;
     missile.y += missile.vy;
     if(mirrorHit(missile,AOE_DAMAGE))return false;
+    if(hitWreck(missile,AOE_DAMAGE)){
+      applyAOEDamage(missile.x,missile.y,AOE_RADIUS,AOE_DAMAGE);return false;
+    }
     
     // Add trail point (reduced trail length for performance)
     if (!missile.trail) missile.trail = [];
@@ -162,6 +166,7 @@ function findNearestEnemy(x, y, enemies) {
 }
 
 function applyAOEDamage(x, y, radius, damage) {
+  splashWreck({x,y},radius,damage);
   for (const enemy of state.enemies) {
     const dist = Math.hypot(enemy.x - x, enemy.y - y);
     if (dist <= radius) {

@@ -33,8 +33,65 @@ export function crewPass(){
     return true;
   }
   if(y.crew.some(alive))return true;
-  y.chain=null;y.energy=y.power=0;
+  retireSaws(y);y.chain=null;y.energy=y.power=0;
   return false;
+}
+function retireSaws(y){
+  if(!y.saws?.length)return;
+  for(const blade of y.saws)blade.health=0;
+  s.filterEnemies(e=>!e.sawDrone);y.saws=[];
+}
+function launchSaws(y,saw,t,w,h){
+  if(!alive(saw)){retireSaws(y);return;}
+  if(t===64){
+    y.saws=[-1,1].map(side=>{
+      const blade={type:'saw-drone',sawDrone:true,side,fromBoss:true,size:42,
+        health:32,maxHealth:32,x:saw.x+side*48,y:saw.y};
+      s.pushEnemy(blade);return blade;
+    });
+    sfx('launch');
+  }
+  for(const blade of y.saws||[]){
+    if(!alive(blade))continue;
+    const f=(t-64+(blade.side===1?58:0))%204;
+    if(f===108)blade.mark={x:s.player.x,y:s.player.y};
+    if(f===141)blade.angle=aim(blade,blade.mark);
+    if(f>=141&&f<183){
+      const next=point(blade,blade.angle,y.power?12:9);
+      blade.x=clamp(next.x,w);blade.y=clamp(next.y,h);
+    }else if(f<108||f>=183){
+      blade.mark=null;
+      const a=t*.044+(blade.side<0?Math.PI:0);
+      steer(blade,clamp(saw.x+86*Math.cos(a),w),clamp(saw.y+68*Math.sin(a),h),7);
+    }
+    blade.rushing=f>=141&&f<183;
+  }
+}
+// Each whip uses the same chain segments for its artwork and hit detection.
+function lash(y,hook,q,hurt){
+  const chain=y.chain,k=++chain.age;
+  const reach=Math.min(520,distance(hook,chain)+85),a=aim(hook,chain);
+  const extend=Math.max(0,Math.min(1,(k-29)/16,(94-k)/19));
+  const sweep=Math.max(0,Math.min(1,(k-43)/36));
+  chain.paths=[-1,1].map(side=>{
+    const path=[hook];
+    for(let i=1;i<=20;i++){
+      const u=i/20;
+      const bend=.18*Math.sin(Math.PI*u)*Math.sin(k*.16-u*4);
+      const tip=point(hook,a+side*(.54-1.08*sweep+bend),reach*extend*u);
+      const prev=path[i-1],dx=tip.x-prev.x,dy=tip.y-prev.y;
+      const v=Math.min(1,Math.max(0,((q.x-prev.x)*dx+(q.y-prev.y)*dy)/(dx*dx+dy*dy||1)));
+      if(k>=32&&!chain.caught&&!q.dashing&&!q.ramMode&&!q.invulnerable&&
+          Math.hypot(prev.x+v*dx-q.x,prev.y+v*dy-q.y)<16){
+        hurt(y.power?26:18);chain.caught=true;sfx('hit');
+      }
+      path.push(tip);
+    }
+    return path;
+  });
+  if(k===30)sfx('launch');
+  if(chain.caught&&k>73&&!q.ramMode&&!q.dashing)steer(q,hook.x,hook.y,y.power?5:3);
+  if(k>=94)y.chain=null;
 }
 function crewTurn(y,hurt,w,h){
   const [hook,saw,cell]=y.crew,q=s.player,t=++y.age;
@@ -56,7 +113,8 @@ function crewTurn(y,hurt,w,h){
     e.heading=aim(e,q);
   }
   if(alive(cell)){
-    cell.collecting=t>100&&t%172<76&&!y.power;
+    cell.cycle=(t+140)%180;
+    cell.collecting=cell.cycle<135;
     if(cell.flash)cell.flash--;
     if(cell.collecting){
       const ally=alive(saw)?saw:alive(hook)?hook:null;
@@ -65,18 +123,9 @@ function crewTurn(y,hurt,w,h){
   }
   if(alive(hook)){
     if(t%187===90)y.chain={x:q.x,y:q.y,age:0};
-    const chain=y.chain;
-    if(chain){
-      const k=++chain.age;
-      const u=Math.max(0,Math.min(1,(k-32)/18,(86-k)/24));
-      chain.tip={x:hook.x+(chain.x-hook.x)*u,y:hook.y+(chain.y-hook.y)*u};
-      if(k>=34&&k<=55&&!chain.caught&&distance(chain.tip,q)<31&&!q.dashing&&!q.ramMode&&!q.invulnerable){
-        hurt(y.power?18:10);chain.caught=true;
-      }
-      if(chain.caught&&!q.ramMode&&!q.dashing)steer(q,hook.x,hook.y,y.power?6:3.5);
-      if(k>=86)y.chain=null;
-    }
+    if(y.chain)lash(y,hook,q,hurt);
   }else y.chain=null;
+  launchSaws(y,saw,t,w,h);
   if(alive(saw)){
     if(t%187===129)saw.cut={x:q.x,y:q.y,age:0};
     const cut=saw.cut;
@@ -94,24 +143,70 @@ function crewTurn(y,hurt,w,h){
   }
 }
 function chunk(y,x,z,a,v,r,thrown=false){
-  y.scrap.push({x,y:z,r,thrown,dx:v*Math.cos(a),dy:v*Math.sin(a),spin:y.tick,kind:y.tick%3});
+  const hp=thrown?10:r>=32?30:20;
+  y.scrap.push({x,y:z,r,thrown,hp,max:hp,dx:v*Math.cos(a),dy:v*Math.sin(a),spin:y.tick,kind:thrown?0:y.index%4});
+}
+function fracture(b,damage){
+  b.hp=Math.max(0,b.hp-damage);b.flash=5;
+  const y=s.run.yard;
+  if(!b.hp){
+    sfx('blast');
+    y.shards??=[];
+    for(let i=0;i<10;i++){
+      const a=i*2.4,v=1.1+(i%4)*.86;
+      y.shards.push({x:b.x,y:b.y,dx:Math.cos(a)*v,dy:Math.sin(a)*v+1,
+        spin:a,life:22+i,hot:i%3===0});
+    }
+  }
+  for(let j=0;j<(b.hp?4:14);j++){
+    s.pushExplosion({x:b.x,y:b.y,dx:Math.sin(j*2.4)*3,dy:Math.cos(j*2.4)*3,
+      radius:b.hp?2:3+j%7,color:j%2?'#ff8633':'#fff8b4',life:12+j%6});
+  }
+}
+export function hitWreck(shot,damage){
+  const y=s.run.yard;
+  if(!y)return false;
+  const target=y.scrap.find(b=>b.hp>0&&distance(b,shot)<b.r+(shot.size||4)/2)||
+    y.gate?.plates.find(b=>b.hp>0&&Math.abs(b.x-shot.x)<=b.width/2&&Math.abs(b.y-shot.y)<20);
+  if(!target||shot.hitEnemies?.includes(target))return false;
+  fracture(target,damage);return target;
+}
+export function splashWreck(shot,radius,damage){
+  const y=s.run.yard;
+  if(!y)return;
+  for(const b of [...y.scrap,...(y.gate?.plates||[])]){
+    if(b.hp>0&&distance(b,shot)<radius+(b.r||16))fracture(b,damage);
+  }
+}
+function bulkhead(x,w){
+  const gap=w*.235,plates=[];
+  for(const side of [-1,1]){
+    const span=(side<0?x:w-x)-gap,count=Math.ceil(span/94),width=span/count;
+    for(let j=0;j<count;j++)plates.push({x:x+side*(gap+(j+.5)*width),y:-45,width,hp:30,max:30});
+  }
+  return {x,gap,y:-45,plates};
 }
 export function yardTurn(hurt){
   const {yard:y,pair}=s.run;
   if(!y)return;
   const q=s.player,{width:w,height:h}=s.canvas,t=++y.tick;
   if(y.crew?.some(alive))crewTurn(y,hurt,w,h);
+  if(y.shards)y.shards=y.shards.filter(b=>{
+    b.x+=b.dx;b.y+=b.dy;b.spin+=.17;return --b.life>0;
+  });
   if(t%(pair?91:y.crew?.some(alive)?119:59)===1){
     const i=y.index=(y.index||0)+1;
-    chunk(y,w*(.08+.84*((i*.618)%1)),-35,1.57+.22*Math.sin(i),pair?4.5:2+i%3*.43,17+i%4*4);
+    chunk(y,w*(.08+.84*((i*.618)%1)),-35,1.57+.22*Math.sin(i),pair?4.5:2+i%3*.43,20+i%4*5);
   }
   y.scrap=y.scrap.filter(b=>{
-    b.x+=b.dx;b.y+=b.dy;b.spin+=.031;
+    if(b.hp===0)return false;
+    if(b.flash)b.flash--;
+    b.x+=b.dx;b.y+=b.dy;b.spin+=.018;
     if(distance(b,q)<b.r+9&&!pair?.grab?.held){
       if(!q.ramMode&&!q.dashing&&!q.voltronMode&&t>=(y.safe||0)){
         hurt(b.thrown?22:16);y.safe=t+32;
       }
-      sfx('hit');return false;
+      fracture(b,b.hp||0);return false;
     }
     return b.x>-70&&b.x<w+70&&b.y>-70&&b.y<h+70;
   });
@@ -119,11 +214,14 @@ export function yardTurn(hurt){
   // before the bow arrives, then scroll the same geometry through the battle.
   if(!pair){y.gate=null;return;}
   const f=pair.clock%330;
-  if(f===120)y.gate={x:w*(.5+.21*Math.sin(pair.clock*.013)),gap:w*.235,y:-45};
+  if(f===120)y.gate=bulkhead(w*(.5+.21*Math.sin(pair.clock*.013)),w);
   const gate=y.gate;
   if(gate){
     if(f>=180)gate.y+=6;
-    if(Math.abs(q.y-gate.y)<24&&Math.abs(q.x-gate.x)>gate.gap-8&&!gate.hit&&!pair.grab?.held){
+    for(const b of gate.plates){b.y=gate.y;if(b.flash)b.flash--;}
+    const block=gate.plates.find(b=>b.hp>0&&Math.abs(q.x-b.x)<b.width/2+8);
+    if(block&&Math.abs(q.y-gate.y)<24&&!gate.hit&&!pair.grab?.held){
+      if(q.ramMode)fracture(block,block.hp);
       gate.hit=true;if(!q.dashing&&!q.ramMode)hurt(20);
     }
     if(gate.y>h+45||f===0)y.gate=null;
@@ -149,7 +247,7 @@ export function crusher(pair,hurt){
     if(pair.salvage){
       for(const rock of pair.salvage)rock.age++;
       if(pair.salvage[0].age>=43){
-        for(const b of pair.salvage)chunk(y,b.x,b.y,b.a,5.2+p.stage*.6,18,true);
+        for(const b of pair.salvage)chunk(y,b.x,b.y,b.a,5.2+p.stage*.6,19,true);
         pair.salvage=null;sfx('cannon');
       }
     }

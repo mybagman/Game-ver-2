@@ -16,6 +16,7 @@ export function drawEnemies(units=state.enemies) {
   
   units.forEach(e => {
     if (!e || e.goody||e.drone||e.type==='battery'||e.type==='heirloom') return;
+    if(e.sawDrone)return;
     if(e.operator||e.page?.id===3){rig(state.ctx,e);return;}
     if(e.lam){lunarShip(state.ctx,e);return;}
     if(e.woven){

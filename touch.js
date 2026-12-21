@@ -100,6 +100,21 @@ export function aim(){
       if(d<dist){best={x,y};dist=d;}
     }
   }
+  // Keep the enemy lock unless debris is about to cross the pilot's path.
+  const yard=s.run.yard;
+  if(yard){
+    let soonest=Infinity;
+    for(const b of [...yard.scrap,...(yard.gate?.plates||[])]){
+      if(!b.hp||b.y<0)continue;
+      const x=b.x-s.player.x,y=b.y-s.player.y,dx=b.dx??0,dy=b.dy??6;
+      const time=-(x*dx+y*dy)/(dx*dx+dy*dy||1);
+      const radius=b.r??b.width/2;
+      if(time<0||time>soonest||Math.hypot(x+dx*time,y+dy*time)>radius+19)continue;
+      if(time>60&&best)continue;
+      const lead=Math.min(time,Math.hypot(x,y)/(10+Math.hypot(dx,dy)));
+      soonest=time;best={x:x+dx*lead,y:y+dy*lead};
+    }
+  }
   return best;
 }
 function buzz(ms){if(touch.haptic)navigator.vibrate?.(ms);}
