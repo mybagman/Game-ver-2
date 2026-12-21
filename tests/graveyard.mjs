@@ -141,3 +141,46 @@ wall.y=plate.y=p.y-6;p.x=plate.x;
 fire(plate,30);assert.equal(plate.hp,0);
 const hp=p.health;commander.clock=182;yardTurn(hurt);assert.equal(p.health,hp);
 console.log('PASS matched drift, debris targeting, damage, chain whip, saw drones, Raj cycle and hull breach');
+
+// Kharn's new weapons are exercised without ambient impacts or older volleys.
+const duel=boss();
+assert.equal(duel.ai.maxHealth,421);
+assert.equal(duel.ai.parryChance,.22);
+duel.ai.parryChance=1;
+s.damageEnemy(duel.ai,10);assert.equal(duel.ai.health,421);
+s.damageEnemy(duel.ai,10);assert.equal(duel.ai.health,411);
+duel.ai.health=0;
+p.health=200;
+function runAttack(pair,t){
+  s.incrementFrameCount();pair.clock=t;crusher(pair,hurt);
+}
+let shells=0;
+for(let t=1;t<=245;t++){
+  runAttack(duel,t);
+  shells+=duel.shells.filter(b=>b.age===1).length;
+  if(t===136||t===161)yardSignals(c);
+  if(t===161){
+    assert.equal(duel.stunUntil,s.frameCount+21);
+    assert.equal(s.run.empUntil,s.frameCount+120);
+    const y=p.y,n=s.bullets.length;
+    s.keys.w=true;s.keys.arrowup=true;
+    updatePlayerMovement();handleShooting();
+    assert.equal(p.y,y);assert.equal(n,s.bullets.length);
+  }
+}
+assert.equal(shells,6);assert.equal(p.health,183);
+assert(s.lightning.filter(l=>l.plasma).length===6);
+assert(s.frameCount>duel.stunUntil);
+updatePlayerMovement();assert(p.vy<0);
+const close=boss();close.ai.health=0;Object.assign(p,{x:480,y:245});
+for(let i=85;i<139;i++)runAttack(close,i);
+assert(close.arm.close&&close.arm.hit);assert.equal(p.health,68);
+const solo=boss();solo.pilot.health=0;
+for(let i=22;i<87;i++)runAttack(solo,i);
+assert.equal(solo.spikes.length,3);
+assert(solo.spikes.every(b=>Number.isFinite(b.dx+b.dy)));
+Object.assign(p,{x:solo.spikes[0].x,y:solo.spikes[0].y});
+runAttack(solo,87);assert.equal(p.health,86);
+solo.ai.awakened=true;runAttack(solo,246);assert.equal(solo.spikes.length,5);
+solo.ai.health=0;runAttack(solo,247);assert.equal(solo.spikes.length,0);
+console.log('PASS Claw deflection and spikes, plasma, servo crush, paired blast radius and EMP stun limit');

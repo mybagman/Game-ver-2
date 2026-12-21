@@ -636,6 +636,13 @@ export function damageEnemy(e,amount){
   }
   if(e.type==='heirloom'){
     if(e.guard)return;
+    if(e.parryChance&&amount>0){
+      // A successful deflection guarantees the next hit penetrates.
+      if(!e.parried&&Math.random()<e.parryChance){
+        e.parried=true;e.parryUntil=frameCount+15;sfx('switch');return;
+      }
+      e.parried=false;
+    }
     e.health=Math.max(0,e.health-amount);
     if(!e.awakened&&e.health<=e.maxHealth/2){
       e.health=e.maxHealth/2;e.awakened=true;e.guard=30;

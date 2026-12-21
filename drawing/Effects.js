@@ -34,6 +34,15 @@ export function drawLightning() {
         c.beginPath();c.arc(l.x,l.y,r,0,7);c.fillStyle='#fff0a2';c.fill();c.stroke();c.restore();
       }
       c.save();c.translate(l.x,l.y);
+      if(l.plasma){
+        c.rotate(Math.atan2(l.dy,l.dx));
+        for(let j=3;j>=0;j--){
+          c.beginPath();c.arc(-6*j,0,10-j*2,0,7);
+          c.fillStyle=j?'#de50ff85':'#ffe2ff';c.fill();
+          c.strokeStyle='#e764ff';c.lineWidth=2;c.stroke();
+        }
+        c.restore();return;
+      }
       if(l.water){
         c.rotate(Math.atan2(l.dy,l.dx));
         for(let j=0;j<4;j++){

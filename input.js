@@ -101,7 +101,7 @@ export function setupInputHandlers() {
     // Steering and firing never activate speed boost.
     const p = state.player;
     const moving=touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d;
-    if(state.run.pair?.grab?.held)return;
+    if(state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
     if(key==='b'){
       if(p.speedLevel && moving && !p.boostCooldown && !p.ramMode && !p.dashing &&
           !p.voltronMode && !state.waveTransition && p.boostMeter>=BOOST_COST){

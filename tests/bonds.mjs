@@ -26,6 +26,8 @@ const patterns=new Set();
 for(const page of pages){
   for(const first of ['ai','pilot']){
     const pair=start(page.id),{ai,pilot}=pair;
+    // Isolate awakening gates from Claw's separate random deflection test.
+    if(page.id===3)ai.parryChance=0;
     assert.equal(ai.bond,page.item);
     assert.equal(pilot.page,page);
     const startX=ai.x;

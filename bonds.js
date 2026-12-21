@@ -32,6 +32,8 @@ export function deployPair(pilot){
   s.pushEnemy(ai);
   s.run.pair={ai,pilot,page,move:moves[id],clock:0,beat:0,round:0,solo:null,cast:null};
   if(id===3){
+    ai.health=ai.maxHealth=Math.round(hp*1.35);
+    ai.parryChance=.22;
     pilot.plates=[85,110,135];pilot.size=92;
     if(s.run.yard)s.run.yard.scrap=[];
   }
@@ -62,7 +64,7 @@ function fire(pair,o,k){
   switch(id){
     case 1: shot(o,a+(k-2)*.062,5+k*.85);break;
     case 2: for(const d of [-1,1])shot(flank(d,65),a+d*(k-2)*.18,4);break;
-    case 3: if(!k)for(let i=-3;i<=3;i++)shot(flank(i,36),a,4,Math.abs(i)*7);break;
+    case 3: if(!k)for(let i=-1;i<=1;i++)shot(flank(i,60),a,4,Math.abs(i)*16);break;
     case 4: if(!k)for(let i=1;i<=6;i++)shot(point(o,a,22*i),a,4.1,7*i);break;
     case 5: if(k===0||k===4)fan(o,7,.16,k?6:3.2);break;
     case 6: if(k%2===0)fan(cast.origin,3,.32,3+k,cast.angle);break;
@@ -253,7 +255,10 @@ function combine({page,pilot,ai,cast,round}){
         const o={x:pilot.x+(ai.x-pilot.x)*j/5,y:pilot.y+(ai.y-pilot.y)*j/5};
         launch(o,axis+Math.sign(Math.sin(bearing(o,m)-axis))*Math.PI/2,4.5,15);
       }break;
-    case 3:case 7:case 13:case 20:case 25:case 28:
+    case 3:
+      for(const unit of [pilot,ai])launch(unit,bearing(unit,m),4.6,16);
+      break;
+    case 7:case 13:case 20:case 25:case 28:
       // Fire from the reflected position as well as the real pilot.
       for(const unit of [pilot,ai]){
         const reflection={x:s.canvas.width-unit.x,y:unit.y};
