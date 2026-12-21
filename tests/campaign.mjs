@@ -133,7 +133,8 @@ s.keys.arrowup=true;
 let previous=0;
 for(let rank=0;rank<=11;rank++){
   s.goldStarAura.level=rank;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);
-  for(let i=0;i<300;i++)handleShooting();
+  // Measure long enough to resolve a 2% increase despite fractional cooldowns.
+  for(let i=0;i<1200;i++)handleShooting();
   const total=s.bullets.reduce((sum,b)=>sum+b.damage,0);
   assert(total>previous,'Firepower '+rank);previous=total;
 }

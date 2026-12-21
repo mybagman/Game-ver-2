@@ -1,3 +1,4 @@
+import {piercingRanks} from './railgun.js';
 import {touch} from './touch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import * as s from './state.js';
@@ -18,7 +19,7 @@ function parts(){
     ['Escort drones',[35,60,100],r,'escorts',n=>n+(n===1?' escort':' escorts')+'. Replaced each wave.',[58,22]],
     ['Auto gun',[0,35,60,85,115],g,'blueCannonLevel',n=>['Offline','Single shot','Twin shots','Triple spread','Five-shot fan','Energy burst'][n]+' at nearest enemy.',[-65,-44]],
     ['Shockwave',[25,35,55,75,105],g,'redPunchLevel',n=>40*n+' damage to nearby ships.',[65,-44]],
-    ['Piercing shot',[40,70,110],g,'railGunLevel',n=>(40+40*n)+' damage through '+(1+n*2)+' targets.',[0,39]],
+    ['Piercing shot',[40,70,110],g,'railGunLevel',n=>piercingRanks[n].damage+' dmg • '+piercingRanks[n].pierceCount+' targets • −25% per hit • 1.5s',[0,39]],
     ['Stun pulse',[20,25,30,35,40,45,50,60,70,80],p,'reflectorLevel',n=>'Slow ships '+(30+5*n)+'% for '+(2+n/2)+' sec.',[0,-6]],
     ['Ultimate fusion',[110,145,190],r,'fusion',n=>'V at 50+ charge near mask. '+(4+2*n)+'s per 100.',[0,-49]]
   ];

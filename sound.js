@@ -377,7 +377,8 @@ const touchAudio=()=>!!(globalThis.navigator?.maxTouchPoints||globalThis.matchMe
 export function beginTitle(){
   title=true;prologue=false;beat=0;next=0;scene('title');
   // On touch devices create Web Audio inside the first real gesture.
-  if(typeof window!=='undefined'&&!touchAudio())unlock();
+  if(touchAudio())loadVoices();
+  else if(typeof window!=='undefined')unlock();
 }
 const fanfare=[
   [76,0,73,76,81,0,80,76],[78,0,76,73,76,0,0,73],
@@ -409,7 +410,37 @@ export function beginPrologue(){
 export function waitingForAudio(){
   return !muted && !!(globalThis.window?.AudioContext||globalThis.window?.webkitAudioContext) && ac?.state!=='running';
 }
+// On phones speech must share the game's AudioContext. Native speech can
+// take audio focus away from Web Audio even while the game is foregrounded.
+let bank,radioBus,radioSource,cueId=0;
+function loadVoices(){
+  if(!bank)bank=fetch(new URL('./voices.bin',import.meta.url)).then(async response=>{
+    if(!response.ok)throw Error('Voice bank unavailable');
+    const bytes=await response.arrayBuffer();
+    const start=4+new DataView(bytes).getUint32(0,true);
+    const clips=JSON.parse(new TextDecoder().decode(bytes.slice(4,start)));
+    return {bytes,start,clips};
+  }).catch(()=>{bank=null;return null;});
+  return bank;
+}
+async function playRadio(line,id){
+  const context=ac;
+  try{
+    const pack=await loadVoices();
+    const entry=pack?.clips[line];
+    if(!entry||id!==cueId||context!==ac)return;
+    const [offset,length]=entry,from=pack.start+offset;
+    const decoded=await context.decodeAudioData(pack.bytes.slice(from,from+length));
+    if(id!==cueId||context!==ac||document.hidden||muted||!channels.voices)return;
+    const source=context.createBufferSource();
+    source.buffer=decoded;source.connect(radioBus);
+    source.onended=()=>{source.disconnect();if(radioSource===source)radioSource=null;};
+    radioSource=source;source.start();
+  }catch{/* Captions remain available if this device cannot decode a line. */}
+}
 function hush(){
+  cueId++;
+  if(radioSource){radioSource.stop();radioSource=null;}
   if(speaking)globalThis.speechSynthesis?.cancel();
   speaking=false;
 }
@@ -418,8 +449,14 @@ export function endPrologue(){
 }
 export function dialogue(actor,line){
   hush();
+  if(!channels.voices||!line||muted||!ac||document.hidden)return;
+  if(touchAudio()){
+    resume();
+    if(actor.startsWith('GLITCH'))sfx('comms');
+    playRadio(line,cueId);return;
+  }
   const synth=globalThis.speechSynthesis;
-  if(!channels.voices || !line || muted || !synth || !globalThis.SpeechSynthesisUtterance || ac?.state!=='running')return;
+  if(!synth||!globalThis.SpeechSynthesisUtterance||ac.state!=='running')return;
   try{
     const msg=new SpeechSynthesisUtterance(line);
     const voices=synth.getVoices().filter(v=>v.lang.startsWith('en'));
@@ -528,6 +565,11 @@ export function unlock(){
     master=ac.createGain();master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
     band=ac.createGain();band.connect(master);
+    radioBus=ac.createGain();radioBus.gain.value=.88;radioBus.connect(master);
+    const context=ac;
+    context.onstatechange=()=>{
+      if(context===ac&&context.state==='interrupted')resume();
+    };
     effects=ac.createGain();effects.gain.value=.52;effects.connect(master);
     noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
     const data=noise.getChannelData(0);
@@ -557,6 +599,7 @@ export function testSound(){
   // music position, effects settings and the single scheduling timer.
   muted=false;
   if(ac){
+    hush();
     const previous=ac;
     master.disconnect();
     if(previous.state!=='closed')previous.close().catch(()=>{});
@@ -599,7 +642,8 @@ export function engine(moving,fast=false,angle=0) {
   thrust=power;
 }
 export function sfx(id,index=0) {
-  if(!channels.effects || !ac || muted || ac.state!=='running') return;
+  if(!channels.effects||!ac||muted||document.hidden)return;
+  if(ac.state!=='running'){resume();if(ac.state!=='running')return;}
   const t=ac.currentTime;
   if(t-(last.get(id)??-1)<(id==='blast' ? .11 : .065))return;
   last.set(id,t);

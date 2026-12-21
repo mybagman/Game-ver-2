@@ -350,13 +350,14 @@ export function handleShooting() {
     if(rank<2)volley(1,0,10,6,10);
     else if(rank<4){
       volley(1,0,10,6,8);
-      volley(2,.4,10,6,3);
-    }else if(rank<6)volley(4,.13,10,6,4);
+      volley(2,.4,10,6,1.5);
+    }else if(rank<6)volley(4,.13,10,6,3);
     else{
-      volley(3,.16,10,6,4);
-      volley(1,0,11,5,6,{homing:true,homingStrength:.036});
-      if(rank>=8)volley(2,.54,9,7,1,{color:'repulsor',repulsor:true,range:180});
-      if(rank>=10)volley(1,0,7,9,3,{color:'plasma',plasma:true,aoeRadius:66});
+      volley(1,0,10,6,5);
+      volley(2,.32,10,6,2.5);
+      volley(1,0,11,5,3,{homing:true,homingStrength:.028});
+      if(rank>=8)volley(2,.54,9,7,.5,{color:'repulsor',repulsor:true,range:180});
+      if(rank>=10)volley(1,0,7,9,1,{color:'plasma',plasma:true,aoeRadius:66});
       if(rank>=11)state.chargeLightningStrike(rank);
     }
 

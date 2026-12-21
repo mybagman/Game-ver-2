@@ -66,7 +66,7 @@ for(let rank=6;rank<=11;rank++){
   s.goldStarAura.level=rank;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);
   s.keys.arrowup=true;handleShooting();
   assert.equal(s.bullets.filter(b=>b.homing).length,1);
-  assert.equal(s.bullets.reduce((a,b)=>a+b.damage,0),rank>=10?23:rank>=8?20:18);
+  assert.equal(s.bullets.reduce((a,b)=>a+b.damage,0),rank>=10?15:rank>=8?14:13);
 }
 console.log('PASS locked rush, single shot, escort, orbit, launch, shield, defeat and aura ranks 6–11');
 
@@ -86,3 +86,21 @@ Object.assign(s.goldStar,{alive:true,x:rook.x,y:rook.y});
 tick(2);assert.equal(rook.health,155);
 assert.equal(s.run.radio,'ROOK   /   Hold the shore.');
 console.log('PASS Rook tracks, locks, flanks, escalates and survives contact with Glitch');
+
+const {updateRailGunSystem,updateRailGunShots}=await import('../railgun.js');
+for(const rank of [1,2,3]){
+  start();
+  Object.assign(s.goldStar,{alive:true,x:100,y:200,railGunLevel:rank});
+  const row=Array.from({length:5},(_,i)=>({type:'triangle',health:100,x:150+i*75,y:200,size:30}));
+  s.enemies.push(...row);
+  updateRailGunSystem();assert.equal(s.railGunShots.length,1);
+  for(let i=0;i<23;i++)updateRailGunShots();
+  const peak=[0,24,32,40][rank];
+  row.forEach((e,i)=>assert.equal(100-e.health,i<=rank?peak*.75**i:0));
+  for(let i=0;i<89;i++)updateRailGunSystem();
+  assert.equal(s.railGunShots.length,0);
+  Object.assign(row[0],{type:'boss',stage:1,health:100,maxHealth:100});
+  updateRailGunSystem();updateRailGunShots();updateRailGunShots();
+  assert(Math.abs(100-row[0].health-peak*.6)<1e-6);
+}
+console.log('PASS piercing falloff, cooldown, target limits and reduced boss damage');

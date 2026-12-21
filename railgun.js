@@ -2,11 +2,13 @@
 import * as state from './state.js';
 import { createExplosion } from './utils.js';
 
-const RAILGUN_FIRE_INTERVAL = 60; // frames (~1 second at 60fps)
+const RAILGUN_FIRE_INTERVAL = 90; // 1.5 seconds at 60fps
 const RAILGUN_PROJECTILE_SPEED = 25; // Very fast projectile
 const RAILGUN_LIFETIME = 30; // frames (~0.5 seconds)
-const RAILGUN_DAMAGE_BASE = 80; // High base damage
-const RAILGUN_PIERCE_COUNT_BASE = 3; // Number of enemies it can pierce through
+// Designed for lined-up patrols. Secondary hits lose energy.
+export const piercingRanks=[
+  null,{damage:24,pierceCount:2},{damage:32,pierceCount:3},{damage:40,pierceCount:4}
+];
 
 export function updateRailGunSystem() {
   // Update cooldown for gold star rail gun
@@ -17,7 +19,7 @@ export function updateRailGunSystem() {
   // Fire rail gun from gold star based on railGunLevel
   if (state.goldStar.alive && state.goldStar.railGunLevel > 0 && state.goldStar.railGunCooldown === 0) {
     // Find valid targets (non-reflector enemies)
-    const validTargets = state.enemies.filter(e => e.type !== "reflector");
+    const validTargets = state.enemies.filter(e => e.health>0 && e.type !== "reflector" && !e.shift && !e.guard);
     
     if (validTargets.length > 0) {
       // Find nearest enemy to aim at
@@ -30,9 +32,7 @@ export function updateRailGunSystem() {
         const angle = Math.atan2(dy, dx);
         
         // Rail gun damage and pierce count scale with level
-        const damage = RAILGUN_DAMAGE_BASE + (state.goldStar.railGunLevel - 1) * 40;
-        const pierceCount = RAILGUN_PIERCE_COUNT_BASE + (state.goldStar.railGunLevel - 1) * 2;
-        
+        const {damage,pierceCount}=piercingRanks[state.goldStar.railGunLevel];
         state.pushRailGunShot({
           x: state.goldStar.x,
           y: state.goldStar.y,
@@ -78,14 +78,16 @@ export function updateRailGunShots() {
       const enemy = state.enemies[i];
       
       // Skip if already hit this enemy
-      if (shot.hitEnemies.includes(enemy)) continue;
+      if (enemy.health<=0 || shot.hitEnemies.includes(enemy)) continue;
       
       const enemySize = enemy.size || 30;
       const dist = Math.hypot(enemy.x - shot.x, enemy.y - shot.y);
       
       if (dist < enemySize / 2 + shot.size / 2) {
         // Hit! Apply damage
-        state.damageEnemy(enemy,shot.damage);
+        const elite=enemy.stage||enemy.page||enemy.rook||enemy.goody||enemy.lam||enemy.type==='heirloom';
+        state.damageEnemy(enemy,shot.damage*(elite ? .6 : 1));
+        shot.damage*=.75;
         shot.hitEnemies.push(enemy);
         
         // Create impact effect

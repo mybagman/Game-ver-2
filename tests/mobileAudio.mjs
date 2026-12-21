@@ -40,3 +40,25 @@ toggleSound();assert.equal(first.state,'running');
 testSound();assert.equal(first.state,'closed');assert.equal(notes,3);
 assert.equal(contexts.length,2);assert.equal(timers,1);assert(!waitingForAudio());
 console.log('PASS gesture retry, Safari interruption, background, mute, resume and audio restart');
+
+// Mobile speech must be cancellable without taking over system audio.
+const {readFileSync}=await import('node:fs');
+const bytes=readFileSync(new URL('../voices.bin',import.meta.url));
+globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)});
+const {dialogue,toggleChannel,sfx}=await import('../sound.js');
+const current=contexts.at(-1);
+let started=0,stopped=0,nativeCalls=0;
+globalThis.speechSynthesis={getVoices:()=>[],speak(){nativeCalls++;}};
+globalThis.SpeechSynthesisUtterance=class{};
+current.decodeAudioData=async data=>{assert(data.byteLength>500);return {duration:2};};
+current.createBufferSource=()=>({...node(),start(){if(this.buffer?.duration)started++;},stop(){if(this.buffer?.duration)stopped++;}});
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+await flush();
+dialogue('H','Who invades my fortress!');
+await flush();assert.equal(started,1);assert.equal(nativeCalls,0);
+const before=notes;sfx('shot');assert(notes>before);
+toggleChannel('voices');assert.equal(stopped,1);
+toggleChannel('voices');dialogue('H','I’ll undo the thread of fate!');
+toggleChannel('voices');await flush();assert.equal(started,1);
+current.state='interrupted';current.onstatechange();assert.equal(current.state,'running');
+console.log('PASS mobile voice bank, concurrent effects, cancellation and audio route recovery');
