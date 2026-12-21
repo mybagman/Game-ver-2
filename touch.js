@@ -87,6 +87,7 @@ export function aim(){
       if(e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
       // Keep tracking solo Spectacles through its brief awakening immunity.
       const soloSpectacles=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
+      if(e.plates&&s.run.yard?.pursuit&&!s.run.yard.unlocked)continue;
       if(e.health<=0||e.collecting||protectedShips.has(e)||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){

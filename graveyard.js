@@ -199,7 +199,7 @@ export function yardTurn(hurt){
   if(y.shards)y.shards=y.shards.filter(b=>{
     b.x+=b.dx;b.y+=b.dy;b.spin+=.17;return --b.life>0;
   });
-  if(t%(pair?91:y.crew?.some(alive)?119:59)===1){
+  if(!y.orbit&&t%(pair?91:y.crew?.some(alive)?119:59)===1){
     const i=y.index=(y.index||0)+1;
     chunk(y,w*(.08+.84*((i*.618)%1)),-35,1.57+.22*Math.sin(i),pair?4.5:2+i%3*.43,20+i%4*5);
   }
@@ -219,7 +219,10 @@ export function yardTurn(hurt){
   // before the bow arrives, then scroll the same geometry through the battle.
   if(!pair){y.gate=null;return;}
   const f=pair.clock%330;
-  if(f===120&&!(y.route>=4))y.gate=bulkhead(w*(.5+.21*Math.sin(pair.clock*.013)),w);
+  if(f===120&&(y.route||0)<3290){
+    const turn=y.route>=2400?Math.sin((y.route-2400)*Math.PI/300):Math.sin(pair.clock*.013);
+    y.gate=bulkhead(w*(.5+.21*turn),w);
+  }
   const gate=y.gate;
   if(gate){
     if(f>=180)gate.y+=6;
@@ -331,15 +334,66 @@ function servoTurn(pair,hurt){
   if(k>=78)pair.arm=null;
 }
 
+// The emitter and collision test share the same arena coordinates. Freeze
+// the bearing after tracking so the player can dodge across the firing line.
+function reactorTurn(pair,y,hurt){
+  const {pilot:p,ai}=pair,{width:w,height:h}=s.canvas;
+  const core=pair.reactor??={age:0,x:w/2,y:h/2};
+  const k=++core.age;
+  if(k===1){
+    pair.grab=pair.arm=pair.salvage=null;pair.shells=[];pair.spikes=[];
+    y.gate=null;sfx('switch');
+  }
+  if(k<=100){
+    if(alive(ai))steer(ai,core.x,core.y,15);
+    if(k===72)sfx('overdrive');
+    return;
+  }
+  const f=(k-101)%210;
+  if(f===0){
+    core.ray={angle:aim(core,s.player),width:40,age:0};
+    pair.grab=pair.arm=pair.salvage=null;pair.shells=[];pair.spikes=[];
+    sfx('switch');
+  }
+  const ray=core.ray;
+  if(!ray)return;
+  if(alive(ai))steer(ai,core.x+130*Math.cos(k*.022),core.y+90*Math.sin(k*.022),6);
+  ray.age=f;
+  if(f<26)ray.angle=aim(core,s.player);
+  if(f===82){sfx('blast');y.unlocked=true;}
+  if(f>=82&&f<124){
+    const q=s.player,dx=q.x-core.x,dy=q.y-core.y;
+    const a=Math.cos(ray.angle),b=Math.sin(ray.angle);
+    if(!ray.hit&&canHit(q)&&dx*a+dy*b>=0&&Math.abs(dx*b-dy*a)<ray.width+6){
+      hurt(46);ray.hit=true;
+    }
+  }
+  if(f>=124)core.ray=null;
+}
+
 export function crusher(pair,hurt){
   const {ai,pilot:p,clock:t}=pair,q=s.player,{width:w,height:h}=s.canvas;
   const y=s.run.yard;
   if(!y)return;
-  // Advance along one wreck. Armour breaks speed up the approach, while
-  // a prolonged fight still reaches the reactor. Never reverse on a kill.
-  const damage=1-Math.max(0,p.health)/p.maxHealth;
-  const goal=Math.min(4,Math.max(t/300,damage*6,p.stage===3?4:0));
-  y.route=Math.max(y.route||0,Math.min(goal,(y.route||0)+.023));
+  // One minute of simulation time, independent of damage and upgrades.
+  y.route=Math.min(3600,(y.route||0)+1);
+  if(y.route===3600)y.orbit=(y.orbit||0)+1;
+  if(alive(p)&&p.health<=p.maxHealth/4){
+    if(!y.pursuit){
+      y.pursuit=true;
+      pair.grab=pair.arm=pair.salvage=null;pair.shells=[];pair.spikes=[];
+      sfx('overdrive');
+    }
+    if(y.orbit>=80){
+      reactorTurn(pair,y,hurt);
+      if(!y.unlocked||pair.reactor.ray)return;
+    }else{
+      p.exposed=0;
+      steer(p,y.gate?.x??w*(.5+.32*Math.sin(t*.013)),h*.21,5);
+      if(alive(ai))steer(ai,p.x+75,p.y+42,6);
+      return;
+    }
+  }else if(!alive(p))pair.reactor=null;
   if(alive(p)){
     if(p.exposed)p.exposed--;
     // Kharn dives through the opening first. The pilot has the remaining

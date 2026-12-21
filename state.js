@@ -651,6 +651,11 @@ export function damageEnemy(e,amount){
     return;
   }
   if(!e.stage){e.health-=amount;return;}
+  // Keep even a rail shot from skipping the reactor ignition.
+  if(e.plates&&e.stage===3&&!run.yard?.unlocked){
+    e.health=Math.max(e.maxHealth/4,e.health-amount);
+    return;
+  }
   const floor=e.maxHealth*(3-e.stage)/3;
   e.health=Math.max(floor,e.health-amount);
   if(e.health===floor&&floor>0){

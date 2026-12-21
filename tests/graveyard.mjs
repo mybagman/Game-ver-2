@@ -59,7 +59,7 @@ for(let i=3;i>0;i--){
   s.damageEnemy(k,999);assert.equal(k.health,hp);assert(k.exposed);
   s.damageEnemy(k,999);assert(k.health<hp);k.shift=0;
 }
-assert.equal(k.health,0);
+assert.equal(k.health,k.maxHealth/4);
 const fight=boss();
 for(let i=0;i<182;i++){
   s.incrementFrameCount();updateEnemies();
@@ -196,13 +196,35 @@ runAttack(solo,87);assert.equal(p.health,86);
 solo.ai.awakened=true;runAttack(solo,246);assert.equal(solo.spikes.length,5);
 solo.ai.health=0;runAttack(solo,247);assert.equal(solo.spikes.length,0);
 const voyage=boss();
-for(const clock of [1,300,600,900,1200,1590]){
+for(let clock=1;clock<=3800;clock++){
   voyage.clock=clock;crusher(voyage,hurt);
-  wreckage(c,clock,1,clock);
-  for(let j=0;j<50;j++)crusher(voyage,hurt);
-  assert.equal(s.run.yard.route,Math.min(clock/300,4));
+  if(clock%100===0)wreckage(c,clock,1,clock);
+  assert.equal(s.run.yard.route,Math.min(clock,3600));
+  assert(!voyage.reactor);
 }
-const fast=boss();fast.pilot.stage=3;
-for(let i=0;i<180;i++){fast.clock++;crusher(fast,hurt);}
-assert.equal(s.run.yard.route,4);
+for(const withoutClaw of [false,true]){
+  const fast=boss();fast.pilot.stage=3;fast.pilot.plates=[];
+  if(withoutClaw)fast.ai.health=0;
+  s.damageEnemy(fast.pilot,1e5);
+  Object.assign(p,{x:480,y:490,invulnerable:false,dashing:false,boosting:false,ramMode:false});
+  function tick(){fast.clock++;crusher(fast,hurt);}
+  for(let i=1;i<=3600;i++){
+    tick();assert.equal(s.run.yard.route,i);assert(!fast.reactor);
+  }
+  for(let i=0;i<80&&!fast.reactor;i++)tick();
+  assert(fast.reactor&&s.run.yard.route===3600);
+  yardSignals(c);
+  while(fast.reactor.age<130)tick();
+  const angle=fast.reactor.ray.angle;
+  assert.equal(angle,Math.PI/2);
+  if(withoutClaw)p.x=750;
+  for(let i=0;i<90;i++){tick();yardSignals(c);}
+  assert.equal(fast.reactor.ray.angle,angle);
+  assert.equal(p.health,withoutClaw?100:54);
+  assert(s.run.yard.unlocked);
+  while(fast.reactor.age<311)tick();
+  assert.equal(fast.reactor.ray.age,0);
+  s.damageEnemy(fast.pilot,1e5);assert.equal(fast.pilot.health,0);
+  tick();assert(!fast.reactor);
+}
 console.log('PASS Claw deflection and spikes, plasma, servo crush, paired blast radius and EMP stun limit');

@@ -198,7 +198,10 @@ export function updatePair(hurt){
     }
     return;
   }
-  if(page.id===3)crusher(pair,hurt);
+  if(page.id===3){
+    crusher(pair,hurt);
+    if(pair.reactor){pair.cast=null;pair.beat=0;return;}
+  }
   if(page.id===2){pinTurn(pair,hurt);return;}
   if(page.id===1)spectaclesTurn(pair,hurt);
   if(page.id===1&&human){
