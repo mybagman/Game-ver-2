@@ -1,3 +1,4 @@
+import {assemblyFrame} from './drawing/graveyard.js';
 import {friendsIntro,fateFrame,spiralBanner} from './drawing/lunar.js';
 import {muster,tactics,salvage,insignia} from './ranks.js';
 import {watchCommand,beginDefeat,defeatFrame} from './drawing/defeat.js';
@@ -88,6 +89,10 @@ export function gameLoop(now) {
   }
   if(state.run.defeat){
     if(ensureCanvas())defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
+    requestAnimationFrame(gameLoop);return;
+  }
+  if(state.run.pair?.assembly){
+    if(ensureCanvas())assemblyFrame(state.ctx,state.canvas.width,state.canvas.height,state.run.pair);
     requestAnimationFrame(gameLoop);return;
   }
   if(state.run.pair?.fate){

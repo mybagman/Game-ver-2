@@ -603,7 +603,16 @@ export function damageEnemy(e,amount){
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
   if(closeRange(e))amount*=.12;
-  if(e.turret){e.health=Math.max(0,e.health-amount);return;}
+  if(e.turret){
+    const pair=run.pair;
+    if(pair?.servos?.some(u=>u.health>0))return;
+    e.health=Math.max(0,e.health-amount);
+    if(!e.health&&pair){
+      pair.ai.health=0;
+      pair.freeze=pair.reactor=null;pair.spikes=[];
+    }
+    return;
+  }
   if(e.collecting){
     run.yard.energy=Math.min(100,run.yard.energy+amount*1.4);
     e.flash=9;return;

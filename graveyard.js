@@ -34,7 +34,7 @@ export function crewPass(){
     return true;
   }
   if(y.crew.some(alive))return true;
-  retireSaws(y);y.chain=null;y.energy=y.power=0;
+  retireSaws(y);y.chain=y.mist=null;y.links=[];y.energy=y.power=0;
   return false;
 }
 function retireSaws(y){
@@ -105,6 +105,7 @@ function crewTurn(y,hurt,w,h){
   const [hook,saw,cell]=y.crew,q=s.player,t=++y.age;
   if(y.power>0)y.power--;
   if(y.energy>=100&&!y.power){
+    if(alive(cell))y.mist={x:cell.x,y:cell.y,mark:{x:q.x,y:q.y},age:0};
     y.power=150;y.energy=0;sfx('overdrive');
     for(const e of y.crew.filter(alive)){
       if(e!==cell)e.health=Math.min(e.maxHealth,e.health+24);
@@ -133,10 +134,22 @@ function crewTurn(y,hurt,w,h){
       else steer(cell,w*(.5+.23*Math.sin(t*.021)),h*.32,4);
     }
   }
+  if(!alive(cell))y.mist=null;
+  if(y.mist){
+    const m=y.mist,k=++m.age;
+    m.x+=(m.mark.x-m.x)*.06;m.y+=(m.mark.y-m.y)*.06;
+    m.radius=Math.min(144,k*3);
+    m.inside=k>=32&&distance(m,q)<m.radius&&!q.dashing&&!q.ramMode;
+    if(m.inside&&k%30===2)hurt(5);
+    if(k>=155)y.mist=null;
+  }
   if(alive(hook)){
+    // Two rotating arcs of links leave open firing lanes.
+    y.links=Array.from({length:18},(_,i)=>point(hook,t*.029+Math.floor(i/9)*Math.PI+(i%9)*.175,77));
+    if(hook.flash)hook.flash--;
     if(t%187===90)y.chain={x:q.x,y:q.y,age:0};
     if(y.chain)lash(y,hook,q,hurt);
-  }else y.chain=null;
+  }else{y.chain=null;y.links=[];}
   launchSaws(y,saw,t,w,h);
   if(alive(saw)){
     if(t%187===82){
@@ -321,24 +334,31 @@ function spikeTurn(pair,hurt){
 }
 // Both hulls use the same arms. Each can reflect while guarding, or
 // open its sector to strike. A depleted guard needs two seconds to reset.
+function reflectShot(b,source){
+  const a=aim(b,s.player);
+  s.pushLightning({x:b.x,y:b.y,dx:5*Math.cos(a),dy:5*Math.sin(a),
+    size:11,damage:8,bondColor:'#71fffc',wait:10,reflected:true});
+  source.spark={x:b.x,y:b.y};
+  if(!source.flash)sfx('switch');
+  source.flash=12;
+}
 export function servoField(b){
+  const y=s.run.yard,hook=y?.crew?.[0];
+  if(!b.megaCannon&&alive(hook)&&y.links?.some(link=>distance(link,b)<13)){
+    reflectShot(b,hook);return 0;
+  }
   const pair=s.run.pair,p=pair?.pilot;
   if(!p||!alive(p)||b.megaCannon||!pair.servos?.length)return 1;
   const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy);
   if(d>228||dx*b.dx+dy*b.dy>=0)return 1;
   for(const unit of pair.servos){
-    if(unit.arm||unit.cool||!unit.end||distance(b,unit.end)>54)continue;
+    if(unit.health<=0||unit.arm||unit.cool||!unit.end||distance(b,unit.end)>54)continue;
     unit.charge-=Math.max(8,b.damage||10);
     if(unit.charge<=0)unit.cool=120;
-    if(!unit.flash){
-      const a=aim(b,s.player);
-      s.pushLightning({x:b.x,y:b.y,dx:4*Math.cos(a),dy:4*Math.sin(a),
-        size:8,damage:7,bondColor:'#71fffc',wait:12,reflected:true});
-      unit.flash=16;
-    }
+    reflectShot(b,unit);
     return 0;
   }
-  return .58;
+  return pair.servos.some(u=>!u.servo||u.health>0) ? .58 : 1;
 }
 function servoTurn(pair,hurt){
   const {pilot:p}=pair;
@@ -347,8 +367,17 @@ function servoTurn(pair,hurt){
     pair.servos=(p.turret?[-1,1]:[1]).map((side,i)=>({
       side,charge:38,ready:p.turret?pair.clock+38+i*91:Math.max(85,pair.armReady||0)
     }));
+    if(p.turret)for(const unit of pair.servos){
+      Object.assign(unit,{type:'battery',servo:true,fromBoss:true,size:62,level:1,
+        health:120,maxHealth:120,x:p.x,y:p.y});
+      s.pushEnemy(unit);
+    }
   }
-  for(const unit of pair.servos)operateArm(pair,unit,hurt);
+  for(const unit of pair.servos){
+    if(unit.health<=0){unit.arm=null;continue;}
+    operateArm(pair,unit,hurt);
+    if(p.turret)Object.assign(unit,unit.arm?.end||unit.end);
+  }
   pair.arm=pair.servos[0].arm;
 }
 function operateArm(pair,unit,hurt){
@@ -392,6 +421,30 @@ function operateArm(pair,unit,hurt){
 
 // The emitter and collision test share the same arena coordinates. Freeze
 // the bearing after tracking so the player can dodge across the firing line.
+function freezeTurn(pair,k,hurt){
+  const ai=pair.ai,q=s.player;
+  if(!alive(ai)||q.invulnerable||q.health<=0){pair.freeze=null;return false;}
+  if(k%420===204&&!ai.guard){
+    pair.freeze={x:q.x,y:q.y,age:0};sfx('alarm');
+  }
+  const f=pair.freeze;
+  if(!f)return false;
+  const age=++f.age;
+  if(age<44)return true;
+  if(!f.held){
+    const a=aim(ai,f),step=Math.min(18,distance(ai,f));
+    Object.assign(ai,point(ai,a,step));
+    if(distance(ai,q)<36&&canHit(q)&&!q.voltronMode){
+      f.held=1;f.x=q.x;f.y=q.y;hurt(12);sfx('hit');
+    }else if(step<1||age>=112)pair.freeze=null;
+  }
+  if(f.held){
+    ai.x=q.x=f.x;ai.y=q.y=f.y;q.vx=q.vy=0;
+    if(++f.held===32)hurt(6);
+    if(f.held>=62||q.health<=0)pair.freeze=null;
+  }
+  return true;
+}
 function reactorTurn(pair,y,hurt){
   const {pilot:p,ai}=pair,{width:w,height:h}=s.canvas;
   const core=pair.reactor??={age:0,x:w/2,y:h/2};
@@ -404,6 +457,7 @@ function reactorTurn(pair,y,hurt){
     steer(p,core.x,core.y,14);
     if(alive(ai))steer(ai,core.x,core.y,15);
     if(k===72)sfx('overdrive');
+    if(k===99)pair.assembly={tick:0};
     if(k<100)return;
     // Keep Kharn's command identity for targeting, scoring and defeat.
     Object.assign(p,{turret:true,health:p.maxHealth,size:156,x:core.x,y:core.y,
@@ -423,7 +477,7 @@ function reactorTurn(pair,y,hurt){
       core.replaceAt=null;
     }
   }
-  if(alive(pair.ai)){
+  if(!freezeTurn(pair,k,hurt)&&alive(pair.ai)){
     steer(pair.ai,p.x+158*Math.cos(k*.022),p.y+120*Math.sin(k*.022),7);
   }
   spikeTurn(pair,hurt);

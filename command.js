@@ -200,7 +200,7 @@ export function drawEncounter(c,e){
   if(e.turret){
     c.save();
     const w=s.canvas.width,span=Math.min(340,w*.45),y=hudY();
-    text(c,'KHARN   /   WARP CANNON   '+Math.ceil(100*e.health/e.maxHealth)+'%',w/2,y,'#9ffcff',span);
+    text(c,(s.run.pair?.servos?.some(u=>u.health>0)?'BREAK BOTH ARMS   /   LOCKED   ':'KHARN   /   WARP CANNON   ')+Math.ceil(100*e.health/e.maxHealth)+'%',w/2,y,'#9ffcff',span);
     c.fillStyle='#080d23';c.fillRect((w-span)/2,y+6,span,7);
     c.fillStyle='#73fff7';c.fillRect((w-span)/2,y+6,span*e.health/e.maxHealth,7);c.restore();
     return;

@@ -7,7 +7,7 @@ import {touch,aim} from '../touch.js';
 import {checkBulletCollisions,checkRamModeCollisions} from '../collisions.js';
 import {crewPass,crusher,yardTurn,servoField} from '../graveyard.js';
 import {friendsTurn,fateTurn,finishFate,pinTurn} from '../lunar.js';
-import {yardSignals,rig,wreckage} from '../drawing/graveyard.js';
+import {assemblyFrame,yardSignals,rig,wreckage} from '../drawing/graveyard.js';
 import {watchCommand,beginDefeat} from '../drawing/defeat.js';
 const c=new Proxy(()=>c,{get:(_,k)=>k===Symbol.toPrimitive?()=>1:c});
 s.setCanvas({width:960,height:540});s.setCtx(c);
@@ -48,6 +48,13 @@ for(let t=1;t<=175;t++){
   }
 }
 assert(y.power>0);yardSignals(c);rig(c,hook);
+assert(y.mist&&y.links.length===18);
+assert.equal(servoField({...y.links[0]}),0);
+assert(s.lightning.some(b=>b.reflected));
+p.x=y.mist.mark.x;p.y=y.mist.mark.y;p.dashing=p.ramMode=false;
+const mistHP=p.health;
+for(let i=0;i<31;i++)yardTurn(hurt);
+assert(y.mist.inside&&p.health<mistHP);
 const watched=watchCommand();for(const e of y.crew)e.health=0;
 assert(beginDefeat(watched));assert.equal(s.run.defeat.queue.length,3);
 assert.deepEqual(s.run.defeat.queue.map(shot=>shot.name),['Rangi','Uso','Raj']);
@@ -228,6 +235,10 @@ for(const withoutClaw of [false,true]){
   for(let i=0;i<80&&!fast.reactor;i++)tick();
   assert(fast.reactor&&s.run.yard.route===3600);
   yardSignals(c);
+  while(fast.reactor.age<99)tick();
+  assert(fast.assembly);
+  for(let i=0;i<252;i++)assemblyFrame(c,960,540,fast);
+  assert(!fast.assembly&&!fast.pilot.turret);
   while(fast.reactor.age<130)tick();
   assert(fast.pilot.turret&&fast.pilot.health===fast.pilot.maxHealth);
   assert.equal(fast.servos.length,2);assert.equal(fast.reactor.guns.length,6);
@@ -248,7 +259,14 @@ for(const withoutClaw of [false,true]){
   assert(s.lightning.some(l=>l.plasma));
   touch.enabled=true;
   Object.assign(fast.ai,{x:p.x-40,y:p.y});
+  assert.notEqual(aim().y,270-p.y);
+  const coreHP=fast.pilot.health;
+  s.damageEnemy(fast.pilot,1e5);assert.equal(fast.pilot.health,coreHP);
+  s.damageEnemy(fast.servos[0],1e5);
+  s.damageEnemy(fast.pilot,1e5);assert.equal(fast.pilot.health,coreHP);
+  s.damageEnemy(fast.servos[1],1e5);
   assert.equal(aim().y,270-p.y);
+  s.damageEnemy(fast.pilot,5);assert.equal(fast.pilot.health,coreHP-5);
   touch.enabled=false;
   for(let n=0;n<2;n++){
     fast.ai.health=0;tick();
@@ -257,8 +275,16 @@ for(const withoutClaw of [false,true]){
     tick();assert.equal(active().length,1);
     assert.equal(fast.pilot.x,480);assert.equal(fast.pilot.y,270);
   }
-  fast.ai.health=0;tick();
+  assert(fast.servos.every(u=>u.health<=0));
+  fast.reactor.age=623;
+  p.health=100;
+  tick();assert(fast.freeze);
+  for(let i=0;i<112&&!fast.freeze?.held;i++)tick();
+  assert(fast.freeze?.held&&p.health<100);
+  const oldX=p.x;s.keys.d=true;updatePlayerMovement();s.keys.d=false;assert.equal(p.x,oldX);
+  yardSignals(c);
   s.damageEnemy(fast.pilot,1e5);assert.equal(fast.pilot.health,0);
+  assert(!fast.freeze&&fast.ai.health===0);
   for(let i=0;i<320;i++)tick();
   assert(!fast.reactor&&!active().length);
 }

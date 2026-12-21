@@ -89,6 +89,7 @@ export function aim(){
       const soloSpectacles=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
       // A renewable escort should not consume every auto-fire lock.
       if(e===pair?.ai&&pair.pilot.turret&&pair.pilot.health>0&&s.enemies.includes(pair.pilot))continue;
+      if(e.turret&&pair?.servos?.some(u=>u.health>0))continue;
       if(e.plates&&s.run.yard?.pursuit&&!s.run.yard.unlocked)continue;
       if(e.health<=0||e.collecting||protectedShips.has(e)||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
@@ -99,7 +100,14 @@ export function aim(){
         continue;
       }
       if(e.partType==='core'&&e.parts.some(part=>part.health>0))continue;
-      const x=e.x-s.player.x,y=e.y-s.player.y,d=x*x+y*y;
+      let x=e.x-s.player.x,y=e.y-s.player.y;
+      const d=x*x+y*y;
+      if(e.servo&&!e.arm){
+        // Lead the rotating wrist through the slow field.
+        const a=pair.clock*.012+e.side*Math.PI/2+.012*(Math.sqrt(d)/10+6);
+        x=pair.pilot.x+130*Math.cos(a)-s.player.x;
+        y=pair.pilot.y+130*Math.sin(a)-s.player.y;
+      }
       if(d<dist){best={x,y};dist=d;}
     }
   }
@@ -250,9 +258,9 @@ export function touchFrame(){
   if(!touch.enabled)return false;
   if(touch.paused)return true;
   const r=s.run;
-  el('radioPad').hidden=!!(r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup||!(r.radioUntil>s.frameCount));
+  el('radioPad').hidden=!!(r.pair?.assembly||r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup||!(r.radioUntil>s.frameCount));
   el('travelPad').hidden=r.page!=='travel'||r.travel.tick<96;
-  const next=s.gameOver?'end':s.run.page||s.run.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup?'off':s.cinematic.playing?
+  const next=s.gameOver?'end':r.pair?.assembly||s.run.page||s.run.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup?'off':s.cinematic.playing?
     (s.cinematic.openingPlayed?'off':s.cinematic.menuOpen?'menu':'intro'):'play';
   if(next!==mode){
     stop();mode=next;root.dataset.mode=mode;hp=s.player.health;

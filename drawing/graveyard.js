@@ -1,3 +1,4 @@
+import {sfx} from '../sound.js';
 import {muzzle} from '../graveyard.js';
 import * as s from '../state.js';
 import {shape as poly} from './ronin.js';
@@ -421,6 +422,74 @@ export function operatorFace(c,id,color,mood){
   rect(c,ice,-70,-89,53,5);rect(c,edge,-21,-145,25,45);
   if(id===3){p(ink,10,-11,70,-30,66,11,30,17);rect(c,'#ff4b24',30,-6,27,5);}
 }
+// Separate the hull into radial sections around the pilot, then turn the
+// same sections inward to form the armoured ring around the cannon.
+export function assemblyFrame(c,w,h,pair){
+  const t=++pair.assembly.tick;
+  const rise=smooth(t/60),split=smooth((t-54)/52),dock=smooth((t-148)/58);
+  const zoom=1+rise*2.65-dock*2.65;
+  if(t===1)sfx('boost');
+  if(t===55)sfx('rupture');
+  if(t===108)sfx('overdrive');
+  if(t===154)sfx('launch');
+  if(t===205)sfx('blast');
+  c.save();c.scale(w/960,h/540);
+  chamber(c,pair.clock+t);
+  rect(c,'#020619ad',0,0,960,540);
+  c.translate(480,270);
+  for(let i=0;i<60;i++){
+    c.save();c.rotate(i*2.4);
+    const r=120+(i*77+9*t)%470;
+    rect(c,i%3?'#71eaff48':'#ffb53980',r,0,40+rise*55,1+i%3);c.restore();
+  }
+  if(split>0&&dock<1){
+    c.save();c.globalAlpha=split*(1-dock);
+    flare(c,0,0,320,'#e15a17');
+    c.scale(1.05+.19*split-.78*dock,1.05+.19*split-.78*dock);
+    operatorFace(c,3,amber,t>120);c.restore();
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    c.save();c.rotate(a+dock*Math.PI*.5);
+    c.translate(split*(330-267*dock),0);c.rotate(split*.85+dock*2.29);
+    if(dock<1){
+      c.save();c.globalAlpha=1-dock;
+      c.scale(zoom,zoom);
+      c.beginPath();c.moveTo(0,0);c.arc(0,0,110,-.398,.398);c.closePath();c.clip();
+      c.rotate(-a);
+      rig(c,{...pair.pilot,heading:Math.PI/2,x:0,y:0,health:0});
+      c.restore();
+    }
+    if(split){
+      c.globalAlpha=split;
+      poly(c,ink,-18,-24,13,-28,24,0,13,28,-18,24);
+      rect(c,steel,-12,-20,24,40);rect(c,ice,-6,-17,5,34);
+      rect(c,amber,5,-12,6,24);
+    }
+    c.restore();
+  }
+  if(dock){
+    c.save();c.globalAlpha=dock;rig(c,{turret:true,x:0,y:0});
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      const x=520-384*dock;
+      rect(c,ink,55,-12,x-55,24);rect(c,steel,58,-7,x-58,14);
+      ring(c,x,0,27,amber,12);ring(c,x,0,40,ice,4);c.restore();
+    }
+    c.restore();
+  }
+  rect(c,ink,-480,-270,960,36);rect(c,ink,-480,234,960,36);
+  if(t>94){
+    c.fillStyle=ice;c.textAlign='center';c.font='italic 900 20px monospace';
+    c.fillText(t<174?'KHARN':'WARP CANNON   //   DESTROY BOTH ARMS',0,258);
+  }
+  for(const beat of [55,205])if(t>=beat&&t<beat+10){
+    c.globalAlpha=1-(t-beat)/10;rect(c,'#e3faff',-480,-270,960,540);
+  }
+  c.restore();
+  if(t>=252)pair.assembly=null;
+}
+
 export function rig(c,e){
   if(e.turret){
     c.save();c.translate(e.x,e.y);
@@ -491,6 +560,12 @@ function target(c,a,b,col){
   c.setLineDash([8,6]);line(c,a,b,col);c.setLineDash([]);
   ring(c,b.x,b.y,24,col,2);
 }
+function rebound(c,e){
+  if(!e.flash||!e.spark)return;
+  const {x,y}=e.spark;
+  ring(c,x,y,12+(12-e.flash)*3,'#e1ffff',4);
+  c.fillStyle='white';c.fillText('REFLECT',x,y-33);
+}
 export function yardSignals(c){
   const {yard:y,pair}=s.run;
   if(!y)return;
@@ -533,6 +608,24 @@ export function yardSignals(c){
   }
   if(y.crew){
     const [hook,saw,cell]=y.crew;
+    if(y.mist){
+      const m=y.mist,k=m.age;
+      c.save();c.globalAlpha=Math.min(1,k/32,(156-k)/24);
+      for(let i=0;i<23;i++){
+        const a=i*2.4+k*.015,r=m.radius*(i%6)/7;
+        const x=m.x+Math.cos(a)*r,z=m.y+Math.sin(a)*r;
+        c.fillStyle='#5aefbd27';c.beginPath();c.arc(x,z,m.radius*.34,0,7);c.fill();
+      }
+      ring(c,m.x,m.y,m.radius,'#68ffd8',2);
+      c.fillStyle='white';c.fillText(m.inside?'CORROSIVE MIST  /  SLOW':'MIST',m.x,m.y-m.radius+19);
+      c.restore();
+    }
+    for(const [i,b] of (y.links||[]).entries()){
+      c.save();c.translate(b.x,b.y);c.rotate(y.age*.029+i%9*.175);
+      c.scale(.6,1);ring(c,0,0,8,ink,7);
+      ring(c,0,0,8,hook.flash?'white':i%2?ice:amber,4);c.restore();
+    }
+    rebound(c,hook);
     if(y.chain){
       const chain=y.chain;
       if(chain.age<30){
@@ -597,6 +690,18 @@ export function yardSignals(c){
     const a=rock.a;
     target(c,rock,{x:rock.x+400*Math.cos(a),y:rock.y+400*Math.sin(a)},'#ffa368a0');
     scrap(c,{...rock,kind:0,spin:rock.age*.06,r:18,thrown:true});
+  }
+  if(pair?.freeze){
+    const f=pair.freeze;
+    if(!f.held)target(c,pair.ai,f,ice);
+    else{
+      ring(c,f.x,f.y,43,ice,6);
+      for(let i=0;i<8;i++){
+        c.save();c.translate(f.x,f.y);c.rotate(i*Math.PI/4);
+        poly(c,'#bbffffaa',-10,40,0,61,10,40,0,24);c.restore();
+      }
+    }
+    c.fillStyle='white';c.fillText(f.held?'FROZEN':'CLAW  /  MOVE',f.x,f.y+72);
   }
   if(pair?.grab){
     const {ai,pilot,grab}=pair;
@@ -665,12 +770,16 @@ function drawEmitter(c,{reactor:r,pilot:p,ai}){
 function drawOrdnance(c,pair){
   const {pilot:p,ai,clock:t}=pair;
   c.save();
-  if(pair.servos?.length&&p.health>0)ring(c,p.x,p.y,228,'#6cfcff38',2);
+  if(p.turret&&pair.servos?.some(u=>u.health>0)){
+    ring(c,p.x,p.y,87,'#61ffff55',11);ring(c,p.x,p.y,93,ice,2);
+  }
+  if(pair.servos?.some(u=>!u.servo||u.health>0)&&p.health>0)ring(c,p.x,p.y,228,'#6cfcff38',2);
   for(const unit of pair.servos||[]){
-    if(p.health<=0)continue;
+    if(p.health<=0||unit.health<=0)continue;
     const {end:b,mark,close,age=99}=unit.arm||unit;
     if(!unit.arm&&!unit.cool){
-      ring(c,b.x,b.y,50,'#4efffc29',12);
+      ring(c,b.x,b.y,34,unit.flash?'#ddffff9f':'#4efffc45',37);
+      ring(c,b.x,b.y,50,'#4efffc88',10);
       ring(c,b.x,b.y,54,unit.flash?'white':ice,2);
       c.beginPath();c.arc(b.x,b.y,48,-Math.PI/2,Math.PI*(unit.charge/19-.5));
       c.strokeStyle=ice;c.lineWidth=4;c.stroke();
@@ -695,6 +804,12 @@ function drawOrdnance(c,pair){
       c.restore();
     }
     ring(c,0,0,7,col,8);c.restore();
+    rebound(c,unit);
+    if(unit.servo){
+      const x=b.x-39,y=b.y-65;
+      rect(c,ink,x-3,y-3,84,13);rect(c,'#713232',x,y,78,7);
+      rect(c,amber,x,y,78*unit.health/unit.maxHealth,7);
+    }
     if(age<42){c.fillStyle=col;c.fillText(close?'CRUSH':'PLASMA',mark.x,mark.y-51);}
   }
   for(const b of pair.shells||[]){

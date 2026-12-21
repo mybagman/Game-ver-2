@@ -8,7 +8,7 @@ import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, 
 import { triggerTunnelCollision } from './drawing/Effects.js';
 
 export function updatePlayerMovement() {
-  if(state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount){
+  if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount){
     state.run.glideX=state.run.glideY=state.player.vx=state.player.vy=0;return;
   }
   // Update dash timers
@@ -136,6 +136,10 @@ export function updatePlayerMovement() {
     state.player.vy = 0;
   }
   
+  if(state.run.yard?.mist?.inside){
+    pilot.vx*=.45;pilot.vy*=.45;
+    state.run.glideX*=.82;state.run.glideY*=.82;
+  }
   if(state.wave===2||state.wave===3)drift(pilot,startX,startY);
   // Smoothly interpolate rotation towards target
   const rotationSpeed = 0.15; // How fast the ship rotates
@@ -201,7 +205,7 @@ export function updatePlayerMovement() {
 }
 
 export function handleShooting() {
-  if(state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
+  if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
   if (state.shootCooldown > 0) state.decrementShootCooldown();
   
   // Handle Megatonne Bomb cooldown
@@ -450,7 +454,7 @@ export function updateBullets() {
       }
     }
     
-    const speed=state.run.pair?.page.id===3?servoField(b):royalField(b) ? .48 : denial(b);
+    const speed=state.wave===3?servoField(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     

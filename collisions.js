@@ -98,7 +98,7 @@ function createSparkEffect(x, y, count = 6) {
 
 // Helper function to apply knockback from repulsor bullets
 function applyKnockback(entity, bullet, force = 8) {
-  if (!bullet.repulsor || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
+  if (!bullet.repulsor || entity.servo || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
   
   const dx = entity.x - bullet.x;
   const dy = entity.y - bullet.y;
@@ -610,8 +610,10 @@ export function checkRamModeCollisions() {
       const dx = enemy.x - state.player.x;
       const dy = enemy.y - state.player.y;
       const mag = dist || 1;
-      enemy.x += (dx / mag) * 30;
-      enemy.y += (dy / mag) * 30;
+      if(!enemy.turret&&!enemy.servo){
+        enemy.x += (dx / mag) * 30;
+        enemy.y += (dy / mag) * 30;
+      }
       
       if (enemy.health <= 0) {
         if (!enemy.fromBoss) {
