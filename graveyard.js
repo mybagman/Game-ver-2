@@ -38,23 +38,30 @@ export function crewPass(){
   return false;
 }
 function retireSaws(y){
+  y.blades=[];
   if(!y.saws?.length)return;
   for(const blade of y.saws)blade.health=0;
   s.filterEnemies(e=>!e.sawDrone);y.saws=[];
 }
 function launchSaws(y,saw,t,w,h){
   if(!alive(saw)){retireSaws(y);return;}
-  if(t===64){
-    y.saws=[-1,1].map(side=>{
-      const blade={type:'saw-drone',sawDrone:true,side,fromBoss:true,size:42,
-        health:32,maxHealth:32,x:saw.x+side*48,y:saw.y};
-      s.pushEnemy(blade);return blade;
-    });
-    sfx('launch');
+  if(t<64)return;
+  y.saws??=[];
+  for(const side of [-1,1]){
+    const old=y.saws.find(b=>b.side===side);
+    if(alive(old))continue;
+    if(old){
+      old.rebuildAt??=t+240;
+      if(t<old.rebuildAt)continue;
+      y.saws.splice(y.saws.indexOf(old),1);
+    }
+    const blade={type:'saw-drone',sawDrone:true,side,fromBoss:true,size:42,
+      health:32,maxHealth:32,x:saw.x+side*48,y:saw.y,born:t};
+    y.saws.push(blade);s.pushEnemy(blade);sfx('launch');
   }
-  for(const blade of y.saws||[]){
+  for(const blade of y.saws){
     if(!alive(blade))continue;
-    const f=(t-64+(blade.side===1?58:0))%204;
+    const f=(t-blade.born+(blade.side===1?58:0))%204;
     if(f===108)blade.mark={x:s.player.x,y:s.player.y};
     if(f===141)blade.angle=aim(blade,blade.mark);
     if(f>=141&&f<183){
@@ -132,6 +139,18 @@ function crewTurn(y,hurt,w,h){
   }else y.chain=null;
   launchSaws(y,saw,t,w,h);
   if(alive(saw)){
+    if(t%187===82){
+      const angle=aim(saw,q);
+      y.blades=[-.32,0,.32].map(offset=>({...point(saw,angle+offset,38),a:angle+offset,age:0}));
+      sfx('switch');
+    }
+    y.blades=(y.blades||[]).filter(b=>{
+      if(++b.age<26)return true;
+      if(b.age===26&&b===y.blades[0])sfx('launch');
+      Object.assign(b,point(b,b.a,y.power?8:6));
+      if(canHit(q)&&distance(b,q)<22){hurt(16);return false;}
+      return b.x>-24&&b.x<w+24&&b.y>-24&&b.y<h+24;
+    });
     if(t%187===129)saw.cut={x:q.x,y:q.y,age:0};
     const cut=saw.cut;
     if(cut){
@@ -300,21 +319,58 @@ function spikeTurn(pair,hurt){
     return k<258&&b.x>-32&&b.x<s.canvas.width+32&&b.y>-32&&b.y<s.canvas.height+32;
   });
 }
-function servoTurn(pair,hurt){
-  const {pilot:p,clock:t}=pair,q=s.player;
-  if(!alive(p)||pair.grab){pair.arm=null;return;}
-  if(!pair.arm&&!p.shift&&t>=(pair.armReady||85)&&!pair.shells?.length){
-    const close=distance(p,q)<=192;
-    pair.arm={close,age:0,mark:{x:q.x,y:q.y}};
-    pair.armReady=t+(close?136:182);
+// Both hulls use the same arms. Each can reflect while guarding, or
+// open its sector to strike. A depleted guard needs two seconds to reset.
+export function servoField(b){
+  const pair=s.run.pair,p=pair?.pilot;
+  if(!p||!alive(p)||b.megaCannon||!pair.servos?.length)return 1;
+  const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy);
+  if(d>228||dx*b.dx+dy*b.dy>=0)return 1;
+  for(const unit of pair.servos){
+    if(unit.arm||unit.cool||!unit.end||distance(b,unit.end)>54)continue;
+    unit.charge-=Math.max(8,b.damage||10);
+    if(unit.charge<=0)unit.cool=120;
+    if(!unit.flash){
+      const a=aim(b,s.player);
+      s.pushLightning({x:b.x,y:b.y,dx:4*Math.cos(a),dy:4*Math.sin(a),
+        size:8,damage:7,bondColor:'#71fffc',wait:12,reflected:true});
+      unit.flash=16;
+    }
+    return 0;
   }
-  const arm=pair.arm;
+  return .58;
+}
+function servoTurn(pair,hurt){
+  const {pilot:p}=pair;
+  if(!alive(p)||pair.grab){pair.servos=[];pair.arm=null;return;}
+  if(!pair.servos?.length){
+    pair.servos=(p.turret?[-1,1]:[1]).map((side,i)=>({
+      side,charge:38,ready:p.turret?pair.clock+38+i*91:Math.max(85,pair.armReady||0)
+    }));
+  }
+  for(const unit of pair.servos)operateArm(pair,unit,hurt);
+  pair.arm=pair.servos[0].arm;
+}
+function operateArm(pair,unit,hurt){
+  const {pilot:p,clock:t}=pair,q=s.player;
+  if(unit.flash)unit.flash--;
+  if(unit.cool&&!--unit.cool)unit.charge=38;
+  const bearing=p.turret?t*.012+unit.side*Math.PI/2:aim(p,q)+Math.sin(t*.037)*1.19;
+  unit.end=point(p,bearing,p.turret?130:96);
+  if(!unit.arm&&!p.shift&&t>=unit.ready&&!pair.shells?.length){
+    const close=distance(p,q)<=192;
+    unit.arm={close,age:0,mark:{x:q.x,y:q.y}};
+    unit.ready=t+(p.turret?182:close?136:182);
+    if(!p.turret)pair.armReady=unit.ready;
+  }
+  const arm=unit.arm;
   if(!arm)return;
   const k=++arm.age;
   const dir=aim(p,arm.mark),d=distance(p,arm.mark);
   const extend=Math.max(0,Math.min(1,(k-29)/13,(78-k)/19));
-  const reach=arm.close?Math.min(219,d):88;
-  arm.end=point(p,dir,50+(reach-50)*extend);
+  const reach=arm.close?Math.min(219,d):p.turret?155:88;
+  const tip=point(p,dir,reach);
+  arm.end={x:unit.end.x+(tip.x-unit.end.x)*extend,y:unit.end.y+(tip.y-unit.end.y)*extend};
   if(k===37)sfx('boost');
   if(arm.close){
     if(k>=42&&k<=53&&!arm.hit&&canHit(q)&&distance(arm.end,q)<45){
@@ -331,7 +387,7 @@ function servoTurn(pair,hurt){
     }
     sfx('cannon');
   }
-  if(k>=78)pair.arm=null;
+  if(k>=78)unit.arm=null;
 }
 
 // The emitter and collision test share the same arena coordinates. Freeze
@@ -345,22 +401,52 @@ function reactorTurn(pair,y,hurt){
     y.gate=null;sfx('switch');
   }
   if(k<=100){
+    steer(p,core.x,core.y,14);
     if(alive(ai))steer(ai,core.x,core.y,15);
     if(k===72)sfx('overdrive');
-    return;
+    if(k<100)return;
+    // Keep Kharn's command identity for targeting, scoring and defeat.
+    Object.assign(p,{turret:true,health:p.maxHealth,size:156,x:core.x,y:core.y,
+      shift:0,exposed:0,plates:[],flare:0,salvoAngle:null});
+    pair.solo=null;y.unlocked=true;
+    s.run.notice='KHARN   /   WARP CANNON';s.run.until=s.frameCount+120;
   }
+  p.x=core.x=w/2;p.y=core.y=h/2;
+  if(!alive(pair.ai)){
+    core.replaceAt??=k===100?k:k+300;
+    if(k>=core.replaceAt){
+      const hp=pair.ai.maxHealth;
+      pair.ai={type:'heirloom',pilot:'Claw',bond:pair.ai.bond,size:54,
+        health:hp,maxHealth:hp,x:p.x,y:p.y,fromBoss:true,parryChance:.22,
+        guard:0,awakened:false,shownDefeat:true};
+      s.pushEnemy(pair.ai);pair.solo=null;sfx('launch');
+      core.replaceAt=null;
+    }
+  }
+  if(alive(pair.ai)){
+    steer(pair.ai,p.x+158*Math.cos(k*.022),p.y+120*Math.sin(k*.022),7);
+  }
+  spikeTurn(pair,hurt);
+  servoTurn(pair,hurt);
   const f=(k-101)%210;
+  core.guns=Array.from({length:6},(_,i)=>{
+    const b=point(p,i*Math.PI/3+k*.008,78);
+    const a=aim(b,s.player);
+    const fire=f===134+10*i;
+    if(fire)s.pushLightning({...b,dx:4.5*Math.cos(a),dy:4.5*Math.sin(a),
+      size:7,damage:8,bondColor:'#ffb848',battery:true});
+    return {...b,a,fire};
+  });
   if(f===0){
     core.ray={angle:aim(core,s.player),width:40,age:0};
-    pair.grab=pair.arm=pair.salvage=null;pair.shells=[];pair.spikes=[];
-    sfx('switch');
+    sfx('alarm');
   }
   const ray=core.ray;
   if(!ray)return;
-  if(alive(ai))steer(ai,core.x+130*Math.cos(k*.022),core.y+90*Math.sin(k*.022),6);
+
   ray.age=f;
-  if(f<26)ray.angle=aim(core,s.player);
-  if(f===82){sfx('blast');y.unlocked=true;}
+  if(f<26){ray.angle=aim(core,s.player);ray.mark={x:s.player.x,y:s.player.y};}
+  if(f===82)sfx('blast');
   if(f>=82&&f<124){
     const q=s.player,dx=q.x-core.x,dy=q.y-core.y;
     const a=Math.cos(ray.angle),b=Math.sin(ray.angle);
@@ -378,15 +464,15 @@ export function crusher(pair,hurt){
   // One minute of simulation time, independent of damage and upgrades.
   y.route=Math.min(3600,(y.route||0)+1);
   if(y.route===3600)y.orbit=(y.orbit||0)+1;
-  if(alive(p)&&p.health<=p.maxHealth/4){
+  if(alive(p)&&(p.turret||p.health<=p.maxHealth/4)){
     if(!y.pursuit){
-      y.pursuit=true;
+      y.pursuit=true;pair.servos=[];
       pair.grab=pair.arm=pair.salvage=null;pair.shells=[];pair.spikes=[];
       sfx('overdrive');
     }
     if(y.orbit>=80){
       reactorTurn(pair,y,hurt);
-      if(!y.unlocked||pair.reactor.ray)return;
+      return;
     }else{
       p.exposed=0;
       steer(p,y.gate?.x??w*(.5+.32*Math.sin(t*.013)),h*.21,5);
@@ -424,7 +510,7 @@ export function crusher(pair,hurt){
     steer(ai,p.x+114*Math.cos(t*.026),p.y+88*Math.sin(t*.026),5);
     ai.x=clamp(ai.x,w);ai.y=clamp(ai.y,h);
     if(!q.invulnerable&&!pair.arm?.close&&!pair.shells.length&&t>=(pair.ready||45)&&distance(p,q)<235){
-      pair.arm=null;
+      pair.arm=null;pair.servos=[];
       pair.grab={x:q.x,y:q.y,age:0};sfx('switch');
     }
     return;

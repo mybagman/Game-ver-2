@@ -603,6 +603,7 @@ export function damageEnemy(e,amount){
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
   if(closeRange(e))amount*=.12;
+  if(e.turret){e.health=Math.max(0,e.health-amount);return;}
   if(e.collecting){
     run.yard.energy=Math.min(100,run.yard.energy+amount*1.4);
     e.flash=9;return;

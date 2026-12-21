@@ -5,7 +5,7 @@ import {updateEnemies} from '../enemies.js';
 import {updatePlayerMovement,handleShooting,updateBullets} from '../updates.js';
 import {touch,aim} from '../touch.js';
 import {checkBulletCollisions,checkRamModeCollisions} from '../collisions.js';
-import {crewPass,crusher,yardTurn} from '../graveyard.js';
+import {crewPass,crusher,yardTurn,servoField} from '../graveyard.js';
 import {friendsTurn,fateTurn,finishFate,pinTurn} from '../lunar.js';
 import {yardSignals,rig,wreckage} from '../drawing/graveyard.js';
 import {watchCommand,beginDefeat} from '../drawing/defeat.js';
@@ -133,7 +133,14 @@ for(let i=1;i<=250;i++){
 }
 assert.equal(covered,135);assert(cutting);assert.equal(yard.saws.length,2);
 fire(yard.saws[0],1000);assert(yard.saws[0].health<=0);
-yard.crew[1].health=0;yardTurn(hurt);assert(!s.enemies.some(e=>e.sawDrone));
+const survivor=yard.saws[1];let flying=false;
+for(let i=0;i<=240;i++){
+  yardTurn(hurt);
+  if(yard.blades?.some(b=>b.age>26))flying=true;
+}
+assert(flying&&yard.saws.includes(survivor));
+assert.equal(s.enemies.filter(e=>e.sawDrone&&e.health>0).length,2);
+yard.crew[1].health=0;yardTurn(hurt);assert(!yard.blades.length);assert(!s.enemies.some(e=>e.sawDrone));
 // No self-healing on overdrive, even when a late shot charges the capacitor.
 const raj=yard.crew[2];
 yard.crew[0].health=0;
@@ -195,6 +202,12 @@ Object.assign(p,{x:solo.spikes[0].x,y:solo.spikes[0].y});
 runAttack(solo,87);assert.equal(p.health,86);
 solo.ai.awakened=true;runAttack(solo,246);assert.equal(solo.spikes.length,5);
 solo.ai.health=0;runAttack(solo,247);assert.equal(solo.spikes.length,0);
+const guard=boss();guard.clock=1;crusher(guard,hurt);
+const unit=guard.servos[0],tip=unit.end;
+const shot={...tip,dx:(guard.pilot.x-tip.x)/10,dy:(guard.pilot.y-tip.y)/10,damage:10};
+for(let i=0;i<4;i++)assert.equal(servoField(shot),0);
+assert(s.lightning.some(b=>b.reflected));assert.equal(servoField(shot),.58);
+assert.equal(servoField({...shot,dx:-shot.dx,dy:-shot.dy}),1);
 const voyage=boss();
 for(let clock=1;clock<=3800;clock++){
   voyage.clock=clock;crusher(voyage,hurt);
@@ -204,7 +217,8 @@ for(let clock=1;clock<=3800;clock++){
 }
 for(const withoutClaw of [false,true]){
   const fast=boss();fast.pilot.stage=3;fast.pilot.plates=[];
-  if(withoutClaw)fast.ai.health=0;
+  const firstClaw=fast.ai;
+  firstClaw.health=withoutClaw?0:201;
   s.damageEnemy(fast.pilot,1e5);
   Object.assign(p,{x:480,y:490,invulnerable:false,dashing:false,boosting:false,ramMode:false});
   function tick(){fast.clock++;crusher(fast,hurt);}
@@ -215,6 +229,12 @@ for(const withoutClaw of [false,true]){
   assert(fast.reactor&&s.run.yard.route===3600);
   yardSignals(c);
   while(fast.reactor.age<130)tick();
+  assert(fast.pilot.turret&&fast.pilot.health===fast.pilot.maxHealth);
+  assert.equal(fast.servos.length,2);assert.equal(fast.reactor.guns.length,6);
+  assert.equal(fast.ai===firstClaw,!withoutClaw);
+  if(!withoutClaw)assert.equal(fast.ai.health,201);
+  const active=()=>s.enemies.filter(e=>e.pilot==='Claw'&&e.health>0);
+  assert.equal(active().length,1);
   const angle=fast.reactor.ray.angle;
   assert.equal(angle,Math.PI/2);
   if(withoutClaw)p.x=750;
@@ -224,7 +244,22 @@ for(const withoutClaw of [false,true]){
   assert(s.run.yard.unlocked);
   while(fast.reactor.age<311)tick();
   assert.equal(fast.reactor.ray.age,0);
+  assert.equal(s.lightning.filter(l=>l.battery).length,6);
+  assert(s.lightning.some(l=>l.plasma));
+  touch.enabled=true;
+  Object.assign(fast.ai,{x:p.x-40,y:p.y});
+  assert.equal(aim().y,270-p.y);
+  touch.enabled=false;
+  for(let n=0;n<2;n++){
+    fast.ai.health=0;tick();
+    for(let i=0;i<299;i++)tick();
+    assert.equal(active().length,0);
+    tick();assert.equal(active().length,1);
+    assert.equal(fast.pilot.x,480);assert.equal(fast.pilot.y,270);
+  }
+  fast.ai.health=0;tick();
   s.damageEnemy(fast.pilot,1e5);assert.equal(fast.pilot.health,0);
-  tick();assert(!fast.reactor);
+  for(let i=0;i<320;i++)tick();
+  assert(!fast.reactor&&!active().length);
 }
 console.log('PASS Claw deflection and spikes, plasma, servo crush, paired blast radius and EMP stun limit');

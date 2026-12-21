@@ -1,3 +1,4 @@
+import {servoField} from './graveyard.js';
 import {drift,denial} from './lunar.js';
 import {royalField} from './king.js';
 import {touch,aim} from './touch.js';
@@ -449,7 +450,7 @@ export function updateBullets() {
       }
     }
     
-    const speed=royalField(b) ? .48 : denial(b);
+    const speed=state.run.pair?.page.id===3?servoField(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     

@@ -153,7 +153,7 @@ export function updatePair(hurt){
     if(ai.guard>0)ai.guard--;
     if((page.id>3)||(!human&&!pair.focus&&!pair.threads&&!pair.twin))fly(ai,pilot,page.id,pair.clock,!human);
   }
-  if(!pair.solo&&(!machine||!human)){
+  if(!pair.solo&&(!machine||!human)&&!(human&&pilot.turret)){
     pair.solo=machine?ai:pilot;
     if(page.id===1){pair.cycle=0;pair.ray=null;pair.focus=null;pair.twin=null;pilot.barrier=0;}
     pair.cast=null;pair.beat=0;

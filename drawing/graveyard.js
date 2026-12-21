@@ -422,6 +422,18 @@ export function operatorFace(c,id,color,mood){
   if(id===3){p(ink,10,-11,70,-30,66,11,30,17);rect(c,'#ff4b24',30,-6,27,5);}
 }
 export function rig(c,e){
+  if(e.turret){
+    c.save();c.translate(e.x,e.y);
+    ring(c,0,0,40,ink,78);ring(c,0,0,68,steel,13);
+    for(let j=0;j<16;j++){
+      c.rotate(Math.PI/8);
+      poly(c,edge,-11,67,11,67,7,43,-7,43);
+      rect(c,ink,-6,47,12,14);rect(c,j%2?amber:ice,-4,49,8,8);
+    }
+    ring(c,0,0,39,ice,4);flare(c,0,0,55,'#54ddff');
+    ring(c,0,0,17,'#d9fcff',32);c.restore();
+    return;
+  }
   const k=e.operator?1:1.33,col=e.color||amber;
   c.save();c.translate(e.x,e.y);c.rotate(e.heading-Math.PI/2);c.scale(k,k);
   for(const d of [-1,1]){
@@ -537,6 +549,17 @@ export function yardSignals(c){
         const tip=path.at(-1);ring(c,tip.x,tip.y,10,'#ff6638',6);ring(c,tip.x,tip.y,6,'#fff6bd',3);
       }
     }
+    for(const b of y.blades||[]){
+      if(b.age<26){
+        c.setLineDash([6,8]);line(c,b,{x:b.x+460*Math.cos(b.a),y:b.y+460*Math.sin(b.a)},'#ff7759',2);c.setLineDash([]);
+      }
+      c.save();c.translate(b.x,b.y);c.rotate(y.tick*.38);
+      for(let i=0;i<10;i++){
+        c.rotate(Math.PI/5);poly(c,'#ffbd69',-6,-8,6,-19,6,-6);
+      }
+      ring(c,0,0,9,ink,9);ring(c,0,0,8,'#ff462c',4);ring(c,0,0,4,'#fff',6);
+      c.restore();
+    }
     for(const b of y.saws||[]){
       if(b.health<=0)continue;
       if(b.mark&&!b.rushing)target(c,b,b.mark,'#ff774e');
@@ -597,9 +620,22 @@ function drawEmitter(c,{reactor:r,pilot:p,ai}){
     }
     c.restore();return;
   }
+  for(const gun of r.guns||[]){
+    c.save();c.translate(gun.x,gun.y);c.rotate(gun.a);
+    ring(c,0,0,12,ink,14);ring(c,0,0,12,amber,3);
+    rect(c,ink,0,-7,29,14);rect(c,edge,1,-4,25,8);
+    rect(c,amber,21,-5,5,10);
+    if(gun.fire)flare(c,29,0,34,'#ffdb69');
+    c.restore();
+  }
   const b=r.ray;
   if(!b)return;
   const firing=b.age>=82;
+  if(!firing){
+    const m=b.mark,col=b.age<26?amber:'#ff5273';
+    ring(c,m.x,m.y,21+60*(1-b.age/82),col,3);
+    for(const sign of [-1,1])line(c,{x:m.x+30*sign,y:m.y-30},{x:m.x-30*sign,y:m.y+30},col,3);
+  }
   c.save();c.translate(r.x,r.y);c.rotate(b.angle);
   const len=Math.hypot(s.canvas.width,s.canvas.height);
   const w=b.width;
@@ -627,11 +663,19 @@ function drawEmitter(c,{reactor:r,pilot:p,ai}){
 }
 
 function drawOrdnance(c,pair){
-  const {pilot:p,ai,arm,clock:t}=pair;
+  const {pilot:p,ai,clock:t}=pair;
   c.save();
-  if(arm&&p.health>0){
-    const {end:b,mark,close,age}=arm;
-    const a=Math.atan2(b.y-p.y,b.x-p.x),col=close?'#ff7743':'#f685ff';
+  if(pair.servos?.length&&p.health>0)ring(c,p.x,p.y,228,'#6cfcff38',2);
+  for(const unit of pair.servos||[]){
+    if(p.health<=0)continue;
+    const {end:b,mark,close,age=99}=unit.arm||unit;
+    if(!unit.arm&&!unit.cool){
+      ring(c,b.x,b.y,50,'#4efffc29',12);
+      ring(c,b.x,b.y,54,unit.flash?'white':ice,2);
+      c.beginPath();c.arc(b.x,b.y,48,-Math.PI/2,Math.PI*(unit.charge/19-.5));
+      c.strokeStyle=ice;c.lineWidth=4;c.stroke();
+    }
+    const a=Math.atan2(b.y-p.y,b.x-p.x),col=unit.arm?(close?'#ff7743':'#f685ff'):unit.cool?steel:ice;
     const elbow={x:(b.x+p.x)/2-63*Math.sin(a),y:(b.y+p.y)/2+63*Math.cos(a)};
     if(age<42){
       target(c,b,mark,col);
