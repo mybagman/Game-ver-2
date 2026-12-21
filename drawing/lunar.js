@@ -215,6 +215,16 @@ function drawSpiral(c,u){
     line(c,e,u.pilots[(i+1)%4],colors[i]+'aa',2);
     if(u.shield>0)ring(c,e.x,e.y,40,'#9bffce',2);
   }
+  for(const net of u.webs){
+    for(const [a,b] of net.lines)line(c,a,b,net.age>=48?'#ff548e':'#ffbede99',net.age>=48?3:1.5);
+  }
+  if(u.fan?.age<=42){
+    const hot=u.fan.age>=34;
+    if(!hot)c.setLineDash([8,9]);
+    for(const [i,v] of u.fan.tips.entries())line(c,u,v,i===2?'#ffcf65':hot?'#ff4182':'#ffabceae',hot?6:2);
+    c.setLineDash([]);
+  }
+  if(u.tether>0)line(c,u,s.player,'#ffdc72',5);
   if(t>=70&&t<112){
     c.setLineDash([8,8]);
     for(let i=0;i<4;i++){
@@ -231,7 +241,7 @@ export function spiralBanner(c,u){
   const y=s.player.y>s.canvas.height*.55?s.canvas.height*.16:s.canvas.height*.83;
   c.translate(s.canvas.width/2,y);const k=Math.min(1,s.canvas.width/670);c.scale(k,k);
   c.fillStyle='#07091eee';c.fillRect(-290,-30,580,60);
-  if(t<108){
+  if(u.speak&&t<108){
     for(const [i,id] of [2,40,42,41].entries()){
       c.save();c.translate([-250,-186,186,250][i],0);
       c.beginPath();c.rect(-30,-30,60,60);c.clip();c.scale(.217,.217);
@@ -239,7 +249,7 @@ export function spiralBanner(c,u){
     }
   }
   c.fillStyle='#fff4d2';c.font='italic 900 23px sans-serif';c.textAlign='center';
-  c.fillText(t<108?'“You can’t stop us now!”':'FATE SPIRAL',0,7,303);
+  c.fillText(u.speak&&t<108?'“You can’t stop all of us!”':'FATE SPIRAL',0,7,303);
   c.fillStyle='#76ffc5';c.fillRect(-290,26,580*u.shield/160,4);
   c.restore();
 }
@@ -249,6 +259,13 @@ export function moonSignals(c){
   if(g&&!g.done){
     const [l,a,m]=g.ships;
     projected(c,g);
+    const wave=g.repulse;
+    if(wave){
+      const r=wave.radius||74-wave.age;
+      ring(c,wave.x,wave.y,r,'#77ffd6',4);
+      ring(c,wave.x,wave.y,r+10,'#acffea80',7);
+      if(!wave.radius){c.fillStyle='#a8ffde';c.fillText('REPULSE',wave.x,wave.y-80);}
+    }
     if(!pair?.spiral&&g.boost&&a.health>0)for(const q of [l,m])if(q.health>0)pulse(c,a,q,g.tick,'#ffcc57');
     if(g.link&&!pair?.spiral){
       for(const [x,y] of [[l,a],[a,m],[m,l]])line(c,x,y,'#fff49b',4);

@@ -1,10 +1,11 @@
+import {operatorFace} from './drawing/graveyard.js';
 import {lunarFace} from './drawing/lunar.js';
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
 export const pages=[
 ['The King’s gambit','Julius “The King” Alexander','Pawn','Checkmate','Julius taught these pilots chess in the evacuation camps. They still play for him.','This is where your luck runs out!','Lure Pawn away from Julius to stop its shield recharging.','Julius is down. We have a clear route to Vesper.'],
 ['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','I can feel the evil in my heart awakening.','Glasses protects Brock. Take out the lenses.','The glare fades. A hidden relay comes into view.'],
 ['Threads of home','H','Pin','Denial','H and her friends guard the route to the Moon. Release thrust early to coast.','Who invades my fortress!','Break Pin’s threads. Fire when the red field falls.','Pin caught a transmission. A girl counting to nine.'],
-['Glass road','Esme Jin','Glass comb','Mirror gate','A wall of purple escorts hides the evacuation lane.','I grew up behind glass. Let me show you why.','Break escort links with sustained fire. Dodge the side gates.','The last shuttle flashes a thank you.'],
+['Spacecraft Graveyard','Kharn','Claw','Crusher','Kharn spent thirty years cutting survivors out of wrecks. Now he guards the last warship of Dock Nine.','I know every inch of this wreck.','Keep clear of Claw. Break the plates between throws.','Beneath the armour we find a lifeboat beacon. Dock Nine.'],
 ['The empty berth','Orrin Fox','Harbour chain','Anchor pull','An empty lifeboat drifts past us. Dock Nine is burnt into its hull.','I hauled that boat out myself. Where were you?','Thrust away from the anchor before it collapses.','A name is scratched inside. Kestrel.'],
 ['Red knuckles','Rin Okada','Sun Gauntlet','Solar lance','Vesper’s vanguard turns to face us. One pilot drops her guns.','Ten years in the ring. I only need one clean hit.','Dodge the charge. Fire while Rin brakes.','Rin opens a channel. Elias lost his daughter at Dock Nine.'],
 ['Black box','Jules Aran','Spool earring','Playback','We intercept the order to seal the dock. The signature is missing.','I learnt every voice on that tape. Even yours.','The second burst repeats the first aim. Keep moving.','My own voice comes back. I was begging them to open it.'],
@@ -36,7 +37,7 @@ export const pages=[
 ['Before the door','Captain Sena','Door hinge','Closing jaws','The last guard recognises the little girl on the tape.','I was the ninth child. I owe her this life.','Slip past the closing jaws on the vertical axis.','Sena hands over the last seconds of the recording.'],
 ['The tenth voice','Admiral Elias Kestrel','Daughter’s music box','Heart of the mantle','We play her message. Dad, I got them all out. Now come home.','I taught her that tune. Why can’t I let it end?','Destroy four satellites, then silence the engine.','The music stops. For once, Elias listens.']
 ].map(([title,name,item,power,opening,line,hint,end],id)=>({id,title,name,item,power,opening,line,hint,end,
-  color:id===2?'#ff596d':id===0?'#ffcc58':['#ff7351','#61ecff','#ffcb52','#ea89ff','#5cfcbb'][id%5]}));
+  color:id===3?'#ffa246':id===2?'#ff596d':id===0?'#ffcc58':['#ff7351','#61ecff','#ffcb52','#ea89ff','#5cfcbb'][id%5]}));
 
 import {shape} from './drawing/ronin.js';
 import {heirloom} from './drawing/heirlooms.js';
@@ -163,6 +164,7 @@ function brockPortrait(c,color,mood){
   }else p(ink,-26,51,10,49,33,42,17,53,-8,56);
 }
 export function portrait(c,{id,color},t,mood){
+  if(id===3||id>=44&&id<=46)return operatorFace(c,id,color,mood);
   if(id===2||id>=40&&id<=43)return lunarFace(c,id,t,mood);
   if(id===-1)return goody(c,mood);
   if(id===1)return brockPortrait(c,color,mood);

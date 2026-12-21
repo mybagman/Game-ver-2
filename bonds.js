@@ -1,3 +1,4 @@
+import {crusher} from './graveyard.js';
 import {pinTurn,initFortress} from './lunar.js';
 import {brockTurn,spectaclesTurn} from './chameleon.js';
 import {kingTurn,sidestep} from './king.js';
@@ -10,11 +11,11 @@ const point=(o,a,d)=>({x:o.x+d*Math.cos(a),y:o.y+d*Math.sin(a)});
 const limit=(v,n)=>Math.max(44,Math.min(n-44,v));
 
 // The call signs belong to the minds inside the heirlooms.
-const names=['Pawn','Glasses','Pin','Shard','Moor','Helios','Replay','Echo',
+const names=['Pawn','Glasses','Pin','Claw','Moor','Helios','Replay','Echo',
   'Undertow','Chorus','Regent','Sundrop','Tempest','Noon','Briar','Pitch',
   'Cadence','Vector','Latch','Verdict','Rally','Gemini','Quill','Lullaby',
   'Wick','Piper','Plummet','Fossil','Haven','Sentry','Vigil','Cinder','Threshold','Coda'];
-const moves=['Royal advance','Magnifier','Denial','Glass teeth','Deep anchor',
+const moves=['Royal advance','Magnifier','Denial','Crusher','Deep anchor',
   'Sunbreaker','Tape loop','Prism split','Riptide','Harmonics','Broadside','Flare rain',
   'Storm eye','Shadow sweep','Thorn bloom','Resonance','Drum roll','Parallel lines',
   'Deadbolt','Final seal','Recall','Double helix','Ink stroke','Cradle song','Blackout',
@@ -30,6 +31,10 @@ export function deployPair(pilot){
   if(id===0)ai.mirror={charge:72,max:72,active:true,linked:false,echo:0};
   s.pushEnemy(ai);
   s.run.pair={ai,pilot,page,move:moves[id],clock:0,beat:0,round:0,solo:null,cast:null};
+  if(id===3){
+    pilot.plates=[85,110,135];pilot.size=92;
+    if(s.run.yard)s.run.yard.scrap=[];
+  }
   if(id===2)initFortress(s.run.pair);
 }
 
@@ -144,7 +149,7 @@ export function updatePair(hurt){
   pair.clock++;
   if(machine&&page.id){
     if(ai.guard>0)ai.guard--;
-    if((page.id!==1&&page.id!==2)||(!human&&!pair.focus&&!pair.threads&&!pair.twin))fly(ai,pilot,page.id,pair.clock,!human);
+    if((page.id>3)||(!human&&!pair.focus&&!pair.threads&&!pair.twin))fly(ai,pilot,page.id,pair.clock,!human);
   }
   if(!pair.solo&&(!machine||!human)){
     pair.solo=machine?ai:pilot;
@@ -191,6 +196,7 @@ export function updatePair(hurt){
     }
     return;
   }
+  if(page.id===3)crusher(pair,hurt);
   if(page.id===2){pinTurn(pair,hurt);return;}
   if(page.id===1)spectaclesTurn(pair,hurt);
   if(page.id===1&&human){

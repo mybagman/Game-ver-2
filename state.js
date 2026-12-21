@@ -593,11 +593,26 @@ export function drainLightBarrier(unit,amount){
   unit.flashAt=run.pair.clock;
   if(!unit.barrier)sfx('switch');
 }
+// Stock cannons need standoff distance. Ram and fusion have reinforced hulls.
+export function closeRange(e){
+  return !player.ramMode&&!player.voltronMode&&Math.hypot(player.x-e.x,player.y-e.y)<(e.size||32)/2+36;
+}
 export function damageEnemy(e,amount){
   // The coastal encounter strips his escort armour and forces an early exit.
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
+  if(closeRange(e))amount*=.12;
+  if(e.collecting){
+    run.yard.energy=Math.min(100,run.yard.energy+amount*1.4);
+    e.flash=9;return;
+  }
+  if(e.plates?.length&&!e.exposed){
+    const i=e.plates.length-1;
+    e.plates[i]-=amount;
+    if(e.plates[i]<=0){e.plates.pop();e.exposed=105;sfx('overdrive');}
+    return;
+  }
   if(e.superMode)amount*=.75;
   // Projected shields absorb damage at the recipient, including splash and rail shots.
   const lunar=run.pair?.page.id===2?run.pair:null;
@@ -632,6 +647,7 @@ export function damageEnemy(e,amount){
   const floor=e.maxHealth*(3-e.stage)/3;
   e.health=Math.max(floor,e.health-amount);
   if(e.health===floor&&floor>0){
+    if(e.plates)e.exposed=0;
     e.stage++;
     e.shift=48;
     e.counterAngle=Math.atan2(player.y-e.y,player.x-e.x);

@@ -148,7 +148,28 @@ function superTurn(pair,hurt){
     hurt(9);pair.burnReady=t+60;
   }
   const mirrors=pair.mirrors;
-  for(const m of mirrors){m.age++;if(m.cool)m.cool--;}
+  // Patrol in formation, then break rank to intercept a predicted shot.
+  const assigned=new Set();
+  for(const m of mirrors){
+    m.age++;if(m.cool)m.cool--;
+    const a=t*.021+m.slot*Math.PI/2,r=m.cool?177:116;
+    let x=p.x+r*Math.cos(a),y=p.y+.81*r*Math.sin(a);
+    if(!m.cool&&m.age>=22){
+      let best=190;
+      for(const b of s.bullets){
+        if(assigned.has(b))continue;
+        const bx=b.x+b.dx*9,by=b.y+b.dy*9;
+        const d=Math.hypot(bx-m.x,by-m.y)+.4*Math.hypot(bx-p.x,by-p.y);
+        if(d<best){best=d;m.target=b;x=bx;y=by;}
+      }
+      if(m.target)assigned.add(m.target);
+    }
+    const speed=m.target?6:3.6;
+    m.tracking=!!m.target;m.target=null;
+    const dx=within(x,s.canvas.width)-m.x,dy=within(y,s.canvas.height)-m.y;
+    const k=Math.min(.14,speed/(Math.hypot(dx,dy)||1));
+    m.dx=dx*k;m.dy=dy*k;m.x+=m.dx;m.y+=m.dy;
+  }
   if(t%100===20&&mirrors.length<4){
     let slot=0;
     while(mirrors.some(m=>m.slot===slot))slot++;
@@ -295,6 +316,8 @@ function drawSuper(c,pair){
   for(const m of pair.mirrors){
     c.save();c.translate(m.x,m.y);
     const k=Math.min(1,m.age/28);c.scale(k,k);
+    c.strokeStyle=m.tracking?'#ffcf65':'#70eeff88';c.lineWidth=5;
+    c.beginPath();c.moveTo(0,0);c.lineTo(-10*(m.dx||0),-10*(m.dy||0));c.stroke();
     c.rotate(.22*Math.sin(pair.clock*.035+m.slot));
     c.fillStyle=m.cool?'#382960':'#216b9c';c.strokeStyle=m.cool?'#a59be0':'#ffe58d';c.lineWidth=3;
     c.beginPath();c.moveTo(0,-30);c.lineTo(19,-16);c.lineTo(19,16);

@@ -118,7 +118,8 @@ brock.health--;fight(1);assert(brock.superMode);
 brock.barrier=0;
 const old=brock.health;s.damageEnemy(brock,20);assert.equal(brock.health,old-15);
 fight(45);
-Object.assign(s.player,{x:brock.x,y:brock.y});
+// Test aura damage outside the new hull collision radius.
+Object.assign(s.player,{x:brock.x+69,y:brock.y});
 const health=s.player.health;fight(1);assert.equal(s.player.health,health-9);
 const beamWaves=new Set();
 for(let i=0;i<400;i++){

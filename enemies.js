@@ -1,3 +1,23 @@
+import {yardTurn} from './graveyard.js';
+function hullContact(e){
+  const p=state.player,r=state.run;
+  if(p.ramMode||p.voltronMode||p.dashing||p.invulnerable||r.pair?.grab?.held||
+     state.frameCount<(r.impactReady||0))return;
+  // Scripted rams already deliver their own impact.
+  if(e===r.pair?.ai&&r.pair.grab)return;
+  if(e===r.pair?.pilot&&r.pair.ray?.kind==='rush'&&r.pair.ray.active)return;
+  if(e.ace?.item==='gauntlet'&&e.hit)return;
+  const d=Math.hypot(p.x-e.x,p.y-e.y),reach=(e.size||e.width||32)/2+p.size/2;
+  if(d>=reach)return;
+  r.impactReady=state.frameCount+45;
+  const a=Math.atan2(p.y-e.y,p.x-e.x);
+  p.x=Math.max(16,Math.min(state.canvas.width-16,e.x+Math.cos(a)*(reach+46)));
+  p.y=Math.max(16,Math.min(state.canvas.height-16,e.y+Math.sin(a)*(reach+46)));
+  r.glideX=r.glideY=0;
+  applyPlayerDamage(e.rush||e.leader||e.operator?38:30,true);
+  createExplosion(e.x,e.y,'orange');
+}
+
 import {updatePair,discipleTurn} from './bonds.js';
 import {flyIn} from './stages.js';
 import {signature} from './pilots.js';
@@ -159,9 +179,7 @@ export function updateTanks() {
         tank.health -= 80;
         createExplosion(tank.x, tank.y, "yellow");
       } else {
-        applyPlayerDamage(20);
-        createExplosion(tank.x, tank.y, "orange");
-        tank.health -= 50; // Tank takes damage from collision too
+        hullContact(tank);
       }
     }
 
@@ -241,9 +259,7 @@ export function updateWalkers() {
         walker.health -= 90;
         createExplosion(walker.x, walker.y, "yellow");
       } else {
-        applyPlayerDamage(25);
-        createExplosion(walker.x, walker.y, "cyan");
-        walker.health -= 60; // Walker takes damage from collision too
+        hullContact(walker);
       }
     }
 
@@ -480,9 +496,7 @@ export function updateMechs() {
         }
         createExplosion(mech.x, mech.y, "yellow");
       } else {
-        applyPlayerDamage(35);
-        createExplosion(mech.x, mech.y, "yellow");
-        mech.health -= 80; // Mech takes damage from collision too
+        hullContact(mech);
       }
     }
 
@@ -1041,12 +1055,12 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
-    if(e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
+    if(e.operator||e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
     if(e.entry){flyIn(e);return true;}
     if(e.attachedTo||e.type==='battery')return true;
     if(e.lesson)discipleTurn(e);
     if(counterattack(e))return true;
-    if(e.page?.id>2&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
+    if(e.page?.id>3&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
     if(e.leader)return true;
     if(e.ace){updateAce(e,applyPlayerDamage);return e.health>0;}
     
@@ -1107,10 +1121,6 @@ export function updateEnemies() {
               life: 20 + Math.random() * 15
             });
           }
-        } else {
-          applyPlayerDamage(e.salvo ? 28 : e.rush ? 23 : 15);
-          createExplosion(e.x, e.y, "red");
-          e.health -= e.rook?20:100;
         }
       }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
@@ -1140,7 +1150,6 @@ export function updateEnemies() {
       e.x=Math.max(20,Math.min(state.canvas.width-20,e.x));
       e.y=Math.max(20,Math.min(state.canvas.height-20,e.y));
       const distToPlayer = Math.hypot(e.x-state.player.x, e.y-state.player.y);
-      if (distToPlayer < 30) { e.health=0;applyPlayerDamage(15); createExplosion(e.x, e.y, "magenta"); return false; }
       const distToGoldStar = Math.hypot(e.x-state.goldStar.x, e.y-state.goldStar.y);
       if (!state.goldStar.voltronMerged && state.goldStar.alive && distToGoldStar < 30) {
         state.goldStar.health -= 15; e.health=0; createExplosion(e.x, e.y, "magenta");
@@ -1157,6 +1166,10 @@ export function updateEnemies() {
   });
 
   updatePair(applyPlayerDamage);
+  if(state.wave===3)yardTurn(applyPlayerDamage);
+  for(const e of state.enemies){
+    if(e.health>0&&!e.ramming&&!e.flyby&&!e.attachedTo&&!e.entry&&!e.gone)hullContact(e);
+  }
   updateTanks();
   updateWalkers();
   updateMechs();

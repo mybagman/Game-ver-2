@@ -7,6 +7,7 @@ import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, 
 import { triggerTunnelCollision } from './drawing/Effects.js';
 
 export function updatePlayerMovement() {
+  if(state.run.pair?.grab?.held)return;
   // Update dash timers
   if (state.player.dashing) {
     state.player.dashTimer--;
@@ -197,6 +198,7 @@ export function updatePlayerMovement() {
 }
 
 export function handleShooting() {
+  if(state.run.pair?.grab?.held)return;
   if (state.shootCooldown > 0) state.decrementShootCooldown();
   
   // Handle Megatonne Bomb cooldown

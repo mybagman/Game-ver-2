@@ -103,6 +103,7 @@ console.log('PASS all 34 team attacks, AI hitboxes, awakening, delayed traps and
   shoot(ai);s.damageEnemy(ai,60);
   assert.equal(ai.mirror.charge,charge);assert.equal(ai.health,hp);
   tick(12);assert(!ai.ramming);
+  s.player.x=ai.x<480?900:60; // isolate the guard from point-blank scaling
   s.damageEnemy(ai,10);assert.equal(ai.health,hp-10);
   console.log('PASS Pawn rush protects shield and hull only during the ram');
 }

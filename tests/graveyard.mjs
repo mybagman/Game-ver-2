@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import * as s from '../state.js';
+import {spawnWave,tryAdvanceWave,renderCinematic} from '../waveManager.js';
+import {updateEnemies} from '../enemies.js';
+import {updatePlayerMovement,handleShooting} from '../updates.js';
+import {checkRamModeCollisions} from '../collisions.js';
+import {crewPass,crusher,yardTurn} from '../graveyard.js';
+import {friendsTurn,fateTurn,finishFate,pinTurn} from '../lunar.js';
+import {yardSignals,rig,wreckage} from '../drawing/graveyard.js';
+import {watchCommand,beginDefeat} from '../drawing/defeat.js';
+const c=new Proxy(()=>c,{get:(_,k)=>k===Symbol.toPrimitive?()=>1:c});
+s.setCanvas({width:960,height:540});s.setCtx(c);
+const p=s.player;
+function reset(id=3){
+  s.resetGame();s.setWave(id);s.cinematic.playing=false;spawnWave(id);
+  Object.assign(p,{health:100,x:480,y:440,invulnerable:false,ramMode:false,voltronMode:false});
+  s.goldStar.alive=false;s.enemies.length=0;
+}
+function boss(id=3){
+  reset(id);s.run.pending=[];s.enemies.length=0;tryAdvanceWave();
+  s.run.panel=352;renderCinematic(c,960,540);return s.run.pair;
+}
+const hurt=n=>p.health-=n;
+reset();
+const target={type:'operator',operator:true,x:480,y:440,size:48,health:200};
+s.pushEnemy(target);s.damageEnemy(target,50);assert.equal(target.health,194);
+updateEnemies();assert.equal(p.health,62);assert.equal(target.health,194);
+assert(Math.hypot(p.x-target.x,p.y-target.y)>60);
+Object.assign(p,{x:480,y:440,ramLevel:1,ramMode:true});
+checkRamModeCollisions();assert(target.health<=154);assert.equal(p.health,62);
+reset();
+const y=s.run.yard;
+y.scrap.push({x:480,y:440,r:17,spin:0,dx:0,dy:0});
+yardTurn(hurt);assert.equal(p.health,84);
+s.run.pending=s.run.pending.filter(o=>o.group.flight>=8);
+s.run.pending[0].at=0;tryAdvanceWave();
+assert.equal(y.crew.length,3);
+const [hook,saw,cell]=y.crew;
+assert.deepEqual(y.crew.map(e=>e.pilot),['Rangi','Uso','Raj']);
+for(let t=1;t<=175;t++){
+  s.incrementFrameCount();updateEnemies();tryAdvanceWave();
+  if(t===105)assert(y.chain);
+  if(t===140)assert(saw.cut);
+  if(t===173){
+    assert(cell.collecting);
+    const hp=cell.health;s.damageEnemy(cell,1000);assert.equal(cell.health,hp);assert.equal(y.energy,100);
+  }
+}
+assert(y.power>0);yardSignals(c);rig(c,hook);
+const watched=watchCommand();for(const e of y.crew)e.health=0;
+assert(beginDefeat(watched));assert.equal(s.run.defeat.queue.length,3);
+assert.deepEqual(s.run.defeat.queue.map(shot=>shot.name),['Rangi','Uso','Raj']);
+assert(!crewPass());assert.equal(y.power,0);
+const team=boss(),{pilot:k,ai}=team;
+assert.equal(ai.pilot,'Claw');assert.equal(k.pilot,'Kharn');
+for(let i=3;i>0;i--){
+  assert.equal(k.plates.length,i);const hp=k.health;
+  s.damageEnemy(k,999);assert.equal(k.health,hp);assert(k.exposed);
+  s.damageEnemy(k,999);assert(k.health<hp);k.shift=0;
+}
+assert.equal(k.health,0);
+const fight=boss();
+for(let i=0;i<182;i++){
+  s.incrementFrameCount();updateEnemies();
+  if(i===70)assert(s.run.yard.scrap.some(b=>b.thrown));
+}
+assert(s.run.yard.gate);yardSignals(c);wreckage(c,300,1,fight.clock);
+const gate=s.run.yard.gate;
+gate.y=p.y-6;p.x=gate.x;const before=p.health;yardTurn(hurt);assert.equal(p.health,before);
+p.x=20;yardTurn(hurt);assert.equal(p.health,before-20);
+for(const rescue of [false,true]){
+  const pair=boss();pair.clock=60;
+  p.y=290;
+  for(let i=0;i<70&&!pair.grab?.held;i++){crusher(pair,hurt);pair.clock++;}
+  assert(pair.grab?.held);
+  s.keys.w=true;s.keys.arrowup=true;
+  const pos=p.y;
+  updatePlayerMovement();handleShooting();assert.equal(pos,p.y);assert(!s.bullets.length);
+  if(rescue)pair.ai.health=0;
+  for(let t=0;t<57;t++){pair.clock++;crusher(pair,hurt);}
+  assert(!pair.grab);assert.equal(p.health,rescue?100:57);
+}
+reset(2);friendsTurn();const g=s.run.trio;
+g.tick=104;friendsTurn();assert(g.repulse);
+const wave=g.repulse;wave.age=32;
+Object.assign(p,{x:wave.x-40,y:wave.y});
+Object.assign(s.goldStar,{alive:true,x:wave.x,y:wave.y+40});
+for(let i=0;i<6;i++)friendsTurn();
+assert(wave.hit.has(p)&&wave.hit.has(s.goldStar));
+assert(p.x<wave.x-100&&s.goldStar.y>wave.y+100);
+const h=boss(2);h.pilot.health=h.pilot.maxHealth*.5;fateTurn();finishFate(h);
+h.clock=1;pinTurn(h,hurt);assert(h.spiral.speak);
+for(let i=0;i<108;i++){h.clock++;pinTurn(h,hurt);}
+assert(h.spiral.webs.length&&h.spiral.fan);
+for(let i=0;i<135;i++){h.clock++;pinTurn(h,hurt);}
+assert(!h.spiral);h.clock=1000;pinTurn(h,hurt);assert(!h.spiral);
+h.clock=1801;pinTurn(h,hurt);assert(h.spiral&&!h.spiral.speak);
+console.log('PASS stock impacts, Ram, Graveyard crew, armour, Claw, bulkheads, repulsion and repeated spiral');

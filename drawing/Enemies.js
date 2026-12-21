@@ -1,3 +1,4 @@
+import {rig,yardSignals} from './graveyard.js';
 import {lunarShip,moonSignals} from './lunar.js';
 import {drawSquad,drone} from '../goody.js';
 import {drawVisit} from '../chameleon.js';
@@ -15,6 +16,7 @@ export function drawEnemies(units=state.enemies) {
   
   units.forEach(e => {
     if (!e || e.goody||e.drone||e.type==='battery'||e.type==='heirloom') return;
+    if(e.operator||e.page?.id===3){rig(state.ctx,e);return;}
     if(e.lam){lunarShip(state.ctx,e);return;}
     if(e.woven){
       const c=state.ctx;
@@ -2034,6 +2036,7 @@ export function flightSignals(c){
   c.save();
   if(state.run.visitor)drawVisit(c,state.run.visitor);
   drawSquad(c,state.run.squad);
+  if(state.wave===3)yardSignals(c);
   drawPair(c);
   if(state.wave===2)moonSignals(c);
   for(const e of state.enemies)if(e.stage){if(e.page)signal(c,e);drawEncounter(c,e);}

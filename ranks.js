@@ -11,7 +11,7 @@ export function muster(){
   const cap=fleetLevel();
   for(const e of units){
     if(e.level||e.flyby||!Number.isFinite(e.health)||e.health<=0)continue;
-    const chief=e.page||e.stage||e.rook||e.goody||e.lam||e.type==='heirloom';
+    const chief=e.page||e.stage||e.rook||e.goody||e.operator||e.lam||e.type==='heirloom';
     const level=e.level=Math.max(1,cap-(!chief&&e.serial%4===0?1:0));
     const rank=level-1;
     e.rankClock=(s.run.spawnOrder++*47)%115;
@@ -103,7 +103,7 @@ export function salvage(units){
   for(const e of units){
     if(e.paid||!(e.health<=0)||e.flyby||!Number.isFinite(e.x+e.y))continue;
     e.paid=true;
-    const value=(e.stage||e.goody||e.rook||e.lam?5:e.type==='reflector'?3:s.wave>=11?2:1)+Math.floor((e.level||1)/3);
+    const value=(e.stage||e.goody||e.rook||e.operator||e.lam?5:e.type==='reflector'?3:s.wave>=11?2:1)+Math.floor((e.level||1)/3);
     s.pushPowerUp({type:'salvage',value,x:Math.max(12,Math.min(s.canvas.width-12,e.x)),
       y:Math.max(12,Math.min(s.canvas.height-12,e.y)),lifetime:900,size:18,active:true});
   }

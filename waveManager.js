@@ -7,6 +7,7 @@ import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
 import {planStage,enterFlight} from './stages.js';
 import {warning} from './drawing/scroll.js';
+import {crewPass} from './graveyard.js';
 import {pages,cutIn} from './story.js';
 import {deployPilot,leaderSize} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
@@ -73,6 +74,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   // Ground object spawning removed - city themes no longer used
 
   const r=state.run;
+  r.impactReady=0;r.yard=waveIndex===3?{tick:0,scrap:[],energy:0}:null;
   r.arrival=null;r.trio=null;r.empUntil=0;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);
   r.pending=[];
@@ -233,7 +235,7 @@ function missionTick(){
   if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
   const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
   const hold=next.group.flight===8&&next.at<=now&&
-    ((state.wave===1&&interception(goodyEscorts))||(state.wave===2&&friendsTurn()));
+    ((state.wave===3&&crewPass())||(state.wave===1&&interception(goodyEscorts))||(state.wave===2&&friendsTurn()));
   if(hold||next.at<=now && active>=(state.wave<3?6:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
     r.stageStart++;
@@ -248,7 +250,7 @@ function missionTick(){
       if(state.wave===0&&sector===2){r.sector=sector;return r.pending.length>0;}
       r.sector=sector;
       const climb=['','ŌTAUTAHI  /  CHRISTCHURCH','PACIFIC OCEAN','ATMOSPHERIC ASCENT'];
-      const route=state.wave===2?['LOW EARTH ORBIT','CISLUNAR SPACE','LUNAR TRANSFER','LUNAR ORBIT']:state.wave===1?['','POLAR STORM','RELAY WRECKAGE','HIGH ORBIT']:['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
+      const route=state.wave===3?['SCRAP FIELD','BREAKERS’ YARD','SHATTERED KEEL','WARSHIP GRAVE']:state.wave===2?['LOW EARTH ORBIT','CISLUNAR SPACE','LUNAR TRANSFER','LUNAR ORBIT']:state.wave===1?['','POLAR STORM','RELAY WRECKAGE','HIGH ORBIT']:['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
       r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
       r.until=now+145;
 

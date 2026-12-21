@@ -232,6 +232,29 @@ export function friendsTurn(){
     r.radioUntil=s.frameCount+315;
     return false;
   }
+  if(!live(m))g.repulse=null;
+  else if(t%300===105&&!r.pair?.spiral){
+    g.repulse={x:m.x,y:m.y,age:0,radius:0,hit:new Set()};sfx('switch');
+  }
+  const wave=g.repulse;
+  if(wave){
+    if(++wave.age<32){wave.x=m.x;wave.y=m.y;}
+    else{
+      if(wave.age===32)sfx('overdrive');
+      wave.radius+=9;
+      for(const q of [s.player,s.goldStar]){
+        if(q===s.goldStar&&(!q.alive||q.voltronMerged))continue;
+        const d=dist(wave,q);
+        if(wave.hit.has(q)||Math.abs(wave.radius-d)>22)continue;
+        wave.hit.add(q);
+        if(q===s.player&&(q.ramMode||q.dashing))continue;
+        const a=aim(wave,q);
+        q.x=clip(q.x+Math.cos(a)*118,w);q.y=clip(q.y+Math.sin(a)*118,h);
+        if(q===s.player){r.glideX=Math.cos(a)*7;r.glideY=Math.sin(a)*7;}
+      }
+      if(wave.radius>Math.hypot(w,h))g.repulse=null;
+    }
+  }
   g.boost=alive.includes(a)&&alive.length>1;
   g.phase=(g.phase||0)+(g.boost?1.48:1);
   if(g.returned&&r.pair?.spiral){
@@ -427,7 +450,7 @@ function fortress(pair,together,hurt){
 }
 // H threads the four hulls together. M supplies the common shield, A locks
 // the bearing and L feeds water rounds into the rotating thread volleys.
-function spiralTurn(pair){
+function spiralTurn(pair,hurt){
   const g=s.run.trio,p=pair.pilot;
   if(!g?.returned||g.done||![p,...g.ships].every(live)){
     pair.spiral=null;return false;
@@ -438,11 +461,14 @@ function spiralTurn(pair){
     const pilots=[p,m,a,l];
     pair.spiral={pilots,start:pilots.map(({x,y})=>({x,y})),age:0,shield:160,
       x:s.canvas.width*.5,y:s.canvas.height*.4,trails:pilots.map(()=>[])};
-    pair.nextSpiral=pair.clock+900;
+    pair.nextSpiral=pair.clock+1800;
+    pair.spiral.speak=!pair.spoken;
+    pair.spiral.webs=[];
     pair.combo=pair.pull=pair.threads=pair.cosmic=pair.wall=pair.net=null;
     pair.reinforce=0;p.denial=false;g.mark=g.repair=null;g.link=false;
     s.run.radioUntil=0;s.run.until=0;
-    dialogue('H + L + M + A','You can’t stop us now!');sfx('overdrive');
+    if(!pair.spoken)dialogue('H + L + M + A','You can’t stop all of us!');
+    pair.spoken=true;sfx('overdrive');
   }
   const u=pair.spiral,t=++u.age;
   const join=smooth(t/40),contract=smooth((t-35)/85),split=smooth((t-202)/38);
@@ -464,6 +490,32 @@ function spiralTurn(pair){
     u.bearing=aim(u,{x:q.x+q.vx*18,y:q.y+q.vy*18});
     sfx('switch');
   }
+  // Two expanding nets and three telegraphed thread fans. The middle
+  // strand pulls a caught fighter, but a dodge clears the entire cast.
+  const q=s.player;
+  if(t===62||t===139)u.webs.push({x:q.x,y:q.y,age:0});
+  for(const net of u.webs){
+    net.age++;weave(net,u);
+    if(net.age>=48&&net.age<71&&!net.hit&&net.lines.some(([a,b])=>segmentDistance(q,a,b)<12)){
+      net.hit=true;if(!q.dashing&&!q.ramMode)hurt(15);
+    }
+  }
+  u.webs=u.webs.filter(n=>n.age<71);
+  if([75,121,167].includes(t)){
+    const a=aim(u,q);
+    u.fan={age:0,tips:[-.48,-.24,0,.24,.48].map(d=>({x:u.x+1400*Math.cos(a+d),y:u.y+1400*Math.sin(a+d)}))};
+  }
+  const fan=u.fan;
+  if(fan&&++fan.age>=34&&fan.age<=42&&!fan.hit){
+    const tip=fan.tips.find(v=>segmentDistance(q,u,v)<10);
+    if(tip&&!q.dashing&&!q.ramMode&&!q.invulnerable&&!q.boosting){
+      fan.hit=true;hurt(14);if(tip===fan.tips[2])u.tether=22;
+    }
+  }
+  if(u.tether>0){
+    if(q.dashing||q.ramMode)u.tether=0;
+    else{u.tether--;q.x+=(u.x-q.x)*.021;q.y+=(u.y-q.y)*.021;}
+  }
   if(t>=112&&t<=192&&(t-112)%40===0){
     const wave=(t-112)/40,hits=new Set();
     for(let i=0;i<20;i++){
@@ -480,7 +532,7 @@ function spiralTurn(pair){
   return true;
 }
 export function pinTurn(pair,hurt){
-  if(spiralTurn(pair))return;
+  if(spiralTurn(pair,hurt))return;
   const {pilot:p,ai,clock:t}=pair,{width:w,height:h}=s.canvas;
   const human=p.health>0,machine=ai.health>0,f=t%260;
   if(human&&!p.shift){

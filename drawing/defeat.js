@@ -11,7 +11,7 @@ import {carrier,ring} from './armada.js';
 
 const finalLines=[
   'Pawn… what’s my next move?', 'I can get way stronger.',
-  'I did nothing of the sort!', 'The last shuttle made it.',
+  'I did nothing of the sort!', 'Get my crew out of here.',
   'Look under the console.', 'He lost her at Dock Nine.',
   'That voice… you were there.', 'Remember us like this.',
   'Please. Spare my sister.', 'It’s a loop. Take the code.',
@@ -36,7 +36,7 @@ const ships=new Set(['mini-boss','boss','mother-core','diamond','molten-diamond'
 // a ship immediately, while area damage can leave it in the next update.
 export function watchCommand(){
   return [...s.enemies,...s.diamonds].filter(e=>!e.shownDefeat&&e.partType!=='satellite'&&
-    (e.lam||e.rook||e.goody||e.page||ships.has(e.type))&&!e.flyby);
+    (e.operator||e.lam||e.rook||e.goody||e.page||ships.has(e.type))&&!e.flyby);
 }
 export function beginDefeat(watched,bossClock){
   const fallen=watched.filter(e=>e.health<=0);
@@ -44,8 +44,8 @@ export function beginDefeat(watched,bossClock){
   const queue=fallen.map(e=>{
     e.shownDefeat=true;
     const ai=e.type==='heirloom',page=e.page||s.run.chapter;
-    const face=e.lam?e:e.rook?{id:14,color:'#ff7849'}:e.goody?{id:-1,color:'#ffc052'}:page;
-    const line=e.lam?e.last:e.rook?'My king… I held the line.':e.goody?'I’ll have my revenge!':
+    const face=e.operator||e.lam?e:e.rook?{id:14,color:'#ff7849'}:e.goody?{id:-1,color:'#ffc052'}:page;
+    const line=e.operator||e.lam?e.last:e.rook?'My king… I held the line.':e.goody?'I’ll have my revenge!':
       e.page?finalLines[page.id]:null;
     const name=e.page?page.name:e.pilot||'Hollow';
     return {e,ai,page,face,line,name,tick:0,blast:ai?14:line?79:29};

@@ -84,7 +84,7 @@ export function drawPair(c){
     }
     c.restore();
     const refill=shield?.linked&&shield.charge<shield.max;
-    const label=ai.ramming?'RAM  /  ARMOURED':pair.zen&&refill?'ZEN  /  CHARGING':refill?'PAWN  /  CHARGING':pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':shield?(shield.active?'PAWN  /  REFLECT':'PAWN  /  EXPOSED'):charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
+    const label=page.id===3?(pair.grab?.held?'CRUSHER':pair.grab?'CLAW  /  EVADE':'AI  /  CLAW'):ai.ramming?'RAM  /  ARMOURED':pair.zen&&refill?'ZEN  /  CHARGING':refill?'PAWN  /  CHARGING':pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':shield?(shield.active?'PAWN  /  REFLECT':'PAWN  /  EXPOSED'):charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
     const width=label.length*7.5+14,x=Math.max(width/2,Math.min(s.canvas.width-width/2,ai.x));
     const y=ai.y>s.canvas.height-115?ai.y-(shield?52:47):ai.y+(shield?60:53);
     c.fillStyle='#090a1de8';c.fillRect(x-width/2,y-14,width,19);

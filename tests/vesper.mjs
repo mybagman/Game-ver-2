@@ -41,7 +41,7 @@ for(const [wave,item] of [[5,'gauntlet'],[7,'prism'],[8,'compass']]){
   s.run.pair=null;s.filterEnemies(e=>e===ace);
   if(wave===5){
     tick(75);assert(ace.telegraph);hit(ace);assert.equal(ace.health,ace.maxHealth-8);
-    tick(80);assert(ace.braking);hit(ace);assert.equal(ace.health,ace.maxHealth-58);
+    tick(80);assert(ace.braking);s.player.x=80;hit(ace);assert.equal(ace.health,ace.maxHealth-58);
   }else if(wave===7){
     tick(50);assert.equal(ace.echoes.length,2);
     hit(ace.echoes[0]);assert.equal(ace.health,ace.maxHealth);

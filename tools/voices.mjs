@@ -25,6 +25,7 @@ for(const pilot of ['L','A'])add('M','Cover me. I can rebuild '+pilot+'!');
 for(const [actor,...script] of [
   ['Julius','So you think you can escape? Face my squad!','noooo! I can’t think without you……','Ragggghhh!'],
   ['Brock','So you have defeated Julius.','I can feel it!','You are to defeat this insect, Goody!'],
+  ['Kharn','Crew, strip that fighter for parts.','Cut the chain!','My saw is jammed!','Core overload!'],
   ['Goody','Attack, my children!','I’ll have my revenge!'],
   ['Rook','My king… I held the line.'],
   ['GLITCH','Cheetah? Answer me.','Stay with me, Cheetah!']
@@ -39,7 +40,7 @@ try{
     const [voice,rate]=tech?['slt',1.12]:actor.startsWith('ADMIRAL')?['awb',.92]:
       actor.startsWith('Julius')?['rms',.91]:actor.startsWith('Brock')?['awb',1.06]:
       actor==='H'?['slt',1.06]:actor==='L'?['slt',.94]:actor==='M'?['slt',1]:
-      actor==='A'?['rms',1.11]:actor==='Goody'?['kal16',.95]:['rms',1];
+      actor==='Kharn'?['awb',.86]:actor==='A'?['rms',1.11]:actor==='Goody'?['kal16',.95]:['rms',1];
     const text=line.replaceAll('’',"'").replaceAll('…',', ').replace(/no{3,}/i,'No')
       .replace(/Rag+hh+h|Naaargghh/i,'Aaargh').replace(/\bL\b/g,'Ell').replace(/\bM\b/g,'Em')
       .replace(/rebuild A!/,'rebuild Ay!').replace(/^A, Em/,'Ay, Em');
@@ -53,8 +54,8 @@ try{
     index[line]=[offset,clip.length];clips.push(clip);offset+=clip.length;
   }
   // Match the four pilots' vowel timing while retaining separate pitches.
-  const line='You can’t stop us now!';
-  writeFileSync(join(dir,'line.txt'),"You can't stop us now!");
+  const line='You can’t stop all of us!';
+  writeFileSync(join(dir,'line.txt'),"You can't stop all of us!");
   const layers=[['slt',1.06],['slt',.94],['slt',1],['rms',1.11]];
   const inputs=layers.map(([voice,rate],i)=>
     'flite=textfile=line.txt:voice='+voice+',aresample=16000,asetrate='+Math.round(16000*rate)+

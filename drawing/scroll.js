@@ -1,3 +1,4 @@
+import {wreckage} from './graveyard.js';
 import {moonSky} from './lunar.js';
 import {shape} from './ronin.js';
 import {approach,ring} from './armada.js';
@@ -542,7 +543,8 @@ function relay(c,t){
 export function scroll(c,w,h,index,t,p,storm=0,bossClock,solar=0){
   if(index===0)return ascent(c,w,h,t,p);
   c.save();c.scale(w/960,h/540);
-  if(index===2)moonSky(c,t,p,solar,bossClock!=null);
+  if(index===3)wreckage(c,t,p,bossClock);
+  else if(index===2)moonSky(c,t,p,solar,bossClock!=null);
   else if(index===1&&bossClock!=null)relay(c,bossClock);
   else if(index===1&&storm>0){
     if(storm<84)orbit(c,index,t,p);
