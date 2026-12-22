@@ -1,3 +1,4 @@
+import {spec} from './progression.js';
 import * as state from './state.js';
 
 
@@ -16,7 +17,7 @@ export function getAuraSparkColor() {
 
 export function updateAuraStats() {
   const {goldStar:g,player:p,goldStarAura:a,run:r}=state;
-  a.radius=88+4*Math.max(a.level,r.heal,r.slow);
+  a.radius=88+(r.build===2?12*spec().tier:0)+4*Math.max(a.level,r.heal,r.slow);
   a.active=g.alive && Math.hypot(p.x-g.x,p.y-g.y)<=a.radius;
 }
 
@@ -131,6 +132,9 @@ export function applyGoldStarAuraEffects() {
   const {goldStar:g,player:p,goldStarAura:a,run:r}=state;
   p.fireRateBoost=a.active ? 1+.02*Math.ceil(a.level/2) : 1;
   p.auraDamageReduction=a.active && r.heal>=4 ? .15 : 0;
+  if(a.active&&r.build===2&&g.alive&&g.health>0&&g.health<g.maxHealth){
+    g.health=Math.min(g.maxHealth,g.health+spec().tier/60);
+  }
   if (!a.active || !r.heal) return;
   for (const unit of [p,g]) {
     if (unit.health<=0 || unit.health>=unit.maxHealth) continue;

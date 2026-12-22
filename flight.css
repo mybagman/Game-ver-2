@@ -72,6 +72,8 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 .portrait #dockPad{display:grid;position:absolute;top:calc(11% + var(--arena));bottom:max(8px,env(safe-area-inset-bottom));left:5%;right:5%;align-content:start;gap:9px;overflow:auto;text-align:center}
 #dockPad div{display:flex;gap:6px}
 #dockPad button{flex:1;min-height:44px}
+#dockTabs button{padding:0 2px;font-size:clamp(11px,3vw,15px)}
+#dockTabs button:last-child:not(.active){color:#ffda7b}
 #dockPad .active,#buyItem{background:#ffcd61;color:#08142d}
 #dockPad strong{font-size:17px;color:#ffcd61}
 #dockPad p{margin:0;min-height:2.4em;line-height:1.3}

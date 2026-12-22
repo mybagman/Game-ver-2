@@ -1,3 +1,4 @@
+import {dropBoost} from './progression.js';
 import * as s from './state.js';
 import {ring} from './drawing/armada.js';
 
@@ -104,6 +105,7 @@ export function salvage(units){
     if(e.paid||!(e.health<=0)||e.flyby||!Number.isFinite(e.x+e.y))continue;
     e.paid=true;
     const value=(e.stage||e.goody||e.rook||e.operator||e.lam?5:e.type==='reflector'?3:s.wave>=11?2:1)+Math.floor((e.level||1)/3);
+    dropBoost(e,Math.max(16,Math.min(s.canvas.width-16,e.x)),Math.min(s.canvas.height-24,e.y));
     s.pushPowerUp({type:'salvage',value,x:Math.max(12,Math.min(s.canvas.width-12,e.x)),
       y:Math.max(12,Math.min(s.canvas.height-12,e.y)),lifetime:900,size:18,active:true});
   }

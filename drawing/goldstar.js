@@ -492,6 +492,14 @@ export function drawGoldStar() {
   }
   
   // A remote image of Cheetah Man’s AI mask.
+  if(state.run.build===2){
+    ctx.save();ctx.rotate(state.frameCount*.025);
+    for(let i=0;i<3+state.run.marksBuilt[2];i++){
+      ctx.rotate(Math.PI*2/(3+state.run.marksBuilt[2]));
+      ctx.fillStyle='#eac1ff';ctx.fillRect(effectiveSize*.61,-2,7,4);
+    }
+    ctx.restore();
+  }
   mask(ctx,0,0,effectiveSize);
 
   // Energy trails (4 directional trails)

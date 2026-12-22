@@ -7,6 +7,7 @@ import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
 import {planStage,enterFlight} from './stages.js';
 import {warning} from './drawing/scroll.js';
+import {startFlight} from './progression.js';
 import {crewPass} from './graveyard.js';
 import {pages,cutIn} from './story.js';
 import {deployPilot,leaderSize} from './pilots.js';
@@ -74,6 +75,8 @@ export function spawnWave(waveIndex,withArrival=false) {
   // Ground object spawning removed - city themes no longer used
 
   const r=state.run;
+  state.filterPowerUps(p=>p.type!=='combat');
+  startFlight();
   r.impactReady=0;r.yard=waveIndex===3?{tick:0,scrap:[],energy:0}:null;
   r.arrival=null;r.trio=null;r.empUntil=0;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);

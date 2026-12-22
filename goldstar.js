@@ -1,4 +1,5 @@
 // goldstar.js
+import {collectBoost,bank} from './progression.js';
 import * as state from './state.js';
 import { createExplosion, respawnGoldStar } from './utils.js';
 
@@ -9,12 +10,14 @@ function safeCall(fn, ...args) {
   return undefined;
 }
 
-// Every pickup goes into the shared workshop budget.
+// Combat capsules never enter the salvage budget.
 function collect(items) {
+  for(const item of items)if(item.type==='combat')collectBoost(item.boost);
+  items=items.filter(item=>item.type!=='combat');
   if (!items.length) return;
   // Extra patrols increase drop frequency. Keep the early shop economy finite.
   const r=state.run,value=items.reduce((sum,p)=>sum+(p.value??(r.chapter&&!r.deployed?(state.wave<11?1:2):3)),0);
-  r.cash+=value;
+
   for (const item of items) {
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4;
@@ -24,7 +27,7 @@ function collect(items) {
   }
   r.pickup='+'+value+' SALVAGE   /   BANKED';
   r.pickupUntil=state.frameCount+85;
-  sfx('pickup');
+  sfx('pickup');bank(value);
 }
 
 export function performRedPunch() {
@@ -104,7 +107,8 @@ export function performRedPunch() {
 }
 
 export function bankDrops(all=false){
-  const items=state.powerUps.filter(p=>p.value&&(all||Math.hypot(p.x-state.player.x,p.y-state.player.y)<29));
+  const items=state.powerUps.filter(p=>all?p.type!=='combat':
+    Math.hypot(p.x-state.player.x,p.y-state.player.y)<(p.type==='combat'?36:29));
   if(!items.length)return;
   collect(items);state.filterPowerUps(p=>!items.includes(p));
   if(items.includes(state.goldStar.targetPowerUp)){
@@ -146,7 +150,7 @@ export function updateGoldStar() {
   if (gs.collecting) {
     gs.collectTimer = (gs.collectTimer || 0) + 1;
     if (gs.collectTimer >= (state.GOLD_STAR_PICKUP_FRAMES || 30)) {
-      if (gs.targetPowerUp) {
+      if (gs.targetPowerUp&&state.powerUps.includes(gs.targetPowerUp)) {
         const centerPU = gs.targetPowerUp;
         const picked = (state.powerUps || []).filter(p => Math.hypot((p.x || 0) - centerPU.x, (p.y || 0) - centerPU.y) <= (state.PICKUP_RADIUS || 50));
 

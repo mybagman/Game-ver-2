@@ -1,3 +1,4 @@
+import {loadout,builds,spec} from '../progression.js';
 import {touch} from '../touch.js';
 import * as s from '../state.js';
 import {shape,mask,ronin} from './ronin.js';
@@ -128,6 +129,10 @@ export function transit(c,w,h,portraitMode=false){
   text(c,'STAGE '+String(s.wave+1).padStart(2,'0')+' CLEAR',24,38,23,'#ffcd62',224);
   text(c,'NEXT   /   '+v.next.title.toUpperCase(),260,38,21,'#e8ffff',420);
   text(c,r.cash+' SALVAGE',742,38,20,'#82ffdd',200);
+  const next=builds.find((b,i)=>spec(i).ready);
+  box(c,20,76,362,69,'#060d20ed');
+  text(c,loadout()+'    /    '+(r.marks||0)+'/4 PULSES',34,102,18,spec()?.color||'#ffdf91',330);
+  text(c,next?next.name.toUpperCase()+' READY IN BUILDS':r.build==null?'WORKSHOP  ›  BUILDS':spec().goal,34,130,16,'#93f8eb',330);
   if(portraitMode){
     box(c,0,380,960,160,'#070d20f7');
     text(c,'HULL  '+Math.ceil(s.player.health)+' / '+s.player.maxHealth+'     LIVES  '+s.player.lives,30,455,33,'#94edfa',810);

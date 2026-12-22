@@ -1,3 +1,4 @@
+import {active,spec} from './progression.js';
 import {servoField} from './graveyard.js';
 import {drift,denial} from './lunar.js';
 import {royalField} from './king.js';
@@ -370,8 +371,15 @@ export function handleShooting() {
       if(rank>=11)state.chargeLightningStrike(rank);
     }
 
+    if(state.run.build===0&&++state.run.volleys>=[0,8,7,6,5,4][spec().tier]){
+      state.run.volleys=0;
+      for(const sign of [-1,1]){
+        state.pushBullet({x:state.player.x-sign*16*Math.sin(baseAngle),y:state.player.y+sign*16*Math.cos(baseAngle),
+          owner:'player',dx:13*Math.cos(baseAngle),dy:13*Math.sin(baseAngle),damage:4,size:6,color:'#ff8656'});
+      }
+    }
     // Carry fractional frames so each fire-rate rank matters.
-    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate))*(assisted?1.25:1)+(state.run.shotFraction||0);
+    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate*(active(0)?1.35:1)))*(assisted?1.25:1)+(state.run.shotFraction||0);
     state.run.shotFraction=period%1;
     state.setShootCooldown(Math.floor(period));
 

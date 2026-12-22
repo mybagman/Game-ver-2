@@ -1,3 +1,4 @@
+import {spec,active} from '../progression.js';
 import { apex } from '../voltron.js';
 import { shape } from './ronin.js';
 import * as state from '../state.js';
@@ -6,11 +7,53 @@ import * as state from '../state.js';
 // vented bonnet. Slim winglets double as the engine nacelles.
 export function drawPlayer8Bit(ctx,player,zoom=1){
   const k=(player.size||state.player.size)*zoom/28;
+  const build=player.preview||spec();
   const ink='#090e23',red='#ee2439',white='#fff7da',cyan='#69fff2';
   const boost=player.dashing||player.boosting||player.ramMode;
   ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.rotation+Math.PI/2);
   ctx.scale(k,k);ctx.lineJoin='round';
   const panel=(colour,...points)=>shape(ctx,colour,...points);
+  if(build){
+    const {id,tier:n,color}=build;
+    const tick=player.preview?performance.now()*.004:state.frameCount*.07;
+    for(const side of [-1,1]){
+      ctx.save();ctx.scale(side,1);
+      // Weapon pylons, heavy shoulder plates or split relay fins.
+      if(id===0){
+        panel(ink,6,3,13,-8,15,-14-n,18,-8,21+n,14,9,11);
+        panel('#ae2441',9,5,15,-8,19+n,11,14,8);
+        panel(color,11,4,16,-7,16,8,13,10);
+        ctx.fillStyle=white;ctx.fillRect(14,-11-n,2,9+n);
+        if(n>=3)panel(color,17,2,20,-9,19+n,9);
+      }else if(id===1){
+        panel(ink,7,-5,14,-14,20,-10,20+n,9,15,15,7,8);
+        panel('#266298',10,-4,15,-11,18,-9,18+n,8,15,12,9,6);
+        panel(color,13,-8,15,-11,18,-9,18+n,7,16,3);
+        if(n>=3)panel(white,10,-6,15,-10,13,-3,9,0);
+      }else{
+        panel(ink,7,8,12,-4,21+n,-10,16,4,19,13,11,10);
+        panel('#9350cc',9,7,14,-3,19+n,-8,15,4,17,10);
+        panel(color,12,1,19+n,-8,15,1,11,6);
+        const y=-10+Math.sin(tick)*2;
+        panel(white,14,y-4,17,y,14,y+4,11,y);
+        if(n>=3)panel(color,17,6,21,2,20,15);
+      }
+      for(let j=0;j<n;j++){
+        ctx.fillStyle=j%2?white:color;ctx.fillRect(id===2?12:15,6-j*2,2.4,1.3);
+      }
+      if(n>=4){
+        panel(ink,9,10,15,7,19,17,12,14);
+        panel(color,11,11,15,9,18,16);
+        if(n===5)panel(white,13,10,15,5,16,13);
+      }
+      if(!player.preview&&player.size<60&&(player.vx||player.vy||zoom>1)){
+        const end=19+n*2+3*Math.sin(tick*3);
+        panel(color+'aa',12,9,17,9,15,end);
+        panel(white,13,10,16,10,15,end-4);
+      }
+      ctx.restore();
+    }
+  }
   ctx.beginPath();ctx.moveTo(0,-19);
   for(const [x,y] of [[7,-18],[10,-13],[9,-3],[16,9],[15,14],[9,12],[8,17],
     [-8,17],[-9,12],[-15,14],[-16,9],[-9,-3],[-10,-13],[-7,-18]])ctx.lineTo(x,y);
@@ -44,6 +87,10 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
       panel('#fff',4,17,7,17,5.5,y);
     }
     ctx.restore();
+  }
+  if(build){
+    panel(build.color,0,-17,4,-7,0,-9,-4,-7);
+    panel(white,0,-14,1,-10,-1,-10);
   }
   panel('#ffdf67',-8,10,8,10,7,11,-7,11);
   if(zoom>1){
@@ -96,6 +143,17 @@ export function drawPlayer(zoom=1) {
   state.player.cockpitColor = state.player.cockpitColor || "#222222";
   state.player.exhaustColor = state.player.exhaustColor || (state.inAtmosphere ? "rgba(255,200,100,0.85)" : "rgba(255,90,90,0.9)");
 
+  const c=state.ctx,p=state.player,r=state.run,t=state.frameCount;
+  c.save();c.translate(p.x,p.y);
+  const arc=(radius,start,span,colour,width)=>{
+    c.strokeStyle=colour;c.lineWidth=width;c.beginPath();c.arc(0,0,radius,start,start+span);c.stroke();
+  };
+  if(active(0))for(let j=0;j<3;j++)arc(25*zoom,t*.16+j*2.094,.98,'#ff8039',3);
+  if(active(1))for(let j=0;j<8;j++)arc(31*zoom,-t*.04+j*Math.PI/4,.38,'#be95ff',2);
+  if(active(2))for(let j=0;j<r.ward;j++)arc(36*zoom,t*.07+j*2.094,1.45,'#6affdd',4);
+  if(r.build===1&&t>=r.blockAt)arc(24*zoom,0,2*Math.PI,'#63faffaa',1.8);
+  if(t<r.flashAt)arc(24+Math.abs(30-r.flashAt+t)*1.8,0,Math.PI*2,r.flashColor,3);
+  c.restore();
   // Draw thruster particles BEFORE the ship so they appear behind
   drawThrusterParticles(state.ctx, state.player);
 
