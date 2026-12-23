@@ -83,6 +83,7 @@ export function skillTree(){
       desc:describe(Math.min(value+1,max)),install(){
         if(!owned)r.path.push({id,lane});
         target[key]++;apply?.();
+        r.path[row].rank=target[key];
       }};
   }));
 }
@@ -312,14 +313,13 @@ export function dock(c,w,h){
   box(530,68,440,463,'#10162c');
   text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    MASK '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,99,16,dim,400);
   text(tree?branches[item.lane].toUpperCase()+'   /   '+item.name:route?'NEXT SIX WAVES':item.name,550,134,21,tree?colors[item.lane]:gold,400);
-  c.save();c.translate(750,256);
-  const preview=tree?{id:item.lane,color:colors[item.lane],tier:Math.min(5,depth(item.lane)+Number(!item.owned))}:null;
-  drawPlayer8Bit(c,{x:0,y:0,rotation:-Math.PI/2,size:150,preview});
-  if(item.point){
-    c.translate(116,-38);c.scale(.63,.63);mask(c,0,0,200,true);
-    c.strokeStyle=mint;c.lineWidth=5;c.beginPath();c.arc(...item.point,16,0,Math.PI*2);c.stroke();
-  }
-  c.restore();
+  // Preview only the selected purchase. Never mutate the installed parts.
+  const preview=tree&&!item.closed&&item.cost!=null&&!r.message;
+  const path=preview?r.path.slice():r.path;
+  if(preview)path[item.row]={id:item.id,lane:item.lane,rank:item.rank+1};
+  drawPlayer8Bit(c,{x:665,y:243,rotation:-Math.PI/2,size:118,preview:path});
+  mask(c,866,243,156,true,1,path);
+  text(preview?'PREVIEW   /   RANK '+(item.rank+1):'INSTALLED',550,362,15,preview?gold:mint,380);
   if(tree){
     const n=depth(item.lane)+Number(!item.owned);
     text(['Wing shots every '+Math.max(4,9-n)+' volleys'+(n>=5?' · Homing':n>=3?' · Heavy':''),'Block a bullet every '+Math.max(5,11-n)+'s'+(n>=5?' · Counter':n>=3?' · Repulse':''),'Glitch link +'+12*n+'px · Repair '+n+' HP/s'][item.lane],550,389,17,colors[item.lane],400);

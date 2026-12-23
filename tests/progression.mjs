@@ -5,6 +5,8 @@ import {bankDrops} from '../goldstar.js';
 import {select,cleared,skillTree} from '../campaign.js';
 import {handleShooting,updateBullets} from '../updates.js';
 import {updateLightning} from '../collisions.js';
+import {drawPlayer8Bit} from '../drawing/player.js';
+import {mask} from '../drawing/ronin.js';
 import {beginLoss} from '../drawing/loss.js';
 import {planStage} from '../stages.js';
 import {waves} from '../waves.js';
@@ -73,4 +75,35 @@ r.cleared=2;select('enter');assert.equal(r.slow,1);
 startFlight();assert.equal(r.path.length,2);assert.equal(r.gun,2);
 collectBoost(2);beginLoss();assert.equal(r.path.length,2);assert.equal(r.slow,1);assert(!active(2));
 s.resetGame();assert.deepEqual(s.run.path,[]);
+// Compare the two sets of drawing commands at a fixed frame. Each rank
+// should affect both images without changing the stock collision geometry.
+function artwork(){
+  const calls=[];
+  const ctx=new Proxy({},{
+    set(_,key,value){calls.push([key,value]);return true;},
+    get(_,key){return (...args)=>calls.push([key,...args]);}
+  });
+  drawPlayer8Bit(ctx,{x:0,y:0,rotation:-Math.PI/2,size:22},2);
+  const craft=JSON.stringify(calls);calls.length=0;
+  mask(ctx,0,0,36);
+  return [craft,JSON.stringify(calls)];
+}
+const stock=artwork(),seen=new Set();
+for(const key of ['1','2','3']){
+  s.resetGame();Object.assign(s.run,{page:'dock',cleared:11,cash:10000,cursor:0});
+  assert.deepEqual(artwork(),stock);
+  for(let i=0;i<gates.length;i++){
+    select(key);
+    const item=skillTree()[s.run.cursor];
+    seen.add(item.name);
+    for(let n=item.rank+1;n<=item.max;n++){
+      const before=artwork();select('enter');
+      assert.equal(s.run.path[i].rank,n);
+      artwork().forEach((image,j)=>assert(image!==before[j],item.name+' rank '+n));
+      assert.equal(s.player.size,22);assert.equal(s.goldStar.size,36);
+    }
+    const full=artwork();select('enter');assert.deepEqual(artwork(),full);
+  }
+}
+assert.equal(seen.size,21);
 console.log('PASS all paths, locks, ranks, separate pickups, life loss, shield, missiles and Firestorm');

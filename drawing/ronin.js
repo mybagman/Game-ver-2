@@ -1,3 +1,6 @@
+import * as state from '../state.js';
+import {colors} from '../progression.js';
+
 // Shared cel artwork for the pilot, the small AI projection and the sortie panels.
 const ink='#100f21', amber='#ffaf24',cream='#fff0bd',red='#b12031';
 export function shape(c,color,...p){
@@ -8,7 +11,7 @@ export function shape(c,color,...p){
 function mirror(c,fn){
   for(const side of [-1,1]){ c.save();c.scale(side,1);fn(side);c.restore(); }
 }
-export function mask(c,x,y,size,detail=false,blink=1){
+export function mask(c,x,y,size,detail=false,blink=1,path=state.run.path){
   c.save();c.translate(x,y);c.scale(size/200,size/200);
   mirror(c,side=>{
     const p=(color,...v)=>shape(c,color,...v);
@@ -42,7 +45,67 @@ export function mask(c,x,y,size,detail=false,blink=1){
   shape(c,ink,14,21,3,15,6,25);
   shape(c,ink,0,-65,10,-49,0,-31,-10,-49);
   shape(c,'#bcffff',0,-62,5,-50,0,-37,-5,-50);
+  if(path.length)maskTrim(c,path);
   c.restore();
+}
+// Glitch echoes the craft's fittings in the same colours. The seven zones
+// stay separate so adding a module never removes an earlier inscription.
+function maskTrim(c,path){
+  const p=(color,...v)=>shape(c,color,...v);
+  mirror(c,()=>{
+    for(const {id,lane,rank:n} of path){
+      const color=colors[lane];
+      switch(id){
+        case 0: { // Ear caps
+          const x=94+3*n,y=-82-4*n;
+          p(ink,61,-60,x+3,y-4,89,-34,75,-27);
+          p(color,69,-61,x,y,85,-42,80,-40);
+          if(lane===0)p(cream,84,-65,x,y,88,-61);
+          if(lane===1)p(cream,83,-61,92,-70,87,-52);
+          if(lane===2)p(cream,84,-72,90,-66,84,-60,78,-66);
+          break;
+        }
+        case 1: // Brow markings
+          p(ink,14,-14,32,-34,71,-31,34,-22);
+          p(color,17,-16,33,-31,56+n*3,-30,33,-25);
+          for(let i=0;i<n;i++)p(color,21+i*8,-38,19+i*8,-47,26+i*8,-40);
+          break;
+        case 2: { // Layered cheek guards
+          const x=74+4*n;
+          p(ink,58,16,x,-7,x-7,28,54,52);
+          p(color,63,18,x-5,2,x-11,26,60,44);
+          p(cream,64,22,x-8,7,67,28);
+          break;
+        }
+        case 3: { // Rising centre crest
+          const y=-70-2.5*n;
+          p(ink,0,y-5,16,-53,0,-28);
+          p(color,0,y,11,-52,0,-36);
+          p('#fff',0,y+6,4,-53,0,-47);
+          break;
+        }
+        case 4: // Lens and lower eye line
+          p(color,14,-2,72,-18,52,4,30,5);
+          p('#fff',23,-2,45+5*n,-9-n,44,2);
+          p(color,52,6,66,0,54,5+4*n);
+          p(color,45,12,60,-1,50,12+3*n);
+          break;
+        case 5: { // Chin blade
+          const y=78+n*6;
+          p(ink,0,55,20,39,13,69,0,y);
+          p(color,0,63,15,49,10,67,0,y-6);
+          break;
+        }
+        case 6: { // Whisker blades
+          const x=98+n*2;
+          p(ink,83,-12,x+5,-23,92,6,81,11);
+          p(color,87,-9,x,-18,91,1,86,3);
+          for(let i=0;i<Math.ceil(n/3);i++)p(color,90,7+i*6,x-i*3,2+i*6,88,10+i*6);
+          break;
+        }
+      }
+    }
+  });
 }
 export function ronin(c,x,y,scale,t,bare=false,lift=1,talk=false){
   c.save();c.translate(x,y);c.scale(scale,scale);

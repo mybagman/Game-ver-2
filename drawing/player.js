@@ -1,4 +1,4 @@
-import {spec,active,rank,slowRadius,depth} from '../progression.js';
+import {colors,active,rank,slowRadius,depth} from '../progression.js';
 import { apex } from '../voltron.js';
 import { shape } from './ronin.js';
 import * as state from '../state.js';
@@ -7,14 +7,14 @@ import * as state from '../state.js';
 // vented bonnet. Slim winglets double as the engine nacelles.
 export function drawPlayer8Bit(ctx,player,zoom=1){
   const k=(player.size||state.player.size)*zoom/28;
-  const build=player.preview||spec();
+  const path=player.preview||state.run.path;
   const ink='#090e23',red='#ee2439',white='#fff7da',cyan='#69fff2';
   const boost=player.dashing||player.boosting||player.ramMode;
   ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.rotation+Math.PI/2);
   ctx.scale(k,k);ctx.lineJoin='round';
   const panel=(colour,...points)=>shape(ctx,colour,...points);
-  if(build){
-    const {id,tier:n,color}=build;
+  if(path.length){
+    const {lane:id,rank:n}=path[0],color=colors[id];
     const tick=player.preview?performance.now()*.004:state.frameCount*.07;
     for(const side of [-1,1]){
       ctx.save();ctx.scale(side,1);
@@ -40,11 +40,6 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
       }
       for(let j=0;j<n;j++){
         ctx.fillStyle=j%2?white:color;ctx.fillRect(id===2?12:15,6-j*2,2.4,1.3);
-      }
-      if(n>=4){
-        panel(ink,9,10,15,7,19,17,12,14);
-        panel(color,11,11,15,9,18,16);
-        if(n===5)panel(white,13,10,15,5,16,13);
       }
       if(!player.preview&&player.size<60&&(player.vx||player.vy||zoom>1)){
         const end=19+n*2+3*Math.sin(tick*3);
@@ -88,11 +83,8 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
     }
     ctx.restore();
   }
-  if(build){
-    panel(build.color,0,-17,4,-7,0,-9,-4,-7);
-    panel(white,0,-14,1,-10,-1,-10);
-  }
   panel('#ffdf67',-8,10,8,10,7,11,-7,11);
+  if(path.length)shipTrim(ctx,path);
   if(zoom>1){
     ctx.fillStyle=ink;ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,2.55,0,Math.PI*2);ctx.fill();
@@ -102,6 +94,68 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
     ctx.beginPath();ctx.arc(0,0,21,0,Math.PI*2);ctx.stroke();
   }
   ctx.restore();
+}
+// One fitting per fork. Keep the centre of the canopy clear for the mobile hit marker.
+function shipTrim(c,path){
+  const ink='#0a1024',white='#fffadf';
+  const p=(color,...v)=>shape(c,color,...v);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    for(const {id,lane,rank:n} of path){
+      const color=colors[lane],dark=['#a21d35','#126988','#673293'][lane];
+      switch(id){
+        case 0: // Painted bonnet
+          p(color,0,-16,1+n,-7,0,-9);
+          p(white,0,-14,1,-10,0,-10);
+          break;
+        case 1: { // Cannon rails, field vanes or charge cells
+          const y=-12-n*1.45;
+          p(ink,10,0,10,y+2,12,y-2,14,y+2,14,-3);
+          p(dark,11,-1,11,y,13,y,13,-4);
+          if(lane===0){c.fillStyle=white;c.fillRect(11.2,y-2,1.6,5);}
+          else p(color,11,y+4,16,y-2,13,y+7);
+          for(let i=0;i<n;i++){c.fillStyle=color;c.fillRect(11,-5-i*2,2,1.2);}
+          break;
+        }
+        case 2: { // Ram prow, shield rim or repair light
+          const y=-17-n;
+          p(ink,0,-16,0,y-1,7,y+1,10,-13,5,-16);
+          p(color,0,y,6,y+1,9,-14,5,-17,0,-17);
+          if(lane===0)p(white,0,y-3,2,-17,0,-18);
+          if(lane===2)p(white,4,y-1,6,y+1,4,y+3,2,y+1);
+          break;
+        }
+        case 3: // Illuminated canopy surround
+          p(dark,1,5,6,4,8,2,7,8,1,9);
+          p(color,1,6,6,5,7,4,6,7,1,8);
+          c.fillStyle=white;c.fillRect(.4,5.4,Math.min(n,6),1.65);
+          if(n>6)c.fillRect(.4,7.5,n-6,1.45);
+          // The outer strip stays visible above the mobile aim marker.
+          c.fillStyle=color;c.fillRect(5.6,-5.4,.85+n*.1,1+n*.76);
+          break;
+        case 4: // Vent slats along the wing root
+          p(ink,7,-2,10,1,14,10,9,9);
+          for(let i=0;i<n;i++)p(color,8+i*.65,i*1.65,10+i*.65,1+i*1.65,10+i*.65,2.2+i*1.65,8+i*.65,1.2+i*1.65);
+          break;
+        case 5: { // Outboard blade tips
+          const x=19+1.7*n;
+          p(ink,15,7,x,-5-lane*2,x-2,11,15,13);
+          p(dark,16,7,x-1,-2-lane*2,x-3,10,16,11);
+          p(color,16,7,x-1,-2-lane*2,x-3,6,16,10);
+          break;
+        }
+        case 6: { // Aft stabilisers
+          const y=16+.68*n;
+          p(ink,8,11,14,11,12,y+1,8,y);
+          p(dark,9,12,13,12,11.5,y,9,y-1);
+          p(color,9,12,11,y,9,y-2);
+          c.fillStyle=white;c.fillRect(10,y-2,1.8,1.4);
+          break;
+        }
+      }
+    }
+    c.restore();
+  }
 }
 // Draw thruster particles
 function drawThrusterParticles(ctx, player) {
