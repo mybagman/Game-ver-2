@@ -1,3 +1,4 @@
+import {specialtyItems,fusionEffect,shieldGain} from './specialty.js';
 import {spec,branches,colors,linked,hasPickups,depth,boosts,goals,rank,loadout,clearPickups} from './progression.js';
 import {piercingRanks} from './railgun.js';
 import {touch} from './touch.js';
@@ -41,8 +42,8 @@ function ship(){
     ['Gun power',[30,60,95],r,'gun',n=>'+'+20*n+'% ship damage at any range.',null,()=>r.damage+=.2],
     ['Rapid fire',[35,60,95],r,'rapid',n=>'+'+15*n+'% firing speed at any range.',null,()=>r.rate+=.15],
     ['Armour',[35,60,90],r,'plates',()=>'-8% incoming damage.',null,()=>r.armour+=.08],
-    ['Shield battery',[40,70,105],r,'shield',n=>15*n+' shield/wave. Bomb fires on shield break.',null,()=>{
-      p.maxShieldHealth+=15;p.shieldHealth+=15;p.shieldActive=true;
+    ['Shield battery',[40,70,105],r,'shield',n=>shieldGain()*n+' shield/wave. Bomb fires on shield break.',null,()=>{
+      p.maxShieldHealth+=shieldGain();p.shieldHealth+=shieldGain();p.shieldActive=true;
     }],
     ['Rear guns',[35,65,100],r,'rear',n=>['','Single','Twin','Triple'][n]+' shot behind your aim while firing.'],
     ['EMP blast',[25,35,65],p,'empLevel',n=>'Auto EMP. Slow '+(30+n*10)+'% for '+(1+n)+'s in '+(55+25*n)+'px.'],
@@ -120,7 +121,7 @@ export function weapons(){
     ['Firepower aura','level',n=>'Near Glitch, fire '+5*n+'% faster. Uses boost.'],
     ['Repulsor','repulsor',n=>'Push back attackers every '+(10-n)+' volleys.'],
     ['Accelerator','velocity',n=>'Main shots travel '+20*n+'% faster.'],
-    [form?.name||'Fusion','fusion',n=>form?form.effect+' '+(4+2*n)+'s at 100 charge.':'Your first choice determines your ultimate.']
+    [form?.name||'Fusion','fusion',n=>form?(fusionEffect()||form.effect)+' '+(4+2*n)+'s at 100 charge.':'Your first choice determines your ultimate.']
   ];
   return nodes.map(([name,key,describe],i)=>{
     const target=i===6?s.goldStarAura:r,rank=target[key],ultimate=i===9;
@@ -135,7 +136,7 @@ export function weapons(){
 }
 function options(){
   const r=s.run;
-  if(r.page==='dock'&&!r.supplies)return r.weapons?weapons():skillTree();
+  if(r.page==='dock'&&!r.supplies)return r.weapons===2?specialtyItems():r.weapons?weapons():skillTree();
   return (r.page==='route'?routes:consumables).map(([name,cost,desc])=>({name,cost,desc}));
 }
 function openDock(supplies=false){
@@ -158,10 +159,10 @@ export function launch(){
   const r=s.run,p=s.player,g=s.goldStar;
   if(r.launched===s.wave)return;
   r.launched=s.wave;
-  if(r.shield){
+  if(r.shield||p.maxShieldHealth){
     p.shieldHealth=p.maxShieldHealth;p.shieldActive=true;
   }
-  if(g.alive)for(let i=s.miniDrones.length;i<r.escorts;i++)spawnMiniDrone(g.x,g.y);
+  if(g.alive&&r.kit?.id!==4)for(let i=s.miniDrones.length;i<r.escorts;i++)spawnMiniDrone(g.x,g.y);
 }
 export function beginTravel(next,advance){
   const r=s.run;
@@ -213,7 +214,7 @@ function purchase(){
   if(lock)return deny(lock);
   if(cost===undefined)return deny('Maximum rank reached');
   if(cost>r.cash)return deny('Need '+(cost-r.cash)+' more salvage');
-  if(install){install();r.level++;}
+  if(install){install();if(cost||!item.special)r.level++;}
   else if(i===0){
     if(p.health>=p.maxHealth)return deny('Hull already full');
     p.health=Math.min(p.maxHealth,p.health+50);
@@ -223,13 +224,13 @@ function purchase(){
     g.health=g.maxHealth;
   }else p.lives++;
   r.cash-=cost;
-  r.message=name+'  −'+cost;
+  r.message=cost?name+'  −'+cost:name+' installed';
   sfx('clear');
 }
 function focus(i){if(s.run.cursor!==i){s.run.cursor=i;s.run.message='';}}
 function moreSkills(){
   const r=s.run;
-  r.weapons=!r.weapons;r.cursor=r.weapons?0:Math.min(r.path.length,6)*3;r.message='';
+  r.weapons=((+r.weapons||0)+1)%3;r.cursor=r.weapons?0:Math.min(r.path.length,6)*3;r.message='';
 }
 export function select(key){
   const r=s.run;
@@ -276,7 +277,7 @@ export function dockPointer(event,click){
   const tree=r.page==='dock'&&!r.supplies;
   if(tree&&x>=30&&x<510&&click&&y>=537&&y<615){moreSkills();return;}
   if(tree&&r.weapons&&x>=30&&x<510){
-    const i=weapons().findIndex((_,j)=>{const b=weaponBox(j);return x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+64;});
+    const i=options().findIndex((_,j)=>{const b=weaponBox(j,r.weapons===2);return x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+64;});
     if(i>=0)focus(i);
   }else if(tree&&x>=30&&x<510&&y>=89&&y<537){
     const i=3*Math.floor((y-89)/64)+Math.floor((x-30)/160);
@@ -298,7 +299,7 @@ function phoneDock(item,route){
   el('itemTitle').textContent=(item.action&&!item.weapon?branches[item.lane]+' · ':'')+item.name+(item.max?'   '+item.rank+'/'+item.max:'');
   el('itemInfo').textContent=r.message||touchDescription(item.desc)+(item.action?' '+item.hint:'');
   const more=el('moreSkills');
-  more.hidden=!item.action;more.textContent=r.weapons?'↑ Branches':'↓ Weapons & Fusion';more.onclick=moreSkills;
+  more.hidden=!item.action;more.textContent=['Weapons & Fusion','Specialisation','Branches'][+r.weapons];more.onclick=moreSkills;
   el('prevItem').onclick=()=>select('arrowup');
   el('nextItem').onclick=()=>select('arrowdown');
   el('buyItem').textContent=item.action|| (route?'Confirm':item.cost===undefined?'Max rank':'Buy  '+item.cost);
@@ -324,7 +325,8 @@ function weaponPreview(c,i,ink){
   }
   c.restore();
 }
-function weaponBox(i){
+function weaponBox(i,special=false){
+  if(special)return {x:30+160*(i%3),y:96+84*Math.floor(i/3),w:156};
   return {x:30+160*(i%3),y:101+112*Math.floor(i/3),w:i===9?476:156};
 }
 export function dock(c,w,h){
@@ -355,18 +357,19 @@ export function dock(c,w,h){
     c.textAlign='left';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,max);
   }
   const tree=!!item.action;
-  text(route?'CHOOSE A ROUTE':item.weapon?'WEAPONS   /   FUSION':tree?'SKILL TREE   /   STAGE '+r.cleared:'SUPPLIES',30,43,27);
+  text(route?'CHOOSE A ROUTE':item.special?'SPECIALISATION':item.weapon?'WEAPONS   /   FUSION':tree?'SKILL TREE   /   STAGE '+r.cleared:'SUPPLIES',30,43,27);
   text(loadout(),540,42,18,spec()?.color||dim,210);text(r.cash+' SALVAGE',775,43,23,gold,195);
   if(item.weapon){
-    ['01   MAIN FIRE   /   CHOOSE ONE','02   PAYLOADS   /   STACKABLE','03   SYSTEMS   /   STACKABLE','04   ULTIMATE   /   '+Math.min(5,r.path.length)+' OF 5 FORKS'].forEach((label,i)=>{
+    if(item.special)text(r.kit?'MODULES   /   '+fusionEffect():'FIRST BRANCH   /   CHOOSE ONE FOR THE RUN',32,80,16,gold);
+    else ['01   MAIN FIRE   /   CHOOSE ONE','02   PAYLOADS   /   STACKABLE','03   SYSTEMS   /   STACKABLE','04   ULTIMATE   /   '+Math.min(5,r.path.length)+' OF 5 FORKS'].forEach((label,i)=>{
       text(label,32,88+112*i,17,i===3?gold:dim);
     });
     list.forEach((a,i)=>{
-      const {x,y,w}=weaponBox(i),ink=colors[a.lane];
+      const {x,y,w}=weaponBox(i,item.special),ink=colors[a.lane];
       box(x,y,w,64,r.cursor===i?mint:a.owned?ink:'#334462');
       box(x+2,y+2,w-4,60,r.cursor===i?'#244560':'#101e35');
       text(a.name,x+9,y+25,18,a.closed?dim:ink,w-18);
-      text(a.lock||('Lv '+a.rank+'/'+a.max+'   '+(a.cost??'MAX')),x+9,y+49,15,pale,w-18);
+      text(a.lock||(a.special&&a.max===1?a.action:'Lv '+a.rank+'/'+a.max+'   '+(a.cost??'MAX')),x+9,y+49,15,pale,w-18);
     });
   }else if(tree){
     branches.forEach((name,i)=>text(name.toUpperCase(),42+160*i,77,18,colors[i]));
@@ -423,9 +426,10 @@ export function dock(c,w,h){
     drawPlayer8Bit(c,{x:665,y:243,rotation:-Math.PI/2,size:118,preview:path,gear,aura});
     mask(c,866,243,156,true,1,path,gear,aura);
   }
-  if(item.weapon&&!item.ultimate)weaponPreview(c,r.cursor,colors[item.lane]);
+  if(item.weapon&&!item.special&&!item.ultimate)weaponPreview(c,r.cursor,colors[item.lane]);
   text(item.lock?'LOCKED':preview?'PREVIEW   /   RANK '+(item.rank+1):'INSTALLED',550,362,15,preview?gold:mint,380);
-  if(item.weapon)text(item.ultimate?'AUTOMATIC FUSION':'AUTOMATIC FIRE',550,389,17,colors[item.lane]);
+  if(item.special)text(r.kit?'INSTALLED SPECIALISATION':'PERMANENT CHOICE',550,389,17,colors[item.lane]);
+  else if(item.weapon)text(item.ultimate?'AUTOMATIC FUSION':'AUTOMATIC FIRE',550,389,17,colors[item.lane]);
   else if(tree){
     const n=depth(item.lane)+Number(!item.owned);
     text(['Wing shots every '+Math.max(4,9-n)+' volleys'+(n>=5?' · Homing':n>=3?' · Heavy':''),'Block a bullet every '+Math.max(5,11-n)+'s'+(n>=5?' · Counter':n>=3?' · Repulse':''),'Glitch link +'+12*n+'px · Repair '+n+' HP/s'][item.lane],550,389,17,colors[item.lane],400);
@@ -435,7 +439,7 @@ export function dock(c,w,h){
   text(r.message||(tree&&!item.weapon&&!item.owned&&!item.lock?'Choosing locks the other two for this run.':''),550,504,16,mint,400);
   if(tree){
     box(30,540,476,64,'#233554');
-    text((touch.enabled?'':'G   ')+(item.weapon?'↑   BACK TO BRANCHES':'↓   WEAPONS & FUSION'),46,568,21,gold);
+    text((touch.enabled?'':'G   ')+(['↓   WEAPONS & FUSION','↓   SPECIALISATION','↑   BACK TO BRANCHES'][+r.weapons]),46,568,21,gold);
     text(touch.enabled?'Tap a skill, then confirm':'Arrows   Browse     Enter   Buy',46,591,15,pale);
   }
   if(touch.enabled){
@@ -474,7 +478,7 @@ export function status(ctx,w,h) {
     for(let i=1;i<=4;i++)ctx.fillRect(w/2-155+77.5*i-3,82,3,6);
   }
   ctx.fillStyle='#ffd374';
-  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.guard?'GUARD':'SCOUT'))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
+  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.kit?(r.guard?'HOLD':'ROAM'):(r.guard?'GUARD':'SCOUT')))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pair?.page.id===0&&r.pair.pilot.health>0){
     const {fury,zen}=r.pair;

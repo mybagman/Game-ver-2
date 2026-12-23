@@ -281,7 +281,7 @@ export function pushEnemy(e) {
 }
 export function pushBullet(b) {
   if (b.owner === 'player' && !b.drone) {
-    b.damage = (b.damage ?? 10) * run.damage * (player.voltronMode ? player.voltronPowerMultiplier : 1);
+    b.damage = (b.damage ?? 10) * run.damage * (run.kit?.id===4?.65:1) * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
     const special=b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
       b.repulsor?'repulseGun':player.voltronMode?'fusionGun':b.homing?'seeker':null;

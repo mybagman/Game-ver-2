@@ -1,3 +1,4 @@
+import {field as specialField,defend,impact} from './specialty.js';
 import {linkedRank,slowRadius,intercept} from './progression.js';
 import {hitWreck,splashWreck} from './graveyard.js';
 import {deflect} from './ranks.js';
@@ -15,6 +16,8 @@ function applyPlayerDamage(damage, guaranteed=false) {
   if(state.run.lastStand&&state.player.health<state.player.maxHealth*.35)damage*=1-.1*state.run.lastStand;
   if(state.run.trio?.assist)damage*=.65;
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? (state.run.path[0]?.lane===1 ? .1 : .25) : 1);
+  damage=defend(damage,guaranteed);
+  if(!damage)return;
   sfx('hit');
   
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
@@ -44,7 +47,8 @@ export function updateLightning() {
     const slow=r.slow;
     const link=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? Math.max(.25,1-.12*slow-.03*field) : 1;
     const near=field&&Math.hypot(l.x-state.player.x,l.y-state.player.y)<=slowRadius();
-    const factor=near?Math.min(link,1-.10*field):link;
+    const factor=(near?Math.min(link,1-.10*field):link)*specialField(l);
+    if(!factor)return false;
     if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
     if(mirrorHit(l,l.damage||15))return false;
@@ -383,7 +387,7 @@ export function checkBulletCollisions() {
 
     if(state.bullets[bi]!==b)continue;
     for (let ei = state.enemies.length-1; ei >= 0; ei--) {
-      const e = state.enemies[ei]; if (!e) continue;
+      const e = state.enemies[ei]; if (!e||b.struck?.has(e)) continue;
 
       if (e.type === "mother-core") {
         for (let ci = e.cores.length - 1; ci >= 0; ci--) {
@@ -458,8 +462,7 @@ export function checkBulletCollisions() {
           
           // Apply knockback from repulsor bullets
           applyKnockback(e, b, 8);
-          
-          state.bullets.splice(bi,1);
+          if(!impact(b,e))state.bullets.splice(bi,1);
           if (e.health <= 0) {
             createExplosion(e.x, e.y, e.type === "triangle" ? "cyan" : e.type === "boss" ? "yellow" : e.type === "mini-boss" ? "orange" : e.type === "worm" ? "brown" : e.type === "dinosaur" ? "green" : "red");
             state.enemies.splice(ei,1);
@@ -614,7 +617,7 @@ export function checkRamModeCollisions() {
   const ramLevel = state.player.ramLevel || 1;
   const baseDamage = 40;
   const damagePerLevel = 20; // 40, 60, 80 damage for levels 1-3
-  const ramDamage = baseDamage + (ramLevel - 1) * damagePerLevel;
+  const ramDamage = (baseDamage + (ramLevel - 1) * damagePerLevel)*(state.run.kit?.id===2?2+(state.run.kit.mods[8]||0)*.5:1);
   
   // Base shockwave radius scales with level
   const baseShockwaveRadius = 40;

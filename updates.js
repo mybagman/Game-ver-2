@@ -1,3 +1,4 @@
+import {primary,mobility} from './specialty.js';
 import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {fusionLane} from './voltron.js';
 import {servoField} from './graveyard.js';
@@ -100,7 +101,7 @@ export function updatePlayerMovement() {
     }
     
     if (state.player.voltronMode) speedMultiplier *= 1.25;
-    speedMultiplier *= slowMultiplier;
+    speedMultiplier *= slowMultiplier*mobility()*(state.run.kit?.id===2&&pilot.dashing?.85:1);
     
     const effectiveSpeed = state.player.speed * speedMultiplier * (touch.move?.speed ?? 1);
     
@@ -213,7 +214,7 @@ export function handleShooting() {
   if(p.health<=0||state.waveTransition||r.page||r.transform)return;
   if(r.salvo)launchNext(p,r);
   // A contact guard never changes steering speed or drains movement charge.
-  if(p.ramLevel&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
+  if((p.ramLevel||r.kit?.id===2&&r.kit.mods[8])&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
     state.enemies.some(e=>e.health>0&&!e.flyby&&!e.ramming&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||30)/2+26)){
     p.ramMode=true;p.ramModeTimer=12;
   }
@@ -332,6 +333,8 @@ export function handleShooting() {
     const baseAngle = Math.atan2(dirY, dirX);
     
     if(p.voltronMode){
+      const special=primary(baseAngle,1,true);
+      if(special){state.setShootCooldown(special);return;}
       const lane=fusionLane(),count=[7,3,5][lane];
       for(let i=0;i<count;i++){
         const angle=baseAngle+(i-(count-1)/2)*.105,orbit=state.frameCount*.045+i*Math.PI/2;
@@ -342,6 +345,7 @@ export function handleShooting() {
       state.setShootCooldown(assisted?7:6);
       return;
     }
+    if(r.kit?.id===0&&r.kit.reload>0)return;
     if(p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim())){
       const n=p.megaCannonLevel;
       state.pushBullet({x:p.x,y:p.y,owner:'player',dx:12*Math.cos(baseAngle),dy:12*Math.sin(baseAngle),
@@ -366,14 +370,16 @@ export function handleShooting() {
       }
     }
     const speed=10+2*r.velocity,tick=++r.weaponVolley;
-    if(r.twin){
+    const cycle=primary(baseAngle,patternBoost);
+    if(cycle<0){state.setShootCooldown(cycle===-2?12:1);r.weaponVolley--;return;}
+    if(!cycle&&r.twin){
       for(const side of [-1,1])state.pushBullet({x:p.x-side*7*Math.sin(baseAngle),y:p.y+side*7*Math.cos(baseAngle),
         dx:speed*Math.cos(baseAngle),dy:speed*Math.sin(baseAngle),owner:'player',size:6,color:'#ff975d',damage:(11+r.twin)*patternBoost/2});
-    }else if(r.triple){
+    }else if(!cycle&&r.triple){
       volley(1,0,speed,6,(8+r.triple)*patternBoost);
       volley(2,.44,speed,5,2*patternBoost,{color:'#72faff'});
-    }else if(r.quad)volley(4,.165,speed,6,(13+r.quad)*patternBoost/4,{color:'#dfa2ff'});
-    else volley(1,0,speed,6,10);
+    }else if(!cycle&&r.quad)volley(4,.165,speed,6,(13+r.quad)*patternBoost/4,{color:'#dfa2ff'});
+    else if(!cycle)volley(1,0,speed,6,10);
     if(r.seeker&&tick%(8-r.seeker)===0)volley(1,0,11,6,7*(1+.08*payload),{color:'#ffad55',homing:true,homingStrength:.085+.01*payload});
     if(r.arc&&tick%Math.max(4,12-2*r.arc-Math.ceil(payload/2))===0)state.triggerArc(r.arc);
     if(r.plasma&&tick%8===0)volley(1,0,8,9,7*(1+.08*payload),{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma+4*payload});
@@ -396,7 +402,7 @@ export function handleShooting() {
       }
     }
     // Carry fractional frames so each fire-rate rank matters.
-    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
+    const period=Math.max(cycle?2:3,(cycle||10)/(state.player.fireRateBoost*state.run.rate*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
     state.run.shotFraction=period%1;
     state.setShootCooldown(Math.floor(period));
 
@@ -436,6 +442,11 @@ export function updateBullets() {
     if(!speed)return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     
+    if(b.bounces>0&&(b.x<0||b.x>state.canvas.width||b.y<0||b.y>state.canvas.height)){
+      if(b.x<0||b.x>state.canvas.width)b.dx*=-1;
+      if(b.y<0||b.y>state.canvas.height)b.dy*=-1;
+      b.bounces--;
+    }
     // Track distance traveled for range-limited bullets
     if (b.repulsor && b.range) {
       if (!b.startX) {
@@ -551,6 +562,7 @@ export function updateEmpProjectiles() {
         const distToPlayer = Math.hypot(state.player.x - emp.x, state.player.y - emp.y);
         if (distToPlayer < emp.aoe) {
           // Apply slow effect to player
+          if(state.run.kit?.id===1)state.run.empUntil=state.frameCount+emp.slowDuration;
           state.player.slowedBy = emp.slowStrength;
           state.player.slowDuration = emp.slowDuration;
           state.player.slowTimer = emp.slowDuration;

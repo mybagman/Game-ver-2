@@ -275,7 +275,7 @@ export function touchFrame(){
   const storm=el('firestorm'),disabled=!active(4);
   if(storm.disabled!==disabled)storm.disabled=disabled;
   storm.classList.toggle('cool',disabled);
-  const guard=el('guard'),label=s.run.guard?'GUARD':'SCOUT';
+  const guard=el('guard'),label=s.run.kit?(s.run.guard?'HOLD':'ROAM'):(s.run.guard?'GUARD':'SCOUT');
   if(guard.textContent!==label)guard.textContent=label;
   return false;
 }

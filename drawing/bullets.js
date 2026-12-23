@@ -124,6 +124,10 @@ export function drawBullets() {
     const b = state.bullets[i];
     if (!b) continue;
 
+    if(b.beam){
+      const c=state.ctx;c.save();c.strokeStyle=b.color;c.lineWidth=5;
+      c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-b.dx*2,b.y-b.dy*2);c.stroke();c.restore();continue;
+    }
     if(b.missile){
       const c=state.ctx;
       c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.dy,b.dx));

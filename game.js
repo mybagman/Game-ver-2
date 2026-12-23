@@ -1,3 +1,4 @@
+import {specialtyTick,drawSpecialty} from './specialty.js';
 import {dropOnLoss} from './progression.js';
 import {chaseSky} from './drawing/descent.js';
 import {assemblyFrame} from './drawing/graveyard.js';
@@ -79,6 +80,7 @@ function simulate(){
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
   try { if (online()) updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
+  specialtyTick();
   try { handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
   try { updateBullets(); } catch (e) { console.error('[gameLoop] updateBullets error:', e); }
   try { updateEmpProjectiles(); } catch (e) { console.error('[gameLoop] updateEmpProjectiles error:', e); }
@@ -411,6 +413,7 @@ export function renderFrame() {
   }
 
   if(offline)ctx.restore();
+  drawSpecialty(ctx);
   // 9) UI last (HUD)
   if (typeof drawUI === 'function') {
     try { drawUI(); } catch (e) {}

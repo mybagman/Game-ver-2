@@ -1,3 +1,4 @@
+import {blinkDash} from './specialty.js';
 import {active} from './progression.js';
 import { installTouch, touch } from './touch.js';
 import { select, dockPointer } from './campaign.js';
@@ -82,6 +83,7 @@ export function setupInputHandlers() {
       return;
     }
     if (key === "e" && p.dashLevel && !p.boosting && !p.ramMode && !p.dashCooldown && moving) {
+      if(blinkDash(touch.move?.x??(+!!state.keys.d-+!!state.keys.a),touch.move?.y??(+!!state.keys.s-+!!state.keys.w)))return;
       p.dashing = true;
       p.dashTimer = DASH_DURATION;
       p.dashCooldown = DASH_COOLDOWN;
@@ -95,7 +97,7 @@ export function setupInputHandlers() {
     if(key==='q'){
       const r=state.run;
       r.guard=!r.guard;
-      r.notice=r.guard?'GUARD   /   Stay close · collection paused':'SCOUT   /   Collect salvage';
+      r.notice=r.guard?'HOLD   /   Stay close · collection paused':'ROAM   /   Collect salvage';
       r.until=state.frameCount+110;
       return;
     }
