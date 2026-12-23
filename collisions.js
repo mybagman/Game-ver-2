@@ -240,6 +240,24 @@ function pawnMirror(b,damage){
   return true;
 }
 
+// Test the fuse after interceptors so a reflected missile cannot hit through a shield.
+function hits(b,e,r){
+  const x=e.x-b.x,y=e.y-b.y,d=x*x+y*y;
+  if(!b.missile)return d<r*r;
+  const direct=d<r*r;
+  if(!direct){
+    if(!(d<=(r+32)**2)||x*b.dx+y*b.dy>0||e.health<=0)return false;
+    b.damage*=.65;
+  }
+  sfx('airburst');
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5;
+    state.pushExplosion({x:b.x,y:b.y,dx:4*Math.cos(a),dy:4*Math.sin(a),
+      radius:i%2?3:5,color:i%2?'#fffbd0':'#ff8727',life:10});
+  }
+  return true;
+}
+
 export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
@@ -255,8 +273,8 @@ export function checkBulletCollisions() {
 
     for (let ti = state.tanks.length - 1; ti >= 0; ti--) {
       const tank = state.tanks[ti];
-      if (Math.hypot(b.x - tank.x, b.y - tank.y) < 30) {
-        tank.health -= damage;
+      if (hits(b,tank,30)) {
+        tank.health -= getBulletDamage(b);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
         for (let i = 0; i < 3; i++) {
@@ -278,10 +296,11 @@ export function checkBulletCollisions() {
       }
     }
 
+    if(state.bullets[bi]!==b)continue;
     for (let wi = state.walkers.length - 1; wi >= 0; wi--) {
       const walker = state.walkers[wi];
-      if (Math.hypot(b.x - walker.x, b.y - walker.y) < 25) {
-        walker.health -= damage;
+      if (hits(b,walker,25)) {
+        walker.health -= getBulletDamage(b);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
         for (let i = 0; i < 3; i++) {
@@ -303,16 +322,17 @@ export function checkBulletCollisions() {
       }
     }
 
+    if(state.bullets[bi]!==b)continue;
     for (let mi = state.mechs.length - 1; mi >= 0; mi--) {
       const mech = state.mechs[mi];
-      if (Math.hypot(b.x - mech.x, b.y - mech.y) < 45) {
+      if (hits(b,mech,45)) {
         if (mech.shieldActive && mech.shieldHealth > 0) {
-          mech.shieldHealth -= damage;
+          mech.shieldHealth -= getBulletDamage(b);
           if (mech.shieldHealth <= 0) {
             mech.shieldActive = false;
           }
         } else {
-          mech.health -= damage;
+          mech.health -= getBulletDamage(b);
         }
         createSparkEffect(b.x, b.y, 10); // Add spark effects on impact
         // Add smoke particles on damage
@@ -335,10 +355,11 @@ export function checkBulletCollisions() {
       }
     }
 
+    if(state.bullets[bi]!==b)continue;
     for (let di = state.dropships.length - 1; di >= 0; di--) {
       const dropship = state.dropships[di];
-      if (Math.hypot(b.x - dropship.x, b.y - dropship.y) < 35) {
-        dropship.health -= damage;
+      if (hits(b,dropship,35)) {
+        dropship.health -= getBulletDamage(b);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
         for (let i = 0; i < 3; i++) {
@@ -360,13 +381,14 @@ export function checkBulletCollisions() {
       }
     }
 
+    if(state.bullets[bi]!==b)continue;
     for (let ei = state.enemies.length-1; ei >= 0; ei--) {
       const e = state.enemies[ei]; if (!e) continue;
 
       if (e.type === "mother-core") {
         for (let ci = e.cores.length - 1; ci >= 0; ci--) {
           const core = e.cores[ci];
-          if (Math.hypot(b.x - core.x, b.y - core.y) < 25) {
+          if (hits(b,core,25)) {
             core.health -= getBulletDamage(b);
             state.bullets.splice(bi, 1);
             createExplosion(core.x, core.y, "cyan");
@@ -378,7 +400,8 @@ export function checkBulletCollisions() {
           }
         }
 
-        if (e.cores.length === 0 && Math.hypot(b.x - e.x, b.y - e.y) < e.size / 2) {
+        if(state.bullets[bi]!==b)break;
+        if (e.cores.length === 0 && hits(b,e,e.size / 2)) {
           state.damageEnemy(e,getBulletDamage(b)*1.5); // Mother core takes 1.5x damage
           state.bullets.splice(bi, 1);
           createExplosion(e.x, e.y, "red");
@@ -393,8 +416,7 @@ export function checkBulletCollisions() {
       }
 
       if (e.type === "reflector") {
-        const dx = b.x-e.x, dy = b.y-e.y, dist = Math.hypot(dx,dy);
-        if (dist < Math.max(e.width,e.height)*.6) {
+        if (hits(b,e,Math.max(e.width,e.height)*.6)) {
           state.bullets.splice(bi,1);
           e.health -= getBulletDamage(b);
           applyPlasmaAOE(b,e);
@@ -408,7 +430,7 @@ export function checkBulletCollisions() {
           break;
         }
       } else {
-        if (Math.hypot(b.x-e.x, b.y-e.y) < (e.size||20)/2) {
+        if (hits(b,e,(e.size||20)/2)) {
           const bulletDamage = getBulletDamage(b);
           const armour=e.ace?.item==='gauntlet'&&!e.braking ? .16:1;
           state.damageEnemy(e,(b.owner === "player" ? bulletDamage : 6)*armour);
@@ -460,7 +482,7 @@ export function checkBulletCollisions() {
       const d = state.diamonds[di];
       // Escorts already have real hitboxes in the normal enemy pass.
       if (state.bullets[bi]!==b) break;
-      if (Math.hypot(b.x-d.x,b.y-d.y) < d.size/2) {
+      if (hits(b,d,d.size/2)) {
         if(d.type==='diamond'&&!d.vulnerable){
           createSparkEffect(b.x,b.y,4);state.bullets.splice(bi,1);break;
         }
@@ -507,26 +529,15 @@ export function updateLightningStrikes() {
     // Apply damage to chained enemies
     if (strike.life > 0) {
       strike.targets.forEach(target => {
-        // Check if target still exists
-        let targetStillExists = false;
-        const allTargets = [
-          ...state.enemies,
-          ...state.diamonds,
-          ...state.tanks,
-          ...state.walkers,
-          ...state.mechs,
-          ...state.dropships
-        ];
-        
-        if (allTargets.includes(target)) {
-          targetStillExists = true;
+        if(state.enemies.includes(target)||state.diamonds.includes(target)||state.tanks.includes(target)||
+           state.walkers.includes(target)||state.mechs.includes(target)||state.dropships.includes(target)){
           // Apply continuous damage
           const damagePerFrame = 1;
           state.damageEnemy(target,damagePerFrame);
           
           // Visual feedback
           if (state.frameCount % 5 === 0) {
-            createExplosion(target.x, target.y, "cyan");
+            createSparkEffect(target.x,target.y,4);
           }
         }
       });
@@ -581,6 +592,7 @@ function createLightningStrike(level) {
   
   if (targets.length > 0) {
     // Create single lightning strike bolt (short duration for performance)
+    sfx('arcGun');
     state.pushLightningStrike({
       targets: targets,
       life: 12, // Shorter duration for better performance
@@ -590,7 +602,7 @@ function createLightningStrike(level) {
     
     // Minimal visual feedback (reduced for performance)
     targets.forEach(target => {
-      createExplosion(target.x, target.y, "cyan");
+      createSparkEffect(target.x,target.y,4);
     });
   }
 }

@@ -303,6 +303,7 @@ export function handleShooting() {
     state.player.firePlayerEMP = false;
   }
   
+  if(state.shootCooldown!==0)return;
   let dirX = 0, dirY = 0;
   // Automatic targeting on all devices. Direction keys override the aim.
   if (state.keys["arrowup"]) dirY = -1; 
@@ -392,80 +393,33 @@ export function handleShooting() {
 }
 
 export function updateBullets() {
+  let targets;
   state.filterBullets(b => {
-    // Apply homing behavior for homing bullets
-    if (b.homing && b.owner === "player") {
-      // Initialize missedEnemies array if not present
-      if (!b.missedEnemies) {
-        b.missedEnemies = [];
+    if(b.homing && b.owner==='player'){
+      // Share one snapshot across the volley. Keep missed lists lazy.
+      if(!targets){
+        targets=[];
+        for(const group of [state.enemies,state.diamonds,state.tanks,state.walkers,state.mechs,state.dropships])
+          for(const e of group)if(e?.health>0&&(e.type!=='diamond'||e.vulnerable))targets.push(e);
       }
-      
-      // Find all valid enemies (not in missedEnemies list)
-      const allTargets = [
-        ...state.enemies,
-        ...state.diamonds,
-        ...state.tanks,
-        ...state.walkers,
-        ...state.mechs,
-        ...state.dropships
-      ];
-      
-      // Filter out enemies this bullet has already missed
-      const validTargets = allTargets.filter(e => 
-        e && e.health > 0 && (e.type!=='diamond'||e.vulnerable) && !b.missedEnemies.includes(e)
-      );
-      
-      if (validTargets.length > 0) {
-        // Find nearest valid target
-        let closestTarget = null;
-        let closestDist = Infinity;
-        
-        for (const target of validTargets) {
-          const dist = Math.hypot(target.x - b.x, target.y - b.y);
-          if (dist < closestDist) {
-            closestDist = dist;
-            closestTarget = target;
-          }
-        }
-        
-        if (closestTarget) {
-          // Check if bullet is moving away from target (has missed it)
-          const dx = closestTarget.x - b.x;
-          const dy = closestTarget.y - b.y;
-          const distToTarget = Math.hypot(dx, dy);
-          
-          // Calculate if bullet is moving toward or away from target
-          const bulletAngle = Math.atan2(b.dy, b.dx);
-          const targetAngle = Math.atan2(dy, dx);
-          let angleDiff = targetAngle - bulletAngle;
-          while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
-          while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
-          
-          // If bullet passed the target (angle diff > 90 degrees and close), mark as missed
-          if (Math.abs(angleDiff) > Math.PI / 2 && distToTarget < 80) {
-            b.missedEnemies.push(closestTarget);
-          } else {
-            // Apply homing behavior
-            const speed = Math.hypot(b.dx, b.dy);
-            const targetDx = (dx / distToTarget) * speed;
-            const targetDy = (dy / distToTarget) * speed;
-            
-            // Gradually turn toward target
-            const homingStrength = b.homingStrength || 0.06;
-            b.dx += (targetDx - b.dx) * homingStrength;
-            b.dy += (targetDy - b.dy) * homingStrength;
-            
-            // Normalize speed to maintain consistent velocity
-            const currentSpeed = Math.hypot(b.dx, b.dy);
-            if (currentSpeed > 0) {
-              b.dx = (b.dx / currentSpeed) * speed;
-              b.dy = (b.dy / currentSpeed) * speed;
-            }
-          }
+      let closest=null,best=Infinity,x=0,y=0;
+      for(const e of targets){
+        const dx=e.x-b.x,dy=e.y-b.y,d=dx*dx+dy*dy;
+        if(d<best&&!b.missedEnemies?.includes(e)){closest=e;best=d;x=dx;y=dy;}
+      }
+      if(closest&&best>0){
+        if(best<6400&&x*b.dx+y*b.dy<0){
+          (b.missedEnemies??=[]).push(closest);
+        }else{
+          const v2=b.dx*b.dx+b.dy*b.dy,k=b.homingStrength||.06;
+          const scale=k*Math.sqrt(v2/best);
+          const dx=b.dx*(1-k)+x*scale,dy=b.dy*(1-k)+y*scale;
+          const norm=Math.sqrt(v2/(dx*dx+dy*dy||1));
+          b.dx=dx*norm;b.dy=dy*norm;
         }
       }
     }
-    
+
     const speed=state.wave===3?servoField(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
@@ -637,6 +591,7 @@ export function updateMegatonneBombs() {
 }
 
 function createMegatonneExplosion(x, y) {
+  sfx('megaton');
   const AOE_RADIUS = 450; // MASSIVE area of effect radius (increased from 150)
   
   // Create multiple large main explosion visuals

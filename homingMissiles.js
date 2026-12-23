@@ -1,3 +1,4 @@
+import {sfx} from './sound.js';
 import {hitWreck,splashWreck} from './graveyard.js';
 import {mirrorHit} from './chameleon.js';
 // homingMissiles.js - Homing missile system for reflector power-up
@@ -123,10 +124,12 @@ export function updateHomingMissiles() {
       const enemySize = enemy.size || 30;
       const dist = Math.hypot(enemy.x - missile.x, enemy.y - missile.y);
       
-      if (dist < enemySize / 2 + missile.size / 2) {
+      const passed=(enemy.x-missile.x)*missile.vx+(enemy.y-missile.y)*missile.vy<=0;
+      if (dist < enemySize / 2 + missile.size / 2 || (passed&&dist<=AOE_RADIUS&&enemy.health>0)) {
+        sfx('airburst');
         // Hit! Apply AOE damage
         applyAOEDamage(missile.x, missile.y, AOE_RADIUS, AOE_DAMAGE);
-        createExplosion(missile.x, missile.y, "orange");
+
         
         // Create shockwave effect
         for (let j = 0; j < 20; j++) {
@@ -171,7 +174,7 @@ function applyAOEDamage(x, y, radius, damage) {
     const dist = Math.hypot(enemy.x - x, enemy.y - y);
     if (dist <= radius) {
       state.damageEnemy(enemy,damage);
-      createExplosion(enemy.x, enemy.y, "red");
+
     }
   }
 }

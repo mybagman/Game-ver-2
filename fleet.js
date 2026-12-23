@@ -22,7 +22,7 @@ function flyRook(e,speed){
       s.pushLightning({x:e.x-lane*dy,y:e.y+lane*dx,dx:dx*v,dy:dy*v,
         size:9,damage:lane===0?15:10,bondColor:lane===0?'#ff7154':'#ffbf53',wait:i*9});
     }
-    sfx('shot');
+    sfx('rookGun');
     e.follow=e.lanes.length===2;
     e.reload=e.follow?13:hard?46:62;
     if(!e.follow)e.flank=e.x<s.canvas.width/2 ? .76 : .24;

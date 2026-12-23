@@ -585,6 +585,16 @@ export function unlock(){
     const data=noise.getChannelData(0);
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
     next=0;last.clear();mix();
+    // Warm one sound per idle period. Gameplay can still request it first.
+    if(window.requestIdleCallback){
+      const pending=Object.keys(weapons);
+      function warm(){
+        if(ac!==context||ac.state==='closed')return;
+        weaponSound(pending.shift());
+        if(pending.length)window.requestIdleCallback(warm);
+      }
+      window.requestIdleCallback(warm);
+    }
     if(!installed){
       installed=true;
       setInterval(schedule,25);
@@ -651,12 +661,68 @@ export function engine(moving,fast=false,angle=0) {
   heading=power?angle:null;
   thrust=power;
 }
+// Render each weapon once. One buffer source per volley, including the echoes.
+// Layers: onset, duration, initial/final Hz (zero for noise), gain, damping.
+// For noise the fourth value sets the low-pass coefficient.
+const crack=[0,.036,0,.91,.44,8],bolt=[.028,.043,0,.47,.19,6];
+const report=[0,.16,245,72,.32,7],tail=[.008,.22,0,.13,.33,6];
+const weapons={
+  rookGun:[[0,.26,132,47,.32,6],[.035,.15,0,.3,.44,6],bolt],
+  shot:[crack,report,tail,bolt],
+  twin:[crack,report,[.023,.05,0,.7,.42,7],[.023,.15,205,67,.31,7],tail],
+  triple:[crack,report,[.014,.048,0,.8,.39,7],[.032,.06,0,.53,.38,7],[.032,.16,312,96,.25,7]],
+  quad:[crack,[0,.24,152,48,.4,6],[.018,.13,0,.29,.57,4],[.045,.072,0,.76,.36,7],bolt],
+  glitchGun:[[0,.026,0,.8,.25,6],[0,.115,1860,760,.14,5],[.018,.15,930,380,.19,6],[.055,.13,2790,1140,.065,6]],
+  auraGun:[[0,.16,680,1280,.13,6],[.008,.18,1020,1920,.095,6],[0,.12,0,.36,.16,6]],
+  seeker:[[0,.08,0,.58,.4,6],[0,.19,1350,220,.21,6],bolt],
+  rocket:[crack,[0,.22,168,44,.36,7],[.025,.51,0,.21,.68,3.8],[.062,.42,0,.62,.22,4],[.04,.38,415,115,.103,4]],
+  airburst:[[0,.067,0,.81,.64,7],[0,.26,208,52,.37,6],[.01,.3,0,.12,.46,6]],
+  plasmaGun:[[0,.28,420,63,.32,5],[0,.21,428,74,.18,5],[.012,.27,0,.23,.34,6]],
+  arcGun:[[0,.074,0,.97,.55,9],[.026,.09,0,.86,.42,8],[.071,.12,0,.75,.33,8],[0,.19,3260,227,.13,6],tail],
+  repulseGun:[[0,.2,86,450,.24,5],[0,.23,0,.18,.39,6]],
+  droneGun:[[0,.07,870,235,.12,6],[0,.035,0,.77,.21,7]],
+  rail:[[0,.04,0,.92,.6,7],[0,.24,2850,122,.23,6],report,tail],
+  fusionGun:[crack,tail,[0,.22,395,61,.35,6],[.012,.21,790,122,.16,6]],
+  empGun:[[0,.38,1480,70,.23,5],[0,.38,1495,75,.13,5],[.05,.39,0,.19,.39,5]],
+  megaton:[crack,[0,.82,139,31,.56,5],[.01,.84,0,.15,.94,5],[.096,.45,0,.56,.45,7]],
+  firestorm:[[0,.12,110,770,.38,2],[.084,.12,0,.95,.86,7],[.09,1.18,168,29,.68,6],
+    [.09,1.34,0,.14,1.1,4.6],[.18,.74,0,.5,.53,6],[.34,.85,86,33,.36,6],[.36,.98,0,.08,.74,6]]
+};
+const samples=new Map();
+function weaponSound(id,time){
+  let buffer=samples.get(id);
+  if(!buffer){
+    const rate=22050,layers=weapons[id];
+    buffer=ac.createBuffer(1,Math.ceil(rate*Math.max(...layers.map(a=>a[0]+a[1]))),rate);
+    const pcm=buffer.getChannelData(0);
+    for(const [start,len,hz,end,level,damping] of layers){
+      const offset=Math.floor(start*rate),count=Math.floor(len*rate);
+      let phase=0,low=0,amp=level,freq=hz;
+      const decay=Math.exp(-damping/count),slide=hz?(end/hz)**(1/count):1;
+      for(let i=0;i<count;i++){
+        let signal;
+        if(hz){phase+=freq*(2*Math.PI/rate);freq*=slide;signal=Math.sin(phase);}
+        else{low+=end*(Math.random()*2-1-low);signal=low;}
+        pcm[offset+i]+=signal*amp*Math.min(1,i/12,(count-i)/180);
+        amp*=decay;
+      }
+    }
+    samples.set(id,buffer);
+  }
+  if(time===undefined)return;
+  const source=ac.createBufferSource();
+  source.buffer=buffer;
+  if(source.playbackRate)source.playbackRate.value=.97+.06*Math.random();
+  source.connect(effects);source.start(time);
+}
+
 export function sfx(id,index=0) {
   if(!channels.effects||!ac||muted||document.hidden)return;
   if(ac.state!=='running'){resume();if(ac.state!=='running')return;}
   const t=ac.currentTime;
   if(t-(last.get(id)??-1)<(id==='blast' ? .11 : .065))return;
   last.set(id,t);
+  if(Object.hasOwn(weapons,id))return weaponSound(id,t);
   const fx=(type,a,b,d,v,delay=0)=>voice(effects,type,a,b,t+delay,d,v);
   switch(id){
     case 'dronePass':{
@@ -676,9 +742,6 @@ export function sfx(id,index=0) {
         fx('sine',hz(note),hz(note),.29,.32,i*.052);
         fx('triangle',hz(note)*2,hz(note)*2,.074,.048,i*.052);
       });break;
-    case 'shot':
-      fx('triangle',1530,310,.088,.205);fx('sine',675,115,.14,.23);
-      fx('noise',0,0,.025,.09);break;
     case 'cannon':
       fx('sine',95,440,.065,.38);fx('sawtooth',630,58,.285,.16,.045);
       fx('triangle',225,34,.56,.43,.047);fx('noise',0,0,.24,.15,.053);break;

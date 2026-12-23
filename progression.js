@@ -118,7 +118,7 @@ export function firestorm(){
       }
     }
   }
-  sfx('blast');
+  sfx('firestorm');
 }
 export function bank(value){
   const r=s.run;

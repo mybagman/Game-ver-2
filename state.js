@@ -253,9 +253,9 @@ export function filterLightning(fn) {
   }
 }
 export function filterExplosions(fn) {
-  for (let i = explosions.length - 1; i >= 0; i--) {
-    if (!fn(explosions[i])) explosions.splice(i, 1);
-  }
+  let live=0;
+  for(const e of explosions)if(fn(e))explosions[live++]=e;
+  explosions.length=live;
 }
 export function filterEnemies(fn) {
   for (let i = enemies.length - 1; i >= 0; i--) {
@@ -277,21 +277,29 @@ function assignPilot(e){
 }
 export function pushEnemy(e) {
   assignPilot(e);
-  // keep minimal logging; useful during debugging
-  console.log('[pushEnemy] adding enemy:', e && e.type, 'at', e && e.x, e && e.y);
   enemies.push(e);
 }
 export function pushBullet(b) {
   if (b.owner === 'player' && !b.drone) {
     b.damage = (b.damage ?? 10) * run.damage * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
-    sfx(b.megaCannon ? 'cannon' : 'shot');
+    const special=b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
+      b.repulsor?'repulseGun':player.voltronMode?'fusionGun':b.homing?'seeker':null;
+    if(special)sfx(special);
+    else if(!b.rear){
+      sfx(run.quad?'quad':run.triple?'triple':run.twin?'twin':'shot');
+      if(goldStarAura.active&&goldStarAura.level)sfx('auraGun');
+    }else sfx('droneGun');
+  }else if(b.owner==='gold'){
+    sfx('glitchGun');
+  }else if(b.drone){
+    sfx('droneGun');
   }
   if(b.drone&&run.relayGun)b.damage=(b.damage||6)*(1+.25*run.relayGun);
   bullets.push(b);
 }
 export function pushLightning(l) { lightning.push(l); }
-export function pushExplosion(e) { explosions.push(e); }
+export function pushExplosion(e) { if(explosions.length<280||e.radius>=12)explosions.push(e); }
 // Only live simulation ticks count toward the five-second collection window.
 export const pickupLifetime=5*60;
 export function pushPowerUp(p) { p.lifetime=pickupLifetime;powerUps.push(p); }
@@ -307,9 +315,9 @@ export function pushReflectionEffect(r) { reflectionEffects.push(r); }
 export function pushRedPunchEffect(e) { redPunchEffects.push(e); }
 export function pushAuraSpark(s) { auraSparks.push(s); }
 export function pushAuraShockwave(s) { auraShockwaves.push(s); }
-export function pushHomingMissile(m) { homingMissiles.push(m); }
-export function pushRailGunShot(r) { railGunShots.push(r); }
-export function pushEmpProjectile(e) { empProjectiles.push(e); }
+export function pushHomingMissile(m) { sfx('rocket');homingMissiles.push(m); }
+export function pushRailGunShot(r) { sfx('rail');railGunShots.push(r); }
+export function pushEmpProjectile(e) { if(e.owner==='player'||e.owner==='gold')sfx('empGun');empProjectiles.push(e); }
 export function pushGroundObject(g) { groundObjects.push(g); }
 export function pushMegatonneBomb(b) { megatonneBombs.push(b); }
 export function pushLightningStrike(s) { lightningStrikes.push(s); }
