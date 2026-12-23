@@ -250,13 +250,17 @@ export function playerVisibility(){
   playButtons.forEach((button,i)=>button.classList.toggle('over-ship',overlap[i]));
   return zoom;
 }
+function setHidden(id,value){
+  const node=el(id);
+  if(node.hidden!==value)node.hidden=value;
+}
 export function touchFrame(){
   if(!touch.enabled)return false;
   if(touch.paused)return true;
   const r=s.run;
-  el('radioPad').hidden=!!(r.pair?.assembly||r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup||!(r.radioUntil>s.frameCount));
-  el('travelPad').hidden=r.page!=='travel'||r.travel.tick<96;
-  const next=s.gameOver?'end':r.pair?.assembly||s.run.page||s.run.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup?'off':s.cinematic.playing?
+  setHidden('radioPad',!!(r.pair?.chasing||r.pair?.assembly||r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup||!(r.radioUntil>s.frameCount)));
+  setHidden('travelPad',r.page!=='travel'||r.travel.tick<96);
+  const next=s.gameOver?'end':r.pair?.chasing||r.pair?.assembly||s.run.page||s.run.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup?'off':s.cinematic.playing?
     (s.cinematic.openingPlayed?'off':s.cinematic.menuOpen?'menu':'intro'):'play';
   if(next!==mode){
     stop();mode=next;root.dataset.mode=mode;hp=s.player.health;
@@ -264,12 +268,14 @@ export function touchFrame(){
   if(mode!=='play')return false;
   const p=s.player;
   if(hp>p.health)buzz(38);hp=p.health;
-  el('shop').hidden=!s.waveTransition;
-  el('boost').hidden=!p.speedLevel;
+  setHidden('shop',!s.waveTransition);
+  setHidden('boost',!p.speedLevel);
   el('boost').classList.toggle('cool',p.boostCooldown>0||p.boostMeter<12||p.ramMode||p.dashing||p.voltronMode||s.waveTransition);
-  el('firestorm').hidden=!s.run.boosts?.[4];
-  el('firestorm').disabled=!active(4);
-  el('firestorm').classList.toggle('cool',!active(4));
-  el('guard').textContent=s.run.guard?'GUARD':'SCOUT';
+  setHidden('firestorm',!s.run.boosts?.[4]);
+  const storm=el('firestorm'),disabled=!active(4);
+  if(storm.disabled!==disabled)storm.disabled=disabled;
+  storm.classList.toggle('cool',disabled);
+  const guard=el('guard'),label=s.run.guard?'GUARD':'SCOUT';
+  if(guard.textContent!==label)guard.textContent=label;
   return false;
 }

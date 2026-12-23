@@ -64,7 +64,10 @@ export function kingTurn(pair,hurt){
     pair.hp=k.health;
     if(!k.shift&&!meet&&!pair.breakTime){
       if(!sidestep(k)){
-        const goal={x:s.canvas.width*(.5+.31*Math.sin(t*.014)),y:s.canvas.height*(.39+.08*Math.sin(t*.024))};
+        const orbit=pair.climb!=null?pair.climb*.022:t*.014;
+        const banking=t>200||pair.climb!=null;
+        const goal={x:s.canvas.width*(.5+.31*Math.sin(orbit)),
+          y:s.canvas.height*(banking?.46+.22*Math.cos(orbit):.39+.08*Math.sin(t*.024))};
         step(k,angle(k,goal),Math.min(k.rage?3.6:2,distance(k,goal)));
       }
       k.y=Math.max(k.y,Math.min(158,s.canvas.height*.32));

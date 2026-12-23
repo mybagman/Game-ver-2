@@ -30,7 +30,7 @@ export function drawPowerUps(){
     c.translate(p.x,p.y);
     c.rotate(Math.PI/4);
     c.fillStyle='#071526';c.strokeStyle=ink;c.lineWidth=2;
-    c.shadowColor=ink;c.shadowBlur=5+Math.sin(state.frameCount*.1)*3;
+    c.fillStyle='#ffdc5e30';c.fillRect(-12,-12,24,24);c.fillStyle='#071526';
     c.fillRect(-9,-9,18,18);c.strokeRect(-9,-9,18,18);
     c.rotate(-Math.PI/4);
     c.font='bold 14px monospace';c.fillStyle=ink;c.textAlign='center';

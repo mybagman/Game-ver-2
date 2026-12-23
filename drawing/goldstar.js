@@ -1,4 +1,4 @@
-import {depth} from '../progression.js';
+import {hasPickups,depth} from '../progression.js';
 import { mask } from './ronin.js';
 import * as state from '../state.js';
 
@@ -559,36 +559,22 @@ export function drawGoldStar() {
   }
 }
 
-// NEW: drawGoldStarAura — export a named function so game.js can import it
-export function drawGoldStarAura() {
-  if (!state.goldStar.alive) return;
-  const aura=state.goldStarAura, r=state.run;
-  const pulse=Math.sin(state.frameCount*.1)*.2+.8, radius=aura.radius;
-  const c=state.ctx;
-  if(r.slow){
-    c.save(); c.strokeStyle=aura.active?'#56daffdf':'#56daff39'; c.lineWidth=1.5;
-    c.beginPath();c.arc(state.goldStar.x,state.goldStar.y,radius*1.5,0,Math.PI*2);c.stroke();c.restore();
+// Retain a faint range marker so the edge is readable between pulses.
+export function drawGoldStarAura(){
+  const {goldStar:g,goldStarAura:a,run:r,ctx:c,frameCount:t}=state;
+  if(!g.alive||!(a.level||r.heal||r.slow||hasPickups()))return;
+  c.save();c.translate(g.x,g.y);
+  const opacity=c.globalAlpha;
+  function pulse(radius,colour,offset){
+    const f=((t+offset)%72)/72;
+    c.strokeStyle=colour;
+    c.globalAlpha=opacity*(a.active?.27:.15);c.lineWidth=1;
+    c.beginPath();c.arc(0,0,radius,0,2*Math.PI);c.stroke();
+    c.globalAlpha=opacity*(a.active?.88:.28)*(1-f);c.lineWidth=4-2*f;
+    c.beginPath();c.arc(0,0,radius*(.14+.86*f),0,2*Math.PI);c.stroke();
   }
-  if(!aura.level && !r.heal && !r.slow)return;
-  state.ctx.save();
-  state.ctx.globalCompositeOperation = 'lighter';
-
-  const grad = state.ctx.createRadialGradient(state.goldStar.x, state.goldStar.y, 0, state.goldStar.x, state.goldStar.y, radius);
-  grad.addColorStop(0, `rgba(255,220,80,${0.26 * pulse})`);
-  grad.addColorStop(0.5, `rgba(255,180,40,${0.35 * pulse})`);
-  grad.addColorStop(1, `rgba(255,120,0,0)`);
-
-  state.ctx.fillStyle = grad;
-  state.ctx.beginPath();
-  state.ctx.arc(state.goldStar.x, state.goldStar.y, radius, 0, Math.PI*2);
-  state.ctx.fill();
-
-  // subtle outer ring
-  state.ctx.strokeStyle = `rgba(255,220,80,${(aura.active ? .86 : .35) * pulse})`;
-  state.ctx.lineWidth = 2;
-  state.ctx.beginPath();
-  state.ctx.arc(state.goldStar.x, state.goldStar.y, radius, 0, Math.PI*2);
-  state.ctx.stroke();
-
-  state.ctx.restore();
+  if(a.level||hasPickups())pulse(a.radius,'#ffbc49',0);
+  if(r.heal)pulse(a.radius,'#69ffad',24);
+  if(r.slow)pulse(a.radius*1.5,'#56daff',48);
+  c.restore();
 }

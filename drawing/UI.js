@@ -266,14 +266,12 @@ function drawScanlines(ctx, width, height) {
   ctx.strokeStyle = 'rgba(0, 255, 136, 0.03)';
   ctx.lineWidth = 1;
   
-  const lineSpacing = 4;
-  for (let y = 0; y < height; y += lineSpacing) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
+  ctx.beginPath();
+  for(let y=0;y<height;y+=4){
+    ctx.moveTo(0,y);
+    ctx.lineTo(width,y);
   }
-  
+  ctx.stroke();
   ctx.restore();
 }
 

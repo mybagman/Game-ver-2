@@ -1,3 +1,4 @@
+import {chaseFrame,chaseSky,apparition} from './drawing/descent.js';
 import {assemblyFrame} from './drawing/graveyard.js';
 import {friendsIntro,fateFrame,spiralBanner} from './drawing/lunar.js';
 import {muster,tactics,salvage,insignia} from './ranks.js';
@@ -62,11 +63,55 @@ import { respawnPlayer, respawnGoldStar, resetGoldStar } from './utils.js';
 
 // --- Game loop and integration with high-score UI ---
 
+function simulate(){
+  // Increment frame count if available
+  if (typeof state.incrementFrameCount === 'function') {
+    state.incrementFrameCount();
+  } else if (typeof state.frameCount === 'number') {
+    state.frameCount++;
+  }
+
+  state.run.ranked=muster();
+  tactics(state.run.ranked);
+  const watched=watchCommand(),bossClock=state.run.pair?.clock;
+  const online=()=>!(state.run.empUntil>state.frameCount);
+  // Updates (order preserved)
+  try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
+  try { if (online()) updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
+  try { handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
+  try { updateBullets(); } catch (e) { console.error('[gameLoop] updateBullets error:', e); }
+  try { updateEmpProjectiles(); } catch (e) { console.error('[gameLoop] updateEmpProjectiles error:', e); }
+  try { updateMegatonneBombs(); } catch (e) { console.error('[gameLoop] updateMegatonneBombs error:', e); }
+  try { updateLightning(); } catch (e) { console.error('[gameLoop] updateLightning error:', e); }
+  try { updateLightningStrikes(); } catch (e) { console.error('[gameLoop] updateLightningStrikes error:', e); }
+  try { updateExplosions(); } catch (e) { console.error('[gameLoop] updateExplosions error:', e); }
+  try { updatePowerUps(); } catch (e) { console.error('[gameLoop] updatePowerUps error:', e); }
+  try { updateTunnels(); } catch (e) { console.error('[gameLoop] updateTunnels error:', e); }
+  try { updateRedPunchEffects(); } catch (e) { console.error('[gameLoop] updateRedPunchEffects error:', e); }
+  try { if (online()) updateGoldStar(); else bankDrops(); } catch (e) { console.error('[gameLoop] updateGoldStar error:', e); }
+  try { if (online()) updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
+  try { updateEnemies(); } catch (e) { console.error('[gameLoop] updateEnemies error:', e); }
+
+  try { updateDebris(); } catch (e) { console.error('[gameLoop] updateDebris error:', e); }
+  try { updateCloudParticles(); } catch (e) { console.error('[gameLoop] updateCloudParticles error:', e); }
+  try { if (online()) updateReflectorSystem(); } catch (e) { console.error('[gameLoop] updateReflectorSystem error:', e); }
+  try { updateHomingMissiles(); } catch (e) { console.error('[gameLoop] updateHomingMissiles error:', e); }
+  try { if (online()) updateRailGunSystem(); } catch (e) { console.error('[gameLoop] updateRailGunSystem error:', e); }
+  try { updateRailGunShots(); } catch (e) { console.error('[gameLoop] updateRailGunShots error:', e); }
+  try { updateVoltron(); } catch (e) { console.error('[gameLoop] updateVoltron error:', e); }
+  try { checkBulletCollisions(); } catch (e) { console.error('[gameLoop] checkBulletCollisions error:', e); }
+  try { checkRamModeCollisions(); } catch (e) { console.error('[gameLoop] checkRamModeCollisions error:', e); }
+  salvage(state.run.ranked);
+  if(beginDefeat(watched,bossClock)&&state.player.health>0)return false;
+  try { return tryAdvanceWave() === true; }
+  catch (e) { console.error('[gameLoop] tryAdvanceWave error:', e);return false; }
+}
+
 let lastTick;
 export function gameLoop(now) {
   // Pace the frame-based simulation on 90/120/144 Hz monitors.
   const interval = 1000/60;
-  if (Number.isFinite(lastTick) && now >= lastTick && now-lastTick < interval-.05) {
+  if (Number.isFinite(lastTick) && now >= lastTick && now-lastTick < interval-.8) {
     requestAnimationFrame(gameLoop);
     return;
   }
@@ -158,57 +203,28 @@ export function gameLoop(now) {
     }
     requestAnimationFrame(gameLoop);return;
   }
-  // Increment frame count if available
-  if (typeof state.incrementFrameCount === 'function') {
-    state.incrementFrameCount();
-  } else if (typeof state.frameCount === 'number') {
-    state.frameCount++;
-  }
-
-  state.run.ranked=muster();
-  tactics(state.run.ranked);
-  const watched=watchCommand(),bossClock=state.run.pair?.clock;
-  const online=()=>!(state.run.empUntil>state.frameCount);
-  // Updates (order preserved)
-  try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
-  try { if (online()) updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
-  try { handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
-  try { updateBullets(); } catch (e) { console.error('[gameLoop] updateBullets error:', e); }
-  try { updateEmpProjectiles(); } catch (e) { console.error('[gameLoop] updateEmpProjectiles error:', e); }
-  try { updateMegatonneBombs(); } catch (e) { console.error('[gameLoop] updateMegatonneBombs error:', e); }
-  try { updateLightning(); } catch (e) { console.error('[gameLoop] updateLightning error:', e); }
-  try { updateLightningStrikes(); } catch (e) { console.error('[gameLoop] updateLightningStrikes error:', e); }
-  try { updateExplosions(); } catch (e) { console.error('[gameLoop] updateExplosions error:', e); }
-  try { updatePowerUps(); } catch (e) { console.error('[gameLoop] updatePowerUps error:', e); }
-  try { updateTunnels(); } catch (e) { console.error('[gameLoop] updateTunnels error:', e); }
-  try { updateRedPunchEffects(); } catch (e) { console.error('[gameLoop] updateRedPunchEffects error:', e); }
-  try { if (online()) updateGoldStar(); else bankDrops(); } catch (e) { console.error('[gameLoop] updateGoldStar error:', e); }
-  try { if (online()) updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
-  try { updateEnemies(); } catch (e) { console.error('[gameLoop] updateEnemies error:', e); }
-  
-  try { updateDebris(); } catch (e) { console.error('[gameLoop] updateDebris error:', e); }
-  try { updateCloudParticles(); } catch (e) { console.error('[gameLoop] updateCloudParticles error:', e); }
-  try { if (online()) updateReflectorSystem(); } catch (e) { console.error('[gameLoop] updateReflectorSystem error:', e); }
-  try { updateHomingMissiles(); } catch (e) { console.error('[gameLoop] updateHomingMissiles error:', e); }
-  try { if (online()) updateRailGunSystem(); } catch (e) { console.error('[gameLoop] updateRailGunSystem error:', e); }
-  try { updateRailGunShots(); } catch (e) { console.error('[gameLoop] updateRailGunShots error:', e); }
-  try { updateVoltron(); } catch (e) { console.error('[gameLoop] updateVoltron error:', e); }
-  try { checkBulletCollisions(); } catch (e) { console.error('[gameLoop] checkBulletCollisions error:', e); }
-  try { checkRamModeCollisions(); } catch (e) { console.error('[gameLoop] checkRamModeCollisions error:', e); }
-  salvage(state.run.ranked);
-  if(beginDefeat(watched,bossClock)&&state.player.health>0){
-    defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
+  const steps=now-lastTick>=interval-.8?2:1;
+  if(state.run.pair?.page.id===0&&ensureCanvas()&&chaseFrame(state.ctx,state.canvas.width,state.canvas.height,state.run.pair,steps)){
+    if(steps===2)lastTick+=interval;
+    state.run.pair.chasing=true;
     requestAnimationFrame(gameLoop);return;
   }
-  let victory = false;
-  try { victory = tryAdvanceWave() === true; } catch (e) { console.error('[gameLoop] tryAdvanceWave error:', e); }
-
-  if(state.player.health<=0){
-    if(ensureCanvas()){
-      renderFrame();
-      beginLoss();
+  if(state.run.pair?.chasing)state.run.pair.chasing=false;
+  // At 30-50 Hz run at most one extra fixed step, without drawing twice.
+  // Re-enter the scene checks on the next frame if an encounter changes.
+  let victory=false;
+  for(let i=0;i<steps;i++){
+    if(i)lastTick+=interval;
+    victory=simulate();
+    const r=state.run;
+    if(r.defeat||state.player.health<=0){
+      if(r.defeat&&state.player.health>0)defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
+      else if(ensureCanvas()){renderFrame();beginLoss();}
+      requestAnimationFrame(gameLoop);return;
     }
-    requestAnimationFrame(gameLoop);return;
+    if(victory||state.gameOver||state.waveTransition||state.cinematic.playing||r.page||
+       r.transform||r.arrival||r.trio?.intro||r.squad?.reveal||r.flyby?.closeup||
+       r.pair?.assembly||r.pair?.fate||r.pair?.pilot.shift===48)break;
   }
 
   if (!ensureCanvas()) return;
@@ -298,7 +314,10 @@ export function renderFrame() {
   const {ctx,canvas,run,wave,frameCount}=state;
   const squad=run.squad;
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
-  scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0);
+  if(run.pair?.page.id===0&&run.pair.landAt!=null)chaseSky(ctx,canvas.width,canvas.height,run.pair);
+  else scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0);
+  if(run.pair?.page.id===0&&run.pair.landAt==null&&run.pair.clock>200)
+    apparition(ctx,canvas.width,canvas.height,run.pair.clock);
   if(wave===11||wave===12)drawReentryEffects();
 
   // 4) World objects: tunnels, ground, planet colliders

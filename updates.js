@@ -193,11 +193,25 @@ export function updatePlayerMovement() {
   // any other player movement end-of-frame logic...
 }
 
+// Follow the ship between launches, even while the main gun is cooling down.
+function launchNext(p,r){
+  const salvo=r.salvo;
+  if(!pickup(1)||p.voltronMode){r.salvo=null;return;}
+  if(state.frameCount<salvo.next)return;
+  const a=salvo.angle,side=salvo.left%2?1:-1;
+  state.pushBullet({x:p.x-side*10*Math.sin(a),y:p.y+side*10*Math.cos(a),
+    owner:'player',dx:9*Math.cos(a),dy:9*Math.sin(a),size:7,damage:6+r.seeker,
+    homing:true,homingStrength:.095+.012*r.seeker,missile:true,color:'#ffd862'});
+  salvo.next=state.frameCount+9;
+  if(!--salvo.left)r.salvo=null;
+}
+
 export function handleShooting() {
   if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
   if(state.run.fireStorm)firestorm();
   const p=state.player,r=state.run;
   if(p.health<=0||state.waveTransition||r.page||r.transform)return;
+  if(r.salvo)launchNext(p,r);
   // A contact guard never changes steering speed or drains movement charge.
   if(p.ramLevel&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
     state.enemies.some(e=>e.health>0&&!e.flyby&&!e.ramming&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||30)/2+26)){
@@ -343,6 +357,7 @@ export function handleShooting() {
     }
     // Split a limited volley budget across the spread. A centred shot
     // still rewards aiming, while the outer pellets cover flanking ships.
+    const patternBoost=1+.04*pickup(0),payload=pickup(1);
     function volley(count,spacing,speed,size,damage,props={}){
       for(let i=0;i<count;i++){
         const angle=baseAngle+(i-(count-1)/2)*spacing;
@@ -353,28 +368,25 @@ export function handleShooting() {
     const speed=10+2*r.velocity,tick=++r.weaponVolley;
     if(r.twin){
       for(const side of [-1,1])state.pushBullet({x:p.x-side*7*Math.sin(baseAngle),y:p.y+side*7*Math.cos(baseAngle),
-        dx:speed*Math.cos(baseAngle),dy:speed*Math.sin(baseAngle),owner:'player',size:6,color:'#ff975d',damage:(11+r.twin)/2});
+        dx:speed*Math.cos(baseAngle),dy:speed*Math.sin(baseAngle),owner:'player',size:6,color:'#ff975d',damage:(11+r.twin)*patternBoost/2});
     }else if(r.triple){
-      volley(1,0,speed,6,8+r.triple);
-      volley(2,.44,speed,5,2,{color:'#72faff'});
-    }else if(r.quad)volley(4,.165,speed,6,(13+r.quad)/4,{color:'#dfa2ff'});
+      volley(1,0,speed,6,(8+r.triple)*patternBoost);
+      volley(2,.44,speed,5,2*patternBoost,{color:'#72faff'});
+    }else if(r.quad)volley(4,.165,speed,6,(13+r.quad)*patternBoost/4,{color:'#dfa2ff'});
     else volley(1,0,speed,6,10);
-    if(r.seeker&&tick%(8-r.seeker)===0)volley(1,0,11,6,7,{color:'#ffad55',homing:true,homingStrength:.085});
-    if(r.arc&&tick%(12-2*r.arc)===0)state.triggerArc(r.arc);
-    if(r.plasma&&tick%8===0)volley(1,0,8,9,7,{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma});
+    if(r.seeker&&tick%(8-r.seeker)===0)volley(1,0,11,6,7*(1+.08*payload),{color:'#ffad55',homing:true,homingStrength:.085+.01*payload});
+    if(r.arc&&tick%Math.max(4,12-2*r.arc-Math.ceil(payload/2))===0)state.triggerArc(r.arc);
+    if(r.plasma&&tick%8===0)volley(1,0,8,9,7*(1+.08*payload),{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma+4*payload});
     if(r.repulsor&&tick%(10-r.repulsor)===0)volley(2,.4,10,7,3,{color:'repulsor',repulsor:true,range:180});
     if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
       state.run.crossfireCount=0;
       volley(2,1.4,11,6,6,{color:'#ffb55a'});
     }
     const missiles=pickup(1),attack=depth(0);
-    if(missiles&&state.frameCount>=state.run.missileAt){
-      state.run.missileAt=state.frameCount+66;
-      for(let i=0;i<missiles;i++){
-        const angle=baseAngle+(i-(missiles-1)/2)*.22;
-        state.pushBullet({x:state.player.x,y:state.player.y,owner:'player',dx:9*Math.cos(angle),dy:9*Math.sin(angle),
-          size:7,damage:6,homing:true,homingStrength:.095,missile:true,color:'#ffd862'});
-      }
+    if(missiles&&!r.salvo&&state.frameCount>=r.missileAt){
+      r.missileAt=state.frameCount+66;
+      r.salvo={left:missiles,next:state.frameCount,angle:baseAngle};
+      launchNext(p,r);
     }
     if(attack&&++state.run.volleys>=Math.max(4,9-attack)){
       state.run.volleys=0;

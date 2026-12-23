@@ -203,8 +203,14 @@ export function drawPlayer(zoom=1) {
   const arc=(radius,start,span,colour,width)=>{
     c.strokeStyle=colour;c.lineWidth=width;c.beginPath();c.arc(0,0,radius,start,start+span);c.stroke();
   };
-  if(active(0))for(let j=0;j<3;j++)arc(25*zoom,t*.16+j*2.094,.98,'#ff8039',3);
-  if(active(3))for(let j=0;j<12;j++)arc(slowRadius(),-t*.008+j*Math.PI/6,.39,'#be95ff99',2);
+  const rapid=active(0),slow=active(3);
+  if(rapid||slow){
+    const f=t%52/52;
+    c.globalAlpha=1-f;
+    if(rapid)arc((19+23*f)*zoom,0,2*Math.PI,'#ff8039',3);
+    if(slow)arc(slowRadius()*f,0,2*Math.PI,'#be95ff',3);
+    c.globalAlpha=1;
+  }
   if(active(2)&&t>=r.wardReady)arc(34*zoom,0,Math.PI*2,rank(2)===5?'#fff292':'#6affdd',3);
   if(depth(1)&&t>=r.blockAt)arc(24*zoom,0,2*Math.PI,'#63faffaa',1.8);
   if(r.storm&&t-r.storm.at<36){

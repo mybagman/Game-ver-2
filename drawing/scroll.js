@@ -44,10 +44,25 @@ function burnt(c,x,y,t,n){
 }
 
 // Canterbury shelter belts, centre-pivot fields and blasted farmsteads.
-function plains(c,offset,t){
-  const fires=[];
-  for(let i=Math.floor(offset/180)-3;i<=Math.floor(offset/180)+1;i++){
-    const y=offset-i*180;
+// Keep only the rows currently passing under the camera. Smoke, surf and
+// fires still animate at combat speed independently of the ground texture.
+const rows=new Map();
+function terrainRow(c,paint,i,y,height){
+  if(y>548||y+height< -20)return;
+  const key=height+':'+i;
+  let tile=rows.get(key);
+  if(!tile){
+    tile=document.createElement('canvas');
+    tile.width=960;tile.height=height+28;
+    const brush=tile.getContext('2d');
+    brush.translate(0,8);paint(brush,i);
+    if(rows.size>=10)rows.delete(rows.keys().next().value);
+    rows.set(key,tile);
+  }
+  c.drawImage(tile,0,Math.round(y)-8);
+}
+function plainsRow(c,i){
+    const y=0;
     for(let j=0;j<5;j++){
       const x=j*192,n=i*37+j*13;
       box(c,'#263736',x,y,193,181);
@@ -72,12 +87,22 @@ function plains(c,offset,t){
           box(c,'#e3d5a9',u,v+10,38,2);
         }
       }
+    }
+}
+function plains(c,offset,t){
+  const fires=[];
+  for(let i=Math.floor(offset/180)-3;i<=Math.floor(offset/180)+1;i++){
+    const y=offset-i*180;
+    terrainRow(c,plainsRow,i,y,180);
+    for(let j=0;j<5;j++){
+      const x=j*192,n=i*37+j*13;
       if(noise(n+5)>.75||i===0&&j===3)fires.push([x+67,y+62,n]);
     }
   }
   // Braided glacial water travelling across the patchwork.
   for(let j=0;j<3;j++){
     const u=offset-510-j*730;
+    if(u>640||u< -400)continue;
     for(let k=0;k<3;k++){
       c.beginPath();
       for(let x=-10;x<=990;x+=16){
@@ -93,10 +118,8 @@ function plains(c,offset,t){
   for(let i=-1;i<24;i++)box(c,'#d5c190',386,i*26+offset%26,2,12);
   for(const [x,y,n] of fires)burnt(c,x,y,t,n);
 }
-function city(c,offset,t){
-  for(let i=Math.floor(offset/108)-5;i<=Math.floor(offset/108)+1;i++){
-    const y=offset-i*108;
-    if(i<20)continue;
+function cityRow(c,i){
+    const y=0;
     for(let j=0;j<10;j++){
       const n=i*91+j+37,x=j*96;
       box(c,'#202334',x,y,97,109);
@@ -114,6 +137,15 @@ function city(c,offset,t){
       box(c,['#494c66','#525e70','#6b5254'][Math.floor(3*noise(n+13))],a+4,v+4,b-8,d-8);
       box(c,'#a3adb8',a+8,v+8,b*.42,d*.26);
       for(let k=0;k<4;k++)box(c,'#283449',a+9,v+d-11-k*4,b*.7,2);
+    }
+}
+function city(c,offset,t){
+  for(let i=Math.floor(offset/108)-5;i<=Math.floor(offset/108)+1;i++){
+    const y=offset-i*108;
+    if(i<20)continue;
+    terrainRow(c,cityRow,i,y,108);
+    for(let j=0;j<10;j++){
+      const n=i*91+j+37,x=j*96;
       if(noise(n+4)>.82)burnt(c,x+45,y+48,t,n);
     }
   }

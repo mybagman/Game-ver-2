@@ -38,7 +38,7 @@ export const linkedRank=id=>linked()?rank(id):0;
 export const slowRadius=()=>80+16*rank(3);
 export const regen=()=>12-rank(2)*2;
 export function clearPickups(){
-  Object.assign(s.run,{boosts:[],boostUntil:0,wardReady:0,flashAt:0,missileAt:0,storm:null,fireStorm:false});
+  Object.assign(s.run,{boosts:[],boostUntil:0,wardReady:0,flashAt:0,missileAt:0,salvo:null,storm:null,fireStorm:false});
 }
 export function dropOnLoss(){
   // A maxed track sheds one matching capsule, even if Glitch was offline.
@@ -84,6 +84,11 @@ export function collectBoost(id){
   if(id===2)r.wardReady=Math.min(r.wardReady||0,s.frameCount+regen()*60);
   r.flashAt=s.frameCount+30;r.flashColor=b.color;
   const details=['Fire rate +'+10*n+'%',n+' homing missile'+(n>1?'s':''), (n===5?'Reflect':'Shield')+' / '+regen()+'s regen','Bullet slow '+10*n+'%'];
+  const pattern=r.twin?'Twin':r.triple?'Triple':r.quad?'Quad':'';
+  if(pattern)details[0]=pattern+' +'+10*n+'% rate / +'+4*n+'% damage';
+  if(r.seeker||r.plasma||r.arc)details[1]=n+' rockets + enhanced payloads';
+  if(r.shield)details[2]+=' + battery repair';
+  if(r.slow||r.heal)details[3]+=' + stronger fields';
   r.boostText=id===4?'FIRESTORM STORED  /  F or tap':details[id]+'  •  '+n+'/5  THIS STAGE';
   r.boostUntil=s.frameCount+100;
   sfx('overdrive');
@@ -110,7 +115,7 @@ export function firestorm(){
       if(!(e.health>0&&e.x>=0&&e.x<=s.canvas.width&&e.y>=0&&e.y<=s.canvas.height)||e.flyby)continue;
       const boss=e===pair?.pilot||e===pair?.ai||e.page||e.stage||e.operator||e.lam||e.goody||e.rook||
         e.ace||e.servo||e.cores||/boss|diamond|core|heirloom|battery/.test(e.type);
-      if(boss)s.damageEnemy(e,.05*(e.maxHealth||e.health));
+      if(boss)s.damageEnemy(e,(.05+.004*r.path.length)*(e.maxHealth||e.health));
       else e.health=0;
       for(let j=0;j<10;j++){
         const a=j*Math.PI/5;
