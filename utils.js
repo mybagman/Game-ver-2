@@ -8,7 +8,7 @@ export function createExplosion(x,y,color="red"){
 
 // All enemy drops are currency. Only the workshop installs equipment.
 export function spawnPowerUp(x,y) {
-  state.pushPowerUp({x,y,type:'salvage',size:18,lifetime:600,active:true});
+  state.pushPowerUp({x,y,type:'salvage',size:18,active:true});
 }
 export {spawnPowerUp as spawnRandomPowerUp};
 

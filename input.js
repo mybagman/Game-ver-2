@@ -1,3 +1,4 @@
+import {active} from './progression.js';
 import { installTouch, touch } from './touch.js';
 import { activateVoltron } from './voltron.js';
 import { select, dockPointer } from './campaign.js';
@@ -148,7 +149,7 @@ export function setupInputHandlers() {
       r.until=state.frameCount+110;
       return;
     }
-    if(key==='f'&&!e.repeat&&state.run.boosts?.[4])state.run.fireStorm=true;
+    if(key==='f'&&active(4))state.run.fireStorm=true;
     if(key==='v'){activateVoltron();return;}
 
     // Space bar for Megatonne Bomb

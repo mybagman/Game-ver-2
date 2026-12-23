@@ -4,14 +4,19 @@ import * as state from '../state.js';
 export function drawPowerUps(){
   const c=state.ctx;
   for(const p of state.powerUps){
+    const opacity=p.lifetime<60 ? .65+.35*Math.sin(p.lifetime*.38):1;
     if(p.type==='combat'){
       const b=boosts[p.boost],t=state.frameCount;
       c.save();c.translate(p.x,p.y);
-      if(p.lifetime<90)c.globalAlpha=.65+.35*Math.sin(t*.3);
+      c.globalAlpha*=opacity;
       c.fillStyle='#071326';c.strokeStyle=b.color;c.lineWidth=3;
       c.beginPath();c.arc(0,0,15,0,Math.PI*2);c.fill();c.stroke();
       for(let j=0;j<3;j++){
         const a=t*.05+j*2*Math.PI/3;c.beginPath();c.arc(0,0,20,a,a+1.36);c.stroke();
+      }
+      if(p.recovery){
+        c.strokeStyle='#fff5b5';c.lineWidth=1.5;
+        c.beginPath();c.arc(0,0,24+2*Math.sin(t*.12),0,Math.PI*2);c.stroke();
       }
       c.font='bold 18px monospace';c.textAlign='center';c.fillStyle=b.color;
       c.fillText(['»','↑','◆','Ⅱ','✦'][p.boost],0,6);
@@ -21,6 +26,7 @@ export function drawPowerUps(){
     }
     const icon='$',ink='#ffdc5e';
     c.save();
+    c.globalAlpha*=opacity;
     c.translate(p.x,p.y);
     c.rotate(Math.PI/4);
     c.fillStyle='#071526';c.strokeStyle=ink;c.lineWidth=2;

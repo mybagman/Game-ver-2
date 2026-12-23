@@ -291,7 +291,9 @@ export function pushBullet(b) {
 }
 export function pushLightning(l) { lightning.push(l); }
 export function pushExplosion(e) { explosions.push(e); }
-export function pushPowerUp(p) { powerUps.push(p); }
+// Only live simulation ticks count toward the five-second collection window.
+export const pickupLifetime=5*60;
+export function pushPowerUp(p) { p.lifetime=pickupLifetime;powerUps.push(p); }
 export function pushTunnel(t) { tunnels.push(t); }
 export function pushDiamond(d) { diamonds.push(d); }
 export function pushTank(t) { tanks.push(t); }

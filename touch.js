@@ -1,3 +1,4 @@
+import {active} from './progression.js';
 import * as s from './state.js';
 import {canActivateVoltron} from './voltron.js';
 import {soundButton,testSound,unlock, nextTrack, toggleSound, engine} from './sound.js';
@@ -278,6 +279,8 @@ export function touchFrame(){
   el('emp').hidden=!p.empLevel;
   el('cannon').hidden=!p.megaCannonLevel;
   el('firestorm').hidden=!s.run.boosts?.[4];
+  el('firestorm').disabled=!active(4);
+  el('firestorm').classList.toggle('cool',!active(4));
   el('bomb').hidden=!p.maxShieldHealth;
   el('guard').textContent=s.run.guard?'GUARD':'SCOUT';
   el('cannon').textContent=p.megaCannonCharging?Math.min(100,Math.round(100*p.megaCannonChargeTime/p.megaCannonMaxCharge))+'%':'CANNON';

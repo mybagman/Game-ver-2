@@ -1,4 +1,4 @@
-import {clearPickups} from '../progression.js';
+import {dropOnLoss} from '../progression.js';
 import * as s from '../state.js';
 import {engine,scene,sfx,dialogue} from '../sound.js';
 import {apex} from '../voltron.js';
@@ -11,7 +11,7 @@ const tau=2*Math.PI;
 export function beginLoss(){
   if(s.run.loss)return;
   const p=s.player;
-  clearPickups();
+  dropOnLoss();
   p.health=0;p.lives=Math.max(0,p.lives-1);
   // Capture the arena once. Rendering the live world can advance some effects.
   const still=document.createElement('canvas');

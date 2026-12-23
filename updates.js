@@ -1,4 +1,4 @@
-import {rank as pickup,depth,firestorm} from './progression.js';
+import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {servoField} from './graveyard.js';
 import {drift,denial} from './lunar.js';
 import {royalField} from './king.js';

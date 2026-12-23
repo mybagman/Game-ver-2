@@ -1,4 +1,4 @@
-import {spec,branches,colors,gates,depth,boosts,goals,rank,loadout,clearPickups} from './progression.js';
+import {spec,branches,colors,linked,hasPickups,depth,boosts,goals,rank,loadout,clearPickups} from './progression.js';
 import {piercingRanks} from './railgun.js';
 import {touch} from './touch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
@@ -74,8 +74,8 @@ export function skillTree(){
   return ids.flatMap((id,row)=>forks[id].map((key,lane)=>{
     const [name,prices,target,,describe,point,apply]=all.find(a=>a[3]===key);
     const owned=r.path[row]?.lane===lane,closed=!!r.path[row]&&!owned;
-    const value=target[key],max=prices.length,cost=prices[value],stage=gates[row];
-    const lock=closed?'Other path chosen':stage>r.cleared?'Clear stage '+stage:'';
+    const value=target[key],max=prices.length,cost=prices[value];
+    const lock=closed?'Other path chosen':'';
     const after=nextFork([...r.path,{id,lane}],lane);
     const hint=lock||(owned?'Rank up any time':after==null?'Final fork': 'Next  /  '+forks[after].map(k=>all.find(a=>a[3]===k)[0]).join(' · '));
     const action=lock?'LOCKED':cost==null?'MAX':(owned?'RANK UP ':'CHOOSE ')+cost;
@@ -302,7 +302,7 @@ export function dock(c,w,h){
     const y=89+64*list.length/3;
     if(y<510){
       text('Choose one per row for this run.',33,y+23,20,gold,470);
-      text('Rank up earlier choices at any time.',33,y+49,17,pale,470);
+      text('Spend salvage to advance or rank up.',33,y+49,17,pale,470);
     }
   }else list.forEach((a,i)=>{
     const y=130+i*82;
@@ -373,9 +373,13 @@ export function status(ctx,w,h) {
     ctx.fillText(check?'CHECKMATE  /  IMPACT IN '+Math.ceil(check/6)/10+'s':flash?'CHECKMATE':(r.pair.pilot.rage?'ETERNAL RAGE  /  ':zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
     ctx.font='bold 12px monospace';
   }
-  if(r.drawingCharge||r.burnout&&!s.player.voltronMode&&(s.goldStarAura.level||r.heal||r.slow)){
-    ctx.fillStyle='#101526';ctx.fillRect(w/2-80,42,160,20);ctx.fillStyle='#91ffff';
-    ctx.fillText(r.burnout?'LINK RECHARGING':'AURA   '+(s.player.boostMeter/10).toFixed(1)+'s',w/2,56);
+  const stocked=hasPickups(),online=linked();
+  if(stocked||r.drawingCharge||r.burnout&&!s.player.voltronMode&&(s.goldStarAura.level||r.heal||r.slow)){
+    const label=!s.goldStar.alive||r.empUntil>s.frameCount?'GLITCH OFFLINE':
+      r.burnout||s.player.boostMeter<=0?'LINK RECHARGING':
+      !online?'MOVE NEAR GLITCH':'LINK   '+(s.player.boostMeter/10).toFixed(1)+'s';
+    ctx.fillStyle='#101526';ctx.fillRect(w/2-80,42,160,20);ctx.fillStyle=online?'#91ffff':'#ffcd61';
+    ctx.fillText(label,w/2,56);
   }
   if(s.waveTransition&&r.chapter){
     ctx.fillStyle='#080f21';ctx.fillRect(w*.14,h*.5+44,w*.72,36);
@@ -416,11 +420,11 @@ export function status(ctx,w,h) {
     for(const [id,b] of boosts.entries()){
       const n=rank(id),cd=id===2&&n?Math.ceil((r.wardReady-t)/60):0;
       ctx.fillStyle='#081328ed';ctx.fillRect(x,base-48,68,25);
-      ctx.fillStyle=n?b.color:'#8490a6';
-      const label=id===4?(n?(touch.enabled?'READY':'F READY'):'STORM'):b.name+' '+(cd>0?cd+'s':n);
+      ctx.fillStyle=n&&online?b.color:'#8490a6';
+      const label=id===4?(n?(!online?'STORED':touch.enabled?'READY':'F READY'):'STORM'):b.name+' '+(cd>0?cd+'s':n);
       ctx.fillText(label,x+34,base-31,65);
       for(let j=0;j<(id===4?1:5);j++){
-        ctx.fillStyle=j<n?b.color:'#43546b';ctx.fillRect(x+14*j,base-26,id===4?68:12,3);
+        ctx.fillStyle=j<n?(online?b.color:'#8897aa'):'#43546b';ctx.fillRect(x+14*j,base-26,id===4?68:12,3);
       }
       x+=71;
     }

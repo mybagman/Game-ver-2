@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import * as s from '../state.js';
-import {active,collectBoost,rank,startFlight,firestorm,gates} from '../progression.js';
+import {active,collectBoost,rank,startFlight,firestorm,forkCount} from '../progression.js';
+import {updateGoldStarAura} from '../aura.js';
 import {bankDrops} from '../goldstar.js';
 import {select,cleared,skillTree} from '../campaign.js';
-import {handleShooting,updateBullets} from '../updates.js';
+import {handleShooting,updateBullets,updatePowerUps} from '../updates.js';
 import {updateLightning} from '../collisions.js';
 import {drawPlayer8Bit} from '../drawing/player.js';
 import {mask} from '../drawing/ronin.js';
@@ -26,6 +27,24 @@ console.log('Stage 1 patrols',patrols.length,'salvage incl pulses',r.cash);
 for(let i=0;i<1000;i++)s.incrementFrameCount();
 for(let i=0;i<5;i++)collectBoost(i);
 assert.deepEqual(r.boosts,[5,5,5,5,1]);assert.equal(r.level,1);
+// Stored ranks survive distance, EMP and burnout. The gauge drains only once.
+const g=s.goldStar;
+Object.assign(g,{x:100,y:100});
+updateGoldStarAura();
+assert.equal(p.boostMeter,100);assert(!r.drawingCharge);
+for(let i=0;i<5;i++)assert(!active(i));
+firestorm();assert.equal(rank(4),1);
+s.pushLightning({x:p.x-110,y:p.y,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,400);
+s.clearLightning();
+Object.assign(g,{x:p.x+30,y:p.y});
+for(let i=0;i<60;i++)updateGoldStarAura();
+assert(Math.abs(p.boostMeter-90)<1e-6);
+for(let i=0;i<5;i++)assert(active(i));
+r.empUntil=s.frameCount+15;updateGoldStarAura();assert(!active(2)&&!r.drawingCharge);
+r.empUntil=0;g.alive=false;updateGoldStarAura();assert(!active(0)&&!r.drawingCharge);
+g.alive=true;p.boostMeter=0;updateGoldStarAura();assert(!active(1));
+p.boostMeter=50;updateGoldStarAura();assert(!active(1));
+p.boostMeter=100;updateGoldStarAura();assert(active(1));
 s.pushLightning({x:p.x-110,y:p.y,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,395);
 const hit=()=>{s.pushLightning({x:p.x,y:p.y,dx:0,dy:1,damage:10});updateLightning();};
 hit();assert.equal(p.health,100);assert.equal(s.bullets.at(-1).dy,-12);
@@ -44,7 +63,24 @@ collectBoost(4);
 const cash=r.cash;
 globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}})})};
 beginLoss();assert.equal(p.lives,2);assert.deepEqual(r.boosts,[]);assert.equal(r.cash,cash);
+beginLoss();assert.deepEqual(s.powerUps.map(d=>d.boost),[0,1,2,3]);
 r.loss=null;p.health=100;
+const pos={x:p.x,y:p.y};
+for(const drop of [...s.powerUps]){
+  p.x=drop.x;p.y=drop.y;bankDrops();assert.equal(rank(drop.boost),1);
+}
+assert.deepEqual(r.boosts,[1,1,1,1]);
+r.boosts=[5,4,1,5,1];g.alive=false;
+beginLoss();assert.deepEqual(s.powerUps.map(d=>d.boost),[0,3]);
+r.loss=null;p.health=100;g.alive=true;Object.assign(p,pos);updateGoldStarAura();
+salvage([{x:200,y:100,health:0,type:'triangle'}]);
+(await import('../utils.js')).spawnPowerUp(200,100,'salvage');
+assert(s.powerUps.some(d=>!d.recovery&&d.type==='combat'));
+assert.equal(s.powerUps.filter(d=>d.type==='salvage').length,2);
+assert(s.powerUps.every(d=>d.lifetime===300));
+for(let i=0;i<299;i++)updatePowerUps();
+assert(s.powerUps.length>=5&&s.powerUps.every(d=>d.lifetime===1));
+updatePowerUps();assert.equal(s.powerUps.length,0);
 s.keys.arrowup=true;
 for(let n=1;n<=5;n++){
   s.clearBullets();s.setShootCooldown(0);collectBoost(1);collectBoost(0);handleShooting();
@@ -58,7 +94,7 @@ assert.equal(skillTree().length,3);assert.deepEqual(r.path,[]);
 const paths=new Set();
 function visit(){
   const row=r.path.length;
-  if(row===gates.length){paths.add(r.path.map(a=>a.lane).join(''));return;}
+  if(row===forkCount){paths.add(r.path.map(a=>a.lane).join(''));return;}
   const choices=skillTree().slice(row*3);
   assert.equal(choices.length,3);
   for(const {lane,id} of choices){
@@ -70,8 +106,8 @@ visit();assert.equal(paths.size,2187);
 r.cash=1000;select('enter');assert.equal(r.gun,1);
 select('arrowright');select('enter');assert.equal(r.hull,0);assert.equal(r.cash,970);
 select('arrowleft');select('enter');assert.equal(r.gun,2);
-select('2');select('enter');assert.equal(r.slow,0);
-r.cleared=2;select('enter');assert.equal(r.slow,1);
+r.cash=24;select('2');select('enter');assert.equal(r.slow,0);assert.equal(r.cash,24);
+r.cash=25;select('enter');assert.equal(r.slow,1);assert.equal(r.cash,0);assert.equal(r.cleared,1);
 startFlight();assert.equal(r.path.length,2);assert.equal(r.gun,2);
 collectBoost(2);beginLoss();assert.equal(r.path.length,2);assert.equal(r.slow,1);assert(!active(2));
 s.resetGame();assert.deepEqual(s.run.path,[]);
@@ -90,9 +126,9 @@ function artwork(){
 }
 const stock=artwork(),seen=new Set();
 for(const key of ['1','2','3']){
-  s.resetGame();Object.assign(s.run,{page:'dock',cleared:11,cash:10000,cursor:0});
+  s.resetGame();Object.assign(s.run,{page:'dock',cleared:1,cash:10000,cursor:0});
   assert.deepEqual(artwork(),stock);
-  for(let i=0;i<gates.length;i++){
+  for(let i=0;i<forkCount;i++){
     select(key);
     const item=skillTree()[s.run.cursor];
     seen.add(item.name);

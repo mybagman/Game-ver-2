@@ -1,4 +1,4 @@
-import {depth} from './progression.js';
+import {depth,hasPickups} from './progression.js';
 import * as state from './state.js';
 
 
@@ -149,11 +149,11 @@ export function applyGoldStarAuraEffects() {
 export function updateGoldStarAura() {
   updateAuraStats();
   const {run:r,player:p,goldStarAura:a}=state;
-  // All three proximity effects share one link. Recover fully after burnout.
+  // Recover fully after burnout. Permanent auras and pickups share the link.
   if(p.boostMeter<1e-8)r.burnout=true;
   if(p.boostMeter>=p.maxBoostMeter)r.burnout=false;
-  a.active=a.active && (!r.burnout || p.voltronMode);
-  r.drawingCharge=!!(a.active && (a.level||r.slow||r.heal) && !p.voltronMode && !state.waveTransition);
+  a.active=a.active && !(r.empUntil>state.frameCount) && (!r.burnout || p.voltronMode);
+  r.drawingCharge=!!(a.active && (a.level||r.slow||r.heal||hasPickups()) && !p.voltronMode && !state.waveTransition);
   if(r.drawingCharge){
     p.boostMeter-=1/6;
     if(p.boostMeter<1e-8)p.boostMeter=0;

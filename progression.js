@@ -3,7 +3,7 @@ import {sfx} from './sound.js';
 
 export const branches=['Attack','Defence','Support'];
 export const colors=['#ff8452','#54ecff','#e3a0ff'];
-export const gates=[1,2,3,4,6,8,11];
+export const forkCount=7;
 export function depth(id){
   let count=0;
   for(const step of s.run.path)if(step.lane===id)count++;
@@ -25,11 +25,35 @@ export const boosts=[
 ];
 export const goals=[12,30,54,84];
 export const rank=id=>s.run.boosts?.[id]||0;
-export const active=id=>rank(id)>0;
+// Stored ranks stay intact while the link is offline. The aura and pickups
+// share a single charge cost, including when multiple effects are active.
+export const hasPickups=()=>!!s.run.boosts?.some(Boolean);
+export function linked(){
+  const {player:p,goldStar:g,run:r}=s;
+  return g.alive&&g.health>0&&p.health>0&&p.boostMeter>0&&!r.burnout&&
+    !(r.empUntil>s.frameCount)&&!s.waveTransition&&s.goldStarAura.active;
+}
+export const active=id=>rank(id)>0&&linked();
+export const linkedRank=id=>linked()?rank(id):0;
 export const slowRadius=()=>80+16*rank(3);
 export const regen=()=>12-rank(2)*2;
 export function clearPickups(){
   Object.assign(s.run,{boosts:[],boostUntil:0,wardReady:0,flashAt:0,missileAt:0,storm:null,fireStorm:false});
+}
+export function dropOnLoss(){
+  // A maxed track sheds one matching capsule, even if Glitch was offline.
+  const ids=[0,1,2,3].filter(id=>rank(id)===5);
+  clearPickups();
+  if(!ids.length)return;
+  const {width:w,height:h}=s.canvas;
+  const radius=Math.min(72,w/4,h/4);
+  const x=Math.max(radius+26,Math.min(w-radius-26,s.player.x));
+  const y=Math.max(radius+36,Math.min(h-radius-36,s.player.y));
+  ids.forEach((boost,i)=>{
+    const a=i*2*Math.PI/ids.length-Math.PI/2;
+    s.pushPowerUp({x:x+radius*Math.cos(a),y:y+radius*Math.sin(a),boost,
+      type:'combat',size:26,active:true,recovery:true});
+  });
 }
 export function startFlight(){
   clearPickups();
@@ -49,7 +73,7 @@ export function dropBoost(e,x,y){
     if(rank(id)+pending>=(id===4?1:5))continue;
     if(id===4)r.stormDropAt=count+9;
     s.pushPowerUp({x:x+(x>s.canvas.width/2?-30:30),y:Math.max(26,y),boost:id,
-      type:'combat',size:26,lifetime:540,active:true});
+      type:'combat',size:26,active:true});
     break;
   }
 }
@@ -60,7 +84,7 @@ export function collectBoost(id){
   if(id===2)r.wardReady=Math.min(r.wardReady||0,s.frameCount+regen()*60);
   r.flashAt=s.frameCount+30;r.flashColor=b.color;
   const details=['Fire rate +'+10*n+'%',n+' homing missile'+(n>1?'s':''), (n===5?'Reflect':'Shield')+' / '+regen()+'s regen','Bullet slow '+10*n+'%'];
-  r.boostText=id===4?'FIRESTORM READY  /  F or tap':details[id]+'  •  '+n+'/5  THIS STAGE';
+  r.boostText=id===4?'FIRESTORM STORED  /  F or tap':details[id]+'  •  '+n+'/5  THIS STAGE';
   r.boostUntil=s.frameCount+100;
   sfx('overdrive');
 }

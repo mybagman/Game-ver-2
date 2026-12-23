@@ -49,7 +49,11 @@ for(const key of ['d','d','ArrowUp','ArrowUp','Shift','e','x','b']){
 assert(!p.dashing&&!p.ramMode&&!p.megaCannonCharging&&!p.boosting&&!p.firePlayerEMP);
 assert.equal(p.boostMeter,100);
 event('pointerup',1,'move');
-s.run.boosts=[0,0,0,0,1];touchFrame();assert(!node('firestorm').hidden);
+s.run.boosts=[0,0,0,0,1];touchFrame();assert(node('firestorm').disabled);
+event('pointerdown',20,'f');event('pointerup',20,'f');handleShooting();assert.equal(s.run.boosts[4],1);
+Object.assign(s.goldStar,{x:p.x+20,y:p.y});
+(await import('../aura.js')).updateAuraStats();
+touchFrame();assert(!node('firestorm').hidden&&!node('firestorm').disabled);
 event('pointerdown',20,'f');event('pointerup',20,'f');handleShooting();touchFrame();
 assert.equal(s.run.boosts[4],0);assert(node('firestorm').hidden);
 s.run.cleared=1;s.setWaveTransition(true);select('u');s.run.cash=30;
@@ -98,7 +102,7 @@ s.setWaveTransition(true);event('pointerdown',9,'u');assert.equal(s.run.page,'do
 s.run.cash=120;
 const tap=(clientX,clientY)=>dockPointer({clientX,clientY},true);
 tap(80,170);assert.equal(s.run.cursor,3);
-s.run.cleared=2;
+assert.equal(s.run.cleared,1);
 const buy={target:s.canvas,clientX:632,clientY:571,pointerType:'touch',isPrimary:true};
 listeners.windowpointerup({...buy,type:'pointerup'});
 listeners.windowclick({...buy,type:'click'});assert.equal(p.megaCannonLevel,2);assert.equal(s.run.cash,75);

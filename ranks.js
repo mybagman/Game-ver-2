@@ -107,6 +107,6 @@ export function salvage(units){
     const value=(e.stage||e.goody||e.rook||e.operator||e.lam?9:e.type==='reflector'?5:s.wave>=11?3:2)+Math.floor((e.level||1)/3);
     dropBoost(e,Math.max(16,Math.min(s.canvas.width-16,e.x)),Math.min(s.canvas.height-24,e.y));
     s.pushPowerUp({type:'salvage',value,x:Math.max(12,Math.min(s.canvas.width-12,e.x)),
-      y:Math.max(12,Math.min(s.canvas.height-12,e.y)),lifetime:900,size:18,active:true});
+      y:Math.max(12,Math.min(s.canvas.height-12,e.y)),size:18,active:true});
   }
 }

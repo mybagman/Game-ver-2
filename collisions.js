@@ -1,4 +1,4 @@
-import {rank,slowRadius,intercept} from './progression.js';
+import {linkedRank,slowRadius,intercept} from './progression.js';
 import {hitWreck,splashWreck} from './graveyard.js';
 import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
@@ -33,14 +33,15 @@ function applyPlayerDamage(damage, guaranteed=false) {
 export { applyPlayerDamage };
 
 export function updateLightning() {
+  const field=linkedRank(3);
   state.filterLightning(l => {
     if(l.wait>0){l.wait--;return true;}
     // Scale displacement only, so homing rounds keep their own velocity.
     const {run:r,goldStar:g,goldStarAura:a}=state;
     const slow=r.slow;
     const link=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
-    const near=rank(3)&&Math.hypot(l.x-state.player.x,l.y-state.player.y)<=slowRadius();
-    const factor=near?Math.min(link,1-.10*rank(3)):link;
+    const near=field&&Math.hypot(l.x-state.player.x,l.y-state.player.y)<=slowRadius();
+    const factor=near?Math.min(link,1-.10*field):link;
     if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
     if(mirrorHit(l,l.damage||15))return false;
