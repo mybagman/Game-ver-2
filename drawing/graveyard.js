@@ -639,18 +639,19 @@ export function yardSignals(c){
       c.restore();
     }
     if(y.mistSlow){c.fillStyle=ice;c.fillText('MIST  /  SLOW',s.player.x,s.player.y-46);}
-    if(hook.absorbing){
+    const reflecting=hook?.health>0&&s.enemies.includes(hook);
+    if(reflecting&&hook.absorbing){
       ring(c,hook.x,hook.y,170,'#50ffbd40',48);
       ring(c,hook.x,hook.y,195,ice,2);
       c.fillStyle=ice;c.fillText('ABSORB  '+Math.round(y.energy)+'%',hook.x,hook.y-200);
     }
-    for(const [i,b] of (y.links||[]).entries()){
+    if(reflecting)for(const [i,b] of (y.links||[]).entries()){
       c.save();c.translate(b.x,b.y);c.rotate(b.a);
       c.scale(.6,1);ring(c,0,0,8,ink,7);
       ring(c,0,0,8,hook.flash?'white':i%2?ice:amber,4);c.restore();
     }
-    rebound(c,hook);
-    if(y.chain){
+    if(reflecting)rebound(c,hook);
+    if(reflecting&&y.chain){
       const chain=y.chain;
       if(chain.age<30){
         target(c,hook,chain,amber);

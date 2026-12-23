@@ -33,6 +33,11 @@ export function crewPass(){
     dialogue('Kharn',line);sfx('intercept');
     return true;
   }
+  const hook=y.crew[0];
+  if(!alive(hook)){
+    hook.flash=0;hook.spark=null;
+    y.chain=null;y.links=[];
+  }
   if(y.crew.some(alive))return true;
   retireSaws(y);y.chain=y.mist=null;y.links=[];y.energy=y.power=0;
   return false;

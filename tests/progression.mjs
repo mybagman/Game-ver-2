@@ -91,15 +91,22 @@ for(let n=1;n<=5;n++){
 cleared();assert.deepEqual(r.boosts,[]);
 s.setWaveTransition(true);select('u');
 assert.equal(skillTree().length,3);assert.deepEqual(r.path,[]);
-const paths=new Set();
+const paths=new Set(),exclusive=skillTree().map(a=>a.children);
+assert.equal(new Set(exclusive.flat()).size,9);
+
 function visit(){
   const row=r.path.length;
   if(row===forkCount){paths.add(r.path.map(a=>a.lane).join(''));return;}
-  const choices=skillTree().slice(row*3);
+  const tree=skillTree(),choices=tree.slice(row*3);
+  assert.equal(new Set(tree.map(a=>a.name)).size,tree.length);
+  if(row===1)assert.deepEqual(choices.map(a=>a.name),exclusive[r.path[0].lane]);
+  if(row>1)assert(choices.every(a=>!exclusive.flat().includes(a.name)));
   assert.equal(choices.length,3);
-  for(const {lane,id} of choices){
+  for(const {lane,id,children} of choices){
     assert(!r.path.some(step=>step.id===id));
-    r.path.push({id,lane});visit();r.path.pop();
+    r.path.push({id,lane});
+    assert.deepEqual(skillTree().slice((row+1)*3).map(a=>a.name),children);
+    visit();r.path.pop();
   }
 }
 visit();assert.equal(paths.size,2187);
@@ -142,4 +149,14 @@ for(const key of ['1','2','3']){
   }
 }
 assert.equal(seen.size,21);
+s.resetGame();startFlight();
+Object.assign(s.run,{crossfire:3,lastStand:2,overcharge:1,tractor:1,patchKit:2,pulseGuard:2,chapter:{}});
+Object.assign(p,{x:400,y:300,health:30,invulnerable:false});
+s.keys.arrowup=true;
+for(let i=0;i<5;i++){s.setShootCooldown(0);handleShooting();}
+assert.equal(s.bullets.length,7);assert.equal(s.bullets[0].damage,10.8);
+(await import('../collisions.js')).applyPlayerDamage(10);
+assert.equal(p.health,22);
+s.pushLightning({x:630,y:300});s.pushPowerUp({x:450,y:300,type:'salvage',value:12});
+bankDrops();assert.equal(s.run.cash,15);assert.equal(p.health,32);assert.equal(s.lightning.length,0);
 console.log('PASS all paths, locks, ranks, separate pickups, life loss, shield, missiles and Firestorm');

@@ -372,6 +372,10 @@ export function handleShooting() {
       if(rank>=11)state.chargeLightningStrike(rank);
     }
 
+    if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
+      state.run.crossfireCount=0;
+      volley(2,1.4,11,6,6,{color:'#ffb55a'});
+    }
     const missiles=pickup(1),attack=depth(0);
     if(missiles&&state.frameCount>=state.run.missileAt){
       state.run.missileAt=state.frameCount+66;

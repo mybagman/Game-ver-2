@@ -57,7 +57,7 @@ export function dropOnLoss(){
 }
 export function startFlight(){
   clearPickups();
-  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,
+  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,crossfireCount:0,
     blockAt:0,pulse:null,repulseAt:null});
 }
 export function dropBoost(e,x,y){
@@ -131,8 +131,12 @@ export function bank(value){
   const bonus=3*(r.marks-before);
   r.cash+=bonus;
   const {x,y}=s.player;
-  r.pulse={x,y,at:s.frameCount};
-  s.filterLightning(l=>l.wait>0||Math.hypot(l.x-x,l.y-y)>145);
+  const radius=145+50*r.pulseGuard;
+  r.pulse={x,y,at:s.frameCount,radius};
+  if(r.patchKit&&s.player.health>0){
+    s.player.health=Math.min(s.player.maxHealth,s.player.health+5*r.patchKit*(r.marks-before));
+  }
+  s.filterLightning(l=>l.wait>0||Math.hypot(l.x-x,l.y-y)>radius);
   r.pickup='PULSE '+r.marks+'/4   •   +'+bonus+' BONUS SALVAGE';
   r.pickupUntil=s.frameCount+105;
   sfx('clear');

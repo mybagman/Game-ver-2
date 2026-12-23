@@ -137,17 +137,21 @@ for(let rank=0;rank<=11;rank++){
 p.x=600;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);handleShooting();assert.equal(s.bullets.length,1);
 console.log('PASS pickups, fusion, cooldown, repair, slowing, proximity and increasing firepower');
 
-s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=130;s.run.cleared=4;
+s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=115;s.run.cleared=4;
 for(const key of ['1','2','2','1']){select(key);dock(dummy,960,540);select('enter');}
-assert.equal(s.run.cash,0);assert.equal(p.maxShieldHealth,15);
+assert.equal(s.run.cash,0);assert.equal(s.run.pulseGuard,1);
 assert.deepEqual(ranks(),[0,1,0,0,1,0,0,0,0]);
 select('l');s.setWaveTransition(false);s.goldStar.alive=false;
 updateGoldStarAura();s.keys.arrowup=true;handleShooting();
 assert.equal(s.bullets.length,2);assert(s.bullets.some(b=>b.rear&&b.dy>0));
 assert.equal(s.bullets.find(b=>!b.rear).damage,12);
 s.pushBullet({owner:'player',drone:true,damage:8});assert.equal(s.bullets.at(-1).damage,8);
+s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=70;
+for(const key of ['2','2']){select(key);select('enter');}
+assert.equal(s.run.cash,0);assert.equal(p.maxShieldHealth,15);assert.equal(p.health,125);
+select('l');s.setWaveTransition(false);
 p.invulnerable=false;(await import('../collisions.js')).applyPlayerDamage(20);
-assert.equal(p.shieldHealth,0);assert.equal(p.health,95);
+assert.equal(p.shieldHealth,0);assert.equal(p.health,120);
 s.setWave(3);launch();assert.equal(p.shieldHealth,15);
 s.resetGame();Object.assign(p,{x:500,y:200});Object.assign(s.goldStar,{x:200,y:200});
 spawnPowerUp(200,200,'drone');s.run.guard=true;

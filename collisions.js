@@ -11,6 +11,7 @@ import { createExplosion } from './utils.js';
 function applyPlayerDamage(damage, guaranteed=false) {
   if (state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
   if(!guaranteed&&intercept())return;
+  if(state.run.lastStand&&state.player.health<state.player.maxHealth*.35)damage*=1-.1*state.run.lastStand;
   if(state.run.trio?.assist)damage*=.65;
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? .25 : 1);
   sfx('hit');

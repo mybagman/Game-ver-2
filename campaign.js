@@ -28,6 +28,12 @@ function parts(){
 function ship(){
   const r=s.run,p=s.player;
   return [
+    ['Crossfire',[30,50,75],r,'crossfire',n=>'Two diagonal shots every '+(8-n)+' volleys.'],
+    ['Last stand',[30,50,75],r,'lastStand',n=>'Below 35% hull, take '+10*n+'% less damage.'],
+    ['Tractor field',[25,40,65],r,'tractor',n=>'Collect drops from '+24*n+'px farther away.'],
+    ['Overcharge',[30,50,75],r,'overcharge',n=>'Above half charge, ship shots deal +'+8*n+'%.'],
+    ['Pulse guard',[25,45,70],r,'pulseGuard',n=>'Salvage pulses clear bullets within '+(145+50*n)+'px.'],
+    ['Patch kit',[30,50,75],r,'patchKit',n=>'Each salvage pulse restores '+5*n+' hull.'],
     ['Hull plating',[30,55,85],r,'hull',()=>'+25 maximum HP and repair 25.',null,()=>{p.maxHealth+=25;p.health+=25;}],
     ['Dash and ram',[20,35,65],p,'ramLevel',n=>'E dash + Shift ram. '+(20+20*n)+' ram damage.',null,()=>p.dashLevel++],
     ['Mega cannon',[30,45,80],p,'megaCannonLevel',n=>'Hold X for a charged blast. Base damage '+(20+20*n)+'.'],
@@ -63,6 +69,15 @@ const forks=[
   ['railGunLevel','speedLevel','fusion'],
   ['rear','reflectorLevel','redPunchLevel']
 ];
+// Slots 1–3 share artwork with the other starters, but only the starter's
+// own signature trio is available. Fill the other two with tactical choices.
+// The second purchase pairs different tactics together for the rest of the run.
+const tactics=[['crossfire','lastStand','tractor'],['overcharge','pulseGuard','patchKit']];
+function keysFor(path,id){
+  if(id===0||id>3||id===path[0].lane+1)return forks[id];
+  const slot=(id-path[0].lane+2)%3-1;
+  return tactics[slot].map((key,lane)=>lane===path[1].lane?tactics[1-slot][lane]:key);
+}
 const priorities=[[1,4,6,3,5,2],[2,6,1,5,4,3],[3,5,2,4,1,6]];
 function nextFork(path,lane=path.at(-1)?.lane){
   return lane==null?0:priorities[lane].find(id=>!path.some(step=>step.id===id));
@@ -71,15 +86,18 @@ export function skillTree(){
   const r=s.run,all=[...ship(),...parts()];
   const ids=r.path.map(step=>step.id),next=nextFork(r.path);
   if(next!=null)ids.push(next);
-  return ids.flatMap((id,row)=>forks[id].map((key,lane)=>{
+  return ids.flatMap((id,row)=>keysFor(r.path,id).map((key,lane)=>{
     const [name,prices,target,,describe,point,apply]=all.find(a=>a[3]===key);
     const owned=r.path[row]?.lane===lane,closed=!!r.path[row]&&!owned;
     const value=target[key],max=prices.length,cost=prices[value];
     const lock=closed?'Other path chosen':'';
-    const after=nextFork([...r.path,{id,lane}],lane);
-    const hint=lock||(owned?'Rank up any time':after==null?'Final fork': 'Next  /  '+forks[after].map(k=>all.find(a=>a[3]===k)[0]).join(' · '));
+    const candidate=[...r.path,{id,lane}];
+    const after=nextFork(candidate);
+    const children=closed||owned||after==null?[]:keysFor(candidate,after).map(k=>all.find(a=>a[3]===k)[0]);
+    const hint=lock||(owned?'Rank up any time':!children.length?'Final fork':
+      (row===0?'Exclusive':'Next')+'  /  '+children.join(' · '));
     const action=lock?'LOCKED':cost==null?'MAX':(owned?'RANK UP ':'CHOOSE ')+cost;
-    return {id,name,lane,row,rank:value,max,owned,closed,lock,cost,action,hint,point,
+    return {id,name,lane,row,children,rank:value,max,owned,closed,lock,cost,action,hint,point,
       desc:describe(Math.min(value+1,max)),install(){
         if(!owned)r.path.push({id,lane});
         target[key]++;apply?.();
@@ -300,7 +318,22 @@ export function dock(c,w,h){
       text(a.closed?'CLOSED':a.lock||('Lv '+a.rank+'/'+a.max+'  '+(a.cost??'MAX')),x+8,y+40,14,a.closed?dim:ink,140);
     });
     const y=89+64*list.length/3;
-    if(y<510){
+    if(!r.path.length){
+      text('EXCLUSIVE FOLLOW-UPS',32,199,18,gold);
+      text('Only the chosen column unlocks.',32,223,16,pale);
+      list.forEach((root,i)=>{
+        const x=30+i*160,ink=colors[i];
+        box(x+77,139,2,27,ink);
+        box(x,245,154,150,i===r.cursor?'#203552':'#101c31');
+        box(x,245,154,3,ink);
+        root.children.forEach((name,j)=>{
+          box(x+8,270+46*j,6,6,colors[j]);
+          text(name,x+19,279+46*j,15,i===r.cursor?pale:dim,130);
+        });
+      });
+      text('Choose one follow-up. The other two close.',32,431,16,pale,470);
+      text('Spend salvage to advance or rank up.',32,462,16,dim,470);
+    }else if(y<510){
       text('Choose one per row for this run.',33,y+23,20,gold,470);
       text('Spend salvage to advance or rank up.',33,y+49,17,pale,470);
     }
@@ -400,7 +433,7 @@ export function status(ctx,w,h) {
       const {x,y}=r.pulse;
       ctx.save();ctx.globalAlpha=1-age/32;
       for(let j=0;j<2;j++){
-        ctx.beginPath();ctx.arc(x,y,12+(145-j*32)*Math.sqrt(age/32),0,Math.PI*2);
+        ctx.beginPath();ctx.arc(x,y,12+((r.pulse.radius||145)-j*32)*Math.sqrt(age/32),0,Math.PI*2);
         ctx.strokeStyle=j?'#ffcd5f':'#88fff8';ctx.lineWidth=5-j*2;ctx.stroke();
       }
       ctx.restore();

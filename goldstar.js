@@ -108,7 +108,7 @@ export function performRedPunch() {
 
 export function bankDrops(all=false){
   const items=state.powerUps.filter(p=>all?p.type!=='combat':
-    Math.hypot(p.x-state.player.x,p.y-state.player.y)<(p.type==='combat'?36:29));
+    Math.hypot(p.x-state.player.x,p.y-state.player.y)<(p.type==='combat'?36:29)+24*state.run.tractor);
   if(!items.length)return;
   collect(items);state.filterPowerUps(p=>!items.includes(p));
   if(items.includes(state.goldStar.targetPowerUp)){
