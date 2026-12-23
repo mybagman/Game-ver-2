@@ -477,11 +477,11 @@ export function status(ctx,w,h) {
   ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.guard?'GUARD':'SCOUT'))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pair?.page.id===0&&r.pair.pilot.health>0){
-    const {check,fury,zen,flash}=r.pair;
+    const {fury,zen}=r.pair;
     ctx.fillStyle='#170c1c';ctx.fillRect(w/2-155,63,310,23);
-    ctx.fillStyle=check?'#c62141':'#9e3925';ctx.fillRect(w/2-155,63,310*(fury||0)/480,23);
+    ctx.fillStyle='#9e3925';ctx.fillRect(w/2-155,63,310*(fury||0)/480,23);
     ctx.fillStyle='#fff5c3';ctx.font='bold 15px monospace';
-    ctx.fillText(check?'CHECKMATE  /  DODGE  '+Math.ceil(check/6)/10+'s':flash?'CHECKMATE':(r.pair.pilot.rage?'ETERNAL RAGE  /  ':zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
+    ctx.fillText((r.pair.pilot.rage?'ETERNAL RAGE  /  ':zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
     ctx.font='bold 12px monospace';
   }
   const stocked=hasPickups(),online=linked();

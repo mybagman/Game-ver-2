@@ -1,6 +1,5 @@
 import {dropBoost} from './progression.js';
 import * as s from './state.js';
-import {ring} from './drawing/armada.js';
 
 // Permanent upgrades count, replacement lives and consumables do not.
 // The first upgrade unlocks veterans. Late ranks take more purchases.
@@ -35,7 +34,7 @@ export function tactics(units){
     const n=e.level,period=308-n*21,f=++e.rankClock%period;
     if(n>=3&&f===period-78)e.plate=e.armourCap;
     // Veteran patrols sidestep an approaching shot, then commit to
-    // their telegraphed rush or firing line without further dodging.
+    // their committed rush or firing line without further dodging.
     if(n>=4&&e.relic&&!e.rook&&!e.windup&&!e.rush&&!e.recover&&!e.shieldActive){
       if(!e.evade&&f%78===0){
         const b=s.bullets.find(b=>{
@@ -86,11 +85,6 @@ export function insignia(c){
     const r=radius(e),a=Math.atan2(s.player.y-e.y,s.player.x-e.x),arc=.47+.19*e.level;
     if(e.plate){
       c.beginPath();c.arc(e.x,e.y,r,a-arc,a+arc);c.strokeStyle='#6be8ff';c.lineWidth=2;c.stroke();
-    }
-    if(e.lockAngle!=null){
-      c.beginPath();c.moveTo(e.x,e.y);c.lineTo(e.x+66*Math.cos(e.lockAngle),e.y+66*Math.sin(e.lockAngle));
-      c.strokeStyle='#ffa54f';c.lineWidth=2;c.stroke();
-      ring(c,e.x,e.y,r+3,'#ffb45c',1);
     }
     c.fillStyle='#070e24';c.fillRect(e.x+r-8,e.y-r-10,21,14);
     c.fillStyle='#ffdc88';c.fillText('L'+e.level,e.x+r+2,e.y-r+1);

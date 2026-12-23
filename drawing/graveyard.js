@@ -1,5 +1,4 @@
 import {sfx,dialogue,crewLine} from '../sound.js';
-import {muzzle} from '../graveyard.js';
 import * as s from '../state.js';
 import {shape as poly} from './ronin.js';
 import {carrier,ring} from './armada.js';
@@ -570,10 +569,6 @@ export function rig(c,e){
 function cable(c,a,b){
   line(c,a,b,ink,8);c.setLineDash([7,5]);line(c,a,b,edge,5);c.setLineDash([]);
 }
-function target(c,a,b,col){
-  c.setLineDash([8,6]);line(c,a,b,col);c.setLineDash([]);
-  ring(c,b.x,b.y,24,col,2);
-}
 function rebound(c,e){
   if(!e.flash||!e.spark)return;
   const {x,y}=e.spark;
@@ -589,7 +584,7 @@ export function yardSignals(c){
     const p=pair.pilot;
     ring(c,p.x,p.y,60,ice,3);
     c.fillStyle=ice;
-    c.fillText(pair.reactor?(pair.reactor.ray?'TARGET LOCK':'IGNITION'):y.orbit?'CORE OFFLINE':'PURSUIT  '+Math.floor(y.route/36)+'%',p.x,p.y+77);
+    c.fillText(pair.reactor?'REACTOR':y.orbit?'CORE OFFLINE':'PURSUIT  '+Math.floor(y.route/36)+'%',p.x,p.y+77);
   }
   const g=y.gate;
   if(g){
@@ -623,11 +618,10 @@ export function yardSignals(c){
   if(y.crew||pair?.pilot.turret){
     const [leader,saw,cell]=y.crew||[];
     const hook=pair?.pilot.turret?pair.pilot:leader;
-    if(y.mist){
+    if(y.mist?.radius){
       const m=y.mist;
       c.save();c.translate(m.x,m.y);c.rotate(m.gap);
-      const radius=m.radius||28+1.5*m.age;
-      if(!m.radius)c.setLineDash([6,5]);
+      const radius=m.radius;
       for(const [width,color] of [[46,'#41f8bd33'],[22,'#8affdc55'],[3,'#a0ffdc']]){
         c.beginPath();c.arc(0,0,radius,.39,Math.PI*2-.39);
         c.strokeStyle=color;c.lineWidth=width;c.stroke();
@@ -653,13 +647,7 @@ export function yardSignals(c){
     if(reflecting)rebound(c,hook);
     if(reflecting&&y.chain){
       const chain=y.chain;
-      if(chain.age<30){
-        target(c,hook,chain,amber);
-        const a=Math.atan2(chain.y-hook.y,chain.x-hook.x);
-        const d=Math.min(520,Math.hypot(chain.x-hook.x,chain.y-hook.y)+85);
-        c.fillStyle='#ff643627';c.beginPath();c.moveTo(hook.x,hook.y);
-        c.arc(hook.x,hook.y,d,a-.54,a+.54);c.fill();
-      }else for(const path of chain.paths){
+      if(chain.age>=30)for(const path of chain.paths){
         for(let j=1;j<path.length;j++){
           const a=path[j-1],b=path[j];
           line(c,a,b,ink,9);line(c,a,b,j%2?edge:amber,5);line(c,a,b,'#642c28',2);
@@ -668,9 +656,6 @@ export function yardSignals(c){
       }
     }
     for(const b of y.blades||[]){
-      if(b.age<26){
-        c.setLineDash([6,8]);line(c,b,{x:b.x+460*Math.cos(b.a),y:b.y+460*Math.sin(b.a)},'#ff7759',2);c.setLineDash([]);
-      }
       c.save();c.translate(b.x,b.y);c.rotate(y.tick*.38);
       for(let i=0;i<10;i++){
         c.rotate(Math.PI/5);poly(c,'#ffbd69',-6,-8,6,-19,6,-6);
@@ -680,7 +665,6 @@ export function yardSignals(c){
     }
     for(const b of y.saws||[]){
       if(b.health<=0)continue;
-      if(b.mark&&!b.rushing)target(c,b,b.mark,'#ff774e');
       c.save();c.translate(b.x,b.y);c.rotate(y.tick*.26*b.side);
       for(let j=0;j<13;j++){
         c.rotate(2*Math.PI/13);poly(c,j%2?'#fff8d8':edge,-5,-13,7,-23,5,-12);
@@ -688,7 +672,6 @@ export function yardSignals(c){
       ring(c,0,0,10,ink,11);ring(c,0,0,13,'#ff6745',3);ring(c,0,0,5,b.rushing?'white':amber,5);
       c.restore();rect(c,'#ff6745',b.x-18,b.y-26,36*b.health/b.maxHealth,3);
     }
-    if(saw?.health>0&&saw.cut&&saw.cut.age<32)target(c,saw,saw.cut,'#ff7053');
     if(cell?.health>0){
       c.beginPath();c.arc(cell.x,cell.y,49,-Math.PI/2,-Math.PI/2+Math.PI*2*
         (cell.remaining??1));
@@ -697,7 +680,7 @@ export function yardSignals(c){
     }
     if(cell?.health>0&&cell.collecting){
       ring(c,cell.x,cell.y,43,cell.flash?'white':ice,4);
-      c.fillStyle=ice;c.fillText(cell.remaining<.2?'VENTING SOON':'ABSORB',cell.x,cell.y+61);
+      c.fillStyle=ice;c.fillText('ABSORB',cell.x,cell.y+61);
     }
     if(y.age>104&&y.crew.some(e=>e.health>0)){
       rect(c,ink,s.canvas.width/2-95,89,190,22);
@@ -712,28 +695,24 @@ export function yardSignals(c){
   }
   if(pair?.page.id===3)drawOrdnance(c,pair);
   for(const rock of pair?.salvage||[]){
-    const a=rock.a;
-    target(c,rock,{x:rock.x+400*Math.cos(a),y:rock.y+400*Math.sin(a)},'#ffa368a0');
     scrap(c,{...rock,kind:0,spin:rock.age*.06,r:18,thrown:true});
   }
   if(pair?.freeze||pair?.grab)clawStrike(c,pair);
   if(pair?.freeze){
     const f=pair.freeze;
-    if(!f.held)target(c,pair.ai,f,ice);
-    else{
+    if(f.held){
       ring(c,f.x,f.y,43,ice,6);
       for(let i=0;i<8;i++){
         c.save();c.translate(f.x,f.y);c.rotate(i*Math.PI/4);
         poly(c,'#bbffffaa',-10,40,0,61,10,40,0,24);c.restore();
       }
     }
-    c.fillStyle='white';c.fillText(f.held?'FROZEN':'CLAW  /  MOVE',f.x,f.y+72);
+    if(f.held){c.fillStyle='white';c.fillText('FROZEN',f.x,f.y+72);}
   }
   if(pair?.grab){
     const {ai,pilot,grab}=pair;
     cable(c,pilot,ai);
-    if(!grab.held)target(c,ai,grab,'#ff6b51');
-    else{ring(c,ai.x,ai.y,82-grab.held,'#ff6735',5);c.fillStyle='white';c.fillText('CRUSHER',ai.x,ai.y+75);}
+    if(grab.held){ring(c,ai.x,ai.y,82-grab.held,'#ff6735',5);c.fillStyle='white';c.fillText('CRUSHER',ai.x,ai.y+75);}
   }
   c.restore();
 }
@@ -793,25 +772,17 @@ function drawEmitter(c,{reactor:r,pilot:p,ai}){
   const b=r.ray;
   if(!b)return;
   const firing=b.age>=82;
-  for(const {root,end} of b.forks||[]){
+  if(firing)for(const {root,end} of b.forks||[]){
     c.save();
-    if(!firing)c.setLineDash([10,8]);
-    line(c,root,end,firing?'#916bff9c':'#ff7788',firing?25:3);
-    if(firing){
-      line(c,root,end,ice,10);
-      let u=root;
-      for(let j=1;j<=21;j++){
-        const v={x:root.x+(end.x-root.x)*j/21+6*Math.sin(j*21+k),
-          y:root.y+(end.y-root.y)*j/21+6*Math.cos(j*13+k)};
-        line(c,u,v,'white',4);u=v;
-      }
+    line(c,root,end,'#916bff9c',25);
+    line(c,root,end,ice,10);
+    let u=root;
+    for(let j=1;j<=21;j++){
+      const v={x:root.x+(end.x-root.x)*j/21+6*Math.sin(j*21+k),
+        y:root.y+(end.y-root.y)*j/21+6*Math.cos(j*13+k)};
+      line(c,u,v,'white',4);u=v;
     }
     c.restore();
-  }
-  if(!firing){
-    const m=b.mark,col=b.age<26?amber:'#ff5273';
-    ring(c,m.x,m.y,21+60*(1-b.age/82),col,3);
-    for(const sign of [-1,1])line(c,{x:m.x+30*sign,y:m.y-30},{x:m.x-30*sign,y:m.y+30},col,3);
   }
   c.save();c.translate(r.x,r.y);c.rotate(b.angle);
   const len=Math.hypot(s.canvas.width,s.canvas.height);
@@ -821,11 +792,6 @@ function drawEmitter(c,{reactor:r,pilot:p,ai}){
     rect(c,'#625aff',0,-w,len,2*w);
     rect(c,ice,0,-w+6,len,2*w-12);
     rect(c,'#ffffff',0,-24,len,48);
-  }else{
-    const col=b.age<26?amber:'#ff5273';
-    rect(c,col+'32',0,-w,len,w*2);
-    for(const sign of [-1,1])rect(c,col,0,sign*w-1,len,3);
-    rect(c,col,0,-1,len,2);
   }
   for(const sign of [-1,1]){
     c.save();c.scale(1,sign);
@@ -848,7 +814,7 @@ function drawOrdnance(c,pair){
   if(pair.servos?.some(u=>!u.servo||u.health>0)&&p.health>0)ring(c,p.x,p.y,228,'#6cfcff38',2);
   for(const unit of pair.servos||[]){
     if(p.health<=0||unit.health<=0)continue;
-    const {end:b,mark,close,age=99}=unit.arm||unit;
+    const {end:b,close,age=99}=unit.arm||unit;
     if(!unit.arm&&!unit.cool){
       ring(c,b.x,b.y,34,unit.flash?'#ddffff9f':'#4efffc45',37);
       ring(c,b.x,b.y,50,'#4efffc88',10);
@@ -858,10 +824,6 @@ function drawOrdnance(c,pair){
     }
     const a=Math.atan2(b.y-p.y,b.x-p.x),col=unit.arm?(close?'#ff7743':'#f685ff'):unit.cool?steel:ice;
     const elbow={x:(b.x+p.x)/2-63*Math.sin(a),y:(b.y+p.y)/2+63*Math.cos(a)};
-    if(age<42){
-      target(c,b,mark,col);
-      if(close)ring(c,mark.x,mark.y,45,col,3);
-    }
     for(const [u,v] of [[p,elbow],[elbow,b]]){
       line(c,u,v,ink,19);line(c,u,v,steel,13);line(c,u,v,edge,5);
       ring(c,u.x,u.y,10,ink,9);ring(c,u.x,u.y,8,amber,4);
@@ -882,17 +844,12 @@ function drawOrdnance(c,pair){
       rect(c,ink,x-3,y-3,84,13);rect(c,'#713232',x,y,78,7);
       rect(c,amber,x,y,78*unit.health/unit.maxHealth,7);
     }
-    if(age<42){c.fillStyle=col;c.fillText(close?'CRUSH':'PLASMA',mark.x,mark.y-51);}
   }
   for(const b of pair.shells||[]){
     const k=b.age,r=b.radius;
     if(k<52){
-      c.setLineDash([7,6]);ring(c,b.x,b.y,r,ice,2);c.setLineDash([]);
-      ring(c,b.x,b.y,r*(52-k)/52,'#b4eaff',2);
-      if(b.side===1){c.fillStyle=ice;c.fillText('EMP',b.x,b.y-12);}
-      const from=b.start||muzzle(p,b.side);
-      if(!b.start)line(c,from,b,'#77eaff75');
-      else{
+      const from=b.start;
+      if(from){
         const u=(k-21)/31;
         const x=from.x+(b.x-from.x)*u,y=from.y+(b.y-from.y)*u;
         line(c,{x,y},{x:x-(b.x-from.x)*.1,y:y-(b.y-from.y)*.1},'#61ddff',5);
@@ -911,7 +868,6 @@ function drawOrdnance(c,pair){
     }
   }
   for(const b of pair.spikes||[]){
-    if(b.mark&&b.age<=60)target(c,b,b.mark,'#ff9b55');
     c.save();c.translate(b.x,b.y);c.rotate(t*.23+b.index);
     for(let j=0;j<3;j++){
       c.rotate(Math.PI*2/3);

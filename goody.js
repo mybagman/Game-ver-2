@@ -127,7 +127,7 @@ function command(g,w,h,b){
     if(age===0||age===92)d.lock=target();
     if((age===28||age===120)&&d.lock){launch(d,d.lock);d.lock=null;}
   }
-  if(f===324&&guns.length){g.lock=target();sfx('switch');}
+  if(f===324&&guns.length){g.lock=target();}
   if(!guns.length)g.lock=null;
   if(g.lock){
     const a=angleTo(p,g.lock);
@@ -323,7 +323,6 @@ export function drone(c,d,t,heading){
     }else{
       c.fillStyle='#fff';c.fillRect(-3,-10,6,20);c.fillRect(-10,-3,20,6);
     }
-    if(d.lock)ring(c,0,0,26+2*Math.sin(t*.33),'#ff6745',3);
 }
 function beam(c,from,to,ink,width){
   c.strokeStyle=ink;c.lineWidth=width;c.beginPath();c.moveTo(from.x,from.y);c.lineTo(to.x,to.y);c.stroke();
@@ -359,14 +358,9 @@ export function drawSquad(c,g,reveal=false){
       c.fillStyle='#fff';c.fillRect(x-2,y-8,4,16);c.fillRect(x-8,y-2,16,4);
       ring(c,q.x,q.y,q.size*.6+5*u,'#61fae5',2);
     }
-    if(d.lock){
-      beam(c,d,d.lock,'#ffb863b0',1.6);
-      ring(c,d.lock.x,d.lock.y,19,'#ff7b5b');
-    }
     if(d.role==='repair'){
       for(const q of g.drones)if(q.team===d.team&&q!==d)beam(c,d,q,'#9feeff66',1.6);
     }
-    if(g.lock&&d.role==='gun')beam(c,d,g.core,'#ffb344',2+g.core.charge*3);
   }
   if(!g.reveal)for(const d of g.drones){
     c.save();c.translate(d.x,d.y);
@@ -390,21 +384,14 @@ export function drawSquad(c,g,reveal=false){
   c.restore();
   if(reveal){c.restore();return;}
   for(const gun of p.turrets||[]){
-    if(gun.lock){
-      c.setLineDash([6,5]);beam(c,gun,gun.lock,'#ffb64eb0',2);c.setLineDash([]);
-      ring(c,gun.lock.x,gun.lock.y,16,'#ff9d47',2);
-    }
     c.save();c.translate(gun.x,gun.y);c.rotate(gun.angle);
     ring(c,0,0,6,ink,10);ring(c,0,0,9,gold,2);
     c.fillStyle='#738295';c.fillRect(0,-4,19,8);
     c.fillStyle=gun.lock?'#fff1a2':gold;c.fillRect(14,-5,6,10);
-    if(gun.lock)ring(c,18,0,7+Math.sin(t*.25)*2,'#ff7253',3);
     c.restore();
   }
   if(g.lock){
     const {x,y,charge}=g.core;
-    beam(c,g.core,g.lock,'#ff8c6977',2);
-    ring(c,g.lock.x,g.lock.y,45-19*charge,'#ff7857',3);
     ring(c,x,y,9+16*charge,'#ff562d',6);
     ring(c,x,y,5+8*charge,'#fff090',10+8*charge);
   }

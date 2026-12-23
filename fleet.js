@@ -160,7 +160,7 @@ export function fleetYard(d){
   if(d.vulnerable)return;
   d.attachments=d.attachments.filter(a=>a.health>0&&s.enemies.includes(a));
   if(d.clock===80)d.phase='shield';
-  if(d.clock===175){d.phase='aim';sfx('alarm');}
+  if(d.clock===175){d.phase='aim';}
   for(const a of d.attachments){
     const angle=a.slot+Math.min(d.clock,175)*.022;
     const speed=d.clock<80 ? .085:1;

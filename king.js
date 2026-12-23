@@ -74,7 +74,7 @@ export function kingTurn(pair,hurt){
       if(!--pair.check){
         const b=pair.beam,dx=p.x-b.x,dy=p.y-b.y;
         const forward=dx*b.ux+dy*b.uy,side=dx*b.uy-dy*b.ux;
-        // Hit only once, on discharge, inside the telegraphed ray.
+        // Hit only once, on discharge, inside the locked ray.
         if(forward>=0&&Math.abs(side)<=b.width/2+p.size/2&&!p.dashing)hurt(12);
         pair.flash=12;pair.fury=0;sfx('cannon');
       }
@@ -83,7 +83,7 @@ export function kingTurn(pair,hurt){
       if(pair.fury>=480){
         const a=k.heading;
         pair.beam={x:k.x,y:k.y,angle:a,ux:Math.cos(a),uy:Math.sin(a),width:28};
-        pair.check=60;k.steps=0;sfx('alarm');
+        pair.check=60;k.steps=0;
       }
     }
     pair.hp=k.health;
@@ -121,7 +121,7 @@ export function kingTurn(pair,hurt){
   // Pawn never retreats. Each advance ends in a committed charge.
   const beat=wave%(solo?84:102);
   if(beat===44){
-    ai.target={x:p.x,y:p.y};ai.aim=angle(ai,p);ai.hit=false;sfx('turn');
+    ai.target={x:p.x,y:p.y};ai.aim=angle(ai,p);ai.hit=false;
     if(!solo&&!k.shift)for(const side of [-1,1])fire(k,k.heading+side*.34,5,true);
   }
   if(beat===74||beat===0)ai.target=null;

@@ -131,7 +131,6 @@ function sawVolley(y,saw,q,hurt,w,h,fire){
     if(fire){
       const angle=aim(saw,q);
       y.blades=[-.32,0,.32].map(offset=>({...point(saw,angle+offset,saw.turret?85:38),a:angle+offset,age:0}));
-      sfx('switch');
     }
     y.blades=(y.blades||[]).filter(b=>{
       if(++b.age<26)return true;
@@ -289,7 +288,7 @@ export function yardTurn(hurt){
   }
 }
 
-// All locks are points in the arena. Moving after the warning beats the attack.
+// All locks are points in the arena. Moving after lock-on beats the attack.
 const canHit=q=>!q.invulnerable&&!q.dashing&&!q.ramMode&&!q.boosting&&q.health>0;
 export function muzzle(p,side){
   return point(point(p,p.heading+Math.PI/2,side*39),p.heading,47);
@@ -307,7 +306,6 @@ function cannonTurn(pair,hurt){
       shells.push({side,x:clamp(mark.x,s.canvas.width),y:clamp(mark.y,s.canvas.height),
         age:0,radius:64});
     }
-    sfx('switch');
   }
   pair.shells=shells.filter(b=>{
     const k=++b.age;
@@ -483,7 +481,7 @@ function freezeTurn(pair,k,hurt){
   const ai=pair.ai,q=s.player;
   if(!alive(ai)||q.invulnerable||q.health<=0){pair.freeze=null;return false;}
   if(k%315===204&&!ai.guard){
-    pair.freeze={x:q.x,y:q.y,age:0};sfx('alarm');
+    pair.freeze={x:q.x,y:q.y,age:0};
   }
   const f=pair.freeze;
   if(!f)return false;
@@ -517,7 +515,6 @@ function reactorTurn(pair,y,hurt){
     Object.assign(p,{turret:true,health:p.maxHealth,size:156,x:core.x,y:core.y,
       shift:0,exposed:0,plates:[],flare:0,salvoAngle:null});
     pair.solo=null;y.unlocked=true;
-    s.run.notice='KHARN   /   WARP CANNON';s.run.until=s.frameCount+120;
   }
   p.x=core.x=w/2;p.y=core.y=h/2;
   if(!alive(pair.ai)){
@@ -558,7 +555,6 @@ function reactorTurn(pair,y,hurt){
   });
   if(f===0){
     core.ray={angle:aim(core,s.player),width:40,age:0};
-    sfx('alarm');
   }
   const ray=core.ray;
   if(!ray)return;
@@ -645,7 +641,7 @@ export function crusher(pair,hurt){
     ai.x=clamp(ai.x,w);ai.y=clamp(ai.y,h);
     if(!q.invulnerable&&!pair.arm?.close&&!pair.shells.length&&t>=(pair.ready||45)&&(distance(p,q)<235||t%390>=260)){
       pair.arm=null;pair.servos=[];
-      pair.grab={x:q.x,y:q.y,age:0};sfx('switch');
+      pair.grab={x:q.x,y:q.y,age:0};
     }
     return;
   }

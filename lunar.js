@@ -241,7 +241,7 @@ export function friendsTurn(){
   }
   if(!live(m))g.repulse=null;
   else if(t%300===105&&!r.pair?.spiral){
-    g.repulse={x:m.x,y:m.y,age:0,radius:0,hit:new Set()};sfx('switch');
+    g.repulse={x:m.x,y:m.y,age:0,radius:0,hit:new Set()};
   }
   const wave=g.repulse;
   if(wave){
@@ -298,7 +298,6 @@ export function friendsTurn(){
   if(f===30){
     const lead=alive.includes(a)?25:0;
     g.mark={x:clip(s.player.x+s.player.vx*lead,w),y:clip(s.player.y+s.player.vy*lead,h)};
-    sfx('switch');
   }
   if(f===70&&g.mark){
     if(alive.includes(l)){
@@ -421,7 +420,7 @@ function fortress(pair,together,hurt){
     pair.wall=pair.net=pair.combo=pair.pull=null;return;
   }
   if(f===174){
-    pair.net={x:q.x,y:q.y,age:0};sfx('switch');
+    pair.net={x:q.x,y:q.y,age:0};
   }
   const net=pair.net;
   if(net){
@@ -444,7 +443,7 @@ function fortress(pair,together,hurt){
     return;
   }
   if(f===54){
-    pair.combo={emp:t%520>=260,x:q.x,y:q.y,age:0};sfx('switch');
+    pair.combo={emp:t%520>=260,x:q.x,y:q.y,age:0};
     for(let j=-1;j<=1;j++)bolt(centre,aim(centre,q)+j*.34,3.5,7,'#ffabec',{linked:true});
   }
   const cast=pair.combo;
@@ -506,9 +505,8 @@ function spiralTurn(pair,hurt){
   if(t===70){
     const q=s.player;
     u.bearing=aim(u,{x:q.x+q.vx*18,y:q.y+q.vy*18});
-    sfx('switch');
   }
-  // Two expanding nets and three telegraphed thread fans. The middle
+  // Two expanding nets and three thread fans. The middle
   // strand pulls a caught fighter, but a dodge clears the entire cast.
   const q=s.player;
   if(t===62||t===139)u.webs.push({x:q.x,y:q.y,age:0});

@@ -134,7 +134,7 @@ function arrive(){
   deployPair(officer);
   r.notice=(page.name+'  +  '+r.pair.ai.pilot).toUpperCase();
   r.until=state.frameCount+155;
-  r.radio='GLITCH   /   '+page.hint;r.radioUntil=state.frameCount+210;
+  r.radioUntil=0;
 }
 
 function sendFormations(){

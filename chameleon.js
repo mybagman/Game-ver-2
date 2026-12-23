@@ -23,7 +23,6 @@ function say(actor,line,duration){
 function lock(unit,kind){
   const {pilot}=unit;
   unit.ray={x:pilot.x,y:pilot.y,a:angle(pilot),kind,hit:false,active:false};
-  sfx('switch');
 }
 function beam(unit,hurt,damage){
   const r=unit.ray;
@@ -102,7 +101,6 @@ function optics(pair,hurt){
   if(p.health>0&&f===273&&!p.barrier)p.barrier=p.superMode?110:85;
   if(!pair.twin&&(f===12||f===207)){
     pair.focus={x:ai.x,y:ai.y,a:angle(ai),kind:'focus',time:0,hit:false};
-    sfx('switch');
   }
   const r=pair.focus;
   if(r){
@@ -125,7 +123,6 @@ function twinBeam(pair,hurt){
     twin.wave=twin.age<35?1:2;twin.hit=false;
     const a=angle(ai),sign=twin.wave===1?1:-1;
     twin.rays=[0,sign*.32].map(offset=>({x:ai.x,y:ai.y,a:a+offset,kind:'focus'}));
-    sfx('switch');
   }
   if(phase>=26)for(const ray of twin.rays){
     beam({ray},n=>{if(!twin.hit){hurt(n);twin.hit=true;}},p.superMode?16:12);
@@ -253,7 +250,7 @@ export function brockTurn(pair,hurt){
     if(f===203){sfx('boost');r.active=true;}
     const speed=(p.superMode?17:14)+p.stage*1.6;
     const x=p.x+speed*Math.cos(r.a),y=p.y+speed*Math.sin(r.a);
-    // Stop at the edge instead of sliding sideways out of the warning lane.
+    // Stop at the edge instead of sliding sideways away from the locked heading.
     if(!r.stopped){
       p.x=within(x,w);p.y=within(y,h);
       r.stopped=p.x!==x||p.y!==y;
@@ -266,26 +263,17 @@ export function brockTurn(pair,hurt){
   if(!pair.cycle)pair.round++;
 }
 function rayArt(c,r){
+  if(!r.active||r.kind==='rush')return;
   const d=Math.hypot(s.canvas.width,s.canvas.height);
-  const focus=r.kind==='focus',beam=r.kind==='beam',ink=focus?'#80ffff':beam?'#fff49c':'#ff6845';
   c.save();c.translate(r.x,r.y);c.rotate(r.a);
-  if(r.active){
-    if(focus){
-      c.fillStyle='#2ddfff80';c.fillRect(0,-12,d,24);
-      c.fillStyle='#abffff';c.fillRect(0,-5,d,10);
-      c.fillStyle='#fff';c.fillRect(0,-2,d,4);
-    }else if(beam){
-      c.fillStyle='#65eaff66';c.fillRect(0,-34,d,68);
-      c.fillStyle=ink;c.fillRect(0,-21,d,42);
-      c.fillStyle='#fff';c.fillRect(0,-10,d,20);
-    }else{c.fillStyle='#ff622139';c.fillRect(0,-30,d,60);}
+  if(r.kind==='focus'){
+    c.fillStyle='#2ddfff80';c.fillRect(0,-12,d,24);
+    c.fillStyle='#abffff';c.fillRect(0,-5,d,10);
+    c.fillStyle='#fff';c.fillRect(0,-2,d,4);
   }else{
-    c.setLineDash([11,7]);c.lineWidth=2;c.strokeStyle=ink;
-    for(const side of [-1,1]){
-      const y=side*(focus?12:beam?28:50);
-      c.beginPath();c.moveTo(0,y);c.lineTo(d,y);c.stroke();
-    }
-    c.setLineDash([]);ring(c,0,0,41+5*Math.sin(s.frameCount*.3),ink,4);
+    c.fillStyle='#65eaff66';c.fillRect(0,-34,d,68);
+    c.fillStyle='#fff49c';c.fillRect(0,-21,d,42);
+    c.fillStyle='#fff';c.fillRect(0,-10,d,20);
   }
   c.restore();
 }
@@ -328,20 +316,12 @@ function drawSuper(c,pair){
     for(let j=0;j<m.uses;j++)c.fillRect((j-(m.uses-1)/2)*8-2,33,4,4);
     c.restore();
   }
-  for(const b of s.lightning)if(b.reflected&&b.wait){
-    c.save();c.setLineDash([7,9]);c.strokeStyle='#ffac70af';c.lineWidth=2;
-    c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x+b.dx*270,b.y+b.dy*270);c.stroke();
-    c.fillStyle='#ffe19a';c.font='bold 17px monospace';c.textAlign='center';c.fillText('×2',b.x,b.y-34);
-    c.restore();
-  }
 }
 export function drawBrock(c,pair){
-  const {pilot:p,ai,ray,cycle:f=0}=pair;
+  const {pilot:p,ai,ray}=pair;
   drawSuper(c,pair);
   if(pair.twin&&ai.health>0){
     for(const r of pair.twin.rays)rayArt(c,r);
-    c.save();c.fillStyle='#98ffff';c.font='bold 16px monospace';c.textAlign='center';
-    c.fillText('TWIN BEAM '+pair.twin.wave+'/2',within(ai.x,s.canvas.width),Math.max(24,ai.y-48));c.restore();
   }
   if(pair.focus&&ai.health>0)rayArt(c,pair.focus);
   for(const {unit,radius,a,closed} of pair.screens||[]){
@@ -372,17 +352,16 @@ export function drawBrock(c,pair){
     c.restore();
   }
   if(p.health<=0)return;
-  if(ray){
+  if(ray?.active){
     if(ray.kind==='beam'){
-      c.strokeStyle='#95ffff';c.lineWidth=ray.active?7:2;c.beginPath();
+      c.strokeStyle='#95ffff';c.lineWidth=7;c.beginPath();
       c.moveTo(ai.x,ai.y);c.lineTo(p.x,p.y);c.stroke();
     }
     rayArt(c,ray);
   }
-  const label=p.shift?'EVADE':ray?.kind==='beam'?'MAGNIFIER':ray?'RUSH':p.barrier?'BARRIER':p.superMode?'SUPER':f>=239?'EXPOSED':'CHARGING';
+  const label=p.barrier?'BARRIER':p.superMode?'SUPER':'CALLOUS';
   const x=within(p.x,s.canvas.width),y=p.y>s.canvas.height-102?p.y-75:p.y+74;
   c.fillStyle='#060b20';c.fillRect(x-49,y-12,98,22);
   c.fillStyle='#ff745b';c.fillRect(x-49,y-15,98*p.health/p.maxHealth,4);
-  c.fillStyle=ray?'#ffcf70':'#85ffff';c.fillRect(x-49,y+7,98*(f<203?f/203:0),3);
   c.textAlign='center';c.font='bold 14px monospace';c.fillText(label,x,y+2);
 }

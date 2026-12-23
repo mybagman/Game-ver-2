@@ -218,7 +218,6 @@ export function updatePair(hurt){
   if(pair.beat===20){
     const mark={x:s.player.x,y:s.player.y};
     pair.cast={mark,origin:{x:source.x,y:source.y},angle:bearing(source,mark)};
-    sfx('switch');
   }
   const f=pair.beat-50;
   if(f>=0&&f<=40&&f%10===0){

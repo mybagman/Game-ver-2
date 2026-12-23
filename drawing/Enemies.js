@@ -3,7 +3,7 @@ import {lunarShip,moonSignals} from './lunar.js';
 import {drawSquad,drone} from '../goody.js';
 import {drawVisit} from '../chameleon.js';
 import {drawPair} from './pair.js';
-import {drawLeader,signal} from '../pilots.js';
+import {drawLeader} from '../pilots.js';
 import {craft,crest} from './armada.js';
 import {drawAce,drawFlagship,drawEncounter} from '../command.js';
 
@@ -1692,22 +1692,6 @@ export function drawDiamonds(units=state.diamonds) {
         state.ctx.stroke();
       }
       
-      // Laser aim line to player
-      if (chargeProgress > 0.3) {
-        const dx = state.player.x - d.x;
-        const dy = state.player.y - d.y;
-        const dist = Math.hypot(dx, dy);
-        
-        state.ctx.strokeStyle = `rgba(255, 100, 255, ${chargeProgress * 0.4})`;
-        state.ctx.lineWidth = 3;
-        state.ctx.setLineDash([10, 5]);
-        state.ctx.beginPath();
-        state.ctx.moveTo(0, 0);
-        state.ctx.lineTo(dx, dy);
-        state.ctx.stroke();
-        state.ctx.setLineDash([]);
-      }
-      
       state.ctx.restore();
     }
     
@@ -2032,7 +2016,7 @@ export function drawDropship(mech) {
   ctx.restore();
 }
 
-// Dashed lines show a locked firing solution.
+// Draw live combat effects and unit status.
 export function flightSignals(c){
   c.save();
   if(state.run.visitor)drawVisit(c,state.run.visitor);
@@ -2040,7 +2024,7 @@ export function flightSignals(c){
   if(state.wave===3)yardSignals(c);
   drawPair(c);
   if(state.wave===2)moonSignals(c);
-  for(const e of state.enemies)if(e.stage){if(e.page)signal(c,e);drawEncounter(c,e);}
+  for(const e of state.enemies)if(e.stage)drawEncounter(c,e);
   for(const d of state.diamonds)if(d.stage)drawEncounter(c,d);
   function ring(e,r,color){
     c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(e.x,e.y,r,0,Math.PI*2);c.stroke();
@@ -2064,40 +2048,23 @@ export function flightSignals(c){
         c.beginPath();c.moveTo(x-8,y-i*6);c.lineTo(x,y-4-i*6);c.lineTo(x+8,y-i*6);c.stroke();
       }
     }
-    const launch=e.attachedTo?.phase==='aim';
-    const red=e.type==='red-square',color=launch?'#ffb958':red?'#ff624c':'#73f5ff';
-    const point=n=>({x:e.x+n*Math.cos(e.aim),y:e.y+n*Math.sin(e.aim)});
-    if(launch||e.windup){
-      c.setLineDash([8,7]);if(e.rook){
-        for(const d of e.lanes){
-          const a={x:e.x-d*Math.sin(e.aim),y:e.y+d*Math.cos(e.aim)};
-          line(a,{x:a.x+720*Math.cos(e.aim),y:a.y+720*Math.sin(e.aim)},d===0?'#ff7154ef':'#ffd461bc');
-        }
-      }else line(e,point(launch?440:red?302:720),color+'ae');c.setLineDash([]);
-      ring(e,21+(launch?232-e.attachedTo.clock:e.windup)*.42,color);
-      if(!launch&&!e.rook)tag(e,e.pilot+' / '+e.bond+(red?'  RUSH':'  LOCK'),color,-33);
-    }else if(e.rush)line(e,point(-55),'#ff945988',7);
+    if(e.rush)line(e,{x:e.x-55*Math.cos(e.aim),y:e.y-55*Math.sin(e.aim)},'#ff945988',7);
     if(e.overload)tag(e,'SHIELD BREAK','#ffd365',36);
     if(e.shieldActive&&e.ward&&e.ward.health>0){
       line(e,e.ward,'#d898ff',3);ring(e.ward,46,'#d9a2ff');
       tag(e,e.pilot+'  LV '+e.pilotLevel+'  '+Math.ceil(e.integrity)+'/'+e.capacity,'#eac8ff',36);
     }else if(e.mirrors){
-      tag(e,'MIRROR PINCER   /   MOVE','#ffb7fa',36);
       for(const m of e.mirrors){
         line(e,m,'#ac73ff99');ring(m,10,'#f6b8ff',3);
-        ring(m,10+(100-e.freeTime)*.46,'#a981ff');
-        c.setLineDash([7,6]);
-        line(m,{x:m.x+1200*Math.cos(m.aim),y:m.y+1200*Math.sin(m.aim)},'#ff9beaaf');
-        c.setLineDash([]);
       }
     }
   }
   for(const d of state.diamonds){
     if(d.type!=='diamond'||!d.phase||d.phase==='batteries')continue;
-    const color=d.vulnerable?'#ff7561':d.phase==='aim'?'#ffca72':'#72ffff';
+    const color=d.vulnerable?'#ff7561':'#72ffff';
     ring(d,d.vulnerable?43:d.ring,color);
     const text=(d.stage&&!d.flagship?d.stage+'/3  ':'')+(d.vulnerable?'CORE OPEN   '+((156-d.clock)/60).toFixed(1)+'s':
-      d.phase==='aim'?'BREAK AWAY   /   DODGE':'SHIELD   /   HIT ESCORTS');
+      'SHIELD');
     tag(d,text,color,d.ring+26);
   }
   c.restore();

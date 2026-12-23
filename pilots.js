@@ -1,6 +1,6 @@
 import {lunarShip} from './drawing/lunar.js';
 import * as s from './state.js';
-import {craft,ring} from './drawing/armada.js';
+import {craft} from './drawing/armada.js';
 import {shape} from './drawing/ronin.js';
 import {sfx} from './sound.js';
 
@@ -92,24 +92,6 @@ export function signature(e,hurt){
   }
 }
 
-export function signal(c,e){
-  const {id,color}=e.page,f=e.phaseBeat,m=e.mark;
-  c.save();
-  if(m&&f<82&&!e.shift){
-    c.strokeStyle=color;c.lineWidth=2;c.setLineDash([9,6]);
-    c.beginPath();c.moveTo(e.x,e.y);c.lineTo(m.x,m.y);c.stroke();c.setLineDash([]);
-    ring(c,m.x,m.y,12+(82-f),color);
-
-    if(id===26||id===32||id===19||id===17){
-      const slope=id===26?1:0;
-      c.beginPath();c.moveTo(0,m.y-slope*m.x);c.lineTo(s.canvas.width,m.y+slope*(s.canvas.width-m.x));c.stroke();
-    }
-    if(id===13){c.globalAlpha=.5;craft(c,{x:s.canvas.width-e.x,y:e.y,type:'triangle'},f);c.globalAlpha=1;}
-    c.textAlign='center';c.fillStyle='#080e1f';c.fillRect(m.x-66,m.y-47,132,20);
-    c.fillStyle=color;c.font='bold 14px monospace';c.fillText(e.page.power.toUpperCase(),m.x,m.y-32,128);
-  }
-  c.restore();
-}
 // Local +X is the nose. Two nacelles straddle the armoured fuselage.
 export function interceptor(c,t){
   const ink='#070d21',hull='#364666',ivory='#fff3d3',gold='#ffad32';

@@ -7,9 +7,8 @@ import {ring} from './armada.js';
 export function drawPair(c){
   const pair=s.run.pair;
   if(!pair)return;
-  const {pilot,ai,cast,beat,page,solo,clock}=pair;
+  const {pilot,ai,page,solo,clock}=pair;
   const link=pilot.health>0&&ai.health>0;
-  const charging=cast&&beat>=20&&beat<=50;
   const color=solo?'#ff6d56':page.color;
   c.save();
   function path(a,b,ink,weight){
@@ -20,14 +19,6 @@ export function drawPair(c){
     path(pilot,ai,feeding?'#68faff':color+'65',feeding?3:2);
     const u=feeding?1-(clock%20)/20:(clock%48)/48;
     ring(c,ai.x+(pilot.x-ai.x)*u,ai.y+(pilot.y-ai.y)*u,3,color,3);
-  }
-  if(charging){
-    const m=cast.mark;
-    c.setLineDash([6,7]);
-    for(const source of solo?[solo]:[ai,pilot])path(source,m,color+'be',1.6);
-    c.setLineDash([]);
-    ring(c,m.x,m.y,17+(50-beat)*1.35,color,2);
-
   }
   if(page.id===1)drawBrock(c,pair);
   if(page.id===0){
@@ -53,32 +44,18 @@ export function drawPair(c){
           }
         }
       }
-      if(pair.beam&&(pair.check||pair.flash)){
+      if(pair.beam&&pair.flash){
         const b=pair.beam,len=Math.hypot(s.canvas.width,s.canvas.height);
         const end={x:b.x+len*b.ux,y:b.y+len*b.uy};
         c.save();c.lineCap='butt';
-        if(pair.check){
-          path(b,end,'#ff20425e',b.width);
-          c.setLineDash([12,7]);
-          for(const side of [-1,1]){
-            const x=b.uy*side*b.width/2,y=-b.ux*side*b.width/2;
-            path({x:b.x+x,y:b.y+y},{x:end.x+x,y:end.y+y},'#ffdb86',2);
-          }
-          c.setLineDash([]);
-          ring(c,b.x,b.y,20+pair.check*.58,'#ff664f',4);
-        }else{
-          c.globalAlpha=pair.flash/12;
-          path(b,end,'#ff5533',b.width);path(b,end,'#fff9c6',b.width*.55);
-        }
+        c.globalAlpha=pair.flash/12;
+        path(b,end,'#ff5533',b.width);path(b,end,'#fff9c6',b.width*.55);
         c.restore();
       }
     }
     if(ai.ramming){
       ring(c,ai.x,ai.y,43,'#fff5d1',5);
       path(ai,{x:ai.x-83*Math.cos(ai.aim),y:ai.y-83*Math.sin(ai.aim)},'#ff5b3866',30);
-    }
-    if(ai.health>0&&ai.target){
-      c.setLineDash([8,6]);path(ai,{x:ai.x+156*Math.cos(ai.aim),y:ai.y+156*Math.sin(ai.aim)},'#ff7557',3);c.setLineDash([]);
     }
   }
   if(ai.health>0){
@@ -105,7 +82,7 @@ export function drawPair(c){
     }
     c.restore();
     const refill=shield?.linked&&shield.charge<shield.max;
-    const label=page.id===3?(pair.grab?.held?'CRUSHER':pair.grab?'CLAW  /  EVADE':'AI  /  CLAW'):ai.ramming?'RAM  /  ARMOURED':pair.zen&&refill?'ZEN  /  CHARGING':refill?'PAWN  /  CHARGING':pair.zen?'ZEN  /  UNITED':ai.target?'PAWN  /  RUSH':ai.guard?'AI  /  AWAKENING':shield?(shield.active?'PAWN  /  REFLECT':'PAWN  /  EXPOSED'):charging?pair.move.toUpperCase():'AI  /  '+ai.pilot.toUpperCase();
+    const label=page.id===3?(pair.grab?.held?'CRUSHER':'AI  /  CLAW'):ai.ramming?'RAM  /  ARMOURED':pair.zen&&refill?'ZEN  /  CHARGING':refill?'PAWN  /  CHARGING':pair.zen?'ZEN  /  UNITED':ai.guard?'AI  /  AWAKENING':shield?(shield.active?'PAWN  /  REFLECT':'PAWN  /  EXPOSED'):'AI  /  '+ai.pilot.toUpperCase();
     const width=label.length*7.5+14,x=Math.max(width/2,Math.min(s.canvas.width-width/2,ai.x));
     const y=ai.y>s.canvas.height-115?ai.y-(shield?52:47):ai.y+(shield?60:53);
     c.fillStyle='#090a1de8';c.fillRect(x-width/2,y-14,width,19);

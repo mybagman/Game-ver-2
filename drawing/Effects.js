@@ -25,12 +25,12 @@ export function drawTunnels() {
 
 export function drawLightning() { 
   state.lightning.forEach(l => {
+    if(l.wait>0)return;
     if(l.bondColor){
       const c=state.ctx;
       if(l.destination){
         const r=l.power?18:10;
         c.save();c.strokeStyle=l.bondColor;c.lineWidth=2;
-        c.beginPath();c.arc(l.destination.x,l.destination.y,r+7,0,7);c.stroke();
         c.beginPath();c.arc(l.x,l.y,r,0,7);c.fillStyle='#fff0a2';c.fill();c.stroke();c.restore();
       }
       c.save();c.translate(l.x,l.y);
@@ -54,13 +54,9 @@ export function drawLightning() {
       }
       if(l.scatter)c.scale(.7,.7);
       c.rotate(Math.atan2(l.dy,l.dx));
-      c.beginPath();c.arc(0,0,5,0,7);c.fillStyle=l.wait?'#130e24':'#fffbd9';c.fill();
+      c.beginPath();c.arc(0,0,5,0,7);c.fillStyle='#fffbd9';c.fill();
       c.lineWidth=2;c.strokeStyle=l.bondColor;c.stroke();
-      if(l.wait){
-        c.beginPath();c.arc(0,0,7+l.wait*.28,0,7);c.stroke();
-      }else{
-        c.fillStyle=l.bondColor;c.fillRect(-12,-2,8,4);
-      }
+      c.fillStyle=l.bondColor;c.fillRect(-12,-2,8,4);
       c.restore();return;
     }
     state.ctx.fillStyle = "cyan"; 

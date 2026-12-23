@@ -3,9 +3,9 @@ import {sfx} from './sound.js';
 import {craft,carrier,ring} from './drawing/armada.js';
 
 const captains={
-  5:{pilot:'Rin Okada',item:'gauntlet',name:'Sun Gauntlet',color:'#ff8754',hp:540,hint:'Dodge the charge. Fire as she brakes.'},
-  7:{pilot:'Asha Noor',item:'prism',name:'Echo Prism',color:'#db97ff',hp:610,hint:'Find the solid prism. Ignore the echoes.'},
-  8:{pilot:'Tane Vale',item:'compass',name:'Tide Compass',color:'#64fbd9',hp:760,hint:'Follow the green gap through each salvo.'}
+  5:{pilot:'Rin Okada',item:'gauntlet',name:'Sun Gauntlet',color:'#ff8754',hp:540},
+  7:{pilot:'Asha Noor',item:'prism',name:'Echo Prism',color:'#db97ff',hp:610},
+  8:{pilot:'Tane Vale',item:'compass',name:'Tide Compass',color:'#64fbd9',hp:760}
 };
 const tau=2*Math.PI;
 const aim=e=>Math.atan2(s.player.y-e.y,s.player.x-e.x);
@@ -28,7 +28,7 @@ export function updateAce(e,hurt){
       if(phase===30)for(let j=-stage;j<=stage;j++)round(e,aim(e)+j*.27,4,11);
     }
     if(phase===65){
-      e.lock=aim(e);e.travel=Math.hypot(s.player.x-e.x,s.player.y-e.y)+95;sfx('alarm');
+      e.lock=aim(e);e.travel=Math.hypot(s.player.x-e.x,s.player.y-e.y)+95;
     }
     e.telegraph=phase>=65&&phase<118;
     e.braking=phase>=149;
@@ -75,21 +75,10 @@ export function drawAce(c,e){
     c.globalAlpha=.58;craft(c,{...e,...pos},e.t);
     ring(c,pos.x,pos.y,44,'#ba86ff');c.globalAlpha=1;
   }
-  if(e.telegraph){
-    c.save();c.translate(e.x,e.y);c.rotate(e.lock);
-    c.fillStyle='#ff452538';c.fillRect(0,-32,e.travel,64);
-    c.fillStyle='#ff975e';c.fillRect(0,-1,e.travel,2);c.restore();
-  }
-  if(a.item==='compass'){
-    c.save();c.translate(e.x,e.y);c.rotate(e.gap);
-    c.fillStyle='#58ffd334';c.beginPath();c.moveTo(0,0);c.arc(0,0,245,-.37,.37);c.fill();
-    c.restore();
-  }
   craft(c,e,e.t);ring(c,e.x,e.y,46,a.color,2);
   const span=Math.min(w*.52,420),y=h-112;
   text(c,(e.stage||1)+'/3   '+a.pilot+'  /  '+a.name.toUpperCase()+'   '+Math.ceil(e.health/e.maxHealth*100)+'%',w/2,y,a.color,span);
   c.fillStyle=a.color;c.fillRect((w-span)/2,y+5,span*e.health/e.maxHealth,3);
-  text(c,e.shift?'SHIELD UP   /   DODGE THE MARKED LANES':e.braking?'OVERHEATED   /   FIRE NOW':a.hint,w/2,y+23,'#fff',span);
   c.restore();
 }
 export function mountBatteries(d){
@@ -123,7 +112,6 @@ export function batteriesActive(d){
   for(const g of d.batteries){
     const step=(d.clock+(g.side===1?51:0))%118;
     if(step===70)g.lock=aim(g);
-    g.charging=step>=70&&step<112;
     if(g.side===-1 && step===112){
       const spread=d.batteries.length===1?4:2;
       for(let j=-spread;j<=spread;j++)round(g,g.lock+j*.19,4.5,13);
@@ -140,9 +128,6 @@ export function drawFlagship(c,d){
   const w=s.canvas.width;
   c.save();carrier(c,d.x,d.y,d.width,s.frameCount,d.wreck);
   for(const g of d.batteries){
-    if(g.charging){
-      c.save();c.translate(g.x,g.y);c.rotate(g.lock);c.fillStyle='#ff76566b';c.fillRect(0,-2,w,4);c.restore();
-    }
     ring(c,g.x,g.y,g.size/2+4,'#ffe667',3);
     text(c,(g.side===1?'BURST ':'FAN ')+Math.ceil(g.health/g.maxHealth*100)+'%',g.x,g.y+g.size*.6+16,'#fff599',90);
   }
@@ -217,45 +202,15 @@ export function drawEncounter(c,e){
   if(e.flare){
     c.globalAlpha=e.flare/26;ring(c,0,0,radius+(26-e.flare)*6,ink,4);c.globalAlpha=1;
   }
-  if(e.shift&&e.type!=='mini-boss'){
-    // Speed lines at the edges leave the playable centre visible.
-    c.save();c.translate(-e.x,-e.y);
-    const length=Math.min(w*.21,4*(48-e.shift)+25);
-    for(let i=0;i<24;i++){
-      const side=i%2?1:-1;
-      const y=(i*67+s.frameCount*3)%h;
-      c.fillStyle=ink+'63';
-      c.fillRect(side===1?0:w,y,side*length*(.3+(i%7)/10),i%5===0?3:1);
-    }
-    const span=Math.min(320,w*.44);
-    const cx=e.x>w/2?w*.23:w*.77,cy=h*.52;
-    c.fillStyle='#080820e6';c.fillRect(cx-span/2,cy-31,span,60);
-    c.fillStyle=ink;c.fillRect(cx-span/2,cy-31,span,3);
-    c.fillRect(cx-span/2,cy+27,span*e.shift/48,2);
-    c.textAlign='center';c.font='italic 900 21px sans-serif';
-    c.fillText(stage===2?'II   //   OVERDRIVE':'III   //   LAST STAND',cx,cy-4,span-10);
-    c.font='bold 13px monospace';c.fillStyle='#fff';
-    c.fillText(callSign(e).toUpperCase()+'   •   BREAK LOCK',cx,cy+17,span-12);
-    c.restore();
-  }
-  if(e.shift||e.salvoAngle!=null){
-    const angles=e.shift?rays(e):Array.from({length:2*stage+1},(_,i)=>e.salvoAngle+(i-stage)*.18);
-    c.strokeStyle=ink;c.lineWidth=1.6;c.setLineDash([8,7]);
-    for(const a of angles){
-      c.beginPath();c.moveTo(0,0);c.lineTo(460*Math.cos(a),460*Math.sin(a));c.stroke();
-    }
-    c.setLineDash([]);
-    if(e.shift){
-      ring(c,0,0,radius+e.shift,ink,3);
-      c.fillStyle=ink+'38';c.beginPath();c.arc(0,0,radius,0,tau);c.fill();
-    }
+  if(e.shift){
+    c.fillStyle=ink+'38';c.beginPath();c.arc(0,0,radius,0,tau);c.fill();
   }
   c.restore();
   // These ships already have a dedicated health and phase readout.
   if(e.page?.id===1||e.ace||e.flagship||e.type==='molten-diamond'||e.type==='diamond')return;
   const span=Math.min(195,w*.33),x=Math.max(span/2,Math.min(w-span/2,e.x));
   const y=e.y-radius<134?Math.min(h-100,e.y+radius+22):e.y-radius-10;
-  text(c,e.shift?'SHIELD  /  EVADE   '+stage+' OF 3':callSign(e).toUpperCase()+'   '+stage+' / 3',x,y,ink,span);
+  text(c,callSign(e).toUpperCase()+'   '+stage+' / 3',x,y,ink,span);
   c.fillStyle='#080d23';c.fillRect(x-span/2,y+6,span,5);
   for(let i=0;i<3;i++){
     const n=Math.min(1,Math.max(0,e.health/e.maxHealth*3-i));
