@@ -11,7 +11,22 @@ export function shape(c,color,...p){
 function mirror(c,fn){
   for(const side of [-1,1]){ c.save();c.scale(side,1);fn(side);c.restore(); }
 }
-export function mask(c,x,y,size,detail=false,blink=1,path=state.run.path){
+// A matched set of weapon markings for the ship and the mask.
+export function armament(c,gear=state.run,aura=state.goldStarAura.level){
+  const type=gear.twin?0:gear.triple?1:gear.quad?2:-1;
+  if(type>=0){
+    const rank=gear.twin||gear.triple||gear.quad;
+    c.fillStyle=colors[type];
+    for(let j=0;j<type+2;j++)c.fillRect(j*2.4-(type+1)*1.2-.8,-2-rank,1.6,2+rank);
+  }
+  const ranks=[gear.seeker,gear.arc,gear.plasma,aura,gear.repulsor,gear.velocity,gear.fusion];
+  for(let i=0;i<ranks.length;i++){
+    if(!ranks[i])continue;
+    c.fillStyle=i===6?'#fff59d':colors[i%3];
+    c.fillRect((i-3)*1.85-.7,.5,1.4,.6+ranks[i]*.6);
+  }
+}
+export function mask(c,x,y,size,detail=false,blink=1,path=state.run.path,gear,aura){
   c.save();c.translate(x,y);c.scale(size/200,size/200);
   mirror(c,side=>{
     const p=(color,...v)=>shape(c,color,...v);
@@ -46,6 +61,7 @@ export function mask(c,x,y,size,detail=false,blink=1,path=state.run.path){
   shape(c,ink,0,-65,10,-49,0,-31,-10,-49);
   shape(c,'#bcffff',0,-62,5,-50,0,-37,-5,-50);
   if(path.length)maskTrim(c,path);
+  c.save();c.translate(0,39);c.scale(2,2);armament(c,gear,aura);c.restore();
   c.restore();
 }
 // Glitch echoes the craft's fittings in the same colours. The seven zones

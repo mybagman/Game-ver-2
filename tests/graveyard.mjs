@@ -162,7 +162,7 @@ yard.crew[0].health=0;
 raj.health-=10;
 yard.energy=100;yard.power=0;yardTurn(hurt);
 assert.equal(raj.health,raj.maxHealth-10);
-touch.enabled=true;Object.assign(p,{x:42,y:506,invulnerable:true});
+touch.enabled=true;Object.assign(p,{x:42,y:506,health:100,invulnerable:true});
 for(let i=0;i<2400&&raj.health>0;i++){
   s.incrementFrameCount();yardTurn(hurt);handleShooting();updateBullets();checkBulletCollisions();
 }

@@ -54,7 +54,7 @@ for(let i=0;i<1050;i++){updatePlayerMovement();updateGoldStarAura();assert(s.gol
 assert.equal(p.boostMeter,0);updatePlayerMovement();updateGoldStarAura();assert(!s.goldStarAura.active);
 for(let i=0;i<700&&!s.goldStarAura.active;i++){updatePlayerMovement();updateGoldStarAura();}
 assert(s.goldStarAura.active&&p.boostMeter>174);
-s.pushEnemy({type:'triangle',x:720,y:270,health:100});p.firePlayerEMP=true;handleShooting();
+s.pushEnemy({type:'triangle',x:720,y:270,health:100});handleShooting();
 const emp=s.empProjectiles.at(-1);assert.equal(emp.aoe,130);assert.equal(emp.slowDuration,240);
 s.run.fusion=3;p.boostMeter=175;assert(activateVoltron());
 for(let i=0;i<132;i++)fusionFrame(c,960,540);

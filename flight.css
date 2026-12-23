@@ -27,7 +27,7 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 .bank.left{left:var(--edge)}
 .bank.right{right:var(--edge)}
 #controls .bank button{position:static;min-width:clamp(60px,calc(16 * var(--unit)),90px);min-height:clamp(40px,calc(11 * var(--unit)),58px);padding:0 4px}
-#ram{color:#ff827d}#mask,#cannon{color:#ffdc83}
+#mask{color:#ffdc83}
 #settings{position:absolute;inset:0;z-index:6;background:#040a20ee;text-align:center;overflow:auto}
 #settings div{max-width:510px;margin:auto;padding:3vh 14px}
 #settings label,#settings button{display:inline-block;width:46%;margin:3px}

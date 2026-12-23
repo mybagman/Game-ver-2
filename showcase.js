@@ -26,7 +26,8 @@ function setup(index){
   Object.assign(s.player,{x:480,y:355,vy:-1,rotation:-Math.PI/2,boostMeter:100,empLevel:1,voltronMode:false});
   Object.assign(s.goldStar,{alive:true,x:532,y:360});
   Object.assign(s.run,{rear:index===1?3:0,guard:true,fusion:index===2?1:0});
-  s.goldStarAura.level=[6,4,0][index];
+  s.goldStarAura.level=[3,2,0][index];
+  Object.assign(s.run,{seeker:index===0?3:0,triple:index===0?1:0,quad:index===1?1:0});
   // Pilot the isolated demo using the same steering and targeting as touch play.
   Object.assign(touch,{enabled:true,auto:true,move:null,aim:null});
   waypoint=0;
@@ -56,7 +57,7 @@ window.drawShowcase=(index,t)=>{
   touch.move={x:x-p.x,y:y-p.y};
   if(Math.hypot(x-p.x,y-p.y)<10)waypoint=(waypoint+1)%path.length;
   if(f%[27,23,9][index]===0&&s.enemies.length<10)reinforce(s.run.crew,index);
-  if(index===1&&f===22)p.firePlayerEMP=true;
+
   updatePlayerMovement();updateGoldStar();updateAuraStats();
   handleShooting();updateMiniDrones();updateBullets();updateEmpProjectiles();
   updateEnemies();updateLightning();updateVoltron();

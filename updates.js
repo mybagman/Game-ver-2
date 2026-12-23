@@ -1,11 +1,12 @@
 import {linkedRank as pickup,depth,firestorm} from './progression.js';
+import {fusionLane} from './voltron.js';
 import {servoField} from './graveyard.js';
 import {drift,denial} from './lunar.js';
 import {royalField} from './king.js';
 import {touch,aim} from './touch.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
-import { getDashSpeedMultiplier, getRamSpeedMultiplier, BOOST_SPEED_MULTIPLIER, BOOST_REGENERATION_RATE } from './input.js';
+import { getDashSpeedMultiplier, BOOST_SPEED_MULTIPLIER, BOOST_REGENERATION_RATE } from './input.js';
 import { triggerTunnelCollision } from './drawing/Effects.js';
 
 export function updatePlayerMovement() {
@@ -26,12 +27,9 @@ export function updatePlayerMovement() {
   // Update Ram Mode timers
   if (state.player.ramMode) {
     state.player.ramModeTimer--;
-    state.player.boostMeter -= 2.0; // Deplete boost meter while in ram mode
-    if (state.player.ramModeTimer <= 0 || state.player.boostMeter <= 0) {
-      state.player.ramMode = false;
-      state.player.invulnerable = false;
-      state.player.ramModeCooldown = 180; // 3 seconds at 60fps
-      state.player.boostMeter = Math.max(0, state.player.boostMeter);
+    if(state.player.ramModeTimer<=0){
+      state.player.ramMode=false;
+      state.player.ramModeCooldown=180;
     }
   }
   if (state.player.ramModeCooldown > 0) {
@@ -41,14 +39,6 @@ export function updatePlayerMovement() {
   // Update Mega Shot cooldown
   if (state.player.megaShotCooldown > 0) {
     state.player.megaShotCooldown--;
-  }
-  
-  // Update Mega Cannon charging
-  if (state.player.megaCannonCharging) {
-    state.player.megaCannonChargeTime++;
-    if (state.player.megaCannonChargeTime > state.player.megaCannonMaxCharge) {
-      state.player.megaCannonChargeTime = state.player.megaCannonMaxCharge;
-    }
   }
   
   // Clear mega shot sequence if too old
@@ -103,9 +93,7 @@ export function updatePlayerMovement() {
     
     // Apply dash/boost/ram speed multiplier, and slow multiplier from EMP
     let speedMultiplier = 1;
-    if (state.player.ramMode) {
-      speedMultiplier = getRamSpeedMultiplier(state.player.ramLevel || 1);
-    } else if (state.player.dashing) {
+    if (state.player.dashing) {
       speedMultiplier = getDashSpeedMultiplier(state.player.dashLevel || 1);
     } else if (state.player.boosting) {
       speedMultiplier = BOOST_SPEED_MULTIPLIER + .25*(state.player.speedLevel-1);
@@ -208,6 +196,13 @@ export function updatePlayerMovement() {
 export function handleShooting() {
   if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
   if(state.run.fireStorm)firestorm();
+  const p=state.player,r=state.run;
+  if(p.health<=0||state.waveTransition||r.page||r.transform)return;
+  // A contact guard never changes steering speed or drains movement charge.
+  if(p.ramLevel&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
+    state.enemies.some(e=>e.health>0&&!e.flyby&&!e.ramming&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||30)/2+26)){
+    p.ramMode=true;p.ramModeTimer=12;
+  }
   if (state.shootCooldown > 0) state.decrementShootCooldown();
   
   // Handle Megatonne Bomb cooldown
@@ -220,7 +215,7 @@ export function handleShooting() {
     state.player.empCooldown--;
   }
   
-  // Check if Megatonne Bomb should be fired (Space bar pressed)
+  // A depleted shield battery releases its stored blast.
   if (state.player.fireMegatonneBomb && state.player.megatonneBombCooldown === 0) {
     // Calculate direction to screen center
     const centerX = state.canvas.width / 2;
@@ -239,11 +234,6 @@ export function handleShooting() {
       frame: 0
     });
     
-    // Deplete boost meter and shields completely
-    state.player.boostMeter = 0;
-    state.player.shieldHealth = 0;
-    state.player.shieldActive = false;
-    
     // Set cooldown (5 seconds at 60fps)
     state.player.megatonneBombCooldown = 300;
     
@@ -251,8 +241,8 @@ export function handleShooting() {
     state.player.fireMegatonneBomb = false;
   }
   
-  // Check if Player EMP should be fired (double-tap arrow key)
-  if (state.player.empLevel && state.player.firePlayerEMP && state.player.empCooldown === 0 && state.player.boostMeter >= 30) {
+  // EMP and cannon use independent cooldowns so movement charge stays available.
+  if (p.empLevel && !p.voltronMode && p.empCooldown === 0) {
     // Find nearest enemy for homing
     const allTargets = [
       ...state.enemies,
@@ -304,9 +294,6 @@ export function handleShooting() {
           level: 0
         });
         
-        // Drain boost meter by 30
-        state.player.boostMeter = Math.max(0, state.player.boostMeter - 30);
-        
         // Set cooldown (3 seconds at 60fps)
         state.player.empCooldown = state.player.empCooldownMax;
       }
@@ -317,7 +304,7 @@ export function handleShooting() {
   }
   
   let dirX = 0, dirY = 0;
-  // arrows control shooting (no change here)
+  // Automatic targeting on all devices. Direction keys override the aim.
   if (state.keys["arrowup"]) dirY = -1; 
   if (state.keys["arrowdown"]) dirY = 1;
   if (state.keys["arrowleft"]) dirX = -1; 
@@ -329,17 +316,22 @@ export function handleShooting() {
     const mag = Math.hypot(dirX, dirY) || 1;
     const baseAngle = Math.atan2(dirY, dirX);
     
-    // Multi-shot based on aura level and active state
-    const auraActive = state.goldStarAura && state.goldStarAura.active;
-    const auraLevel = state.goldStarAura.level;
-    if (state.player.voltronMode) {
-      for(let i=-2;i<=2;i++){
-        const angle=baseAngle+i*.105;
-        state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
-          size:8,owner:'player',color:i===0?'#fff':'#ffbf38',damage:32,homing:true,homingStrength:.045,missedEnemies:[]});
+    if(p.voltronMode){
+      const lane=fusionLane(),count=[7,3,5][lane];
+      for(let i=0;i<count;i++){
+        const angle=baseAngle+(i-(count-1)/2)*.105,orbit=state.frameCount*.045+i*Math.PI/2;
+        const radius=lane===2&&i<4?42:0;
+        state.pushBullet({x:p.x+radius*Math.cos(orbit),y:p.y+radius*Math.sin(orbit),dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
+          size:8,owner:'player',color:['#ff9255','#78faff','#e6abff'][lane],damage:[11,14,10][lane],homing:true,homingStrength:.065});
       }
-      state.setShootCooldown(assisted?5:4);
+      state.setShootCooldown(assisted?7:6);
       return;
+    }
+    if(p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim())){
+      const n=p.megaCannonLevel;
+      state.pushBullet({x:p.x,y:p.y,owner:'player',dx:12*Math.cos(baseAngle),dy:12*Math.sin(baseAngle),
+        size:16,damage:20+20*n,color:'plasma',megaCannon:true,aoeRadius:50+15*n,empDuration:45,empStrength:.3});
+      p.megaShotCooldown=180;
     }
 
     // Independent rear guns cover the blind side, including outside the aura.
@@ -350,7 +342,6 @@ export function handleShooting() {
     }
     // Split a limited volley budget across the spread. A centred shot
     // still rewards aiming, while the outer pellets cover flanking ships.
-    const rank=auraActive?auraLevel:0;
     function volley(count,spacing,speed,size,damage,props={}){
       for(let i=0;i<count;i++){
         const angle=baseAngle+(i-(count-1)/2)*spacing;
@@ -358,20 +349,19 @@ export function handleShooting() {
           dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,size,damage,...props});
       }
     }
-    if(rank<2)volley(1,0,10,6,10);
-    else if(rank<4){
-      volley(1,0,10,6,8);
-      volley(2,.4,10,6,1.5);
-    }else if(rank<6)volley(4,.13,10,6,3);
-    else{
-      volley(1,0,10,6,5);
-      volley(2,.32,10,6,2.5);
-      volley(1,0,11,5,3,{homing:true,homingStrength:.028});
-      if(rank>=8)volley(2,.54,9,7,.5,{color:'repulsor',repulsor:true,range:180});
-      if(rank>=10)volley(1,0,7,9,1,{color:'plasma',plasma:true,aoeRadius:66});
-      if(rank>=11)state.chargeLightningStrike(rank);
-    }
-
+    const speed=10+2*r.velocity,tick=++r.weaponVolley;
+    if(r.twin){
+      for(const side of [-1,1])state.pushBullet({x:p.x-side*7*Math.sin(baseAngle),y:p.y+side*7*Math.cos(baseAngle),
+        dx:speed*Math.cos(baseAngle),dy:speed*Math.sin(baseAngle),owner:'player',size:6,color:'#ff975d',damage:(11+r.twin)/2});
+    }else if(r.triple){
+      volley(1,0,speed,6,8+r.triple);
+      volley(2,.44,speed,5,2,{color:'#72faff'});
+    }else if(r.quad)volley(4,.165,speed,6,(13+r.quad)/4,{color:'#dfa2ff'});
+    else volley(1,0,speed,6,10);
+    if(r.seeker&&tick%(8-r.seeker)===0)volley(1,0,11,6,7,{color:'#ffad55',homing:true,homingStrength:.085});
+    if(r.arc&&tick%(12-2*r.arc)===0)state.triggerArc(r.arc);
+    if(r.plasma&&tick%8===0)volley(1,0,8,9,7,{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma});
+    if(r.repulsor&&tick%(10-r.repulsor)===0)volley(2,.4,10,7,3,{color:'repulsor',repulsor:true,range:180});
     if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
       state.run.crossfireCount=0;
       volley(2,1.4,11,6,6,{color:'#ffb55a'});

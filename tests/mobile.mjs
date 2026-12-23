@@ -38,7 +38,7 @@ updatePlayerMovement();handleShooting();
 assert(s.player.x>480&&s.bullets[0].dy<0);s.enemies.pop();
 const p=s.player;
 assert.deepEqual([p.dashLevel,p.ramLevel,p.speedLevel,p.chargeLevel,p.empLevel,p.megaCannonLevel],[0,0,0,0,0,0]);
-for(const id of ['cannon','ram','boost','emp','bomb'])assert(node(id).hidden);
+assert(node('boost').hidden);
 event('pointermove',1,'move',152);
 for(const key of ['b','e','Shift','x','emp']){
   event('pointerdown',21,key);event('pointerup',21,key);
@@ -61,7 +61,7 @@ select('enter');assert.equal(s.run.gun,1);assert.equal(s.run.cash,0);
 // Exercise each control together, independently of mutually exclusive skills.
 Object.assign(p,{ramLevel:1,dashLevel:1,megaCannonLevel:1,empLevel:1,speedLevel:1});
 select('l');s.setWaveTransition(false);touchFrame();
-for(const id of ['cannon','ram','boost','emp'])assert(!node(id).hidden);
+assert(!node('boost').hidden);
 event('pointerdown',1,'move',50);
 event('pointermove',1,'move',152);
 for(let i=0;i<35;i++)updatePlayerMovement();
@@ -87,15 +87,12 @@ s.enemies.pop();
 function sample(){
   s.setShootCooldown(0);s.bullets.length=0;s.run.shotFraction=0;
   for(let i=0;i<600;i++)handleShooting();
-  return s.bullets.filter(b=>b.color!=="#ff8656").length;
+  return s.bullets.filter(b=>b.color!=="#ff8656"&&!b.megaCannon).length;
 }
 const autoCount=sample();
-assert.equal(autoCount,48);assert.equal(s.bullets.length-autoCount,12);
-event('pointerdown',5,'x');assert(s.player.megaCannonCharging);
-event('pointercancel',5,'x');assert(!s.player.megaCannonCharging&&!s.bullets.some(b=>b.megaCannon));
-event('pointerdown',6,'x');event('pointerup',6,'x');assert(s.bullets.some(b=>b.megaCannon));
+assert.equal(autoCount,48);assert.equal(s.bullets.filter(b=>b.color==='#ff8656').length,12);
+assert(s.bullets.some(b=>b.megaCannon));assert(s.empProjectiles.length);
 event('pointerdown',7,'q');assert(s.run.guard);
-event('pointerdown',8,'emp');assert(s.player.firePlayerEMP);
 document.hidden=true;listeners.visibilitychange();assert(touchFrame()&&!touch.move);
 document.hidden=false;node('resume').onclick();assert(!touchFrame());
 s.setWaveTransition(true);event('pointerdown',9,'u');assert.equal(s.run.page,'dock');

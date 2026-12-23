@@ -109,9 +109,10 @@ assert.deepEqual([p.shieldHealth,p.maxShieldHealth,p.maxHealth,p.dashLevel,p.meg
 Object.assign(s.goldStar,{x:220,y:200});
 updateGoldStarAura();s.keys.arrowup=true;handleShooting();assert.equal(s.bullets.length,1);
 s.pushLightning({x:220,y:110,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,230);
-s.setWave(2);tryAdvanceWave();s.run.cash=190;
-for(const k of ['3','3','3']){select(k);select('enter');}
-assert.equal(s.run.cash,0);assert.equal(s.run.fusion,1);
+s.setWave(2);tryAdvanceWave();s.run.cash=1000;
+for(const k of ['3','3','3','3','3']){select(k);select('enter');}
+assert.equal(s.run.fusion,0);
+select('g');select('arrowleft');select('enter');assert.equal(s.run.fusion,1);
 p.maxBoostMeter=p.boostMeter=100; // Isolate base fusion duration from the meter upgrade.
 select('l');s.setWaveTransition(false);
 p.x=600;assert(!sync.activateVoltron());p.x=240;p.boostMeter=49;assert(!sync.activateVoltron());
@@ -127,7 +128,7 @@ Object.assign(p,{x:240,y:200,health:40});s.run.heal=3;
 for(let i=0;i<61;i++)updateGoldStarAura();assert.equal(p.health,43);
 s.keys.arrowup=true;
 let previous=0;
-for(let rank=0;rank<=11;rank++){
+for(let rank=0;rank<=5;rank++){
   s.goldStarAura.level=rank;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);
   // Measure long enough to resolve a 2% increase despite fractional cooldowns.
   for(let i=0;i<1200;i++)handleShooting();

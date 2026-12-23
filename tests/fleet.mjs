@@ -62,13 +62,15 @@ s.enemies.length=0;updateDiamond(yard);assert(yard.vulnerable);
 for(let i=0;i<12;i++)hit();
 assert.equal(s.diamonds.length,0);
 start();Object.assign(s.goldStar,{alive:true,x:480,y:270});
-for(let rank=6;rank<=11;rank++){
+s.run.seeker=3;
+for(let rank=0;rank<=5;rank++){
   s.goldStarAura.level=rank;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);
-  s.keys.arrowup=true;handleShooting();
+  s.keys.arrowup=true;s.run.weaponVolley=4;handleShooting();
   assert.equal(s.bullets.filter(b=>b.homing).length,1);
-  assert.equal(s.bullets.reduce((a,b)=>a+b.damage,0),rank>=10?15:rank>=8?14:13);
+  assert.equal(s.bullets.reduce((a,b)=>a+b.damage,0),17);
+  assert.equal(p.fireRateBoost,1+.05*rank);
 }
-console.log('PASS locked rush, single shot, escort, orbit, launch, shield, defeat and aura ranks 6–11');
+console.log('PASS escort, orbit, shield, defeat and aura independent of purchased seeker');
 
 start();spawnTriangles(1);
 const rook=s.enemies[0];

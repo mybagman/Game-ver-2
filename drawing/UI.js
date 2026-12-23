@@ -534,18 +534,18 @@ export function drawUI() {
     ctx.fillText(lv?'LV '+lv:'—',weaponPanelX+116,weaponPanelY+42+i*19);
   });
   ctx.fillStyle='#70eee3';
-  ctx.fillText(state.run.fusion?'V  NEAR + 50 CHARGE':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
+  ctx.fillText(state.run.fusion?'AUTO • LINK + 50':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
   ctx.restore();
 
   if(!touch.enabled){
     const p=state.player,x=width-191,y=height-168;
     const rows=[
       ['DASH',p.dashLevel,'MOVE + E',p.dashCooldown,0],
-      ['RAM',p.ramLevel,'SHIFT',p.ramModeCooldown,20],
-      ['CANNON',p.megaCannonLevel,p.megaCannonCharging?'RELEASE X':'HOLD X',p.megaShotCooldown,25],
-      ['EMP',p.empLevel,'2× ARROW',p.empCooldown,30],
+      ['RAM',p.ramLevel,'AUTO',p.ramModeCooldown,0],
+      ['CANNON',p.megaCannonLevel,'AUTO',p.megaShotCooldown,0],
+      ['EMP',p.empLevel,'AUTO',p.empCooldown,0],
       ['BOOST',p.speedLevel,'MOVE + B',p.boostCooldown,12],
-      ['BOMB',state.run.shield,p.shieldHealth?'SPACE':'NO SHIELD',p.megatonneBombCooldown,1]
+      ['BOMB',state.run.shield,p.shieldHealth?'AUTO':'NO SHIELD',p.megatonneBombCooldown,0]
     ];
     ctx.save();drawAngularPanel(ctx,x,y,165,145);
     ctx.globalAlpha=calculateRegionTransparency(x,y,165,145);
@@ -559,9 +559,6 @@ export function drawUI() {
       ctx.fillText(status,x+64,baseline,62);
       if(level)ctx.fillText('L'+level,x+137,baseline);
     });
-    if(p.megaCannonCharging){
-      ctx.fillStyle='#ffcd68';ctx.fillRect(x+13,y+81,134*p.megaCannonChargeTime/p.megaCannonMaxCharge,3);
-    }
     ctx.restore();
   }
   // === TOP-CENTER: SCORE/WAVE DISPLAY - Made smaller ===

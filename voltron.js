@@ -3,15 +3,21 @@ import * as s from './state.js';
 import {sfx,engine} from './sound.js';
 import {mask,shape,ronin} from './drawing/ronin.js';
 
+export const forms=[
+  {name:'Inferno Fusion',effect:'Seven searing homing shots.',color:'#ff692e'},
+  {name:'Bastion Fusion',effect:'Reflect bullets and resist damage.',color:'#54ecff'},
+  {name:'Constellation Fusion',effect:'Orbiting guns and hull repair.',color:'#d69aff'}
+];
+export const fusionLane=()=>s.run.path[0]?.lane??0;
 const sequence=132;
 function blocked(){
   const {run:r,player:p,goldStar:g}=s;
   if(r.empUntil>s.frameCount)return 'Mask offline';
   if(!r.fusion)return 'Unlock Ultimate fusion in the workshop';
-  if(r.cooldown)return 'Recharging   '+Math.ceil(r.cooldown/60)+'s';
-  if(!g.alive)return 'Waiting for mask reboot';
+  if(r.cooldown)return 'Fusion recharge   '+Math.ceil(r.cooldown/60)+'s';
+  if(!g.alive||g.health<=0||p.health<=0)return 'Waiting for mask reboot';
   if(p.boostMeter<50)return 'Need 50 charge';
-  if(Math.hypot(p.x-g.x,p.y-g.y)>90)return 'Move closer to Gold Star';
+  if(Math.hypot(p.x-g.x,p.y-g.y)>Math.max(90,s.goldStarAura.radius))return 'Move closer to Gold Star';
   if(s.waveTransition||s.cinematic.playing||s.gameOver||r.page||p.voltronMode||r.transform)return 'Wait for combat';
   return '';
 }
@@ -44,31 +50,62 @@ export function deactivateVoltron(){
 export function updateVoltron(){
   const p=s.player;
   if(s.run.cooldown>0&&!s.waveTransition)s.run.cooldown--;
-  if(!p.voltronMode || s.waveTransition)return;
+  if(!p.voltronMode){
+    if(!s.run.fusion||s.run.cooldown||blocked()||s.run.loss||s.run.defeat||s.run.arrival||s.run.visitor||s.run.pair?.assembly||
+        s.run.pair?.grab?.held||s.run.pair?.freeze?.held||s.run.pair?.stunUntil>s.frameCount)return;
+    if(p.boosting||p.dashing||p.ramMode)return;
+    let count=0;
+    for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
+      for(const e of group){
+        if(!(e.health>0)||e.flyby||e.entry||e.shift||e.x<0||e.y<0||e.x>s.canvas.width||e.y>s.canvas.height)continue;
+        if(e===s.run.pair?.pilot||e===s.run.pair?.ai||e.stage||e.rook||e.goody||e.lam||e.operator||e.ace||
+           /boss|diamond|core|heirloom/.test(e.type)||++count>=4){activateVoltron();return;}
+      }
+    }
+    return;
+  }
+  if(s.waveTransition)return;
   if(!s.goldStar.alive||p.health<=0||--p.voltronTimer<=0){deactivateVoltron();return;}
   s.goldStar.x=p.x;s.goldStar.y=p.y;
+  if(fusionLane()===2&&p.voltronTimer%30===0){
+    p.health=Math.min(p.maxHealth,p.health+2+s.run.fusion);
+    s.goldStar.health=Math.min(s.goldStar.maxHealth,s.goldStar.health+4);
+  }
 }
 export function drawVoltronUI(c){
   if(!s.run.fusion)return;
   c.save();c.textAlign='center';c.font='bold 14px monospace';
   const active=s.player.voltronMode;
   c.fillStyle=active?'#fff8a2':'#71f9ff';
-  c.fillText(active?'GOLD STAR   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'FUSION READY   '+((4+2*s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
+  c.fillText(active?forms[fusionLane()].name+'   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'AUTO FUSION READY   '+((4+2*s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
   c.restore();
 }
 
 export function apex(c,x,y,size,t,spread=1){
   c.save();c.translate(x,y);c.scale(size,size);
+  const lane=fusionLane(),color=forms[lane].color;
   const p=(color,...args)=>shape(c,color,...args);
+  if(lane===1){
+    c.lineWidth=3;c.strokeStyle=color;
+    for(let i=0;i<6;i++){
+      const a=t*.025+i*Math.PI/3;
+      c.beginPath();c.arc(0,0,47,a,a+.88);c.stroke();
+    }
+  }
+  if(lane===2)for(let i=0;i<4;i++){
+    const a=t*.045+i*Math.PI/2;
+    c.save();c.translate(Math.cos(a)*47,Math.sin(a)*47);
+    p(color,0,-9,6,1,0,9,-6,1);p('#fff',0,-5,3,0,0,4,-3,0);c.restore();
+  }
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
     c.save();c.translate(6,1);c.rotate((1-spread)*1.34);
     for(let j=2;j>=0;j--){
-      const d=39-j*7,h=-25+j*23;
+      const d=[44,33,37][lane]-j*7,h=[-32,-20,-24][lane]+j*23;
       p('#170d23',0,-10,d+4,h-5,d-6,h+14,1,18);
-      p('#ff8226',0,-7,d,h,d-7,h+10,0,16);
+      p(color,0,-7,d,h,d-7,h+10,0,16);
       p('#fff3a0',2,-6,d,h,d-9,h+5);
-      p('#d62945',5,1,d-8,h+8,3,14);
+      p(['#d62945','#186ab2','#783aa9'][lane],5,1,d-8,h+8,3,14);
     }
     c.restore();
     p('#28dffc',5,12,16,9,9,39+Math.sin(t*.4)*5);
@@ -101,7 +138,7 @@ export function fusionFrame(c,w,h){
   }
   c.fillStyle='#060617';c.fillRect(0,0,960,48);c.fillRect(0,450,960,90);
   c.textAlign='center';c.font='italic 900 39px sans-serif';c.fillStyle='#ffe895';
-  c.fillText(t<50?'TWO MINDS. ONE TARGET.':'GOLD STAR   //   APEX FUSION',480,501);
+  c.fillText(t<50?'TWO MINDS. ONE TARGET.':'GOLD STAR   //   '+forms[fusionLane()].name.toUpperCase(),480,501);
   c.restore();
   if(--s.run.transform===0)ignite();
 }

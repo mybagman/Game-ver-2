@@ -35,7 +35,6 @@ export let firingIndicatorAngle = 0;
 
 // Weapon system state
 export let waveFireRotation = 0;
-export let lightningStrikeCooldown = 0;
 export let fireLightningStrike = false;
 export let lightningStrikeLevel = 0;
 export let lightningStrikes = []; // Active lightning strike arcs
@@ -46,7 +45,7 @@ export let waveTransition = false;
 export let waveTransitionTimer = 0;
 export const WAVE_BREAK_MS = 4200;
 function newRun() {
-  return { path:[],crossfire:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,crossfireCount:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
+  return { path:[],twin:0,triple:0,quad:0,seeker:0,arc:0,plasma:0,repulsor:0,velocity:0,relayGun:0,recycler:0,weaponVolley:0,crossfire:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,crossfireCount:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
     hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0,
     pending:[], notice:'', until:0, objective:null };
 }
@@ -288,6 +287,7 @@ export function pushBullet(b) {
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
     sfx(b.megaCannon ? 'cannon' : 'shot');
   }
+  if(b.drone&&run.relayGun)b.damage=(b.damage||6)*(1+.25*run.relayGun);
   bullets.push(b);
 }
 export function pushLightning(l) { lightning.push(l); }
@@ -390,7 +390,6 @@ export function resetGame() {
   shootCooldown = 0;
   frameCount = 0;
   waveFireRotation = 0;
-  lightningStrikeCooldown = 0;
   fireLightningStrike = false;
   lightningStrikeLevel = 0;
   firingIndicatorAngle = 0;
@@ -578,12 +577,8 @@ export function updateWeaponCooldown(name, cooldown) {
   if (name === 'goldStar') gameState.ui.weaponStatus.goldStar.cooldown = cooldown;
 }
 
-export function chargeLightningStrike(level) {
-  if (++lightningStrikeCooldown >= 15) {
-    lightningStrikeCooldown = 0;
-    fireLightningStrike = true;
-    lightningStrikeLevel = level;
-  }
+export function triggerArc(level){
+  fireLightningStrike=true;lightningStrikeLevel=level;
 }
 export function consumeLightningStrike() {
   fireLightningStrike = false;

@@ -10,10 +10,11 @@ import { createExplosion } from './utils.js';
 // Helper function to apply damage to player with shield absorption
 function applyPlayerDamage(damage, guaranteed=false) {
   if (state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
+  if(!guaranteed&&state.player.ramMode)return;
   if(!guaranteed&&intercept())return;
   if(state.run.lastStand&&state.player.health<state.player.maxHealth*.35)damage*=1-.1*state.run.lastStand;
   if(state.run.trio?.assist)damage*=.65;
-  damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? .25 : 1);
+  damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? (state.run.path[0]?.lane===1 ? .1 : .25) : 1);
   sfx('hit');
   
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
@@ -21,6 +22,7 @@ function applyPlayerDamage(damage, guaranteed=false) {
     state.player.shieldHealth-=absorbed;
     state.player.health-=damage-absorbed;
     if (state.player.shieldHealth <= 0) {
+      if(state.run.shield&&state.player.health>0&&!state.player.megatonneBombCooldown)state.player.fireMegatonneBomb=true;
       state.player.shieldActive = false;
       state.player.shieldHealth = 0;
       createExplosion(state.player.x, state.player.y, "cyan");
@@ -117,7 +119,7 @@ function applyKnockback(entity, bullet, force = 8) {
 }
 
 // Helper function to apply plasma AOE damage and mega cannon effects
-function applyPlasmaAOE(bullet) {
+function applyPlasmaAOE(bullet,direct=null) {
   if ((!bullet.plasma && !bullet.megaCannon) || !bullet.aoeRadius) return;
   
   const aoeRadius = bullet.aoeRadius;
@@ -150,7 +152,7 @@ function applyPlasmaAOE(bullet) {
     if (!e) return;
     const dist = Math.hypot(e.x - bullet.x, e.y - bullet.y);
     if (dist <= aoeRadius) {
-      state.damageEnemy(e,aoeDamage);
+      if(e!==direct)state.damageEnemy(e,aoeDamage);
       // Apply EMP slow effect from mega cannon
       if (hasEMP) {
         e.slowTimer = bullet.empDuration;
@@ -395,6 +397,7 @@ export function checkBulletCollisions() {
         if (dist < Math.max(e.width,e.height)*.6) {
           state.bullets.splice(bi,1);
           e.health -= getBulletDamage(b);
+          applyPlasmaAOE(b,e);
           if (e.health <= 0) { 
             createExplosion(e.x, e.y, "purple"); 
             state.enemies.splice(ei,1); 
@@ -409,6 +412,7 @@ export function checkBulletCollisions() {
           const bulletDamage = getBulletDamage(b);
           const armour=e.ace?.item==='gauntlet'&&!e.braking ? .16:1;
           state.damageEnemy(e,(b.owner === "player" ? bulletDamage : 6)*armour);
+          applyPlasmaAOE(b,e);
           
           createSparkEffect(b.x, b.y, 6); // Add spark effects on impact
           
@@ -471,6 +475,7 @@ export function checkBulletCollisions() {
         }
         
         state.damageEnemy(d,totalDamage);
+        applyPlasmaAOE(b,d);
         applyKnockback(d, state.bullets[bi], 3);
         state.bullets.splice(bi,1);
         if (d.health <= 0) { 
@@ -506,6 +511,7 @@ export function updateLightningStrikes() {
         let targetStillExists = false;
         const allTargets = [
           ...state.enemies,
+          ...state.diamonds,
           ...state.tanks,
           ...state.walkers,
           ...state.mechs,
@@ -533,7 +539,8 @@ export function updateLightningStrikes() {
 function createLightningStrike(level) {
   // Find nearest enemy to target (single bolt, long range)
   const allTargets = [
-    ...state.enemies.filter(e => e.type !== "reflector"),
+    ...state.enemies.filter(e => e.type !== "reflector" && e.health>0),
+    ...state.diamonds.filter(d=>d.health>0&&d.vulnerable),
     ...state.tanks,
     ...state.walkers,
     ...state.mechs,

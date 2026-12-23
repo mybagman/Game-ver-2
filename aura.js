@@ -130,7 +130,7 @@ export function drawAura(ctx) {
 
 export function applyGoldStarAuraEffects() {
   const {goldStar:g,player:p,goldStarAura:a,run:r}=state;
-  p.fireRateBoost=a.active ? 1+.02*Math.ceil(a.level/2) : 1;
+  p.fireRateBoost=a.active ? 1+.05*a.level : 1;
   p.auraDamageReduction=a.active && r.heal>=4 ? .15 : 0;
   if(a.active&&depth(2)&&g.alive&&g.health>0&&g.health<g.maxHealth){
     g.health=Math.min(g.maxHealth,g.health+depth(2)/60);

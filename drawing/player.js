@@ -1,6 +1,6 @@
 import {colors,active,rank,slowRadius,depth} from '../progression.js';
 import { apex } from '../voltron.js';
-import { shape } from './ronin.js';
+import { shape,armament } from './ronin.js';
 import * as state from '../state.js';
 
 // Compact roadster interceptor. The steep windscreen sits behind a long
@@ -85,6 +85,7 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
   }
   panel('#ffdf67',-8,10,8,10,7,11,-7,11);
   if(path.length)shipTrim(ctx,path);
+  ctx.save();ctx.translate(0,11);ctx.scale(.9,.73);armament(ctx,player.gear,player.aura);ctx.restore();
   if(zoom>1){
     ctx.fillStyle=ink;ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,2.55,0,Math.PI*2);ctx.fill();

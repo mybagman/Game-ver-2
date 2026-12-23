@@ -1,6 +1,5 @@
 import {active} from './progression.js';
 import * as s from './state.js';
-import {canActivateVoltron} from './voltron.js';
 import {soundButton,testSound,unlock, nextTrack, toggleSound, engine} from './sound.js';
 
 export const touch={enabled:false,paused:false,move:null,size:1,opacity:.72,haptic:true};
@@ -77,7 +76,7 @@ export function viewport(){
   return [width,Math.round(width/ratio)];
 }
 export function aim(){
-  if(!touch.enabled||s.waveTransition)return null;
+  if(s.waveTransition)return null;
   const protectedShips=new Set(s.enemies.filter(e=>e.shieldActive&&e.ward&&e.health>0).map(e=>e.ward));
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
@@ -185,9 +184,7 @@ function press(e){
     drag(e);return;
   }
   buzz(12);
-  if(key==='emp'){
-    if(s.player.empLevel&&!s.player.empCooldown&&s.player.boostMeter>=30)s.player.firePlayerEMP=true;
-  }else {down(key);if(key!=='x')up(key);}
+  down(key);up(key);
 }
 function release(e){
   const h=held.get(e.pointerId);if(!h)return;
@@ -197,9 +194,6 @@ function release(e){
     if(e.type==='pointerup'&&performance.now()-h.start<200&&Math.hypot(e.clientX-h.px,e.clientY-h.py)<9)lastTap=performance.now();
     touch[h.stick]=null;h.node.style.transform='';
 
-  }else if(h.key==='x'){
-    if(e.type!=='pointerup')s.player.megaCannonCharging=false;
-    up('x');
   }
 }
 export function installTouch(pressKey,releaseKey){
@@ -271,20 +265,11 @@ export function touchFrame(){
   const p=s.player;
   if(hp>p.health)buzz(38);hp=p.health;
   el('shop').hidden=!s.waveTransition;
-  el('fusion').hidden=!s.run.fusion;
-  el('fusion').classList.toggle('ready',canActivateVoltron());
   el('boost').hidden=!p.speedLevel;
   el('boost').classList.toggle('cool',p.boostCooldown>0||p.boostMeter<12||p.ramMode||p.dashing||p.voltronMode||s.waveTransition);
-  el('ram').hidden=!p.ramLevel;
-  el('emp').hidden=!p.empLevel;
-  el('cannon').hidden=!p.megaCannonLevel;
   el('firestorm').hidden=!s.run.boosts?.[4];
   el('firestorm').disabled=!active(4);
   el('firestorm').classList.toggle('cool',!active(4));
-  el('bomb').hidden=!p.maxShieldHealth;
   el('guard').textContent=s.run.guard?'GUARD':'SCOUT';
-  el('cannon').textContent=p.megaCannonCharging?Math.min(100,Math.round(100*p.megaCannonChargeTime/p.megaCannonMaxCharge))+'%':'CANNON';
-  for(const [id,cd,cost] of [['emp',p.empCooldown,30],['ram',p.ramModeCooldown,20],['cannon',p.megaShotCooldown,25],['bomb',p.megatonneBombCooldown,1]])
-    el(id).classList.toggle('cool',cd>0||p.boostMeter<cost||(id==='bomb'&&!p.shieldHealth));
   return false;
 }

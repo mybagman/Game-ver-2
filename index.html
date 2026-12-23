@@ -17,6 +17,7 @@
   <canvas id="gameCanvas"></canvas>
   <nav id="flightMenu" aria-label="Game menu" hidden></nav>
   <section id="dockPad" hidden aria-label="Workshop controls">
+    <button id="moreSkills" hidden></button>
     <strong id="itemTitle"></strong>
     <p id="itemInfo"></p>
     <div><button id="prevItem">‹ Previous</button><button id="nextItem">Next ›</button></div>
@@ -40,23 +41,18 @@
       <button data-action="u" id="shop">WORKSHOP</button>
       <button data-action="move" class="stick"><i></i><span>MOVE</span></button>
       <div class="bank left">
-        <button data-action="Shift" id="ram">RAM</button>
         <button data-action="q" id="mask"><b>◆</b> <span id="guard"></span></button>
-        <button data-action="v" id="fusion">FUSION</button>
       </div>
       <div class="bank right">
         <button data-action="b" id="boost" hidden>BOOST</button>
-        <button data-action="x" id="cannon">CANNON</button>
-        <button data-action="emp" id="emp">EMP</button>
         <button data-action="f" id="firestorm" hidden>FIRESTORM</button>
-        <button data-action=" " id="bomb">BOMB</button>
       </div>
     </div>
   </div>
   <section id="settings" hidden>
     <div>
       <strong>SOUL // CIRCUIT &nbsp; · &nbsp; CONTROLS</strong>
-      <p>Spend salvage on as many forks and ranks as you can afford. Stay near Glitch to power pickups with boost. Each maxed pickup drops one matching capsule on death. Collect drops within 5 seconds. Stage clear resets pickups. Tap Firestorm to spend your bomb. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Hold Cannon to charge. Stay close to Glitch for auras. Move away to recharge. Fusion spends all charge, minimum 50. Weapons automatically target nearby enemies and fire at 80% speed.</p>
+      <p>Spend salvage on as many forks and ranks as you can afford. Stay near Glitch to power pickups with boost. Each maxed pickup drops one matching capsule on death. Collect drops within 5 seconds. Stage clear resets pickups. Tap Firestorm to spend your bomb. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Weapons fire automatically. In the workshop open Weapons &amp; Fusion, pick a pattern and add payloads. Choose five forks to unlock your branch’s Fusion. It activates near Glitch with 50 charge against bosses or four enemies. Move away to recharge.</p>
       <p id="fitHelp" hidden>Playing in the visible browser area. For a larger view, use Add to Home Screen and open the game from its icon.</p>
       <label>Stick size <input id="size" type="range" min=".8" max="1.2" step=".05"></label>
       <label>Opacity <input id="opacity" type="range" min=".35" max="1" step=".05"></label>

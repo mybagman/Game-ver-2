@@ -57,7 +57,7 @@ export function dropOnLoss(){
 }
 export function startFlight(){
   clearPickups();
-  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,crossfireCount:0,
+  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,weaponVolley:0,crossfireCount:0,
     blockAt:0,pulse:null,repulseAt:null});
 }
 export function dropBoost(e,x,y){
@@ -128,7 +128,7 @@ export function bank(value){
   const before=r.marks;
   while(r.haul>=goals[r.marks])r.marks++;
   if(before===r.marks)return;
-  const bonus=3*(r.marks-before);
+  const bonus=(3+2*r.recycler)*(r.marks-before);
   r.cash+=bonus;
   const {x,y}=s.player;
   const radius=145+50*r.pulseGuard;
@@ -144,7 +144,9 @@ export function bank(value){
 export function intercept(shot){
   const r=s.run,p=s.player,t=s.frameCount;
   let reflect=false;
-  if(active(2)&&t>=r.wardReady){
+  if(shot&&p.voltronMode&&r.path[0]?.lane===1){
+    reflect=true;
+  }else if(active(2)&&t>=r.wardReady){
     r.wardReady=t+60*regen();
     reflect=rank(2)===5;
   }else{
