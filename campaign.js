@@ -61,13 +61,53 @@ const consumables=[
 const routes=[['Patrol',0,'Repair 25 hull. Standard formations.'],['Intercept',0,'Elite escort each wave. +20 salvage per clear.']];
 // One rotating list. Starter gear, passives and fusion follow the chosen class.
 const starters=['gun','gun','hull','hull','escorts'];
-const priorities=[
-  ['Extended magazine','Fast reload','Scatter cannon','Gun power','Explosive ammo'],
-  ['Efficiency','Boost capacity','Regeneration','Crescent waves','EMP resistance'],
-  ['Orbital armour','Shield generators','Chaff','Layered armour','Shield recharge'],
-  ['Temporal aura','Second chance','Blink','Reflex drive','Phase shift'],
-  ['Fleet capacity','Assault drones','Repair drones','Missile drones','Shield drones']
+// Each lesson introduces a new tool alongside alternatives. A learned skill
+// can bring its follow-up forward, without permanently discarding the others.
+const lessons=[
+  [
+    ['Scatter cannon','Side cannons','Fast reload'],
+    ['Gatling cannon','Piercing rounds','Extended magazine'],
+    ['Heavy autocannon','Ricochet','Crossfire'],
+    ['Explosive cannon','Fragmentation','Rapid fire'],
+    ['Railgun','Explosive ammo','Rear guns']
+  ],[
+    ['Crescent waves','Plasma cannon','Efficiency'],
+    ['Chain lightning','Absorption','Boost capacity'],
+    ['Expanding aura','Penetration','Regeneration'],
+    ['Particle beam','EMP resistance','Overcharge'],
+    ['Plasma cannon','Crescent waves','Firepower aura']
+  ],[
+    ['Chaff','Orbital armour','Shield generators'],
+    ['Kinetic ram','Suppression field','Patch kit'],
+    ['Reactive armour','Layered armour','Shield recharge'],
+    ['Interceptor guns','Reinforced hull','Last stand'],
+    ['Mega cannon','Pulse guard','Repair field']
+  ],[
+    ['Afterimage','Temporal aura','Blink'],
+    ['Phase shift','Reflex drive','Graze'],
+    ['Chain teleport','Emergency recall','Second chance'],
+    ['Time fracture','Rear guns','Speed boost'],
+    ['EMP blast','Repulsor','Charge recovery']
+  ],[
+    ['Missile drones','Repair drones','Fleet capacity'],
+    ['Assault drones','Shield drones','Formations'],
+    ['Focus fire','Interceptors','Reconstruction'],
+    ['Kamikaze','Drone guns','Tractor field'],
+    ['Auto gun','Repair field','Recycler']
+  ]
 ];
+const followUps=new Map([
+  ['Scatter cannon','Fragmentation'],['Side cannons','Crossfire'],['Fast reload','Gatling cannon'],
+  ['Gatling cannon','Extended magazine'],['Heavy autocannon','Piercing rounds'],
+  ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],
+  ['Crescent waves','Wave width'],['Expanding aura','Aura radius'],['Efficiency','Particle beam'],
+  ['Plasma cannon','Penetration'],['Absorption','Boost capacity'],
+  ['Chaff','Interceptor guns'],['Orbital armour','Layered armour'],['Shield generators','Shield recharge'],
+  ['Kinetic ram','Reactive armour'],['Blink','Chain teleport'],['Afterimage','Emergency recall'],
+  ['Temporal aura','Time fracture'],['Reflex drive','Phase shift'],
+  ['Missile drones','Focus fire'],['Repair drones','Shield drones'],['Fleet capacity','Formations'],
+  ['Kamikaze','Reconstruction']
+]);
 function equipment(){
   return [...ship(),...parts()].map(([name,prices,target,key,describe,point,apply])=>{
     const rank=target[key],max=prices.length;
@@ -78,7 +118,7 @@ function equipment(){
 }
 function weapons(){
   const r=s.run,root=r.path[0]?.lane,form=forms[root];
-  const pattern=r.twin||r.triple||r.quad;
+  const pattern=r.kit.id>=2&&(r.twin||r.triple||r.quad);
   const nodes=[
     ['Twin shot','twin',n=>'Two parallel rounds. '+(11+n)+' combined damage.'],
     ['Triple shot','triple',n=>'Centred shot with two flanking rounds. '+(12+n)+' total.'],
@@ -96,7 +136,7 @@ function weapons(){
     const prices=ultimate?[110,145,190]:i===6?[25,40,55,70,90]:i<3?[30,50,80]:[40,65,95];
     const max=prices.length,cost=prices[rank],closed=i<3&&!!pattern&&!rank;
     const lock=closed?'Other pattern chosen':ultimate&&r.kit.purchases<5?'Requires five upgrades':'';
-    const hint=lock||(ultimate?'Auto vs bosses or 4+ foes near Glitch at 50 charge':i<3?'Choose one pattern for this run.':'Stacks with your other weapons. Fires automatically.');
+    const hint=lock||(ultimate?'Auto vs bosses or 4+ foes near Glitch at 50 charge':i<3?(r.kit.id<2?'Adds to your existing firing patterns.':'Choose one pattern for this run.'):'Stacks with your other weapons. Fires automatically.');
     return {name,key,rank,max,cost,lock,closed,owned:rank>0,weapon:true,ultimate,lane:ultimate?root??0:i%3,
       desc:i<3&&r.kit.id<2?['Parallel shots','Triple spread','Four-shot fan'][i]+' • +'+6*(rank+1)+'% weapon damage.':describe(Math.min(rank+1,max)),hint,
       install(){target[key]++;}};
@@ -105,8 +145,11 @@ function weapons(){
 export function workshopChoices(){
   const r=s.run,k=r.kit;
   if(!k)return specialtyItems();
-  const order=priorities[k.id];
+  const step=k.steps||0;
   const items=[...specialtyItems(),...weapons(),...equipment()].filter(item=>{
+    if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
+    if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
+    if(item.name==='Blast radius'&&!k.mods[3]&&!k.mounts.some(m=>m.i===4))return false;
     if(item.key==='relayGun'&&!r.escorts)return false;
     if(item.lock||item.cost==null)return false;
     // Escort and fleet ranks share the same six-drone limit.
@@ -114,9 +157,33 @@ export function workshopChoices(){
         2+r.escorts+(k.mods[7]||0)>=6)return false;
     return true;
   });
-  const priority=item=>item.ultimate?-1:order.includes(item.name)?order.indexOf(item.name):order.length;
-  items.sort((a,b)=>priority(a)-priority(b));
-  return items.length?items:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
+  const choices=[];
+  function add(item){
+    if(item&&choices.length<3&&!choices.includes(item))choices.push(item);
+  }
+  const byName=name=>items.find(a=>a.name===name);
+  const fusion=items.find(a=>a.ultimate);
+  if(fusion&&r.fusion===0&&k.purchases>=5&&(k.purchases-5)%3===0)add(fusion);
+  const lesson=lessons[k.id][step]||[];
+  const first=byName(lesson[0]);
+  if(first&&!first.rank)add(first);
+  const follow=byName(followUps.get(k.last));
+  if(follow&&!follow.rank)add(follow);
+  for(const name of lesson.slice(1)){const a=byName(name);if(a&&!a.rank)add(a);}
+  // Rotate through skills that haven't been offered recently. Prefer first
+  // ranks, and leave one slot for developing a skill the pilot already uses.
+  const recent=a=>k.shown?.[a.name]??-1;
+  const available=items.filter(a=>recent(a)!==step-1||!step);
+  available.sort((a,b)=>recent(a)-recent(b)||a.rank-b.rank||a.cost-b.cost);
+  if(step>=5){
+    add(available.find(a=>a.special&&!a.rank&&!choices.includes(a)));
+    add(available.find(a=>!a.rank&&!choices.includes(a)));
+    add(available.find(a=>a.rank&&a.special&&!choices.includes(a)));
+  }
+  for(const a of available)if(!a.rank)add(a);
+  for(const a of available)add(a);
+  for(const a of items)add(a);
+  return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
 }
 function options(){
   const r=s.run;
@@ -128,10 +195,13 @@ function installUpgrade(item){
   item.install();
   if(item.starter){
     const k=r.kit;
-    k.purchases=0;
+    k.purchases=0;k.steps=0;k.shown={};
     equipment().find(part=>part.key===starters[k.id]).install();
     r.message=item.name+' selected';
   }else{
+    for(const offer of r.offers)r.kit.shown[offer.name]=r.kit.steps;
+    r.kit.steps++;
+    r.kit.last=item.name;
     if(item.cost>0){
       r.level++;
       r.kit.purchases++;
@@ -139,25 +209,12 @@ function installUpgrade(item){
       if(r.path.length<7)r.path.push({id:r.path.length,lane:r.path[0].lane,rank:1});
       r.path[0].rank=Math.min(3,1+Math.floor(r.kit.purchases/3));
     }
-    r.message=item.name+(item.special&&item.max===1?' equipped':' installed');
+    r.message=item.name+(item.rank?' upgraded':' learned');
   }
   r.cash-=item.cost;
   const next=r.offers=workshopChoices();
-  // Advance to the next affordable option. Browsing always wraps around.
-  let index=next.findIndex(a=>a.name===item.name);
-  if(item.starter)index=-1;
-  else if(index<0)index=r.cursor-1;
-  const start=(index+1)%next.length;
-  r.cursor=start;
-  for(let j=0;j<next.length;j++){
-    const i=(start+j)%next.length;
-    if((next[i].cost>0||!next[i].owned)&&next[i].cost<=r.cash){r.cursor=i;break;}
-  }
-  if(item.starter)r.cursor=0;
-  if(r.kit.purchases===5&&!r.fusion&&item.cost){
-    if(r.cash>=next[0].cost)r.cursor=0;
-    r.message='Fusion unlocked';
-  }
+  r.cursor=Math.max(0,next.findIndex(a=>a.cost<=r.cash));
+  if(r.kit.purchases===5&&item.cost)r.message='Fusion unlocked';
 }
 function openDock(supplies=false){
   const r=s.run;
@@ -271,7 +328,7 @@ export function select(key){
   if(['arrowdown','s','tab'].includes(key))focus((r.cursor+1)%n);
   if(['arrowup','w'].includes(key))focus((r.cursor+n-1)%n);
   if(['arrowleft','a','arrowright','d'].includes(key))focus((r.cursor+(['arrowleft','a'].includes(key)?n-1:1))%n);
-  if(/^[1-5]$/.test(key)&&Number(key)<=n&&(!r.kit||r.supplies||r.page==='route'))focus(Number(key)-1);
+  if(/^[1-5]$/.test(key)&&Number(key)<=n)focus(Number(key)-1);
   if(key==='enter'||key===' ')purchase();
   if(r.page==='dock'){
     if(key==='escape'||key==='l')leave();
@@ -295,7 +352,10 @@ export function dockPointer(event,click){
   const x=(event.clientX-box.left-box.width/2)/k+500,y=(event.clientY-box.top-box.height/2)/k+310;
   if(!click)return;
   if(r.page==='dock'&&!r.supplies){
-    if(y>=100&&y<488){
+    if(r.kit&&y>=86&&y<169){
+      const idx=Math.floor((x-32)/312);
+      if(idx>=0&&idx<options().length)focus(idx);
+    }else if(y>=100&&y<488){
       if(x>=24&&x<=155)select('arrowleft');
       if(x>=845&&x<=976)select('arrowright');
     }else if(y>=505&&y<=599){
@@ -313,14 +373,14 @@ export function dockPointer(event,click){
 function action(item){
   if(item.starter)return 'Choose '+item.name;
   if(item.complete)return 'Complete';
-  if(!item.cost)return item.owned?'Equip':'Install free';
+  if(!item.cost)return 'Learn free';
   if(s.run.cash<item.cost)return 'Need '+(item.cost-s.run.cash)+' more salvage';
-  return (item.special&&item.max===1?'Buy & equip':'Upgrade')+'  •  '+item.cost;
+  return (item.rank?'Upgrade':'Learn')+'  •  '+item.cost;
 }
 function caption(item){
   if(item.starter)return 'Free • Keep this class for the run';
   if(item.complete)return 'Ready';
-  if(item.special&&item.max===1)return item.owned?'Owned weapon':'New weapon • '+item.cost+' salvage';
+  if(item.special&&item.max===1)return 'New weapon • '+item.cost+' salvage';
   return 'Rank '+(item.rank+1)+' of '+item.max+'    •    '+item.cost+' salvage';
 }
 function description(item){
@@ -336,6 +396,20 @@ function phoneDock(item,route,shop){
   const el=id=>pad.querySelector('#'+id);
   el('itemTitle').textContent=item.name+(shop?' • '+caption(item):'');
   el('itemInfo').textContent=description(item)+(shop?' '+item.hint:'');
+  const choices=el('skillChoices'),show=shop&&!!r.kit;
+  choices.hidden=!show;
+  el('prevItem').parentElement.hidden=show;
+  if(show){
+    const list=options();
+    choices.querySelectorAll('button').forEach((button,i)=>{
+      const a=list[i];
+      button.hidden=!a;
+      if(!a)return;
+      button.classList.toggle('active',i===r.cursor);
+      button.textContent=a.name+(a.cost!=null?' · '+a.cost:'');
+      button.onclick=()=>focus(i);
+    });
+  }
   el('prevItem').onclick=()=>select('arrowup');
   el('nextItem').onclick=()=>select('arrowdown');
   el('buyItem').textContent=shop?action(item):route?'Confirm':'Buy  '+item.cost;
@@ -352,7 +426,7 @@ function choiceCard(c,item,count){
   function label(str,x,y,size,color,width=630){
     c.textAlign='center';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,width);
   }
-  label(item.starter?'CHOOSE YOUR CLASS':r.kit.name.toUpperCase()+'   /   UPGRADES',330,54,29,white,590);
+  label(item.starter?'CHOOSE YOUR CLASS':r.kit.name.toUpperCase()+'   /   STEP '+(r.kit.steps+1),330,54,29,white,590);
   label(r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);
   if(count>1)for(const side of [-1,1]){
@@ -361,7 +435,15 @@ function choiceCard(c,item,count){
     label(side<0?'‹':'›',x,294,75,ink,100);
     label(side<0?'PREV':'NEXT',x,344,19,white,110);
   }
-  label((r.cursor+1)+' / '+count,500,127,19,muted);
+  if(item.starter)label((r.cursor+1)+' / '+count,500,127,19,muted);
+  else options().forEach((a,i)=>{
+    const x=32+312*i,on=i===r.cursor;
+    box(x,86,304,81,on?ink:'#203453');
+    label(a.name,x+152,121,22,on?'#07132a':white,285);
+    label(a.cost==null?'COMPLETE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
+  });
+  c.save();
+  if(!item.starter){c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);}
   const path=item.starter?[{id:0,lane,rank:1}]:r.path;
   if(item.ultimate)apex(c,500,211,1.35,performance.now()/17);
   else{
@@ -370,6 +452,7 @@ function choiceCard(c,item,count){
     drawPlayer8Bit(c,{x:423,y:211,rotation:-Math.PI/2,size:80,preview:path,gear,aura});
     mask(c,578,211,101,true,1,path,gear,aura);
   }
+  c.restore();
   label(item.name,500,318,36,ink);
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
@@ -521,12 +604,12 @@ export function status(ctx,w,h) {
     }
     let x=w/2-177;
     for(const [id,b] of boosts.entries()){
-      const n=rank(id),cd=id===2&&n?Math.ceil((r.wardReady-t)/60):0;
+      const n=rank(id),instant=id===2||id===3;
       ctx.fillStyle='#081328ed';ctx.fillRect(x,base-48,68,25);
-      ctx.fillStyle=n&&online?b.color:'#8490a6';
-      const label=id===4?(n?(!online?'STORED':touch.enabled?'READY':'F READY'):'STORM'):b.name+' '+(cd>0?cd+'s':n);
+      ctx.fillStyle=instant||n&&online?b.color:'#8490a6';
+      const label=instant?(id===2?'HP +5':'BOOST+25'):id===4?(n?(!online?'STORED':touch.enabled?'READY':'F READY'):'STORM'):(id===1&&n>=3?'SEEK':b.name)+' '+n;
       ctx.fillText(label,x+34,base-31,65);
-      for(let j=0;j<(id===4?1:5);j++){
+      for(let j=0;j<(instant?0:id===4?1:5);j++){
         ctx.fillStyle=j<n?(online?b.color:'#8897aa'):'#43546b';ctx.fillRect(x+14*j,base-26,id===4?68:12,3);
       }
       x+=71;

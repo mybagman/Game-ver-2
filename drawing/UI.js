@@ -433,7 +433,7 @@ export function drawUI() {
   
   // Boost fill with level-based color
   const boostRatio = Math.max(0, state.player.boostMeter / state.player.maxBoostMeter);
-  const boostWidth = boostW * boostRatio;
+  const boostWidth = boostW * Math.min(1,boostRatio);
   
   // Determine current boost level (1-3) based on meter
   let boostLevel = 1;
@@ -462,12 +462,18 @@ export function drawUI() {
   }
   
   ctx.fillStyle = boostGrad;
-  ctx.fillRect(boostX + 2, boostY + 2, boostWidth - 4, boostH - 4);
+  ctx.fillRect(boostX + 2, boostY + 2, Math.max(0,boostWidth - 4), boostH - 4);
   
   // Boost label with level indicator
   ctx.fillStyle = `rgba(100, 200, 255, ${0.9 * leftPanelTransparency})`;
   ctx.font = '9px Orbitron, monospace';
-  ctx.fillText(`CHARGE ${Math.floor(state.player.boostMeter)}/${state.player.maxBoostMeter}`, boostX, boostY - 4);
+  const extra=Math.max(0,state.player.boostMeter-state.player.maxBoostMeter);
+  if(extra){
+    ctx.fillStyle='#c99aff';
+    ctx.fillRect(boostX+2,boostY+2,(boostW-4)*extra/50,boostH-4);
+  }
+  ctx.fillText(extra?'CHARGE '+state.player.maxBoostMeter+' +'+Math.ceil(extra):
+    'CHARGE '+Math.floor(state.player.boostMeter)+'/'+state.player.maxBoostMeter,boostX,boostY-4);
   
   // Lives indicator - Made smaller
   ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * leftPanelTransparency})`;

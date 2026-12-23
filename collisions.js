@@ -1,5 +1,5 @@
 import {field as specialField,defend,impact} from './specialty.js';
-import {linkedRank,slowRadius,intercept} from './progression.js';
+import {intercept} from './progression.js';
 import {hitWreck,splashWreck} from './graveyard.js';
 import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
@@ -39,15 +39,13 @@ function applyPlayerDamage(damage, guaranteed=false) {
 export { applyPlayerDamage };
 
 export function updateLightning() {
-  const field=linkedRank(3);
   state.filterLightning(l => {
     if(l.wait>0){l.wait--;return true;}
     // Scale displacement only, so homing rounds keep their own velocity.
     const {run:r,goldStar:g,goldStarAura:a}=state;
     const slow=r.slow;
-    const link=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? Math.max(.25,1-.12*slow-.03*field) : 1;
-    const near=field&&Math.hypot(l.x-state.player.x,l.y-state.player.y)<=slowRadius();
-    const factor=(near?Math.min(link,1-.10*field):link)*specialField(l);
+    const link=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? Math.max(.25,1-.12*slow) : 1;
+    const factor=link*specialField(l);
     if(!factor)return false;
     if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
@@ -247,7 +245,7 @@ function pawnMirror(b,damage){
 // Test the fuse after interceptors so a reflected missile cannot hit through a shield.
 function hits(b,e,r){
   const x=e.x-b.x,y=e.y-b.y,d=x*x+y*y;
-  if(!b.missile)return d<r*r;
+  if(!b.missile||b.proximity===false)return d<r*r;
   const direct=d<r*r;
   if(!direct){
     if(!(d<=(r+32)**2)||x*b.dx+y*b.dy>0||e.health<=0)return false;
@@ -535,7 +533,7 @@ export function updateLightningStrikes() {
         if(state.enemies.includes(target)||state.diamonds.includes(target)||state.tanks.includes(target)||
            state.walkers.includes(target)||state.mechs.includes(target)||state.dropships.includes(target)){
           // Apply continuous damage
-          const damagePerFrame = 1;
+          const damagePerFrame = state.run.kit?.id===1 ? .52 : 1;
           state.damageEnemy(target,damagePerFrame);
           
           // Visual feedback

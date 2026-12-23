@@ -1,4 +1,4 @@
-import {depth,hasPickups,linkedRank} from './progression.js';
+import {depth,hasPickups} from './progression.js';
 import * as state from './state.js';
 
 
@@ -135,12 +135,10 @@ export function applyGoldStarAuraEffects() {
   if(a.active&&depth(2)&&g.alive&&g.health>0&&g.health<g.maxHealth){
     g.health=Math.min(g.maxHealth,g.health+depth(2)/60);
   }
-  if(r.shield&&p.shieldActive&&p.shieldHealth<p.maxShieldHealth)
-    p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+linkedRank(2)*r.shield/120);
   if (!a.active || !r.heal) return;
   for (const unit of [p,g]) {
     if (unit.health<=0 || unit.health>=unit.maxHealth) continue;
-    unit.healAccumulator=(unit.healAccumulator||0)+r.heal*(1+.1*linkedRank(3))/60;
+    unit.healAccumulator=(unit.healAccumulator||0)+r.heal/60;
     const hp=Math.floor(unit.healAccumulator);
     unit.health=Math.min(unit.maxHealth,unit.health+hp);
     unit.healAccumulator-=hp;

@@ -199,10 +199,11 @@ function launchNext(p,r){
   const salvo=r.salvo;
   if(!pickup(1)||p.voltronMode){r.salvo=null;return;}
   if(state.frameCount<salvo.next)return;
-  const a=salvo.angle,side=salvo.left%2?1:-1;
+  const a=salvo.angle,side=salvo.twin?(salvo.left%2?1:-1):0;
   state.pushBullet({x:p.x-side*10*Math.sin(a),y:p.y+side*10*Math.cos(a),
     owner:'player',dx:9*Math.cos(a),dy:9*Math.sin(a),size:7,damage:6+r.seeker,
-    homing:true,homingStrength:.095+.012*r.seeker,missile:true,color:'#ffd862'});
+    homing:salvo.rank>=3,homingStrength:.095+.012*r.seeker,missile:true,
+    proximity:salvo.rank===5,plasma:salvo.rank===5,aoeRadius:salvo.rank===5?65:0,color:'#ffd862'});
   salvo.next=state.frameCount+9;
   if(!--salvo.left)r.salvo=null;
 }
@@ -345,7 +346,6 @@ export function handleShooting() {
       state.setShootCooldown(assisted?7:6);
       return;
     }
-    if(r.kit?.id===0&&r.kit.reload>0)return;
     if(p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim())){
       const n=p.megaCannonLevel;
       state.pushBullet({x:p.x,y:p.y,owner:'player',dx:12*Math.cos(baseAngle),dy:12*Math.sin(baseAngle),
@@ -353,12 +353,6 @@ export function handleShooting() {
       p.megaShotCooldown=180;
     }
 
-    // Independent rear guns cover the blind side, including outside the aura.
-    for(let i=0;i<state.run.rear;i++){
-      const angle=baseAngle+Math.PI+(i-(state.run.rear-1)/2)*.24;
-      state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*10,dy:Math.sin(angle)*10,
-        size:5,owner:'player',damage:8,color:'#68eaff',rear:true});
-    }
     // Split a limited volley budget across the spread. A centred shot
     // still rewards aiming, while the outer pellets cover flanking ships.
     const patternBoost=1+.04*pickup(0),payload=pickup(1);
@@ -369,9 +363,14 @@ export function handleShooting() {
           dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,size,damage,...props});
       }
     }
-    const speed=10+2*r.velocity,tick=++r.weaponVolley;
+    const speed=10+2*r.velocity;
     const cycle=primary(baseAngle,patternBoost);
-    if(cycle<0){state.setShootCooldown(cycle===-2?12:1);r.weaponVolley--;return;}
+    if(cycle<0){state.setShootCooldown(cycle===-2?12:1);return;}
+    // A faster mount must not also multiply rear, wing and payload fire.
+    r.payloadClock=(r.payloadClock??10)+(cycle||10);
+    const trigger=r.payloadClock>=10;
+    if(trigger)r.payloadClock%=10;
+    const tick=trigger?++r.weaponVolley:r.weaponVolley;
     if(!cycle&&r.twin){
       for(const side of [-1,1])state.pushBullet({x:p.x-side*7*Math.sin(baseAngle),y:p.y+side*7*Math.cos(baseAngle),
         dx:speed*Math.cos(baseAngle),dy:speed*Math.sin(baseAngle),owner:'player',size:6,color:'#ff975d',damage:(11+r.twin)*patternBoost/2});
@@ -380,25 +379,34 @@ export function handleShooting() {
       volley(2,.44,speed,5,2*patternBoost,{color:'#72faff'});
     }else if(!cycle&&r.quad)volley(4,.165,speed,6,(13+r.quad)*patternBoost/4,{color:'#dfa2ff'});
     else if(!cycle)volley(1,0,speed,6,10);
-    if(r.seeker&&tick%(8-r.seeker)===0)volley(1,0,11,6,7*(1+.08*payload),{color:'#ffad55',homing:true,homingStrength:.085+.01*payload});
-    if(r.arc&&tick%Math.max(4,12-2*r.arc-Math.ceil(payload/2))===0)state.triggerArc(r.arc);
-    if(r.plasma&&tick%8===0)volley(1,0,8,9,7*(1+.08*payload),{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma+4*payload});
-    if(r.repulsor&&tick%(10-r.repulsor)===0)volley(2,.4,10,7,3,{color:'repulsor',repulsor:true,range:180});
-    if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
-      state.run.crossfireCount=0;
-      volley(2,1.4,11,6,6,{color:'#ffb55a'});
-    }
     const missiles=pickup(1),attack=depth(0);
     if(missiles&&!r.salvo&&state.frameCount>=r.missileAt){
       r.missileAt=state.frameCount+66;
-      r.salvo={left:missiles,next:state.frameCount,angle:baseAngle};
+      const twin=missiles===2||missiles>=4;
+      r.salvo={left:twin?2:1,twin,rank:missiles,next:state.frameCount,angle:baseAngle};
       launchNext(p,r);
     }
-    if(attack&&++state.run.volleys>=Math.max(4,9-attack)){
-      state.run.volleys=0;
-      for(const sign of [-1,1]){
-        state.pushBullet({x:state.player.x-sign*16*Math.sin(baseAngle),y:state.player.y+sign*16*Math.cos(baseAngle),
-          owner:'player',dx:13*Math.cos(baseAngle),dy:13*Math.sin(baseAngle),damage:attack>=3?6:4,homing:attack>=5,size:6,color:'#ff8656'});
+    if(trigger){
+      // Independent rear guns cover the blind side, including outside the aura.
+      for(let i=0;i<state.run.rear;i++){
+        const angle=baseAngle+Math.PI+(i-(state.run.rear-1)/2)*.24;
+        state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*10,dy:Math.sin(angle)*10,
+          size:5,owner:'player',damage:8,color:'#68eaff',rear:true});
+      }
+      if(r.seeker&&tick%(8-r.seeker)===0)volley(1,0,11,6,7*(1+.08*payload),{color:'#ffad55',homing:true,homingStrength:.085+.01*payload});
+      if(r.arc&&tick%Math.max(4,12-2*r.arc-Math.ceil(payload/2))===0)state.triggerArc(r.arc);
+      if(r.plasma&&tick%8===0)volley(1,0,8,9,7*(1+.08*payload),{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma+4*payload});
+      if(r.repulsor&&tick%(10-r.repulsor)===0)volley(2,.4,10,7,3,{color:'repulsor',repulsor:true,range:180});
+      if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
+        state.run.crossfireCount=0;
+        volley(2,1.4,11,6,6,{color:'#ffb55a'});
+      }
+      if(attack&&++state.run.volleys>=Math.max(4,9-attack)){
+        state.run.volleys=0;
+        for(const sign of [-1,1]){
+          state.pushBullet({x:state.player.x-sign*16*Math.sin(baseAngle),y:state.player.y+sign*16*Math.cos(baseAngle),
+            owner:'player',dx:13*Math.cos(baseAngle),dy:13*Math.sin(baseAngle),damage:attack>=3?6:4,homing:attack>=5,size:6,color:'#ff8656'});
+        }
       }
     }
     // Carry fractional frames so each fire-rate rank matters.

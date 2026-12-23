@@ -54,7 +54,7 @@ const modules=[
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const kit=()=>s.run.kit;
 const level=i=>kit().mods[i]||0;
-const capacity=()=>Math.round(guns[kit().weapon][1]*(1+.25*level(0)));
+const capacity=i=>Math.round(guns[i][1]*(1+.25*level(0)));
 export const fusionEffect=()=>kit()?kits[kit().id][4]:'';
 export const shieldGain=()=>kit()?.id===3?7.5:15;
 function hull(n){
@@ -67,7 +67,7 @@ function shield(n){
 }
 function choose(id){
   const p=s.player;
-  s.run.kit={id,mods:[],weapon:0,owned:[true],ammo:120,reload:0,plates:[],fleet:[],effects:[],
+  s.run.kit={id,mods:[],mounts:id<2?[{i:0,ammo:120,reload:0,wait:0}]:[],plates:[],fleet:[],effects:[],
     blinkAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
   if(id===2){hull(80);shield(40);}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
@@ -76,7 +76,7 @@ function choose(id){
 function upgrade(id,i){
   const k=kit(),p=s.player;
   k.mods[i]=level(i)+1;
-  if(id===0&&i===0)k.ammo=capacity();
+  if(id===0&&i===0)for(const m of k.mounts)if(!m.reload)m.ammo=capacity(m.i);
   if(id===1&&i===0){p.maxBoostMeter+=30;p.boostMeter+=30;}
   if(id===1&&i===1)s.run.regen+=.30;
   if(id===2&&i===0)hull(25);
@@ -86,9 +86,8 @@ function upgrade(id,i){
 }
 export function specialtyItems(){
   const k=kit();
-  function row(name,desc,hint,lane,rank,max,cost,install,lock='',label=''){
-    return {name,desc,hint,lane,rank,max,cost,install,lock,weapon:true,special:true,owned:rank>0,
-      action:lock?'LOCKED':label||(cost==null?'MAX':(rank?'RANK UP ':'INSTALL ')+cost)};
+  function row(name,desc,hint,lane,rank,max,cost,install){
+    return {name,desc,hint,lane,rank,max,cost,install,weapon:true,special:true,owned:rank>0};
   }
   if(!k)return kits.map(([name,ai,lane,desc],id)=>({
     name,desc,lane,hint:'Glitch • '+ai+'    /    Fusion • '+kits[id][4],cost:0,starter:true,
@@ -100,11 +99,11 @@ export function specialtyItems(){
   }));
   const {id}=k,[name,ai,lane]=kits[id],list=[];
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
-    const active=k.weapon===i;
-    list.push(row(title,id?a+' charge per volley • '+b+' frame cycle':a+' rounds • '+b+'s base reload',
-      ai+' • Switch owned weapons in the workshop',lane,+!!k.owned[i],1,active?undefined:k.owned[i]?0:35,()=>{
-        k.weapon=i;k.owned[i]=true;k.reload=0;if(!id)k.ammo=capacity();
-      },active?'Equipped':'',k.owned[i]?'EQUIP':'BUY + EQUIP 35'));
+    if(k.mounts.some(m=>m.i===i))return;
+    list.push(row(title,id?['','Splash damage around each hit.','Arc to a second nearby enemy.','Sweep a wide arc ahead.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:a+' rounds • '+b+'s base reload',
+      id?'Stacks with your weapons and shares boost.':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
+        k.mounts.push({i,ammo:id?0:capacity(i),reload:0,wait:0});
+      }));
   });
   modules[id].forEach(([title,desc,max=3],i)=>{
     const rank=level(i);
@@ -138,56 +137,88 @@ function pulse(o,r,color,damage=0){
 }
 function recharge(n){
   const p=s.player;
-  if(!p.voltronMode&&!(s.run.empUntil>s.frameCount))p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+n);
+  if(p.boostMeter<p.maxBoostMeter&&!p.voltronMode&&!(s.run.empUntil>s.frameCount))p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+n);
 }
 export function primary(a,boost,fused=false){
   const k=kit(),p=s.player,r=s.run;
   if(!k||k.id>1)return 0;
-  const i=k.weapon,n=r.quad?4:r.triple?3:r.twin?2:1;
-  const power=boost*(1+.06*(r.twin+r.triple+r.quad))*(fused?1.5:1);
+  const count=k.mounts.length;
+  // One common trigger clock, independent firing intervals and magazines.
+  // Budget starts near stock DPS. Extra guns add 20% of the first gun's
+  // budget each, shared across all mounts and normalised for cadence.
+  const scale=.42*(1+.20*(count-1))/count;
+  const cycle=k.mounts.some(m=>(k.id?beams[m.i][2]:guns[m.i][3])===3)?3:5;
+  // All learned patterns contribute to one fan, with a bounded projectile count.
+  const n=1+(r.twin?1:0)+(r.triple?2:0)+(r.quad?3:0);
+  const pattern=boost*(1+.06*(r.twin+r.triple+r.quad))*(fused?2:1);
   k.angle=a;
-  function fan(count,spread,dmg,props,v){
-    for(let j=0;j<count;j++){
-      const offset=j-(count-1)/2,angle=a+offset*spread;
-      const o=count===2?{x:p.x-14*offset*Math.sin(a),y:p.y+14*offset*Math.cos(a)}:p;
-      shot(o,angle,dmg*power/count,props,v+2*r.velocity);
-    }
-  }
-  if(!k.id){
-    if(!fused&&k.reload>0)return -1;
-    const [,,seconds,period,dmg]=guns[i],blast=fused||i===4||level(3)>0;
-    if(!fused&&--k.ammo<=0){k.reload=Math.round(seconds*60*(1-.15*level(1)));sfx('switch');}
-    fan(i===2?5+n:n,i===2?.13:n===2?0:.115,dmg,{
-      size:[5,4,5,9,12,8][i],color:i===5?'#fff6bc':'#ff943e',plasma:blast,
-      aoeRadius:blast?38+12*level(3)+18*level(6)+(i===4?38:0):0,
-      pierces:level(2)+(i===5?3:0),bounces:level(4),frags:level(5)},[14,15,12,13,10,21][i]);
-    if(level(7)&&r.weaponVolley%(6-level(7))===0)for(const side of [-1,1])shot(p,a+side*Math.PI/2,10);
-    return fused?Math.min(6,period):period;
-  }
-  const [,cost,period,dmg]=beams[i],drain=cost*(1-.15*level(2));
-  if(!fused&&(r.empUntil>s.frameCount||p.boostMeter<drain||k.empty)){
-    if(p.boostMeter<drain)k.empty=true;
+  if(k.id&&!fused&&(r.empUntil>s.frameCount||k.empty)){
     shot(p,a,4,{color:'#adb7c9'});return -2;
   }
-  if(!fused){p.boostMeter-=drain;if(p.boostMeter<drain)k.empty=true;}
-  const d=dmg*(k.sync?1.25:1);
-  if(i===4){
-    pulse(p,135+35*level(5),'#53fff3',d*power*r.damage);
-    if(k.sync)pulse(s.goldStar,95+35*level(5),'#e988ff',d*.45*power*r.damage);
-  }else{
-    const wave=i===3;
-    fan(wave?5+n+level(4):n,wave?.14+.016*level(4):n===2?0:.105,d,{
-      size:wave?11:i===1?14:7,color:wave?'#88ffed':'#73caff',plasma:i===1,aoeRadius:i===1?85:0,
-      pierces:level(3)+(i===5?2:0),beam:i===0||i===5},wave?10:i===1?11:18);
-    if(i===2)s.triggerArc(3);
+  let fired=false;
+  for(const mount of k.mounts){
+    const i=mount.i;
+    if(!fused&&mount.reload>0)continue;
+    if(mount.wait>0){mount.wait-=cycle;continue;}
+    const period=k.id?beams[i][2]:guns[i][3];
+    const base=k.id?beams[i][3]:guns[i][4];
+    const power=pattern*scale*2*period/base;
+    mount.wait+=period-cycle;
+    fireMount(mount,i,power);
   }
-  if(fused||k.sync&&r.weaponVolley%5===0)for(let j=-2;j<=2;j++)shot(s.goldStar,a+j*.18,5,{color:'#ed99ff',size:8});
-  if(fused)shot(p,a,18,{beam:true,color:'#fff',pierces:3},20);
-  return fused?Math.min(6,period):period;
+  if(!fired)return -1;
+  k.salvos=(k.salvos||0)+1;
+  if(!k.id&&level(7)&&k.salvos%(6-level(7))===0)
+    for(const side of [-1,1])shot(p,a+side*Math.PI/2,4);
+  if(k.id){
+    if(fused||k.sync&&k.salvos%5===0)
+      for(let j=-2;j<=2;j++)shot(s.goldStar,a+j*.18,fused?3:1.2,{color:'#ed99ff',size:8});
+    if(fused)shot(p,a,9,{beam:true,color:'#fff',pierces:3},20);
+  }
+  return cycle;
+
+  function fireMount(mount,i,power){
+    function fan(count,spread,dmg,props,v){
+      for(let j=0;j<count;j++){
+        const offset=j-(count-1)/2,angle=a+offset*spread;
+        const o=count===2?{x:p.x-14*offset*Math.sin(a),y:p.y+14*offset*Math.cos(a)}:p;
+        shot(o,angle,dmg*power/count,props,v+2*r.velocity);
+      }
+    }
+    if(!k.id){
+      fired=true;
+      const [,,seconds,,dmg]=guns[i],blast=fused||i===4||level(3)>0;
+      if(!fused&&--mount.ammo<=0){mount.reload=Math.round(seconds*60*(1-.15*level(1)));sfx('switch');}
+      fan(i===2?5+n:n,i===2?.13:n===2?0:.115,dmg,{
+        size:[5,4,5,9,12,8][i],color:i===5?'#fff6bc':'#ff943e',plasma:blast,
+        aoeRadius:blast?38+12*level(3)+18*level(6)+(i===4?38:0):0,
+        pierces:level(2)+(i===5?3:0),bounces:level(4),frags:level(5)},[14,15,12,13,10,21][i]);
+      return;
+    }
+    const [,cost,interval,dmg]=beams[i];
+    // Limit the drain of fast emitters so a new beam still increases output.
+    const drain=Math.min(cost,.72*interval)*(1-.15*level(2))*(1+.025*(count-1))/count;
+    if(!fused&&p.boostMeter<drain){
+      k.empty=true;return;
+    }
+    fired=true;
+    if(!fused)p.boostMeter-=drain;
+    const d=dmg*(k.sync?1.25:1);
+    if(i===4){
+      pulse(p,135+35*level(5),'#53fff3',d*power*r.damage);
+      if(k.sync)pulse(s.goldStar,95+35*level(5),'#e988ff',d*.45*power*r.damage);
+    }else{
+      const wave=i===3;
+      fan(wave?5+n+level(4):n,wave?.14+.016*level(4):n===2?0:.105,d,{
+        size:wave?11:i===1?14:7,color:wave?'#88ffed':'#73caff',plasma:i===1,aoeRadius:i===1?85:0,
+        pierces:level(3)+(i===5?2:0),beam:i===0||i===5},wave?10:i===1?11:18);
+      if(i===2)s.triggerArc(3);
+    }
+  }
 }
 export function impact(b,e){
   if(b.frags){
-    for(let j=0;j<b.frags*2;j++)shot(e,j*Math.PI/b.frags,4,{size:4});
+    for(let j=0;j<b.frags*2;j++)shot(e,j*Math.PI/b.frags,Math.min(2,b.damage*.12),{size:4});
     b.frags=0;
   }
   if(!b.pierces)return false;
@@ -378,13 +409,15 @@ export function specialtyTick(){
     }
   }
   if(k.id===0){
-    if(k.reload>0&&!p.voltronMode){
-      k.reload-=k.sync?1.35:1;
-      if(k.reload<=0){k.ammo=capacity();k.reload=0;sfx('switch');}
+    let loading=false;
+    for(const m of k.mounts)if(m.reload>0&&!p.voltronMode){
+      m.reload=Math.max(0,m.reload-(k.sync?1.35:1));
+      if(!m.reload){m.ammo=capacity(m.i);sfx('switch');}
+      else loading=true;
     }
-    if(k.sync&&!p.voltronMode&&t%(k.reload?9:42)===0){
+    if(k.sync&&!p.voltronMode&&t%(loading?15:48)===0){
       const e=target(g,false,true);
-      if(e)shot(g,bearing(g,e),13,{drone:true,plasma:true,aoeRadius:46,color:'#ffa654'});
+      if(e)shot(g,bearing(g,e),7,{drone:true,plasma:true,aoeRadius:46,color:'#ffa654'});
     }
   }else if(k.id===1){
     if(r.empUntil>t&&r.empUntil!==k.empEnd){
@@ -427,8 +460,8 @@ export function drawSpecialty(c){
   if(k.id===4&&s.goldStar.alive)for(const d of k.fleet)if(d.hp>0){
     arc(d,7,color,1,0,Math.PI*2,4);arc(d,11,'#fff',.9,-1.57,-1.57+6.28*d.hp/45);
   }
-  const detail=k.id===0?guns[k.weapon][0]+' '+(p.voltronMode?'∞':k.reload?'RELOAD '+(k.reload/(k.sync?81:60)).toFixed(1)+'s':k.ammo+'/'+capacity()):
-    k.id===1?(k.empty?'BACKUP':beams[k.weapon][0])+' '+Math.floor(p.boostMeter):
+  const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
+    k.id===1?(k.empty?'BACKUP':k.mounts.length+' emitters')+'  '+Math.floor(p.boostMeter):
     k.id===2?'Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length:
     k.id===3?(t<k.saveAt?'Dodge '+Math.ceil((k.saveAt-t)/60)+'s':'Dodge ready'):
     (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.hp>0).length+'/'+k.fleet.length;

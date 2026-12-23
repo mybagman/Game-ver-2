@@ -17,9 +17,9 @@ export function loadout(){
 }
 export const boosts=[
   {name:'RAPID',detail:'Fire rate',color:'#ff8052'},
-  {name:'SEEK',detail:'Homing missiles',color:'#ffd862'},
-  {name:'SHIELD',detail:'One hit',color:'#44ffde'},
-  {name:'SLOW',detail:'Bullet slow',color:'#bf97ff'},
+  {name:'ROCKET',detail:'Rocket launcher',color:'#ffd862'},
+  {name:'REPAIR',detail:'Repair 5 hull',color:'#44ffde'},
+  {name:'BOOST',detail:'Restore 25 charge',color:'#bf97ff'},
   {name:'STORM',detail:'Firestorm',color:'#ff6889'}
 ];
 export const goals=[12,30,54,84];
@@ -34,14 +34,13 @@ export function linked(){
 }
 export const active=id=>rank(id)>0&&linked();
 export const linkedRank=id=>linked()?rank(id):0;
-export const slowRadius=()=>80+16*rank(3);
-export const regen=()=>12-rank(2)*2;
+export const rocketNames=['','One rocket','Twin rockets','Homing missile','Twin homing missiles','Twin homing • proximity blast'];
 export function clearPickups(){
-  Object.assign(s.run,{boosts:[],boostUntil:0,wardReady:0,flashAt:0,missileAt:0,salvo:null,storm:null,fireStorm:false});
+  Object.assign(s.run,{boosts:[],boostUntil:0,flashAt:0,missileAt:0,salvo:null,storm:null,fireStorm:false});
 }
 export function dropOnLoss(){
   // A maxed track sheds one matching capsule, even if Glitch was offline.
-  const ids=[0,1,2,3].filter(id=>rank(id)===5);
+  const ids=[0,1].filter(id=>rank(id)===5);
   clearPickups();
   if(!ids.length)return;
   const {width:w,height:h}=s.canvas;
@@ -56,7 +55,7 @@ export function dropOnLoss(){
 }
 export function startFlight(){
   clearPickups();
-  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,weaponVolley:0,crossfireCount:0,
+  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,weaponVolley:0,payloadClock:10,crossfireCount:0,
     blockAt:0,pulse:null,repulseAt:null});
 }
 export function dropBoost(e,x,y){
@@ -79,16 +78,25 @@ export function dropBoost(e,x,y){
 export function collectBoost(id){
   const r=s.run,b=boosts[id],n=rank(id)+1;
   if(!b||n>(id===4?1:5))return;
-  r.boosts??=[];r.boosts[id]=n;
-  if(id===2)r.wardReady=Math.min(r.wardReady||0,s.frameCount+regen()*60);
+  const p=s.player;
   r.flashAt=s.frameCount+30;r.flashColor=b.color;
-  const details=['Fire rate +'+10*n+'%',n+' homing missile'+(n>1?'s':''), (n===5?'Reflect':'Shield')+' / '+regen()+'s regen','Bullet slow '+10*n+'%'];
-  const pattern=r.twin?'Twin':r.triple?'Triple':r.quad?'Quad':'';
-  if(pattern)details[0]=pattern+' +'+10*n+'% rate / +'+4*n+'% damage';
-  if(r.seeker||r.plasma||r.arc)details[1]=n+' rockets + enhanced payloads';
-  if(r.shield)details[2]+=' + battery repair';
-  if(r.slow||r.heal)details[3]+=' + stronger fields';
-  r.boostText=id===4?'FIRESTORM STORED  /  F or tap':details[id]+'  •  '+n+'/5  THIS STAGE';
+  if(id===2){
+    const gain=p.health>0?Math.min(5,p.maxHealth-p.health):0;
+    p.health+=gain;
+    r.boostText=gain?'REPAIR  +'+Math.ceil(gain)+' HP':'HULL FULL';
+  }else if(id===3){
+    const limit=p.maxBoostMeter+(p.boostMeter>=p.maxBoostMeter?50:0);
+    const gain=Math.min(25,limit-p.boostMeter);
+    p.boostMeter+=gain;
+    const extra=Math.floor(p.boostMeter-p.maxBoostMeter);
+    r.boostText='BOOST  +'+Math.round(gain)+(extra>0?'   /   RESERVE '+extra:'');
+  }else{
+    r.boosts??=[];r.boosts[id]=n;
+    if(id===1)r.salvo=null;
+    const pattern=r.twin?'Twin':r.triple?'Triple':r.quad?'Quad':'';
+    const rate=pattern?pattern+' +'+10*n+'% rate / +'+4*n+'% damage':'Fire rate +'+10*n+'%';
+    r.boostText=id===4?'FIRESTORM STORED  /  F or tap':(id===1?rocketNames[n]:rate)+'  •  '+n+'/5';
+  }
   r.boostUntil=s.frameCount+100;
   sfx('overdrive');
 }
@@ -150,9 +158,6 @@ export function intercept(shot){
   let reflect=false;
   if(shot&&p.voltronMode&&r.path[0]?.lane===1){
     reflect=true;
-  }else if(active(2)&&t>=r.wardReady){
-    r.wardReady=t+60*regen();
-    reflect=rank(2)===5;
   }else{
     if(!shot||!depth(1)||t<r.blockAt)return false;
     r.blockAt=t+60*Math.max(5,11-depth(1));
