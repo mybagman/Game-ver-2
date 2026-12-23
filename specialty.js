@@ -3,11 +3,11 @@ import {sfx} from './sound.js';
 
 // Each row is a workshop choice, followed by the kit's exclusive modules.
 const kits=[
-  ['Ballistics','Gunner',0,'Directional guns, reload cover. −15% speed.','Explosive barrage'],
+  ['Ballistics','Gunner',0,'Heavy guns and reloads. Move 15% slower.','Explosive barrage'],
   ['Energy','Reactor',0,'Boost-powered fire. EMP drains extra charge.','Unlimited beam waves'],
-  ['Heavy Armour','Sentinel',1,'+80 hull, +40 shield. −30% speed, shorter dash.','Reflecting armour rings'],
-  ['Evasion','Phantom',1,'Fast blink and slow field. −40 hull, half shields.','Time freeze and blink strikes'],
-  ['Drone Commander','Commander',2,'Fleet of up to six. −35% ship firepower.','Fleet swarm']
+  ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
+  ['Evasion','Phantom',1,'Blink and slow bullets. −15 hull, half shields.','Time freeze and blink strikes'],
+  ['Drone Commander','Commander',2,'Start with 3 drones. −35% ship firepower.','Fleet swarm']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
@@ -85,13 +85,19 @@ function upgrade(id,i){
   if(id===4&&i===3)shield(10);
 }
 export function specialtyItems(){
-  const k=kit(),root=s.run.path[0]?.lane;
+  const k=kit();
   function row(name,desc,hint,lane,rank,max,cost,install,lock='',label=''){
     return {name,desc,hint,lane,rank,max,cost,install,lock,weapon:true,special:true,owned:rank>0,
       action:lock?'LOCKED':label||(cost==null?'MAX':(rank?'RANK UP ':'INSTALL ')+cost)};
   }
-  if(!k)return kits.map(([name,ai,lane,desc],id)=>row(name,desc,ai+' • Permanent this run • '+kits[id][4],
-    lane,0,1,0,()=>{choose(id);s.run.cursor=0;},root==null?'Choose first fork':root!==lane?'Other branch':'','CHOOSE FREE'));
+  if(!k)return kits.map(([name,ai,lane,desc],id)=>({
+    name,desc,lane,hint:'Glitch • '+ai+'    /    Fusion • '+kits[id][4],cost:0,starter:true,
+    install(){
+      choose(id);
+      s.run.kit.name=name;
+      s.run.path.push({id:0,lane,rank:1});
+    }
+  }));
   const {id}=k,[name,ai,lane]=kits[id],list=[];
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     const active=k.weapon===i;

@@ -3,7 +3,6 @@ import {sfx} from './sound.js';
 
 export const branches=['Attack','Defence','Support'];
 export const colors=['#ff8452','#54ecff','#e3a0ff'];
-export const forkCount=7;
 export function depth(id){
   let count=0;
   for(const step of s.run.path)if(step.lane===id)count++;
@@ -14,7 +13,7 @@ export function spec(){
   return id==null?null:{id,tier:Math.min(5,depth(id)),color:colors[id]};
 }
 export function loadout(){
-  return s.run.path.map(step=>branches[step.lane][0]).join('·')||'STOCK';
+  return s.run.kit?.name.toUpperCase()||'STOCK';
 }
 export const boosts=[
   {name:'RAPID',detail:'Fire rate',color:'#ff8052'},
