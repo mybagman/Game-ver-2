@@ -310,3 +310,34 @@ for(const withoutClaw of [false,true]){
   assert(!fast.reactor&&!active().length);
 }
 console.log('PASS Claw deflection and spikes, plasma, servo crush, paired blast radius and EMP stun limit');
+
+// Measure the actual hitbox travel, including the last chance to sidestep.
+for(const dodge of [false,true]){
+  const pair=boss();pair.clock=65;
+  Object.assign(pair.ai,{x:480,y:170});
+  pair.grab={age:0,x:p.x,y:p.y};
+  const tick=()=>{crusher(pair,hurt);pair.clock++;yardSignals(c);};
+  tick();assert(pair.ai.y<170&&pair.ai.y>169);
+  for(let i=1;i<30;i++)tick();
+  assert.equal(pair.ai.y,106);
+  tick();const first=pair.ai.y-106;
+  for(let i=0;i<9;i++)tick();
+  const y=pair.ai.y;tick();
+  assert(pair.ai.y-y>first*7);
+  for(let i=0;i<30&&!pair.grab?.lock;i++)tick();
+  assert(pair.grab?.lock&&!pair.grab.held);
+  if(dodge){
+    p.x+=100;
+    for(let i=0;i<12;i++)tick();
+    assert(!pair.grab);assert.equal(p.health,100);
+  }else{
+    for(let i=0;i<12&&!pair.grab?.held;i++)tick();
+    assert(pair.grab?.held);
+    const contact=pair.ai.y;
+    for(let i=0;i<4;i++)tick();
+    assert.equal(pair.ai.y,contact-29);
+    for(let i=0;i<8;i++)tick();
+    assert.equal(pair.ai.y,contact);
+  }
+}
+console.log('PASS wind-up, acceleration, committed dodge and recoil');

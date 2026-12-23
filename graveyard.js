@@ -444,8 +444,41 @@ function operateArm(pair,unit,hurt){
   if(k>=78)unit.arm=null;
 }
 
-// The emitter and collision test share the same arena coordinates. Freeze
-// the bearing after tracking so the player can dodge across the firing line.
+// Both claws use the same physical motion for the sprite and the hit test.
+function strike(ai,f,q,canGrab){
+  const age=++f.age;
+  if(!f.lock){f.x=q.x;f.y=q.y;}
+  if(age<=30){
+    f.origin??={x:ai.x,y:ai.y};
+    f.angle=aim(f.origin,f);
+    const u=age/30;
+    f.wind=u*u*(3-2*u);
+    placeClaw(ai,f.origin,f.angle,-64*f.wind);
+    return;
+  }
+  if(age===31)sfx('launch');
+  if(!f.lock&&(distance(ai,f)<138||age>=62))f.lock=true;
+  f.angle=aim(ai,f);
+  f.speed=Math.min(22,2+.20*(age-30)**2);
+  const gap=distance(ai,f);
+  Object.assign(ai,point(ai,f.angle,Math.min(gap,f.speed)));
+  if(distance(ai,q)<36&&canGrab){
+    f.held=1;f.x=q.x;f.y=q.y;
+    sfx('hit');
+  }else if(gap<=f.speed||age>=112)return 'miss';
+}
+function placeClaw(ai,origin,angle,d){
+  const pos=point(origin,angle,d);
+  ai.x=clamp(pos.x,s.canvas.width);ai.y=clamp(pos.y,s.canvas.height);
+}
+// Kick back hard for four ticks, then let the hydraulic joint settle.
+function recoil(ai,f){
+  const t=f.held;
+  const u=Math.min(1,(t-1)/4),v=Math.max(0,(t-5)/8);
+  f.kick=(1-(1-u)**3)*(1-v*v*(3-2*v));
+  placeClaw(ai,f,f.angle,-29*f.kick);
+}
+
 function freezeTurn(pair,k,hurt){
   const ai=pair.ai,q=s.player;
   if(!alive(ai)||q.invulnerable||q.health<=0){pair.freeze=null;return false;}
@@ -454,21 +487,13 @@ function freezeTurn(pair,k,hurt){
   }
   const f=pair.freeze;
   if(!f)return false;
-  const age=++f.age;
   if(!f.held){
-    f.x=q.x;f.y=q.y;
-    if(age<32)return true;
-    if(age===32)sfx('launch');
-    // Pursue continuously, then commit to the last short lunge.
-    if(!f.lock&&(distance(ai,q)<110||age>=114))f.lock={x:q.x,y:q.y};
-    const target=f.lock||q;
-    Object.assign(ai,point(ai,aim(ai,target),Math.min(f.lock?13:8.8,distance(ai,target))));
-    if(distance(ai,q)<36&&canHit(q)&&!q.voltronMode){
-      f.held=1;f.x=q.x;f.y=q.y;hurt(12);sfx('hit');
-    }else if(f.lock&&distance(ai,f.lock)<1||age>=145)pair.freeze=null;
+    if(strike(ai,f,q,canHit(q)&&!q.voltronMode)==='miss')pair.freeze=null;
+    if(f.held)hurt(12);
   }
   if(f.held){
-    ai.x=q.x=f.x;ai.y=q.y=f.y;q.vx=q.vy=0;
+    if(f.held<=13)recoil(ai,f);
+    q.x=f.x;q.y=f.y;q.vx=q.vy=0;
     if(++f.held===32)hurt(6);
     if(f.held>=62||q.health<=0)pair.freeze=null;
   }
@@ -626,19 +651,13 @@ export function crusher(pair,hurt){
   }
   if(q.invulnerable){pair.grab=null;return;}
   const g=pair.grab;
-  if(++g.age>=31&&!g.held){
-    if(!g.lock){
-      g.x=q.x;g.y=q.y;
-      if(distance(ai,q)<95)g.lock=true;
-    }
-    steer(ai,g.x,g.y,14);
-    if(distance(ai,q)<36&&!q.ramMode&&!q.dashing&&!q.boosting&&!q.voltronMode){
-      g.held=1;sfx('hit');
-    }else if(g.age>=112){pair.grab=null;pair.ready=t+112;}
+  if(!g.held&&strike(ai,g,q,!q.ramMode&&!q.dashing&&!q.boosting&&!q.voltronMode)==='miss'){
+    pair.grab=null;pair.ready=t+112;return;
   }
   if(g.held){
     const a=aim(p,ai),mouth=point(p,a,42);
-    steer(ai,mouth.x,mouth.y,9);
+    if(g.held<=13)recoil(ai,g);
+    else steer(ai,mouth.x,mouth.y,9);
     q.x=ai.x;q.y=ai.y;q.vx=q.vy=0;
     if(++g.held>=52){
       hurt(43,true);sfx('cannon');

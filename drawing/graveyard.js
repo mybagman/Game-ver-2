@@ -719,7 +719,7 @@ export function yardSignals(c){
   if(pair?.freeze||pair?.grab)clawStrike(c,pair);
   if(pair?.freeze){
     const f=pair.freeze;
-    if(!f.held)target(c,pair.ai,f.lock||f,ice);
+    if(!f.held)target(c,pair.ai,f,ice);
     else{
       ring(c,f.x,f.y,43,ice,6);
       for(let i=0;i<8;i++){
@@ -741,10 +741,20 @@ export function yardSignals(c){
 // The jaws open on approach, close around the fighter, then vent ice.
 function clawStrike(c,{ai,freeze,grab}){
   const f=freeze||grab,lock=f.lock||f.held;
-  const a=Math.atan2(f.y-ai.y,f.x-ai.x),color=freeze?ice:amber;
-  const shut=smooth((f.held||0)/8),reach=42+28*smooth(f.age/26)-34*shut;
+  const a=f.angle??Math.atan2(f.y-ai.y,f.x-ai.x),color=freeze?ice:amber;
+  const shut=smooth((f.held||0)/5),reach=42+28*(f.wind||0)-34*shut;
+  if(f.held&&f.held<13){
+    const t=f.held/13;
+    c.save();c.globalAlpha=1-t;
+    ring(c,f.x,f.y,24+64*t,color,6-4*t);c.restore();
+  }
   c.save();c.translate(ai.x,ai.y);c.rotate(a);
-  if(f.age>29&&!f.held)poly(c,color,-20,-9,-95-15*Math.sin(f.age),0,-20,9);
+  if(f.speed&&!f.held)poly(c,color,-20,-9,-20-4*f.speed,0,-20,9);
+  // Expose the piston on wind-up and compress it as the jaws take the load.
+  const piston=34+30*(f.wind||0)-28*(f.kick||0);
+  rect(c,ink,-piston,-10,piston-15,20);
+  rect(c,edge,-piston,-5,piston-15,10);
+  for(let i=0;i<4;i++)rect(c,i<(f.wind||0)*4?color:steel,-piston+7*i,-8,4,16);
   for(const side of [-1,1]){
     c.save();c.scale(1,side);
     const elbow={x:-12,y:reach},tip={x:37,y:reach-7};
