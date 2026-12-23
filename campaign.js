@@ -481,7 +481,7 @@ export function status(ctx,w,h) {
     ctx.fillStyle='#170c1c';ctx.fillRect(w/2-155,63,310,23);
     ctx.fillStyle=check?'#c62141':'#9e3925';ctx.fillRect(w/2-155,63,310*(fury||0)/480,23);
     ctx.fillStyle='#fff5c3';ctx.font='bold 15px monospace';
-    ctx.fillText(check?'CHECKMATE  /  IMPACT IN '+Math.ceil(check/6)/10+'s':flash?'CHECKMATE':(r.pair.pilot.rage?'ETERNAL RAGE  /  ':zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
+    ctx.fillText(check?'CHECKMATE  /  DODGE  '+Math.ceil(check/6)/10+'s':flash?'CHECKMATE':(r.pair.pilot.rage?'ETERNAL RAGE  /  ':zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
     ctx.font='bold 12px monospace';
   }
   const stocked=hasPickups(),online=linked();

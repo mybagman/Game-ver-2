@@ -1,13 +1,7 @@
-// Julius's chase. Only the directed fly-throughs take over the camera.
-// During live combat the terrain banks independently of the collision plane.
-import * as s from '../state.js';
+// Continuous background only. The combat renderer owns both ships and every shot.
 import {portrait} from '../story.js';
-import {drawPlayer8Bit} from './player.js';
-import {drawLeader} from '../pilots.js';
-import {heirloom} from './heirlooms.js';
 import {shape} from './ronin.js';
 import {ring} from './armada.js';
-import {sfx} from '../sound.js';
 
 const tau=Math.PI*2;
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -112,7 +106,7 @@ function island(c,t){
 }
 
 function plunge(c,t){
-  const f=t/98;
+  const f=clamp(t/122);
   sky(c,'#050c29','#184a82','#49c9eb');
   // From the curved limb of Earth into a vertical chase over the sea.
   const radius=860+f*f*3000,top=360-1100*f*f;
@@ -140,123 +134,46 @@ function submerged(c,t){
   }
   glow(c,590,30,225,'#daffff');
 }
-function fighter(c,pair,hero,x,y,angle,z,t){
-  c.save();c.translate(x,y);c.rotate(angle);c.scale(z,z);
-  const flame=hero?'#6bffff':'#ff814a';
-  shape(c,flame+'77',-10,-6,-80-t%7*4,0,-10,6);
-  shape(c,'#fffbd4',-12,-3,-55-t%5*3,0,-12,3);
-  if(hero)drawPlayer8Bit(c,{...s.player,x:0,y:0,rotation:0},1.65);
-  else if(pair.pilot.health>0)drawLeader(c,{...pair.pilot,x:0,y:0,heading:0,beat:t});
-  else {c.scale(.25,.25);heirloom(c,pair.page,t);}
-  c.restore();
-}
-// Tracer passes are staged only in the paused shots, never in the hit plane.
-function crossfire(c,x,y,t){
-  for(let i=0;i<4;i++){
-    const f=(t+i*4)%43/43;
-    for(const side of [-1,1]){
-      const dx=-2*x*side,dy=-2*y*side+44;
-      c.save();c.translate(480+x*side+dx*f,270+y*side+dy*f);
-      c.rotate(Math.atan2(dy,dx));
-      box(c,side===1?'#ffce54':'#ff5939',-26,-2,33,4);
-      box(c,'#fffcec',-12,-1,20,2);
-      c.restore();
-    }
-  }
-}
-function flyby(c,pair,t){
-  if(t<146){
-    sky(c,'#030621','#102846','#743c5e');
-    for(let i=0;i<100;i++)box(c,'#acdbff',rand(i)*960,rand(i+8)*540,2,2);
-    spirit(c,t,ease(t/30));
-    const a=t*.052;
-    crossfire(c,310*Math.cos(a),145*Math.sin(a),t);
-    for(const side of [-1,1]){
-      const b=a+(side<0?Math.PI:0);
-      fighter(c,pair,side===1,480+310*Math.cos(b),266+145*Math.sin(b),
-        Math.atan2(145*Math.cos(b),-310*Math.sin(b)),1.2+.65*Math.sin(b),t);
-    }
-    c.fillStyle='#cbfff6';c.textAlign='center';c.font='bold 19px monospace';
-    c.fillText('G L I T C H    /    That’s Goody’s signal…',480,475);
-    return;
-  }
-  t-=146;
-  if(t===0)sfx('launch');
-  if(t<98){
-    plunge(c,t);
-    for(const side of [-1,1]){
-      const d=1-t/115,a=t*.029;
-      fighter(c,pair,side===1,480+side*320*d*Math.cos(a),270+side*160*d*Math.sin(a),
-        Math.atan2(-side*Math.sin(a),-side*Math.cos(a)),2.5*d,t);
-    }
-  }else if(t<186){
-    if(t===98)sfx('airburst');
-    const f=(t-98)/88;
-    submerged(c,t);
-    for(const side of [-1,1]){
-      const x=110+f*720+side*90,y=40+Math.sin(f*Math.PI)*298+side*58;
-      fighter(c,pair,side===1,x,y,Math.atan(1.3*Math.cos(f*Math.PI)),side===1?2.25:1.1,t);
-    }
-    box(c,'rgba(212,255,255,'+clamp(1-(t-98)/14)+')',0,0,960,540);
-  }else{
-    const f=(t-186)/80;
-    island(c,t-186);
-    glow(c,740,154,410,'#fff6ce');
-    // The wake falls away beneath the lens as the two ships break through.
-    for(let i=0;i<64;i++){
-      const x=480+(i%2?1:-1)*(306-170*f)+(rand(i)-.5)*550*f;
-      const y=505-(460+rand(i+3)*560)*f+990*f*f;
-      if(y<530)ring(c,x,y,1+i%5,'#e0ffffba',2);
-    }
-    for(const side of [-1,1]){
-      fighter(c,pair,side===1,480+side*(310-f*200),520-300*Math.sin(f*1.75)+side*40,
-        -Math.PI/2-side*.5,2.8-2*f,t);
-    }
-    box(c,'rgba(255,252,219,'+clamp(1-f*1.65)+')',0,0,960,540);
-  }
-}
 
-// Reactor breaks provide an early trigger for powerful builds. A slow fight
-// progresses on its own. Both routes reach the summit before the final kill.
-export function chaseFrame(c,w,h,pair,steps=1){
-  if(pair?.page.id!==0)return false;
-  if(pair.landAt==null){
-    if(pair.clock<480&&!(pair.pilot.stage>=2))return false;
-    const t=pair.diveTick??0;
-    c.save();c.scale(w/960,h/540);
-    flyby(c,pair,t);
-    box(c,'#030615',0,0,960,32);box(c,'#030615',0,508,960,32);
-    c.restore();
-    // Land exactly on the sound cues even when a display misses a refresh.
-    pair.diveTick=Math.min(t+steps,t<146?146:t<244?244:412);
-    if(pair.diveTick===412){
-      pair.landAt=pair.clock-80;
-      pair.climb=80;
-    }
-    return true;
-  }
-  const age=pair.clock-pair.landAt;
-  pair.climb=Math.max(age,pair.climb);
-  if(pair.pilot.stage<3||pair.climb>=650)return false;
-  // High damage can breach the second reactor almost immediately. Compress
-  // the remaining climb into a banked tracking shot while combat is frozen.
-  pair.climb=Math.min(650,pair.climb+4*steps);
+// A moving waterline reveals the next layer from the bottom on entry
+// and from the top on exit. Foam and glare stay behind all live shots.
+function waterline(c,t,enter){
+  const y=enter?575-615*ease(t):615*ease(t)-40;
+  c.beginPath();c.moveTo(0,enter?550:-10);
+  for(let x=0;x<=960;x+=12)c.lineTo(x,y+9*Math.sin(x*.025+t*8)+3*Math.cos(x*.06));
+  c.lineTo(960,enter?550:-10);c.closePath();
+  c.strokeStyle='#bdffff';c.lineWidth=8;c.stroke();c.clip();
+}
+export function chaseSky(c,w,h,t){
+  if(t<60)return;
   c.save();c.scale(w/960,h/540);
-  island(c,pair.climb);
-  const a=pair.climb*.025;
-  crossfire(c,295*Math.sin(a),120*Math.cos(a),pair.climb/4);
-  for(const side of [-1,1]){
-    fighter(c,pair,side===1,480+side*295*Math.sin(a),275+side*120*Math.cos(a),
-      Math.atan2(-side*.5*Math.sin(a),side*Math.cos(a)),1.6+side*.7*Math.cos(a),pair.climb);
+  if(t<260){
+    spirit(c,t,.63*ease((t-60)/50)*ease((260-t)/55));
   }
-  box(c,'#030615',0,0,960,32);box(c,'#030615',0,508,960,32);
+  if(t>=210&&t<350){
+    c.save();c.globalAlpha=ease((t-210)/50);
+    plunge(c,t-210);c.restore();
+  }
+  if(t>=320&&t<442){
+    c.save();
+    if(t<350)waterline(c,(t-320)/30,true);
+    submerged(c,t);c.restore();
+  }
+  if(t>=410){
+    c.save();
+    if(t<442)waterline(c,(t-410)/32,false);
+    island(c,t-410);
+    if(t<515){
+      c.globalAlpha=ease((t-410)/24)*ease((515-t)/80);
+      glow(c,740,154,470,'#fff4be');
+      box(c,'#fffce04d',0,0,960,540);
+      const f=(t-410)/105;
+      for(let i=0;i<52;i++){
+        const x=rand(i)*960,y=510-(430+rand(i+3)*550)*f+960*f*f;
+        if(y<530)ring(c,x,y,1+i%5,'#e0ffffba',2);
+      }
+    }
+    c.restore();
+  }
   c.restore();
-  if(pair.climb>=650)pair.landAt=pair.clock-650;
-  return true;
-}
-export function chaseSky(c,w,h,pair){
-  c.save();c.scale(w/960,h/540);island(c,pair.climb);c.restore();
-}
-export function apparition(c,w,h,t){
-  c.save();c.scale(w/960,h/540);spirit(c,t,.56*ease((t-200)/60));c.restore();
 }

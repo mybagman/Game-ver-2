@@ -29,7 +29,8 @@ export function activateVoltron(){
   }
   r.transform=sequence;
   Object.assign(s.player,{boosting:false,ramMode:false,dashing:false,megaCannonCharging:false});
-  engine(false);sfx('launch');
+  if(r.pair?.page.id===0)ignite();
+  else {engine(false);sfx('launch');}
   return true;
 }
 function ignite(){

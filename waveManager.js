@@ -114,8 +114,10 @@ function arrive(){
   const r=state.run,page=r.chapter;
   r.visitor=null;
   r.deployed=true;
-  r.panel=1;
-  state.cinematic.playing=true;
+  // Julius enters on the live flight deck. Other chapters retain their panels.
+  r.panel=page.id===0?0:1;
+  state.cinematic.playing=!!r.panel;
+  if(!r.panel)dialogue(page.name.toUpperCase(),page.line);
   state.cinematic.openingPlayed=true;
   engine(false);scene('boss');sfx('intercept');
   state.clearBullets();state.clearLightning();

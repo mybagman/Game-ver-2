@@ -1,4 +1,5 @@
-import {chaseFrame,chaseSky,apparition} from './drawing/descent.js';
+import {dropOnLoss} from './progression.js';
+import {chaseSky} from './drawing/descent.js';
 import {assemblyFrame} from './drawing/graveyard.js';
 import {friendsIntro,fateFrame,spiralBanner} from './drawing/lunar.js';
 import {muster,tactics,salvage,insignia} from './ranks.js';
@@ -204,12 +205,6 @@ export function gameLoop(now) {
     requestAnimationFrame(gameLoop);return;
   }
   const steps=now-lastTick>=interval-.8?2:1;
-  if(state.run.pair?.page.id===0&&ensureCanvas()&&chaseFrame(state.ctx,state.canvas.width,state.canvas.height,state.run.pair,steps)){
-    if(steps===2)lastTick+=interval;
-    state.run.pair.chasing=true;
-    requestAnimationFrame(gameLoop);return;
-  }
-  if(state.run.pair?.chasing)state.run.pair.chasing=false;
   // At 30-50 Hz run at most one extra fixed step, without drawing twice.
   // Re-enter the scene checks on the next frame if an encounter changes.
   let victory=false;
@@ -219,7 +214,11 @@ export function gameLoop(now) {
     const r=state.run;
     if(r.defeat||state.player.health<=0){
       if(r.defeat&&state.player.health>0)defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
-      else if(ensureCanvas()){renderFrame();beginLoss();}
+      else if(state.run.pair?.page.id===0&&state.player.lives>1){
+        // Keep the fight running through a respawn.
+        dropOnLoss();state.player.lives--;sfx('rupture');respawnPlayer();
+        state.player.rotation=-Math.PI/2;
+      }else if(ensureCanvas()){renderFrame();beginLoss();}
       requestAnimationFrame(gameLoop);return;
     }
     if(victory||state.gameOver||state.waveTransition||state.cinematic.playing||r.page||
@@ -314,10 +313,10 @@ export function renderFrame() {
   const {ctx,canvas,run,wave,frameCount}=state;
   const squad=run.squad;
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
-  if(run.pair?.page.id===0&&run.pair.landAt!=null)chaseSky(ctx,canvas.width,canvas.height,run.pair);
-  else scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0);
-  if(run.pair?.page.id===0&&run.pair.landAt==null&&run.pair.clock>200)
-    apparition(ctx,canvas.width,canvas.height,run.pair.clock);
+  const chase=run.pair?.page.id===0?run.pair.chase:0;
+  if(!chase||chase<260)
+    scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0);
+  if(chase)chaseSky(ctx,canvas.width,canvas.height,chase);
   if(wave===11||wave===12)drawReentryEffects();
 
   // 4) World objects: tunnels, ground, planet colliders

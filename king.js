@@ -12,7 +12,7 @@ function step(e,a,speed){
 
 // Commit to one lateral step when a shot is on an intercept course.
 // The recovery gives a second shot a chance to land.
-export function sidestep(e){
+export function sidestep(e,king=false){
   if(e.rest>0)e.rest--;
   if(!e.rest){
     for(const b of s.bullets){
@@ -22,12 +22,21 @@ export function sidestep(e){
       if(along<=0||along>v*13||Math.abs(cross)>36)continue;
       const a=Math.atan2(b.dy,b.dx)+Math.PI/2;
       const side=cross<0?-1:1;
-      const x=e.x+side*52*Math.cos(a),y=e.y+side*52*Math.sin(a);
-      e.dodge=a+(side*(x===bound(x,s.canvas.width)&&y===bound(y,s.canvas.height)?1:-1)<0?Math.PI:0);
-      e.steps=8;e.rest=68;break;
+      // Only Julius accelerates. Pawn and the cadets retain their old step.
+      const damage=king?Math.max(0,1-e.health/e.maxHealth):0;
+      const reach=48+144*damage*damage;
+      const x=e.x+side*(reach+4)*Math.cos(a),y=e.y+side*(reach+4)*Math.sin(a);
+      const top=king?Math.min(158,s.canvas.height*.32):44;
+      const clear=x===bound(x,s.canvas.width)&&y===bound(y,s.canvas.height)&&y>=top;
+      e.dodge=a+(side*(clear?1:-1)<0?Math.PI:0);
+      e.steps=8-Math.round(6*damage);
+      e.stride=reach/e.steps;
+      e.rest=68-Math.round(46*damage);
+      if(king)e.wake={x:e.x,y:e.y,until:s.frameCount+e.steps+6};
+      break;
     }
   }
-  if(e.steps>0){e.steps--;step(e,e.dodge,6);return true;}
+  if(e.steps>0){e.steps--;step(e,e.dodge,e.stride);return true;}
   return false;
 }
 
@@ -40,6 +49,14 @@ export function royalField(b){
 export function kingTurn(pair,hurt){
   const {pilot:k,ai,solo,clock:t,page}=pair,p=s.player;
   const king=k.health>0,pawn=ai.health>0;
+  // Advance scenery with combat, accelerating through the two reactor
+  // breaks for high damage builds without moving the hitboxes or stopping fire.
+  const prev=pair.chase||0;
+  const lost=Math.min(2/3,1-k.health/k.maxHealth);
+  const target=lost<=1/3?lost*1230:410+(lost-1/3)*1950;
+  pair.chase=prev+Math.min(12,Math.max(1,(target-prev)/6));
+  if(prev<210&&pair.chase>=210)sfx('launch');
+  if(prev<330&&pair.chase>=330)sfx('airburst');
   ai.ramming=false;
   const wave=t%420;
   const meet=!solo&&wave>=204&&wave<324;
@@ -50,25 +67,33 @@ export function kingTurn(pair,hurt){
   }
   if(pair.breakTime>0){pair.breakTime--;ai.target=null;}
   if(king){
-    k.beat=t;k.heading=angle(k,p);
+    k.beat=t;k.heading=pair.check?pair.beam.angle:angle(k,p);
     if(k.slowTimer>0)k.slowTimer--;
     if(pair.flash>0)pair.flash--;
     if(pair.check){
       if(!--pair.check){
-        hurt(12,true);pair.flash=18;pair.fury=0;sfx('launch');
+        const b=pair.beam,dx=p.x-b.x,dy=p.y-b.y;
+        const forward=dx*b.ux+dy*b.uy,side=dx*b.uy-dy*b.ux;
+        // Hit only once, on discharge, inside the telegraphed ray.
+        if(forward>=0&&Math.abs(side)<=b.width/2+p.size/2&&!p.dashing)hurt(12);
+        pair.flash=12;pair.fury=0;sfx('cannon');
       }
     }else{
       pair.fury=Math.min(480,(pair.fury||0)+(k.rage?1.65:1)+Math.max(0,(pair.hp??k.health)-k.health)*.45);
-      if(pair.fury>=480){pair.check=60;sfx('alarm');}
+      if(pair.fury>=480){
+        const a=k.heading;
+        pair.beam={x:k.x,y:k.y,angle:a,ux:Math.cos(a),uy:Math.sin(a),width:28};
+        pair.check=60;k.steps=0;sfx('alarm');
+      }
     }
     pair.hp=k.health;
-    if(!k.shift&&!meet&&!pair.breakTime){
-      if(!sidestep(k)){
-        const orbit=pair.climb!=null?pair.climb*.022:t*.014;
-        const banking=t>200||pair.climb!=null;
+    if(!k.shift&&!meet&&!pair.breakTime&&!pair.check&&!pair.flash){
+      if(!sidestep(k,true)){
+        const banking=pair.chase>85;
+        const orbit=t*.014+Math.max(0,pair.chase-85)*.003;
         const goal={x:s.canvas.width*(.5+.31*Math.sin(orbit)),
           y:s.canvas.height*(banking?.46+.22*Math.cos(orbit):.39+.08*Math.sin(t*.024))};
-        step(k,angle(k,goal),Math.min(k.rage?3.6:2,distance(k,goal)));
+        step(k,angle(k,goal),Math.min(banking?5:k.rage?3.6:2,distance(k,goal)));
       }
       k.y=Math.max(k.y,Math.min(158,s.canvas.height*.32));
       if(t%(k.rage?48:92)===36){

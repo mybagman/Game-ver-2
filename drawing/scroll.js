@@ -199,6 +199,7 @@ export function ascent(c,w,h,t,p){
   c.save();c.scale(w/960,h/540);
   // Anchor the shore to the halfway encounter even when the patrol clock holds.
   const offset=540+p*7560+Math.min(0,t)*2.1;
+  if(offset>=4720&&rows.size)rows.clear();
   if(p<.78){
     if(offset<2592)plains(c,offset,t);
     if(offset>=2052&&offset<4720)city(c,offset,t);
@@ -574,6 +575,7 @@ function relay(c,t){
 }
 export function scroll(c,w,h,index,t,p,storm=0,bossClock,solar=0){
   if(index===0)return ascent(c,w,h,t,p);
+  if(rows.size)rows.clear();
   c.save();c.scale(w/960,h/540);
   if(index===3)wreckage(c,t,p,bossClock);
   else if(index===2)moonSky(c,t,p,solar,bossClock!=null);

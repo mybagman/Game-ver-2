@@ -159,7 +159,8 @@ export function armEncounter(){
   for(const e of [...s.enemies,...s.diamonds]){
     if(!['boss','mini-boss','mother-core','diamond','molten-diamond'].includes(e.type)||e.partType==='satellite'||e.stage)continue;
     const scale=e.ace?1.4:e.type==='mini-boss'?1.24:e.type==='diamond'?1.35:1.15;
-    e.maxHealth=e.health=Math.round(e.health*scale);
+    // Double Julius after rounding the normal mini-boss HP (322 to 644).
+    e.maxHealth=e.health=Math.round(e.health*scale)*(e.leader&&e.page?.id===0?2:1);
     e.stage=1;e.counterTimer=0;
   }
 }

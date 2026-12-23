@@ -3,7 +3,7 @@ import {dialogue,scene,sfx} from '../sound.js';
 import {portrait} from '../story.js';
 import {drawSquad,destroySquad} from '../goody.js';
 import {drawEnemies,drawDiamonds} from './Enemies.js';
-import {chaseSky} from './descent.js';
+import {createExplosion} from '../utils.js';
 import {scroll} from './scroll.js';
 import {fireball} from './loss.js';
 import {heirloom} from './heirlooms.js';
@@ -42,6 +42,15 @@ export function watchCommand(){
 export function beginDefeat(watched,bossClock){
   const fallen=watched.filter(e=>e.health<=0);
   if(!fallen.length)return false;
+  // Never freeze the other combatant or replace the arena with a portrait.
+  if(s.wave===0&&s.run.deployed&&fallen.every(e=>e.page?.id===0||e.type==='heirloom')){
+    for(const e of fallen){
+      e.shownDefeat=true;
+      createExplosion(e.x,e.y,e.page?'#ff9e54':'#74ffff');
+      if(e.page)dialogue(e.page.name.toUpperCase(),finalLines[0]);
+    }
+    return false;
+  }
   if(fallen.includes(s.run.squad?.chief))destroySquad(s.run.squad);
   const queue=fallen.map(e=>{
     e.shownDefeat=true;
@@ -52,7 +61,7 @@ export function beginDefeat(watched,bossClock){
     const name=e.page?page.name:e.pilot||'Hollow';
     return {e,ai,page,face,line,name,tick:0,blast:ai?14:line?79:29};
   });
-  s.run.defeat={queue,climb:s.run.pair?.climb,clock:s.run.pair?.clock??bossClock};
+  s.run.defeat={queue,clock:s.run.pair?.clock??bossClock};
   scene('impact');
   return true;
 }
@@ -123,8 +132,7 @@ export function defeatFrame(c,w,h){
   const focus=ease(t/(ai?11:22)),fade=ease((b-30)/31);
   // The electrical storm ends on the killing blow. The relay remains
   // visible behind both partners, regardless of who falls first.
-  if(s.wave===0&&event.climb!=null)chaseSky(c,w,h,{climb:event.climb+t});
-  else scroll(c,w,h,s.wave,s.frameCount-(s.run.scrollStart??0),s.run.progress||0,0,event.clock,s.run.trio&&!s.run.trio.returned&&!s.run.trio.done?s.run.trio.tick:0);
+  scroll(c,w,h,s.wave,s.frameCount-(s.run.scrollStart??0),s.run.progress||0,0,event.clock,s.run.trio&&!s.run.trio.returned&&!s.run.trio.done?s.run.trio.tick:0);
   c.save();c.fillStyle='rgba(3,6,21,'+(.28+.49*focus-.5*fade)+')';c.fillRect(0,0,w,h);
   const k=Math.min(w/960,h/540);
   const x=e.x+(w/2-e.x)*focus,y=e.y+(h*(line ? .36 : .5)-e.y)*focus;

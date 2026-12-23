@@ -258,9 +258,9 @@ export function touchFrame(){
   if(!touch.enabled)return false;
   if(touch.paused)return true;
   const r=s.run;
-  setHidden('radioPad',!!(r.pair?.chasing||r.pair?.assembly||r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup||!(r.radioUntil>s.frameCount)));
+  setHidden('radioPad',!!(r.pair?.assembly||r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup||!(r.radioUntil>s.frameCount)));
   setHidden('travelPad',r.page!=='travel'||r.travel.tick<96);
-  const next=s.gameOver?'end':r.pair?.chasing||r.pair?.assembly||s.run.page||s.run.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup?'off':s.cinematic.playing?
+  const next=s.gameOver?'end':r.pair?.assembly||s.run.page||s.run.transform||r.loss||r.defeat||r.arrival||r.squad?.reveal||r.trio?.intro||r.flyby?.closeup?'off':s.cinematic.playing?
     (s.cinematic.openingPlayed?'off':s.cinematic.menuOpen?'menu':'intro'):'play';
   if(next!==mode){
     stop();mode=next;root.dataset.mode=mode;hp=s.player.health;
