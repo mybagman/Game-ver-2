@@ -33,7 +33,7 @@ for(let i=0;i<250000&&!victory;i++){
     }
     if(r.page==='dock'){
       shops++;
-      if(shops===1){select('4');select('enter');assert.equal(r.escorts,1);}
+      if(shops===1){select('3');select('enter');assert.equal(r.escorts,1);}
       select('l');
     }else{assert.equal(r.page,'route');routes++;select(routes%2?'2':'1');select('enter');}
     continue;
@@ -52,23 +52,16 @@ s.resetGame();assert.equal(s.run.cash,0);assert.equal(p.maxHealth,100);
 s.setWave(2);tryAdvanceWave();assert.equal(s.run.page,'dock');
 s.run.cash=0;select('enter');assert.equal(s.goldStarAura.level,0);
 s.canvas.getBoundingClientRect=()=>({left:0,top:0,width:1000,height:620});
-dockPointer({clientX:750,clientY:210},false);assert.equal(s.run.cursor,8);
-dockPointer({clientX:99,clientY:140},false);assert.equal(s.run.cursor,0);
+dockPointer({clientX:420,clientY:110},false);assert.equal(s.run.cursor,2);
+dockPointer({clientX:99,clientY:110},false);assert.equal(s.run.cursor,0);
 s.run.cash=10000;
 const ranks=()=>[s.goldStarAura.level,s.run.slow,s.run.heal,s.run.escorts,s.goldStar.blueCannonLevel,
   s.goldStar.redPunchLevel,s.goldStar.railGunLevel,p.reflectorLevel,s.run.fusion];
-for(const [i,max] of [11,5,5,3,5,5,3,10,3].entries()){
-  select(String(i+1));dock(dummy,960,540);
-  for(let j=ranks()[i];j<max;j++){
-    select('enter');assert.equal(ranks()[i],j+1);
-  }
-  const cash=s.run.cash;select('enter');assert.equal(s.run.cash,cash);
-}
+select('3');for(let i=0;i<3;i++)select('enter');
+const cash=s.run.cash;select('enter');assert.equal(s.run.cash,cash);
 s.goldStar.alive=false;s.goldStar.respawnTimer=299;
 (await import('../goldstar.js')).updateGoldStar();
-assert(s.goldStar.alive);assert.deepEqual(ranks(),[11,5,5,3,5,5,3,10,3]);
-select('tab');select('enter');assert.equal(p.maxHealth,125);
-select('tab');select('3');select('enter');assert.equal(p.lives,4);
+assert(s.goldStar.alive);assert.deepEqual(ranks(),[0,0,0,3,1,0,0,0,0]);
 select('l');s.setWave(3);launch();assert.equal(s.miniDrones.length,3);
 s.resetGame();s.setWave(15);spawnWave(15);
 assert.equal(s.run.objective.hp,100);
@@ -116,7 +109,10 @@ assert.deepEqual([p.shieldHealth,p.maxShieldHealth,p.maxHealth,p.dashLevel,p.meg
 Object.assign(s.goldStar,{x:220,y:200});
 updateGoldStarAura();s.keys.arrowup=true;handleShooting();assert.equal(s.bullets.length,1);
 s.pushLightning({x:220,y:110,dx:10,dy:0});updateLightning();assert.equal(s.lightning[0].x,230);
-s.setWave(2);tryAdvanceWave();s.run.cash=110;select('9');select('enter');assert.equal(s.run.cash,0);
+s.setWave(2);tryAdvanceWave();s.run.cash=190;
+for(const k of ['3','3','3']){select(k);select('enter');}
+assert.equal(s.run.cash,0);assert.equal(s.run.fusion,1);
+p.maxBoostMeter=p.boostMeter=100; // Isolate base fusion duration from the meter upgrade.
 select('l');s.setWaveTransition(false);
 p.x=600;assert(!sync.activateVoltron());p.x=240;p.boostMeter=49;assert(!sync.activateVoltron());
 p.boostMeter=100;assert(sync.activateVoltron());
@@ -141,11 +137,10 @@ for(let rank=0;rank<=11;rank++){
 p.x=600;updateGoldStarAura();s.bullets.length=0;s.setShootCooldown(0);handleShooting();assert.equal(s.bullets.length,1);
 console.log('PASS pickups, fusion, cooldown, repair, slowing, proximity and increasing firepower');
 
-s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=105;
-select('tab');
-for(const key of ['5','8','9']){select(key);dock(dummy,960,540);select('enter');}
+s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=130;s.run.cleared=4;
+for(const key of ['1','2','2','1']){select(key);dock(dummy,960,540);select('enter');}
 assert.equal(s.run.cash,0);assert.equal(p.maxShieldHealth,15);
-assert.deepEqual(ranks(),[0,0,0,0,1,0,0,0,0]);
+assert.deepEqual(ranks(),[0,1,0,0,1,0,0,0,0]);
 select('l');s.setWaveTransition(false);s.goldStar.alive=false;
 updateGoldStarAura();s.keys.arrowup=true;handleShooting();
 assert.equal(s.bullets.length,2);assert(s.bullets.some(b=>b.rear&&b.dy>0));

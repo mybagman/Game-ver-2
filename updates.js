@@ -1,4 +1,4 @@
-import {active,spec} from './progression.js';
+import {rank as pickup,depth,firestorm} from './progression.js';
 import {servoField} from './graveyard.js';
 import {drift,denial} from './lunar.js';
 import {royalField} from './king.js';
@@ -207,6 +207,7 @@ export function updatePlayerMovement() {
 
 export function handleShooting() {
   if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
+  if(state.run.fireStorm)firestorm();
   if (state.shootCooldown > 0) state.decrementShootCooldown();
   
   // Handle Megatonne Bomb cooldown
@@ -371,15 +372,24 @@ export function handleShooting() {
       if(rank>=11)state.chargeLightningStrike(rank);
     }
 
-    if(state.run.build===0&&++state.run.volleys>=[0,8,7,6,5,4][spec().tier]){
+    const missiles=pickup(1),attack=depth(0);
+    if(missiles&&state.frameCount>=state.run.missileAt){
+      state.run.missileAt=state.frameCount+66;
+      for(let i=0;i<missiles;i++){
+        const angle=baseAngle+(i-(missiles-1)/2)*.22;
+        state.pushBullet({x:state.player.x,y:state.player.y,owner:'player',dx:9*Math.cos(angle),dy:9*Math.sin(angle),
+          size:7,damage:6,homing:true,homingStrength:.095,missile:true,color:'#ffd862'});
+      }
+    }
+    if(attack&&++state.run.volleys>=Math.max(4,9-attack)){
       state.run.volleys=0;
       for(const sign of [-1,1]){
         state.pushBullet({x:state.player.x-sign*16*Math.sin(baseAngle),y:state.player.y+sign*16*Math.cos(baseAngle),
-          owner:'player',dx:13*Math.cos(baseAngle),dy:13*Math.sin(baseAngle),damage:4,size:6,color:'#ff8656'});
+          owner:'player',dx:13*Math.cos(baseAngle),dy:13*Math.sin(baseAngle),damage:attack>=3?6:4,homing:attack>=5,size:6,color:'#ff8656'});
       }
     }
     // Carry fractional frames so each fire-rate rank matters.
-    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate*(active(0)?1.35:1)))*(assisted?1.25:1)+(state.run.shotFraction||0);
+    const period=Math.max(3,10/(state.player.fireRateBoost*state.run.rate*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
     state.run.shotFraction=period%1;
     state.setShootCooldown(Math.floor(period));
 

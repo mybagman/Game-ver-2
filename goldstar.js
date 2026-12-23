@@ -16,7 +16,7 @@ function collect(items) {
   items=items.filter(item=>item.type!=='combat');
   if (!items.length) return;
   // Extra patrols increase drop frequency. Keep the early shop economy finite.
-  const r=state.run,value=items.reduce((sum,p)=>sum+(p.value??(r.chapter&&!r.deployed?(state.wave<11?1:2):3)),0);
+  const r=state.run,value=items.reduce((sum,p)=>sum+(p.value??(r.chapter&&!r.deployed?(state.wave<11?2:3):3)),0);
 
   for (const item of items) {
     for(let i=0;i<8;i++){

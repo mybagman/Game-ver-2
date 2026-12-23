@@ -1,4 +1,4 @@
-import {spec,active} from '../progression.js';
+import {spec,active,rank,slowRadius,depth} from '../progression.js';
 import { apex } from '../voltron.js';
 import { shape } from './ronin.js';
 import * as state from '../state.js';
@@ -149,9 +149,16 @@ export function drawPlayer(zoom=1) {
     c.strokeStyle=colour;c.lineWidth=width;c.beginPath();c.arc(0,0,radius,start,start+span);c.stroke();
   };
   if(active(0))for(let j=0;j<3;j++)arc(25*zoom,t*.16+j*2.094,.98,'#ff8039',3);
-  if(active(1))for(let j=0;j<8;j++)arc(31*zoom,-t*.04+j*Math.PI/4,.38,'#be95ff',2);
-  if(active(2))for(let j=0;j<r.ward;j++)arc(36*zoom,t*.07+j*2.094,1.45,'#6affdd',4);
-  if(r.build===1&&t>=r.blockAt)arc(24*zoom,0,2*Math.PI,'#63faffaa',1.8);
+  if(active(3))for(let j=0;j<12;j++)arc(slowRadius(),-t*.008+j*Math.PI/6,.39,'#be95ff99',2);
+  if(active(2)&&t>=r.wardReady)arc(34*zoom,0,Math.PI*2,rank(2)===5?'#fff292':'#6affdd',3);
+  if(depth(1)&&t>=r.blockAt)arc(24*zoom,0,2*Math.PI,'#63faffaa',1.8);
+  if(r.storm&&t-r.storm.at<36){
+    c.save();c.translate(r.storm.x-p.x,r.storm.y-p.y);
+    const f=(t-r.storm.at)/36;
+    c.globalAlpha=1-f;
+    for(let j=0;j<4;j++)arc(10+f*(1-j*.12)*Math.hypot(state.canvas.width,state.canvas.height),0,Math.PI*2,['#fffbc2','#ffb338','#ff5077','#ff8039'][j],8+j*5);
+    c.restore();
+  }
   if(t<r.flashAt)arc(24+Math.abs(30-r.flashAt+t)*1.8,0,Math.PI*2,r.flashColor,3);
   c.restore();
   // Draw thruster particles BEFORE the ship so they appear behind

@@ -1,4 +1,4 @@
-import {active,intercept} from './progression.js';
+import {rank,slowRadius,intercept} from './progression.js';
 import {hitWreck,splashWreck} from './graveyard.js';
 import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
@@ -10,6 +10,7 @@ import { createExplosion } from './utils.js';
 // Helper function to apply damage to player with shield absorption
 function applyPlayerDamage(damage, guaranteed=false) {
   if (state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
+  if(!guaranteed&&intercept())return;
   if(state.run.trio?.assist)damage*=.65;
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? .25 : 1);
   sfx('hit');
@@ -37,14 +38,16 @@ export function updateLightning() {
     // Scale displacement only, so homing rounds keep their own velocity.
     const {run:r,goldStar:g,goldStarAura:a}=state;
     const slow=r.slow;
-    const factor=active(1) ? .66 : slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
+    const link=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? 1-.12*slow : 1;
+    const near=rank(3)&&Math.hypot(l.x-state.player.x,l.y-state.player.y)<=slowRadius();
+    const factor=near?Math.min(link,1-.10*rank(3)):link;
     if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
     if(mirrorHit(l,l.damage||15))return false;
 
     if (!l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
       l.hits?.add(state.player);
-      if(!state.player.invulnerable&&!state.player.boosting&&intercept())return false;
+      if(!state.player.invulnerable&&!state.player.boosting&&intercept(l))return false;
       if (state.player.reflectAvailable) {
         state.pushLightning({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, size: l.size || 6, damage: l.damage || 15});
         state.pushReflectionEffect({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, life: 18, maxLife: 18});
@@ -73,6 +76,7 @@ export function updateLightning() {
     }
     return l.x >= -20 && l.x <= state.canvas.width+20 && l.y >= -20 && l.y <= state.canvas.height+20;
   });
+  if(state.run.repulseAt===state.frameCount)state.filterLightning(l=>Math.hypot(l.x-state.player.x,l.y-state.player.y)>95);
 }
 
 // Helper function to get bullet damage

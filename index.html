@@ -17,7 +17,6 @@
   <canvas id="gameCanvas"></canvas>
   <nav id="flightMenu" aria-label="Game menu" hidden></nav>
   <section id="dockPad" hidden aria-label="Workshop controls">
-    <div id="dockTabs"><button>Mask AI</button><button>Your ship</button><button>Supplies</button><button>Builds</button></div>
     <strong id="itemTitle"></strong>
     <p id="itemInfo"></p>
     <div><button id="prevItem">‹ Previous</button><button id="nextItem">Next ›</button></div>
@@ -49,6 +48,7 @@
         <button data-action="b" id="boost" hidden>BOOST</button>
         <button data-action="x" id="cannon">CANNON</button>
         <button data-action="emp" id="emp">EMP</button>
+        <button data-action="f" id="firestorm" hidden>FIRESTORM</button>
         <button data-action=" " id="bomb">BOMB</button>
       </div>
     </div>
@@ -56,7 +56,7 @@
   <section id="settings" hidden>
     <div>
       <strong>SOUL // CIRCUIT &nbsp; · &nbsp; CONTROLS</strong>
-      <p>Unlock abilities in Workshop → Your ship. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Hold Cannon to charge. Stay close to Glitch for auras. Move away to recharge. Fusion spends all charge, minimum 50. Weapons automatically target nearby enemies and fire at 80% speed.</p>
+      <p>Choose one skill per fork. Rank it up between stages. Lose pickups on death or stage clear. Tap Firestorm to spend your bomb. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Hold Cannon to charge. Stay close to Glitch for auras. Move away to recharge. Fusion spends all charge, minimum 50. Weapons automatically target nearby enemies and fire at 80% speed.</p>
       <p id="fitHelp" hidden>Playing in the visible browser area. For a larger view, use Add to Home Screen and open the game from its icon.</p>
       <label>Stick size <input id="size" type="range" min=".8" max="1.2" step=".05"></label>
       <label>Opacity <input id="opacity" type="range" min=".35" max="1" step=".05"></label>

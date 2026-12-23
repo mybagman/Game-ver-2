@@ -1,9 +1,9 @@
-import {spec,builds,boosts,goals,active,loadout} from './progression.js';
+import {spec,branches,colors,gates,depth,boosts,goals,rank,loadout,clearPickups} from './progression.js';
 import {piercingRanks} from './railgun.js';
 import {touch} from './touch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import * as s from './state.js';
-import { mask, shape } from './drawing/ronin.js';
+import { mask } from './drawing/ronin.js';
 import { spawnMiniDrone } from './minidrones.js';
 import { respawnGoldStar } from './utils.js';
 import {transmission,transit,controls} from './drawing/transit.js';
@@ -52,29 +52,48 @@ const consumables=[
   ['Reserve ship',100,'One additional life.']
 ];
 const routes=[['Patrol',0,'Repair 25 hull. Standard formations.'],['Intercept',0,'Elite escort each wave. +20 salvage per clear.']];
-const shipParts=[[0,10],[-85,60],[0,-113],[0,75],[55,8],[-55,8],[85,60],[0,-30],[37,65],[-35,12],[-37,65],[0,43]];
-const tabs=['Mask AI','Your ship','Supplies','Builds'];
-const edges=[30,144,290,405,510];
-function buildOptions(){
-  return builds.map((_,i)=>{
-    const a=spec(i),equipped=s.run.build===i;
-    const action=a.ready?(a.tier?'UPGRADE':'INSTALL'):!a.tier?'LOCKED':equipped?'EQUIPPED':'EQUIP';
-    return {...a,action,desc:a.effect(a.preview)+' '+a.goal+'. '+a.parts};
-  });
+// Each fork contains a ship or mask ability for each of the three lanes.
+// Remove the entire chosen fork from future offers, including its siblings.
+const forks=[
+  ['gun','hull','escorts'],
+  ['megaCannonLevel','slow','recharge'],
+  ['ramLevel','shield','heal'],
+  ['level','empLevel','chargeLevel'],
+  ['rapid','plates','blueCannonLevel'],
+  ['railGunLevel','speedLevel','fusion'],
+  ['rear','reflectorLevel','redPunchLevel']
+];
+const priorities=[[1,4,6,3,5,2],[2,6,1,5,4,3],[3,5,2,4,1,6]];
+function nextFork(path,lane=path.at(-1)?.lane){
+  return lane==null?0:priorities[lane].find(id=>!path.some(step=>step.id===id));
+}
+export function skillTree(){
+  const r=s.run,all=[...ship(),...parts()];
+  const ids=r.path.map(step=>step.id),next=nextFork(r.path);
+  if(next!=null)ids.push(next);
+  return ids.flatMap((id,row)=>forks[id].map((key,lane)=>{
+    const [name,prices,target,,describe,point,apply]=all.find(a=>a[3]===key);
+    const owned=r.path[row]?.lane===lane,closed=!!r.path[row]&&!owned;
+    const value=target[key],max=prices.length,cost=prices[value],stage=gates[row];
+    const lock=closed?'Other path chosen':stage>r.cleared?'Clear stage '+stage:'';
+    const after=nextFork([...r.path,{id,lane}],lane);
+    const hint=lock||(owned?'Rank up any time':after==null?'Final fork': 'Next  /  '+forks[after].map(k=>all.find(a=>a[3]===k)[0]).join(' · '));
+    const action=lock?'LOCKED':cost==null?'MAX':(owned?'RANK UP ':'CHOOSE ')+cost;
+    return {id,name,lane,row,rank:value,max,owned,closed,lock,cost,action,hint,point,
+      desc:describe(Math.min(value+1,max)),install(){
+        if(!owned)r.path.push({id,lane});
+        target[key]++;apply?.();
+      }};
+  }));
 }
 function options(){
   const r=s.run;
-  if(r.page==='dock'&&r.tab===3)return buildOptions();
-  if(r.page==='route'||r.tab===2)return (r.page==='route'?routes:consumables).map(([name,cost,desc])=>({name,cost,desc}));
-  return (r.tab===0?parts():ship()).map(([name,prices,target,key,describe,point,apply])=>{
-    const rank=target[key],max=prices.length;
-    return {name,rank,max,point,cost:prices[rank],desc:describe(Math.min(rank+1,max)),
-      install(){target[key]++;apply?.();}};
-  });
+  if(r.page==='dock'&&!r.supplies)return skillTree();
+  return (r.page==='route'?routes:consumables).map(([name,cost,desc])=>({name,cost,desc}));
 }
-function openDock(){
+function openDock(supplies=false){
   const r=s.run;
-  Object.assign(r,{page:'dock',tab:0,cursor:0,message:''});
+  Object.assign(r,{page:'dock',supplies,cursor:supplies?0:Math.min(r.path.length,6)*3,message:''});
   for(const key of Object.keys(s.keys))s.keys[key]=false;
   Object.assign(s.player,{boosting:false,boostTimer:0,megaCannonCharging:false,megaCannonChargeTime:0});
   scene('dock');
@@ -82,7 +101,7 @@ function openDock(){
 export function cleared(){
   const r=s.run,n=s.wave+1;
   if(r.cleared>=n||s.player.health<=0)return;
-  r.boosts=[];r.boostUntil=0;r.ward=0;
+  clearPickups();
   s.filterPowerUps(p=>p.type!=='combat');
   r.cleared=n;r.cash+=15+(r.hard?20:0);
   sfx('clear');
@@ -112,7 +131,7 @@ function travelAction(i){
   if(r.travel.tick<96){r.travel.tick=96;return;}
   sfx('switch');
   if(i===0)leave();
-  if(i===1||i===2){openDock();if(i===2)tab(2);}
+  if(i===1||i===2)openDock(i===2);
   if(i===3)nextTrack();
 }
 function leave(){
@@ -135,20 +154,16 @@ function leave(){
 }
 function purchase(){
   const r=s.run,p=s.player,g=s.goldStar,i=r.cursor;
-  const {cost,install,name}=options()[i];
+  const item=options()[i];
+  if(!item)return;
+  const {cost,install,name,lock}=item;
   function deny(msg){r.message=msg;sfx('alarm');}
   if(r.page==='route'){
     r.hard=i===1;r.routeAt=r.cleared;
     if(!r.hard)p.health=Math.min(p.maxHealth,p.health+25);
     leave();return;
   }
-  if(r.tab===3){
-    const a=spec(i);
-    if(!a.ready&&!a.tier)return deny(a.goal);
-    if(a.ready)r.marksBuilt[i]++;
-    r.build=i;r.volleys=0;
-    r.message=loadout()+'   /   EQUIPPED';sfx('overdrive');return;
-  }
+  if(lock)return deny(lock);
   if(cost===undefined)return deny('Maximum rank reached');
   if(cost>r.cash)return deny('Need '+(cost-r.cash)+' more salvage');
   if(install){install();r.level++;}
@@ -160,14 +175,11 @@ function purchase(){
     if(!g.alive)respawnGoldStar();
     g.health=g.maxHealth;
   }else p.lives++;
-  const branch=r.tab===0?2:[2,4,5,8].includes(i)?0:[0,1,6,7].includes(i)?1:null;
-  const a=install&&branch!=null?spec(branch):null;
   r.cash-=cost;
-  r.message=name+'  −'+cost+(a?'  /  '+a.name+(a.ready?' ready in Builds':'  '+a.ranks+' ranks'):'');
+  r.message=name+'  −'+cost;
   sfx('clear');
 }
 function focus(i){if(s.run.cursor!==i){s.run.cursor=i;s.run.message='';}}
-function tab(i){Object.assign(s.run,{tab:i,cursor:0,message:''});}
 export function select(key){
   const r=s.run;
   if(!r.page){
@@ -183,14 +195,13 @@ export function select(key){
     if(key==='enter'||key===' ')travelAction(r.cursor);
     return true;
   }
-  const n=options().length;
-  if(key==='arrowdown'||key==='s')focus((r.cursor+1)%n);
-  if(key==='arrowup'||key==='w')focus((r.cursor+n-1)%n);
-  if(/^[1-9]$/.test(key)&&Number(key)<=n)focus(Number(key)-1);
+  const n=options().length,tree=r.page==='dock'&&!r.supplies;
+  if(['arrowdown','s','tab'].includes(key))focus((r.cursor+1)%n);
+  if(['arrowup','w'].includes(key))focus((r.cursor+n-1)%n);
+  if(['arrowleft','a','arrowright','d'].includes(key))focus((r.cursor+(['arrowleft','a'].includes(key)?n-1:1))%n);
+  if(/^[123]$/.test(key)&&Number(key)<=n)focus((tree?Math.min(r.path.length,6)*3:0)+Number(key)-1);
   if(key==='enter'||key===' ')purchase();
   if(r.page==='dock'){
-    if(key==='tab'||key==='arrowright')tab((r.tab+1)%tabs.length);
-    if(key==='arrowleft')tab((r.tab+tabs.length-1)%tabs.length);
     if(key==='escape'||key==='l')leave();
   }
   return true;
@@ -210,16 +221,11 @@ export function dockPointer(event,click){
     return;
   }
   const x=(event.clientX-box.left-box.width/2)/k+500,y=(event.clientY-box.top-box.height/2)/k+310;
-  if(y>=(touch.enabled?63:80)&&y<124&&x>=30&&x<510&&r.page==='dock'&&click)tab(edges.findIndex(v=>v>x)-1);
-  const dense=r.tab===1&&r.page==="dock";
-  const i=touch.enabled?(y<130||y>=550?-1:Math.floor((y-130)/(dense?67:84))*2+Number(x>=270)):Math.floor((y-130)/(dense?34:46)),list=options();
-  if(x>=30&&x<=510&&i>=0&&i<list.length)focus(i);
-  if(r.tab===0&&r.page==='dock')list.forEach(({point:[a,b]},j)=>{
-    if(Math.hypot(x-750-a*1.6,y-288-b*1.6)<23)focus(j);
-  });
-  if(r.tab===1&&r.page==='dock')shipParts.forEach(([a,b],j)=>{
-    if(Math.hypot(x-750-a,y-288-b)<18)focus(j);
-  });
+  const tree=r.page==='dock'&&!r.supplies;
+  if(tree&&x>=30&&x<510&&y>=89&&y<537){
+    const i=3*Math.floor((y-89)/64)+Math.floor((x-30)/160);
+    if(i<options().length)focus(i);
+  }else if(!tree&&x>=30&&x<510&&y>=130&&y<130+82*options().length)focus(Math.floor((y-130)/82));
   if(click&&y>=(touch.enabled?537:550)&&y<=(touch.enabled?615:597)){
     if(x>=530&&x<775)purchase();
     else if(x>=790&&x<=970&&r.page==='dock')leave();
@@ -228,18 +234,13 @@ export function dockPointer(event,click){
 function phoneDock(item,route){
   const pad=document.getElementById('dockPad');
   if(!pad?.querySelector)return;
-  const r=s.run,key=[r.page,r.tab,r.cursor,r.cash,r.message,item.rank,r.build,item.tier,item.action].join('|');
+  const r=s.run,key=[r.page,r.supplies,r.cursor,r.cash,r.message,item.rank,r.path.length,item.action].join('|');
   pad.hidden=false;
   if(pad.dataset.key===key)return;
   pad.dataset.key=key;
   const el=id=>pad.querySelector('#'+id);
-  el('dockTabs').hidden=route;
-  [...el('dockTabs').children].forEach((button,i)=>{
-    button.classList.toggle('active',r.tab===i);
-    button.onclick=()=>tab(i);
-  });
-  el('itemTitle').textContent=item.name+(item.max?'   '+item.rank+'/'+item.max:'');
-  el('itemInfo').textContent=r.message||touchDescription(item.desc);
+  el('itemTitle').textContent=(item.action?branches[item.lane]+' · ':'')+item.name+(item.max?'   '+item.rank+'/'+item.max:'');
+  el('itemInfo').textContent=r.message||touchDescription(item.desc)+(item.action?' '+item.hint:'');
   el('prevItem').onclick=()=>select('arrowup');
   el('nextItem').onclick=()=>select('arrowdown');
   el('buyItem').textContent=item.action|| (route?'Confirm':item.cost===undefined?'Max rank':'Buy  '+item.cost);
@@ -279,100 +280,65 @@ export function dock(c,w,h){
   function text(str,x,y,size=16,color=pale,max=470){
     c.textAlign='left';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,max);
   }
-  text(route?'CHOOSE A ROUTE':'WORKSHOP   /   STAGE '+r.cleared,30,48,28);
-  text(loadout(),540,47,18,spec()?.color||dim,210);text(r.cash+' SALVAGE',775,48,23,gold,195);
-  if(!route)tabs.forEach((t,i)=>{
-    const ready=i===3&&builds.some((b,j)=>spec(j).ready);
-    box(edges[i],touch.enabled?63:80,edges[i+1]-edges[i]-2,touch.enabled?60:38,i===r.tab?'#225060':'#111c33');
-    text(t+(ready?' +':''),edges[i]+10,105,18,ready?gold:i===r.tab?mint:dim,edges[i+1]-edges[i]-18);
-  });
-  if(item.action){
-    list.forEach((a,i)=>{
-      const x=30+(touch.enabled?240*(i%2):0),y=130+(touch.enabled?84*Math.floor(i/2):46*i);
-      box(x,y,touch.enabled?235:480,touch.enabled?79:42,i===r.cursor?'#253e58':'#101c31');
-      box(x,y,5,touch.enabled?79:42,a.color);
-      text(a.name.toUpperCase()+'  '+(a.tier?'MK '+a.tier:''),x+14,y+27,19,a.color);
-      text(a.action,touch.enabled?x+14:x+330,y+(touch.enabled?57:27),16,a.ready?gold:dim);
+  const tree=!!item.action;
+  text(route?'CHOOSE A ROUTE':tree?'SKILL TREE   /   STAGE '+r.cleared:'SUPPLIES',30,43,27);
+  text(loadout(),540,42,18,spec()?.color||dim,210);text(r.cash+' SALVAGE',775,43,23,gold,195);
+  if(tree){
+    branches.forEach((name,i)=>text(name.toUpperCase(),42+160*i,77,18,colors[i]));
+    r.path.forEach(({lane},j)=>{
+      if((j+1)*3>=list.length)return;
+      const x=108+lane*160,y=139+64*j;
+      box(x-1,y,3,8,colors[lane]);box(108,y+7,321,2,colors[lane]);
+      for(let k=0;k<3;k++)box(107+160*k,y+7,3,8,colors[lane]);
     });
-    text('ONE BUILD AT A TIME',33,338,22,gold);
-    text('Buy matching ranks in Mask AI or Your ship.',33,371,17,pale,460);
-    text('Install here for free. Switch without losing ranks.',33,400,17,pale,465);
-    text('REQUIRED PARTS',33,453,18,item.color);
-    text(item.parts,33,484,18,pale,460);
-    text('Tier gates    Stages 1 / 2 / 3 / 4 / 8',33,516,16,dim,464);
-  }else list.forEach(({name,rank,max,cost},i)=>{
-    const dense=list.length>9,y=130+(dense?34:46)*i,active=i===r.cursor;
-    if(touch.enabled){
-      const x=30+240*(i%2),top=130+(dense?67:84)*Math.floor(i/2);
-      box(x,top,235,dense?64:79,active?'#25495b':'#101c31');
-      if(active)box(x,top,5,dense?64:79,mint);
-      text(name,x+12,top+(dense?23:28),21,active?mint:pale,210);
-      if(max){
-        text(rank+'/'+max,x+12,top+(dense?46:56),18,pale);
-        for(let j=0;j<max;j++)box(x+12+j*135/max,top+(dense?53:64),135/max-3,6,j<rank?gold:'#466077');
-      }
-      text(cost===undefined?'MAX':cost||'GO',x+175,top+(dense?48:59),20,cost>r.cash?dim:gold);
-      return;
+    list.forEach((a,i)=>{
+      const x=30+160*a.lane,y=89+64*a.row,ink=colors[a.lane];
+      box(x,y,156,50,i===r.cursor?mint:a.owned?ink:'#223354');
+      box(x+2,y+2,152,46,i===r.cursor?'#244560':a.closed?'#0b1020':'#101e35');
+      text(a.name,x+8,y+20,16,a.closed?dim:pale,140);
+      text(a.closed?'CLOSED':a.lock||('Lv '+a.rank+'/'+a.max+'  '+(a.cost??'MAX')),x+8,y+40,14,a.closed?dim:ink,140);
+    });
+    const y=89+64*list.length/3;
+    if(y<510){
+      text('Choose one per row for this run.',33,y+23,20,gold,470);
+      text('Rank up earlier choices at any time.',33,y+49,17,pale,470);
     }
-    box(30,y,480,dense?32:42,active?'#254055':'#101c31');
-    if(active)box(30,y,5,dense?32:42,mint);
-    text(i+1,44,y+(dense?22:26),15,dim);text(name,70,y+(dense?22:26),17,active?mint:pale,185);
-    if(max){
-      text(rank+'/'+max,255,y+(dense?22:26),15,pale);
-      for(let j=0;j<max;j++)box(310+j*115/max,y+(dense?12:16),115/max-3,9,j<rank?gold:'#466077');
-    }
-    text(cost===undefined?'MAX':cost||'GO',447,y+(dense?22:26),16,cost>r.cash?dim:gold);
+  }else list.forEach((a,i)=>{
+    const y=130+i*82;
+    box(30,y,480,74,i===r.cursor?'#25495b':'#101c31');
+    text(a.name,46,y+44,22,i===r.cursor?mint:pale);
+    text(a.cost||'GO',430,y+44,21,gold);
   });
-  box(530,80,440,455,'#10162c');
-  text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    MASK '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,109,16,dim,400);
-  const shipView=!route && r.tab===1;
-  text(item.action?item.name.toUpperCase()+'  /  MK '+item.preview+' PREVIEW':route?'NEXT SIX WAVES':shipView?'SHIP   /   Works even if the mask goes down':r.tab===0?(touch.enabled?'MASK   /   Scout or Guard':'MASK   /   Q switches Scout / Guard'):'SUPPLIES   /   One-time purchases',550,139,15,shipView?'#71dfff':gold,400);
-  c.save();c.translate(750,288);
-  if(item.action){
-    drawPlayer8Bit(c,{x:0,y:0,rotation:-Math.PI/2,size:188,preview:{...item,tier:item.preview}});
-  }else if(shipView){
-    drawPlayer8Bit(c,{x:0,y:0,rotation:-Math.PI/2,size:210});
-    const [x,y]=shipParts[r.cursor];
-    c.strokeStyle='#63f5ff';c.lineWidth=3;c.shadowBlur=12;c.shadowColor='#63f5ff';
-    c.beginPath();c.arc(x,y,18+Math.sin(performance.now()/170)*2,0,Math.PI*2);c.stroke();
-    c.fillStyle='#fff';c.fillRect(x-3,y-3,6,6);
-  }else{
-    c.scale(1.6,1.6);mask(c,0,0,200,true);
-  }
+  box(530,68,440,463,'#10162c');
+  text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    MASK '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,99,16,dim,400);
+  text(tree?branches[item.lane].toUpperCase()+'   /   '+item.name:route?'NEXT SIX WAVES':item.name,550,134,21,tree?colors[item.lane]:gold,400);
+  c.save();c.translate(750,256);
+  const preview=tree?{id:item.lane,color:colors[item.lane],tier:Math.min(5,depth(item.lane)+Number(!item.owned))}:null;
+  drawPlayer8Bit(c,{x:0,y:0,rotation:-Math.PI/2,size:150,preview});
   if(item.point){
-    const [a,b]=item.point;
-    c.shadowColor=mint;c.shadowBlur=14;
-    c.fillStyle='#5cfff975';c.strokeStyle=mint;c.lineWidth=1.5;
-    const facets=[
-      [14,-2,72,-18,52,4,30,5], [14,-2,72,-18,52,4,30,5],
-      [76,8,50,47,30,60,38,31], [76,8,50,47,30,60,38,31],
-      [51,-50,89,-75,74,-34,53,-28], [51,-50,89,-75,74,-34,53,-28],
-      [-19,23,19,23,0,72], [0,-35,15,-5,19,23,-19,23,-15,-5],
-      [0,-68,26,-60,0,-35,-26,-60]
-    ];
-    const poly=facets[r.cursor],side=a<0?-1:1;
-    c.beginPath();c.moveTo(side*poly[0],poly[1]);
-    for(let i=2;i<poly.length;i+=2)c.lineTo(side*poly[i],poly[i+1]);
-    c.closePath();c.fill();c.stroke();
-    c.beginPath();c.arc(a,b,12+Math.sin(performance.now()/180),0,Math.PI*2);c.stroke();
-    shape(c,'#fff',a,b-6,a+5,b,a,b+6,a-5,b);
+    c.translate(116,-38);c.scale(.63,.63);mask(c,0,0,200,true);
+    c.strokeStyle=mint;c.lineWidth=5;c.beginPath();c.arc(...item.point,16,0,Math.PI*2);c.stroke();
   }
   c.restore();
-  text(item.action?item.goal:item.name,550,456,23,shipView?mint:gold,400);
-  text(item.action?item.effect(item.preview):touch.enabled?touchDescription(item.desc):item.desc,550,485,touch.enabled?19:16,pale,400);
-  text(r.message||(item.action?item.parts:item.max?(item.rank===item.max?'Fully upgraded':'Next rank   '+(item.rank+1)+' / '+item.max):''),550,515,16,mint,400);
+  if(tree){
+    const n=depth(item.lane)+Number(!item.owned);
+    text(['Wing shots every '+Math.max(4,9-n)+' volleys'+(n>=5?' · Homing':n>=3?' · Heavy':''),'Block a bullet every '+Math.max(5,11-n)+'s'+(n>=5?' · Counter':n>=3?' · Repulse':''),'Glitch link +'+12*n+'px · Repair '+n+' HP/s'][item.lane],550,389,17,colors[item.lane],400);
+  }
+  text(touch.enabled?touchDescription(item.desc):item.desc,550,425,18,pale,400);
+  text(item.hint||'',550,461,16,gold,400);
+  text(r.message||(tree&&!item.owned&&!item.lock?'Choosing locks the other two for this run.':''),550,504,16,mint,400);
   if(touch.enabled){
     box(530,539,245,70,mint);
     text(item.action?item.action:route?'CONFIRM':item.cost===undefined?'MAX RANK':'BUY  '+item.cost,558,582,23,'#061728',210);
     if(!route){box(790,539,180,70,'#a52c40');text(r.travel?'COCKPIT':'LAUNCH',823,582,23);}
-    text('Tap a part, then confirm.',30,590,21);
+    text('Tap a choice, then confirm.',30,590,21);
     c.restore();return;
   }
   box(530,550,245,47,mint);
   text(item.action?'ENTER   '+item.action:route?'ENTER   CONFIRM':item.cost===undefined?'MAX RANK':'ENTER   BUY  '+item.cost,549,581,18,'#061728',210);
   if(!route){box(790,550,180,47,'#a52c40');text(r.travel?'L  COCKPIT':'L   LAUNCH',820,581,18);}
-  text('1–9 or ↑ ↓   Select     Enter   Confirm',30,573,16);
-  if(!route&&!touch.enabled)text('← →   Switch tab     Esc   Leave',30,598,15,dim);
+  text('1–3  Choose    Arrows  Browse    Enter  Buy',30,573,16);
+  if(!route&&!touch.enabled)text('Esc   Leave',30,598,15,dim);
   c.restore();
 }
 export function status(ctx,w,h) {
@@ -448,13 +414,15 @@ export function status(ctx,w,h) {
     }
     let x=w/2-177;
     for(const [id,b] of boosts.entries()){
-      if(!active(id))continue;
-      const left=r.boosts[id]-t;
-      ctx.fillStyle='#081328ed';ctx.fillRect(x,base-48,114,25);
-      ctx.fillStyle=b.color;
-      ctx.fillText(b.name+(id===2?' ×'+r.ward:'')+' '+Math.ceil(left/60)+'s',x+57,base-31,108);
-      ctx.fillRect(x,base-26,114*left/540,3);
-      x+=120;
+      const n=rank(id),cd=id===2&&n?Math.ceil((r.wardReady-t)/60):0;
+      ctx.fillStyle='#081328ed';ctx.fillRect(x,base-48,68,25);
+      ctx.fillStyle=n?b.color:'#8490a6';
+      const label=id===4?(n?(touch.enabled?'READY':'F READY'):'STORM'):b.name+' '+(cd>0?cd+'s':n);
+      ctx.fillText(label,x+34,base-31,65);
+      for(let j=0;j<(id===4?1:5);j++){
+        ctx.fillStyle=j<n?b.color:'#43546b';ctx.fillRect(x+14*j,base-26,id===4?68:12,3);
+      }
+      x+=71;
     }
     const note=r.boostUntil>t?r.boostText:r.pickupUntil>t?r.pickup:'';
     if(note){

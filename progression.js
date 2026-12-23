@@ -1,60 +1,100 @@
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
-// A build is a single workshop loadout. Switching never consumes ranks.
-export const builds=[
-  {name:'Attack',color:'#ff8452',parts:'Gun power, Rapid fire, Mega cannon, Rear guns',
-    effect:n=>'Twin wing shots every '+[0,8,7,6,5,4][n]+' volleys.'},
-  {name:'Defence',color:'#54ecff',parts:'Hull plating, Armour, Shield battery, Dash and ram',
-    effect:n=>'Block one bullet every '+[0,10,8,7,6,5][n]+'s.'},
-  {name:'Support',color:'#e3a0ff',parts:'Any Mask AI upgrade',
-    effect:n=>'Heal Glitch '+n+' HP/s in link. Range +'+12*n+'px.'}
-];
-export function spec(id=s.run.build){
-  if(!builds[id])return null;
-  const r=s.run,p=s.player,g=s.goldStar;
-  const ranks=[r.gun+r.rapid+p.megaCannonLevel+r.rear,
-    r.hull+r.plates+r.shield+p.ramLevel,
-    r.slow+r.heal+r.escorts+r.fusion+s.goldStarAura.level+g.redPunchLevel+g.railGunLevel+
-    g.blueCannonLevel-1+p.reflectorLevel][id];
-  const tier=r.marksBuilt[id],next=[[1,1],[2,2],[3,4],[4,6],[8,9]][tier];
-  const ready=!!next&&r.cleared>=next[0]&&ranks>=next[1];
-  const preview=tier+(ready||!tier?1:0);
-  const goal=next?(r.cleared>=next[0]?'Stage '+next[0]+' cleared':'Clear stage '+next[0])+
-    '   •   '+ranks+'/'+next[1]+' matching '+(next[1]===1?'rank':'ranks'):'Fully upgraded';
-  return {...builds[id],id,tier,ranks,next,ready,preview,goal};
+export const branches=['Attack','Defence','Support'];
+export const colors=['#ff8452','#54ecff','#e3a0ff'];
+export const gates=[1,2,3,4,6,8,11];
+export function depth(id){
+  let count=0;
+  for(const step of s.run.path)if(step.lane===id)count++;
+  return count;
+}
+export function spec(){
+  const id=s.run.path.at(-1)?.lane;
+  return id==null?null:{id,tier:Math.min(5,depth(id)),color:colors[id]};
 }
 export function loadout(){
-  const a=spec();
-  return a?a.name.toUpperCase()+' MK '+a.tier:'STOCK';
+  return s.run.path.map(step=>branches[step.lane][0]).join('·')||'STOCK';
 }
 export const boosts=[
-  {name:'RAPID',detail:'Faster fire',color:'#ff8052'},
-  {name:'STASIS',detail:'Slower enemy shots',color:'#bf97ff'},
-  {name:'WARD',detail:'Blocks 3 shots',color:'#44ffde'}
+  {name:'RAPID',detail:'Fire rate',color:'#ff8052'},
+  {name:'SEEK',detail:'Homing missiles',color:'#ffd862'},
+  {name:'SHIELD',detail:'One hit',color:'#44ffde'},
+  {name:'SLOW',detail:'Bullet slow',color:'#bf97ff'},
+  {name:'STORM',detail:'Firestorm',color:'#ff6889'}
 ];
-export const goals=[6,15,27,42];
+export const goals=[12,30,54,84];
+export const rank=id=>s.run.boosts?.[id]||0;
+export const active=id=>rank(id)>0;
+export const slowRadius=()=>80+16*rank(3);
+export const regen=()=>12-rank(2)*2;
+export function clearPickups(){
+  Object.assign(s.run,{boosts:[],boostUntil:0,wardReady:0,flashAt:0,missileAt:0,storm:null,fireStorm:false});
+}
 export function startFlight(){
-  Object.assign(s.run,{haul:0,marks:0,dropCount:0,boosts:[],boostUntil:0,pickupUntil:0,volleys:0,blockAt:0,pulse:null,ward:0,flashAt:0});
+  clearPickups();
+  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,
+    blockAt:0,pulse:null,repulseAt:null});
 }
 export function dropBoost(e,x,y){
   const r=s.run;
   if(!r.chapter||e.fromBoss||e.woven||e.sawDrone||e.servo)return;
   const count=r.dropCount=(r.dropCount||0)+1;
-  if(count%5!==3)return;
-  const id=(Math.floor(count/5)+s.wave)%3;
-  s.pushPowerUp({x:x+(x>s.canvas.width/2?-30:30),y:Math.max(26,y),boost:id,
-    type:'combat',size:26,lifetime:540,active:true});
+  if(count%3===0)return;
+  for(let i=0;i<boosts.length;i++){
+    const id=r.nextDrop||0;
+    r.nextDrop=(id+1)%boosts.length;
+    if(id===4&&count<r.stormDropAt)continue;
+    const pending=s.powerUps.filter(p=>p.type==='combat'&&p.boost===id).length;
+    if(rank(id)+pending>=(id===4?1:5))continue;
+    if(id===4)r.stormDropAt=count+9;
+    s.pushPowerUp({x:x+(x>s.canvas.width/2?-30:30),y:Math.max(26,y),boost:id,
+      type:'combat',size:26,lifetime:540,active:true});
+    break;
+  }
 }
-export function active(id){return (s.run.boosts?.[id]||0)>s.frameCount;}
 export function collectBoost(id){
-  const r=s.run,b=boosts[id],duration=6+(r.sector||0);
-  r.boosts??=[];r.boosts[id]=s.frameCount+duration*60;
-  if(id===2)r.ward=3;
+  const r=s.run,b=boosts[id],n=rank(id)+1;
+  if(!b||n>(id===4?1:5))return;
+  r.boosts??=[];r.boosts[id]=n;
+  if(id===2)r.wardReady=Math.min(r.wardReady||0,s.frameCount+regen()*60);
   r.flashAt=s.frameCount+30;r.flashColor=b.color;
-  r.boostText=b.name+'  /  '+b.detail+'  •  '+duration+'s';
+  const details=['Fire rate +'+10*n+'%',n+' homing missile'+(n>1?'s':''), (n===5?'Reflect':'Shield')+' / '+regen()+'s regen','Bullet slow '+10*n+'%'];
+  r.boostText=id===4?'FIRESTORM READY  /  F or tap':details[id]+'  •  '+n+'/5  THIS STAGE';
   r.boostUntil=s.frameCount+100;
   sfx('overdrive');
+}
+export function firestorm(){
+  const r=s.run;
+  r.fireStorm=false;
+  if(!active(4)||r.page||s.waveTransition||s.gameOver||s.player.health<=0)return;
+  r.boosts[4]=0;r.storm={x:s.player.x,y:s.player.y,at:s.frameCount};
+  r.boostText='FIRESTORM';r.boostUntil=s.frameCount+45;
+  s.clearLightning();
+  s.filterBullets(b=>!['boss','mini-boss','enemy','mother-core'].includes(b.owner)&&!b.bossBullet&&!b.miniBossBullet);
+  if(r.visitor)r.visitor.ray=null;
+  const pair=r.pair;
+  if(pair){
+    Object.assign(pair,{shells:[],spikes:[],ray:null,twin:null,focus:null,threads:null,net:null,
+      pull:null,combo:null,cosmic:null,snare:0,salvage:null});
+    if(pair.spiral){pair.spiral.webs=[];pair.spiral.fan=null;}
+    if(pair.reactor)pair.reactor.ray=null;
+  }
+  if(r.yard)Object.assign(r.yard,{chain:null,mist:null,blades:[]});
+  for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
+    for(const e of group){
+      if(!(e.health>0&&e.x>=0&&e.x<=s.canvas.width&&e.y>=0&&e.y<=s.canvas.height)||e.flyby)continue;
+      const boss=e===pair?.pilot||e===pair?.ai||e.page||e.stage||e.operator||e.lam||e.goody||e.rook||
+        e.ace||e.servo||e.cores||/boss|diamond|core|heirloom|battery/.test(e.type);
+      if(boss)s.damageEnemy(e,.05*(e.maxHealth||e.health));
+      else e.health=0;
+      for(let j=0;j<10;j++){
+        const a=j*Math.PI/5;
+        s.pushExplosion({x:e.x,y:e.y,dx:5*Math.cos(a),dy:5*Math.sin(a),radius:5,life:18,color:j%2?'#fff994':'#ff6234'});
+      }
+    }
+  }
+  sfx('blast');
 }
 export function bank(value){
   const r=s.run;
@@ -73,13 +113,23 @@ export function bank(value){
   r.pickupUntil=s.frameCount+105;
   sfx('clear');
 }
-export function intercept(){
-  const r=s.run;
-  if(active(2)&&r.ward>0){
-    if(!--r.ward)r.boosts[2]=0;
+export function intercept(shot){
+  const r=s.run,p=s.player,t=s.frameCount;
+  let reflect=false;
+  if(active(2)&&t>=r.wardReady){
+    r.wardReady=t+60*regen();
+    reflect=rank(2)===5;
   }else{
-    if(r.build!==1||s.frameCount<r.blockAt)return false;
-    r.blockAt=s.frameCount+60*[0,10,8,7,6,5][spec().tier];
+    if(!shot||!depth(1)||t<r.blockAt)return false;
+    r.blockAt=t+60*Math.max(5,11-depth(1));
+    if(depth(1)>=3)r.repulseAt=t;
+    reflect=depth(1)>=5;
   }
-  r.flashAt=s.frameCount+18;r.flashColor='#70ffed';sfx('switch');return true;
+  if(reflect&&shot){
+    const angle=Math.atan2(-shot.dy,-shot.dx);
+    s.pushBullet({x:p.x,y:p.y,owner:'player',dx:12*Math.cos(angle),dy:12*Math.sin(angle),
+      damage:shot.damage||15,homing:true,size:8,color:'#6affdd'});
+    s.pushReflectionEffect({x:p.x,y:p.y,dx:-shot.dx,dy:-shot.dy,life:18,maxLife:18});
+  }
+  r.flashAt=t+18;r.flashColor='#70ffed';sfx('switch');return true;
 }

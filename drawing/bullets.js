@@ -124,6 +124,14 @@ export function drawBullets() {
     const b = state.bullets[i];
     if (!b) continue;
 
+    if(b.missile){
+      const c=state.ctx;
+      c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.dy,b.dx));
+      c.fillStyle='#ff5e26';c.beginPath();c.moveTo(-4,-3);c.lineTo(-15-(state.frameCount%4),0);c.lineTo(-4,3);c.fill();
+      c.fillStyle='#ffcd4b';c.fillRect(-6,-4,4,8);
+      c.fillStyle='#fffada';c.beginPath();c.moveTo(-4,-2);c.lineTo(3,-2);c.lineTo(7,0);c.lineTo(3,2);c.lineTo(-4,2);c.fill();
+      c.restore();continue;
+    }
     // Determine origin/type with multiple fallbacks to be robust
     const owner = b.ownerType || b.sourceType || b.owner || (b.from && b.from.type) || (b.team && b.team) || "";
     const isBoss = b.bossBullet || owner === 'boss' || owner === 'Boss' || owner === 'mother-core' || (b.from && b.from.type === 'boss');

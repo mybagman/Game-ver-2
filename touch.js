@@ -277,6 +277,7 @@ export function touchFrame(){
   el('ram').hidden=!p.ramLevel;
   el('emp').hidden=!p.empLevel;
   el('cannon').hidden=!p.megaCannonLevel;
+  el('firestorm').hidden=!s.run.boosts?.[4];
   el('bomb').hidden=!p.maxShieldHealth;
   el('guard').textContent=s.run.guard?'GUARD':'SCOUT';
   el('cannon').textContent=p.megaCannonCharging?Math.min(100,Math.round(100*p.megaCannonChargeTime/p.megaCannonMaxCharge))+'%':'CANNON';

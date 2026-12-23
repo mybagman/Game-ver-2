@@ -49,9 +49,13 @@ for(const key of ['d','d','ArrowUp','ArrowUp','Shift','e','x','b']){
 assert(!p.dashing&&!p.ramMode&&!p.megaCannonCharging&&!p.boosting&&!p.firePlayerEMP);
 assert.equal(p.boostMeter,100);
 event('pointerup',1,'move');
-s.run.cleared=1;s.setWaveTransition(true);select('u');select('arrowright');s.run.cash=95;
-for(const i of [1,2,9,10]){s.run.cursor=i;select('enter');}
-assert.equal(s.run.cash,0);
+s.run.boosts=[0,0,0,0,1];touchFrame();assert(!node('firestorm').hidden);
+event('pointerdown',20,'f');event('pointerup',20,'f');handleShooting();touchFrame();
+assert.equal(s.run.boosts[4],0);assert(node('firestorm').hidden);
+s.run.cleared=1;s.setWaveTransition(true);select('u');s.run.cash=30;
+select('enter');assert.equal(s.run.gun,1);assert.equal(s.run.cash,0);
+// Exercise each control together, independently of mutually exclusive skills.
+Object.assign(p,{ramLevel:1,dashLevel:1,megaCannonLevel:1,empLevel:1,speedLevel:1});
 select('l');s.setWaveTransition(false);touchFrame();
 for(const id of ['cannon','ram','boost','emp'])assert(!node(id).hidden);
 event('pointerdown',1,'move',50);
@@ -79,10 +83,10 @@ s.enemies.pop();
 function sample(){
   s.setShootCooldown(0);s.bullets.length=0;s.run.shotFraction=0;
   for(let i=0;i<600;i++)handleShooting();
-  return s.bullets.length;
+  return s.bullets.filter(b=>b.color!=="#ff8656").length;
 }
 const autoCount=sample();
-assert.equal(autoCount,48);
+assert.equal(autoCount,48);assert.equal(s.bullets.length-autoCount,12);
 event('pointerdown',5,'x');assert(s.player.megaCannonCharging);
 event('pointercancel',5,'x');assert(!s.player.megaCannonCharging&&!s.bullets.some(b=>b.megaCannon));
 event('pointerdown',6,'x');event('pointerup',6,'x');assert(s.bullets.some(b=>b.megaCannon));
@@ -93,12 +97,12 @@ document.hidden=false;node('resume').onclick();assert(!touchFrame());
 s.setWaveTransition(true);event('pointerdown',9,'u');assert.equal(s.run.page,'dock');
 s.run.cash=120;
 const tap=(clientX,clientY)=>dockPointer({clientX,clientY},true);
-tap(150,496);assert.equal(s.run.cursor,8);
+tap(80,170);assert.equal(s.run.cursor,3);
+s.run.cleared=2;
 const buy={target:s.canvas,clientX:632,clientY:571,pointerType:'touch',isPrimary:true};
 listeners.windowpointerup({...buy,type:'pointerup'});
-listeners.windowclick({...buy,type:'click'});assert.equal(s.run.fusion,1);assert.equal(s.run.cash,10);
-tap(283,94);assert.equal(s.run.tab,1);
-tap(368,223);assert.equal(s.run.cursor,3);
+listeners.windowclick({...buy,type:'click'});assert.equal(p.megaCannonLevel,2);assert.equal(s.run.cash,75);
+tap(245,170);assert.equal(s.run.cursor,4);select('enter');assert.equal(s.run.slow,0);
 console.log('PASS one stick, dash, boost, automatic aim, cannon, guard, EMP, pause and touch workshop');
 
 // Demo inputs must dismiss the preview without starting a run or buying anything.
@@ -116,7 +120,7 @@ for(let i=0;i<900;i++)frame();
 assert.deepEqual([...parts],[0,1,2]);assert.equal(seq.demo,-1);
 seq.idle=540;frame();intro.titleKey('enter');
 assert.equal(seq.menu,'main');assert.equal(seq.demo,-1);
-assert.equal(s.run.cash,10);
+assert.equal(s.run.cash,75);
 console.log('PASS idle timing, three showcases, return to menu and first key dismissal');
 
 // Fullscreen must be requested in the mission tap, with a usable visual

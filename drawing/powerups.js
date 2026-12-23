@@ -14,7 +14,7 @@ export function drawPowerUps(){
         const a=t*.05+j*2*Math.PI/3;c.beginPath();c.arc(0,0,20,a,a+1.36);c.stroke();
       }
       c.font='bold 18px monospace';c.textAlign='center';c.fillStyle=b.color;
-      c.fillText(['»','Ⅱ','◆'][p.boost],0,6);
+      c.fillText(['»','↑','◆','Ⅱ','✦'][p.boost],0,6);
       c.fillStyle='#061121';c.fillRect(-27,21,54,15);
       c.fillStyle=b.color;c.font='bold 12px monospace';c.fillText(b.name,0,33);
       c.restore();continue;

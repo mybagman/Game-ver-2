@@ -44,11 +44,8 @@ for(const page of pages){
 console.log('PASS 34 named pilot entrances, battle scripts, Fury buildup and finite trajectories');
 
 s.resetGame();s.setWave(2);tryAdvanceWave();s.run.cash=1000;
-select('arrowright');
-for(const index of [1,2,9,10,11]){
-  s.run.cursor=index;select('enter');select('enter');select('enter');
-}
-select('enter');
+// Test the fully upgraded controls and charge timings together.
+Object.assign(p,{ramLevel:3,megaCannonLevel:3,empLevel:3,speedLevel:3,chargeLevel:3,maxBoostMeter:175,boostMeter:175});
 assert.deepEqual([p.ramLevel,p.megaCannonLevel,p.empLevel,p.speedLevel,p.chargeLevel,p.maxBoostMeter],[3,3,3,3,3,175]);
 select('l');s.setWaveTransition(false);
 Object.assign(p,{x:400,y:270});Object.assign(s.goldStar,{x:425,y:270});
