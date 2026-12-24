@@ -61,15 +61,16 @@ function scrap(c,b,distant=false){
   }
   rect(c,edge,-8,-19,17,3);c.restore();
 }
-export function wreckage(c,t,p,boss){
-  if(boss!=null&&s.run.yard?.route>=2400){hulk(c,boss);return;}
+export function wreckage(c,t,p,boss,view={x:0,y:0}){
+  if(boss!=null&&s.run.yard?.route>=2400){hulk(c,boss,view);return;}
   const sky=c.createLinearGradient(0,0,820,540);
   sky.addColorStop(0,'#030c20');sky.addColorStop(.55,'#36243b');sky.addColorStop(1,'#0a1828');
   rect(c,sky,0,0,960,540);
-  for(let i=0;i<145;i++)rect(c,i%3?'#c1eeff80':amber,i*337%960,(i*1234+t*(1+i%3)*.39)%540,1,boss==null?2:6);
+  for(let i=0;i<145;i++)rect(c,i%3?'#c1eeff80':amber,(i*337+960+view.x*(3+i%3*3))%960,(i*1234+1080+t*(1+i%3)*.39+view.y*(2+i%3*2))%540,1,boss==null?2:6);
   for(let i=0;i<22;i++){
     const y=((i*137+t*(.61+i%4*.32))%780+780)%780-120;
-    c.save();c.globalAlpha=.6;c.translate(i*423%1000,y);c.rotate(i+t*.002);
+    const z=i%4;
+    c.save();c.globalAlpha=.42+z*.09;c.translate(i*423%1000+view.x*(12+z*11),y+view.y*(7+z*6));c.scale(.67+z*.15,.67+z*.15);c.rotate(i+t*.002);
     if(i%4===0){
       rect(c,ink,-72,-3,144,6);
       for(const x of [-68,19]){
@@ -83,7 +84,7 @@ export function wreckage(c,t,p,boss){
   // Broken ribs, venting fuel and drifting hull fragments behind the fight.
   for(let i=0;i<3;i++){
     const y=((t*.94+i*427)%1280+1280)%1280-360;
-    c.save();c.translate(i===1?895:55,y);c.rotate(i*2+.48+t*.00065);
+    c.save();c.translate((i===1?895:55)+view.x*62,y+view.y*32);c.rotate(i*2+.48+t*.00065);
     c.globalAlpha=.54;
     poly(c,ink,-186,-39,88,-63,147,-34,87,-11,123,8,22,38,-131,27);
     poly(c,steel,-165,-29,67,-55,112,-34,46,-32,21,-2,-123,10);
@@ -108,9 +109,9 @@ export function wreckage(c,t,p,boss){
     c.restore();
   }
   if(boss==null){
-    c.save();c.globalAlpha=.61;c.translate(480+110*Math.sin(t*.007),-120+260*p);
+    c.save();c.globalAlpha=.61;c.translate(480+110*Math.sin(t*.007)+view.x*12,-120+260*p+view.y*7);
     c.rotate(-.44);carrier(c,0,0,130+850*p*p,t,[-1,1]);c.restore();
-  }else hulk(c,boss);
+  }else hulk(c,boss,view);
 }
 
 const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
@@ -213,7 +214,7 @@ function bridge(c,t){
 
 // Perspective rings follow the same successive port/starboard turns as
 // the breach markers. Draw far to near to keep ribs behind the player.
-function tube(c,d){
+function tube(c,d,view){
   c.save();c.translate(480,270);
   const turn=Math.sin(d*Math.PI/300);
   c.rotate(-.21*turn);
@@ -221,8 +222,9 @@ function tube(c,d){
   let prev;
   for(let i=22;i>=0;i--){
     const z=(i+1-((d%42+42)%42)/42)/6,r=152/(z+.015);
-    const x=turn*174*Math.min(1,z)+Math.sin(d*.01+z)*z*14;
-    const y=Math.cos(d*.009+z*.6)*Math.min(1,z)*85;
+    const shift=Math.min(1,r/420);
+    const x=view.x*42*shift+turn*174*Math.min(1,z)+Math.sin(d*.01+z)*z*14;
+    const y=view.y*24*shift+Math.cos(d*.009+z*.6)*Math.min(1,z)*85;
     const points=[];
     for(let j=0;j<10;j++){
       const a=(j+.5)*Math.PI/5;
@@ -242,10 +244,10 @@ function tube(c,d){
   }
   c.restore();
 }
-function chamber(c,t){
+function chamber(c,t,view={x:0,y:0}){
   const k=s.run.pair?.reactor?.age||0;
   const offset=1-smooth(k/60);
-  c.save();c.translate(480+offset*96*Math.cos(t*.006),270+offset*50*Math.sin(t*.006));c.rotate(t*.003);
+  c.save();c.translate(480+view.x*18+offset*96*Math.cos(t*.006),270+view.y*10+offset*50*Math.sin(t*.006));c.rotate(t*.003);
   rect(c,ink,-660,-660,1320,1320);
   for(let j=0;j<20;j++){
     c.rotate(Math.PI/10);
@@ -265,12 +267,12 @@ function chamber(c,t){
   warpCore(c,k,smooth((k-54)/46));
   c.restore();
 }
-function hulk(c,t){
+function hulk(c,t,view){
   const d=s.run.yard?.route??Math.min(3600,t);
   if(d>=2400){
-    if(d<3600)tube(c,d-2400);
+    if(d<3600)tube(c,d-2400,view);
     c.save();c.globalAlpha=smooth((d-3420)/180);
-    chamber(c,t);c.restore();
+    chamber(c,t,view);c.restore();
     rect(c,'#03091a52',0,0,960,540);return;
   }
   const a=t*.005;
@@ -284,7 +286,7 @@ function hulk(c,t){
   const u=d<1100?0:d<1510?1.44+(d-1100)/370:d<1800?.45+(d-1510)/220:4;
   const paint=(...args)=>poly(c,...args);
   const lift=z=>c.translate(z*(.38*Math.cos(a)-x/460),z*(.22-y/1050));
-  c.save();c.translate(480,270);c.rotate(roll);c.scale(zoom,zoom);c.translate(-x,-y);
+  c.save();c.translate(480+view.x*24,270+view.y*14);c.rotate(roll);c.scale(zoom,zoom);c.translate(-x,-y);
   // Keel, split bow, armoured outriggers and burnt-out engines.
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
@@ -389,7 +391,7 @@ function hulk(c,t){
   }
   c.restore();
   if(d>2290){
-    c.save();c.globalAlpha=smooth((d-2290)/110);tube(c,d-2400);c.restore();
+    c.save();c.globalAlpha=smooth((d-2290)/110);tube(c,d-2400,view);c.restore();
   }
   rect(c,'#03091a60',0,0,960,540);
 }

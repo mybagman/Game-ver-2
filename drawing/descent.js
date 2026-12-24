@@ -67,24 +67,24 @@ function mountain(c,t,u,x,base,r,height){
     }
   }
 }
-function island(c,t){
+function island(c,t,view){
   const u=ease((t-100)/540),approach=ease(t/180),storm=ease((t-490)/160);
   const bank=Math.sin(u*13)*.17;
   c.save();c.translate(480,270);c.rotate(bank);c.translate(-480,-270);
   sky(c,'#154675','#83cce0','#ffdf96');
-  const sun=740-260*u;
+  const sun=740-260*u+view.x*5;
   glow(c,sun,154,285,'#ffdd91');ring(c,sun,154,26,'#fffadb',48);
   for(let i=0;i<19;i++){
     const x=1450-(rand(i)*1700+t*.6+u*2600)%1700;
-    box(c,'#e9ffff55',x,85+rand(i+21)*246,60+rand(i+10)*180,3+i%6);
+    box(c,'#e9ffff55',x+view.x*13,85+rand(i+21)*246+view.y*7,60+rand(i+10)*180,3+i%6);
   }
-  const horizon=323+u*510;
+  const horizon=323+u*510+view.y*8;
   box(c,'#146489',-200,horizon,1360,820);
   for(let i=0;i<95&&horizon<650;i++){
     const f=(rand(i)+t*.008)%1,x=rand(i+15)*1350-190;
-    box(c,Math.abs(x-sun)<100?'#ffe9b9':'#79deed99',x,horizon+f*f*350,6+f*67,1+f*3);
+    box(c,Math.abs(x-sun)<100?'#ffe9b9':'#79deed99',x+view.x*52*f,horizon+f*f*350+view.y*20*f,6+f*67,1+f*3);
   }
-  const x=480+Math.sin(u*13)*245,base=horizon+35+approach*195+u*510;
+  const x=480+Math.sin(u*13)*245+view.x*(12+approach*22),base=horizon+35+view.y*12*approach+approach*195+u*510;
   const r=117+approach*570+u*350;
   c.fillStyle='#8cf9ed';c.beginPath();c.ellipse(x,base,r*1.13,r*.17,0,0,tau);c.fill();
   c.fillStyle='#173f44';c.beginPath();c.ellipse(x,base,r*1.1,r*.16,0,0,tau);c.fill();
@@ -98,14 +98,14 @@ function island(c,t){
     for(let i=0;i<205;i++){
       const speed=6+i%7,y=(rand(i)*820+t*speed*.38)%820-130;
       const x=1180-(rand(i+16)*1440+t*speed)%1440;
-      box(c,i%4?'#c6eeff91':'#ffffff',x,y,3+speed*(i%3),i%3+1);
+      box(c,i%4?'#c6eeff91':'#ffffff',x+view.x*speed*5,y+view.y*speed*3,3+speed*(i%3),i%3+1);
     }
     c.restore();
   }
   c.restore();
 }
 
-function plunge(c,t){
+function plunge(c,t,view){
   const f=clamp(t/122);
   sky(c,'#050c29','#184a82','#49c9eb');
   // From the curved limb of Earth into a vertical chase over the sea.
@@ -116,19 +116,20 @@ function plunge(c,t){
   for(let i=0;i<90;i++){
     const a=i*2.4+f*.52,d=30+((rand(i)+f*f*2)%1)**2*710;
     const x=Math.cos(a),y=Math.sin(a),length=d*(.11+f*.27);
-    c.beginPath();c.moveTo(480+x*d,270+y*d);c.lineTo(480+x*(d+length),270+y*(d+length));
+    const cx=480+view.x*d*.065,cy=270+view.y*d*.035;
+    c.beginPath();c.moveTo(cx+x*d,cy+y*d);c.lineTo(cx+x*(d+length),cy+y*(d+length));
     c.strokeStyle=i%4?'#cefaff88':'#ffffff';c.lineWidth=1+i%3;c.stroke();
   }
 }
-function submerged(c,t){
+function submerged(c,t,view){
   sky(c,'#50dfeb','#064667','#020e26');
   for(let j=0;j<10;j++){
-    const x=j*125-95+38*Math.sin(t*.03+j);
+    const x=j*125-95+38*Math.sin(t*.03+j)+view.x*9;
     shape(c,'#a1fff521',x,0,x+40,0,x-140,575,x-340,575);
   }
   for(let j=0;j<80;j++){
-    const x=1080-(j*213+t*(4+j%9))%1240;
-    const y=530-(rand(j)*540+t*2)%540;
+    const z=j%6,x=1080-(j*213+t*(4+z*1.6))%1240+view.x*(14+9*z);
+    const y=590-(rand(j)*640+t*(1+z*.4))%640+view.y*(7+z*4);
     ring(c,x,y,1+j%6,'#c0ffff88',1.5);
     box(c,'#befafc99',x,42+11*Math.sin(x*.015+t*.1),32+j%48,3);
   }
@@ -144,7 +145,7 @@ function waterline(c,t,enter){
   c.lineTo(960,enter?550:-10);c.closePath();
   c.strokeStyle='#bdffff';c.lineWidth=8;c.stroke();c.clip();
 }
-export function chaseSky(c,w,h,t){
+export function chaseSky(c,w,h,t,view={x:0,y:0}){
   if(t<60)return;
   c.save();c.scale(w/960,h/540);
   if(t<260){
@@ -152,17 +153,17 @@ export function chaseSky(c,w,h,t){
   }
   if(t>=210&&t<350){
     c.save();c.globalAlpha=ease((t-210)/50);
-    plunge(c,t-210);c.restore();
+    plunge(c,t-210,view);c.restore();
   }
   if(t>=320&&t<442){
     c.save();
     if(t<350)waterline(c,(t-320)/30,true);
-    submerged(c,t);c.restore();
+    submerged(c,t,view);c.restore();
   }
   if(t>=410){
     c.save();
     if(t<442)waterline(c,(t-410)/32,false);
-    island(c,t-410);
+    island(c,t-410,view);
     if(t<515){
       c.globalAlpha=ease((t-410)/24)*ease((515-t)/80);
       glow(c,740,154,470,'#fff4be');

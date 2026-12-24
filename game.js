@@ -39,7 +39,7 @@ import { updateVoltron, drawVoltronUI, fusionFrame } from './voltron.js';
 import { renderOpeningCinematic, isOpeningCinematicComplete } from './openingCinematic.js';
 /* patched imports: consolidated drawing helpers from drawing.js */
 // Replace the single `from './drawing.js'` import with these direct imports:
-import { scroll } from './drawing/scroll.js';
+import { scroll,trackScenery } from './drawing/scroll.js';
 import { drawGroundObjects } from './drawing/background.js';
 import { drawBullets, drawEmpProjectiles, drawMegatonneBombs, drawLightningStrikes } from './drawing/bullets.js';
 import { flightSignals, drawDiamonds, drawEnemies, drawDropship, drawDropships, drawTanks, drawWalkers, drawMechs } from './drawing/Enemies.js';
@@ -79,6 +79,7 @@ function simulate(){
   const online=()=>!(state.run.empUntil>state.frameCount);
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
+  trackScenery(state.run,state.player,state.canvas);
   try { if (online()) updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
   specialtyTick();
   try { handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
@@ -317,8 +318,8 @@ export function renderFrame() {
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
   const chase=run.pair?.page.id===0?run.pair.chase:0;
   if(!chase||chase<260)
-    scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0);
-  if(chase)chaseSky(ctx,canvas.width,canvas.height,chase);
+    scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0,run.scenery);
+  if(chase)chaseSky(ctx,canvas.width,canvas.height,chase,run.scenery);
   if(wave===11||wave===12)drawReentryEffects();
 
   // 4) World objects: tunnels, ground, planet colliders

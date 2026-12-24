@@ -37,17 +37,17 @@ function planet(c,x,y,r,earth){
   disc(c,0,0,100,g);ring(c,0,0,100,earth?'#85e5ff':'#c5cdff',earth?3:1.5);c.restore();
 }
 // Three depths pass the camera at different rates, even during boss holds.
-function lunarTraffic(c,t,p){
+function lunarTraffic(c,t,p,view){
   for(let i=0;i<65;i++){
     const z=rand(i+91),x=rand(i+703)*960,y=((rand(i+188)*640+t*(1+z*3.3))%640+640)%640-50;
-    c.fillStyle=z>.8?'#cff7ff98':'#89bfff66';c.fillRect(x,y,1+z,z*z*10+1);
+    c.fillStyle=z>.8?'#cff7ff98':'#89bfff66';c.fillRect(x+view.x*(9+39*z),y+view.y*(5+21*z),1+z,z*z*10+1);
   }
   for(let i=0;i<21;i++){
     const z=rand(155+i),speed=.9+z*z*3.1;
     const y=((rand(i+77)*900+t*speed)%900+900)%900-170;
     if(y< -90||y>630)continue;
     const x=rand(i+617)*990-15+Math.sin(i+y*.004)*46;
-    c.save();c.translate(x,y);c.rotate(t*.003*(i%2?1:-1)+i*2.3);
+    c.save();c.translate(x+view.x*(14+47*z*z),y+view.y*(8+24*z*z));c.rotate(t*.003*(i%2?1:-1)+i*2.3);
     const k=.13+z*z*.67;c.scale(k,k);
     if(p<.44&&i%3===0){
       for(const side of [-1,1]){
@@ -72,7 +72,7 @@ function lunarTraffic(c,t,p){
     c.restore();
   }
 }
-export function moonSky(c,t,p,storm,boss){
+export function moonSky(c,t,p,storm,boss,view={x:0,y:0}){
   c.fillStyle='#04091d';c.fillRect(0,0,960,540);
   if(boss){
     for(let i=0;i<33;i++){
@@ -95,10 +95,10 @@ export function moonSky(c,t,p,storm,boss){
   for(let i=0;i<172;i++){
     const y=((rand(i)*600+t*(.08+rand(53+i)**6*2))%600+600)%600;
     c.fillStyle=i%4?'#a6c6ff87':'#fff8c7';
-    c.fillRect(rand(i+2)*960,y,1+i%2,1+i%3);
+    c.fillRect((rand(i+2)*960+960+view.x*4)%960,y+view.y*2,1+i%2,1+i%3);
   }
-  if(!boss)planet(c,211-135*p,735-p*276,571-525*p,true);
-  planet(c,735+80*Math.cos(p*3),118+53*p,boss?138:15+p*p*103,false);
+  if(!boss)planet(c,211-135*p+view.x*10,735-p*276+view.y*6,571-525*p,true);
+  planet(c,735+80*Math.cos(p*3)+view.x*15,118+53*p+view.y*8,boss?138:15+p*p*103,false);
   if(storm){
     c.save();c.translate(480,270);
     bloom(c,0,0,400,'#ff542391');
@@ -116,7 +116,7 @@ export function moonSky(c,t,p,storm,boss){
     }
     disc(c,0,0,24,'#200e26');ring(c,0,0,28,'#ffdd86',5);c.restore();
   }
-  lunarTraffic(c,t,p);
+  lunarTraffic(c,t,p,view);
   c.fillStyle='#02092046';c.fillRect(0,0,960,540);
 }
 export function lunarShip(c,e){

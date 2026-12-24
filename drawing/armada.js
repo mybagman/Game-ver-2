@@ -65,7 +65,7 @@ export function carrier(c,x,y,width,t,wreck=[]){
   p('#fff3bd',0,13,11,32,0,59,-11,32);
   c.restore();
 }
-export function approach(c,w,h,wave,t,progress=0){
+export function approach(c,w,h,wave,t,progress=0,view={x:0,y:0}){
   c.save();
   const depth=(wave+progress)/10;
   const g=c.createLinearGradient(0,0,0,h);
@@ -75,7 +75,7 @@ export function approach(c,w,h,wave,t,progress=0){
   for(let i=0;i<155;i++){
     const z=noise(i+18);
     c.fillStyle=i%6?'#bbd9ec':'#ffdcbd';
-    c.fillRect(w*noise(i),((h*(1+noise(i+76))+t*(.1+z*.44))%h),1+z,1+z*2);
+    c.fillRect((w*(1+noise(i))+view.x*(2+z*8))%w,((h*(2+noise(i+76))+t*(.1+z*.44)+view.y*(1+z*5))%h),1+z,1+z*2);
   }
   const r=Math.max(w,h)*.88,cy=h*(.63+depth*.97)+r;
   if(wave!==1&&cy-r<h){
@@ -91,12 +91,12 @@ export function approach(c,w,h,wave,t,progress=0){
     const sizes=[.085,.115,.16,.22,.29,.36,.42,.5,.59,.71,.94];
     const width=Math.min(w,h*1.95)*(sizes[wave]+progress*(sizes[wave+1]-sizes[wave]));
     c.save();c.globalAlpha=.56+depth*.29;
-    carrier(c,w*.5,h*(.18+depth*.12)+Math.sin(t*.013)*4,width,t);c.restore();
+    carrier(c,w*.5+view.x*(8+depth*18),h*(.18+depth*.12)+Math.sin(t*.013)*4+view.y*(4+depth*10),width,t);c.restore();
   }
   if(wave>=3)for(let i=0;i<26;i++){
     const side=i%2?1:-1,a=noise(i)*.24;
     const x=w*(.5+side*(.45-a)),y=(noise(i+23)*h+t*(.32+a*4))%(h+100)-50;
-    c.save();c.translate(x,y);c.rotate(i+t*.003);
+    c.save();c.translate(x+view.x*(16+a*90),y+view.y*(9+a*47));c.rotate(i+t*.003);
     const k=depth*(.3+noise(i+34));c.scale(k,k);
     shape(c,'#10162b',-19,-9,23,-5,7,9,-13,6);
     shape(c,'#575471',-19,-9,23,-5,-9,-4);c.restore();

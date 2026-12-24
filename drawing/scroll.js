@@ -6,6 +6,57 @@ import {approach,ring} from './armada.js';
 const noise=i=>{const n=Math.sin(i*143.27+26)*43256;return n-Math.floor(n);};
 const fade=t=>Math.min(1,Math.max(0,t));
 const box=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+// Camera coordinates are fractions of the half-screen, independent of aspect
+// ratio. Ease on simulation ticks so pausing and extra paints cannot move it.
+const still={x:0,y:0};
+export function trackScenery(run,pilot,canvas){
+  if(!canvas?.width||!canvas.height)return;
+  const view=run.scenery??={x:0,y:0};
+  const x=1-2*fade(pilot.x/canvas.width),y=1-2*fade(pilot.y/canvas.height);
+  view.x+=(x-view.x)*.074;
+  view.y+=(y-view.y)*.074;
+}
+
+// Thin, broken cloud banks sit between the terrain and the flight plane.
+// Reuse a single small sprite for the lit surface and its displaced shadow.
+let vapour;
+function lowClouds(c,t,p,view){
+  const alpha=fade((.77-p)*10);
+  if(!alpha)return;
+  if(!vapour){
+    vapour=document.createElement('canvas');
+    vapour.width=224;vapour.height=144;
+    const brush=vapour.getContext('2d');
+    for(let row=0;row<2;row++){
+      for(let j=0;j<23;j++){
+        const x=27+j*7.6,y=36+row*72+(noise(j+22)-.5)*19;
+        const r=8+noise(j+54)*15;
+        const g=brush.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,row?'#061331cc':'#e3f6ffda');
+        g.addColorStop(.63,row?'#06133190':'#aecbe691');
+        g.addColorStop(1,row?'#06133100':'#aecbe600');
+        brush.fillStyle=g;brush.fillRect(x-r,y-r,r*2,r*2);
+      }
+    }
+  }
+  c.save();
+  for(let i=0;i<10;i++){
+    const near=i>=6,z=near?1:.52;
+    const size=(.78+noise(i+17)*.54)*z;
+    const y=((noise(i+71)*1080+t*(.88+z*1.7))%1080+1080)%1080-270;
+    if(y< -215||y>740)continue;
+    const x=25+noise(i+83)*910+30*Math.sin(t*.003+i);
+    c.save();c.translate(x,y);c.rotate((noise(i+134)-.5)*1.1);
+    c.globalAlpha=alpha*.19;
+    c.drawImage(vapour,0,72,224,72,-190*size+25,-58*size+35,380*size,116*size);
+    c.restore();
+    c.save();c.translate(x+view.x*54*z,y+view.y*31*z);c.rotate((noise(i+134)-.5)*1.1);
+    c.globalAlpha=alpha*(near?.29:.18);
+    c.drawImage(vapour,0,0,224,72,-190*size,-58*size,380*size,116*size);
+    c.restore();
+  }
+  c.restore();
+}
 function sky(c,top,mid,base){
   const g=c.createLinearGradient(0,0,0,540);
   g.addColorStop(0,top);g.addColorStop(.65,mid);g.addColorStop(1,base);
@@ -195,17 +246,21 @@ function pacific(c,offset,t){
     box(c,'#665350',674,coast-118,36,22);
   }
 }
-export function ascent(c,w,h,t,p){
+export function ascent(c,w,h,t,p,view=still){
   c.save();c.scale(w/960,h/540);
   // Anchor the shore to the halfway encounter even when the patrol clock holds.
   const offset=540+p*7560+Math.min(0,t)*2.1;
   if(offset>=4720&&rows.size)rows.clear();
   if(p<.78){
+    // Overscan is just larger than the maximum pan on each axis.
+    c.save();c.translate(-15+view.x*14,-9+view.y*8);c.scale(990/960,558/540);
     if(offset<2592)plains(c,offset,t);
     if(offset>=2052&&offset<4720)city(c,offset,t);
     if(offset>3820)pacific(c,offset,t);
+    c.restore();
     box(c,'#0b122c50',0,0,960,540);
   }
+  lowClouds(c,t,p,view);
   if(p>.68){
     c.globalAlpha=fade((p-.68)/.10);
     sky(c,'#162754','#48669d','#ffa275');
@@ -213,7 +268,7 @@ export function ascent(c,w,h,t,p){
   }
   if(p>.76){
     c.save();c.globalAlpha=fade((p-.76)/.19);
-    approach(c,960,540,0,t);c.restore();
+    approach(c,960,540,0,t,0,view);c.restore();
   }
   for(let layer=0;layer<3;layer++){
     c.globalAlpha=fade((p-.61-layer*.035)*9)*fade((.97-p)*8)*(.46-layer*.08);
@@ -221,22 +276,22 @@ export function ascent(c,w,h,t,p){
     for(let i=0;i<10;i++){
       const n=i+layer*23;
       const y=(noise(n+87)*820+t*(.68+.67*layer))%820-130;
-      cloud(c,noise(n+19)*1100-70,y,.42+layer*.28+noise(n)*.47,layer===2);
+      cloud(c,noise(n+19)*1100-70+view.x*(12+19*layer),y+view.y*(8+10*layer),.42+layer*.28+noise(n)*.47,layer===2);
     }
   }
   c.globalAlpha=1;
   // Hot exhaust and tracer streaks emphasise the changing vertical speed.
   for(let i=0;i<38;i++){
     const y=(noise(i+12)*640+t*(2+noise(i)*3)+640)%640-60;
-    box(c,p<.3?'#ffac7259':'#a0d6ff52',noise(i+93)*960,y,1.3,9+noise(i+69)*29);
+    box(c,p<.3?'#ffac7259':'#a0d6ff52',noise(i+93)*1040-40+view.x*55,y+view.y*28,1.3,9+noise(i+69)*29);
   }
   c.restore();
 }
 
 // The terminator passes beneath the squad before the flight crosses a
 // polar storm and reaches the shattered relay ring in high orbit.
-function polarNight(c,t,p){
-  const horizon=235+415*p,sun=697-340*p;
+function polarNight(c,t,p,view){
+  const horizon=235+415*p+view.y*6,sun=697-340*p+view.x*8;
   const bloom=c.createRadialGradient(sun,horizon,3,sun,horizon,320);
   bloom.addColorStop(0,'#fffbd9');bloom.addColorStop(.11,'#ffb767ad');
   bloom.addColorStop(.46,'#ba4c8052');bloom.addColorStop(1,'#6a286000');
@@ -255,8 +310,8 @@ function polarNight(c,t,p){
   sea.addColorStop(0,'#56c7ef');sea.addColorStop(.17,'#355693');sea.addColorStop(.62,'#122e56');sea.addColorStop(1,'#100f29');
   c.fillStyle=sea;c.fillRect(0,0,960,540);
   for(let i=0;i<37;i++){
-    const x=1150-(noise(i+18)*1450+t*(.2+.13*noise(i)))%1450;
-    const y=horizon+noise(77+i)*350;
+    const x=1150+view.x*15-(noise(i+18)*1450+t*(.2+.13*noise(i)))%1450;
+    const y=horizon+noise(77+i)*350+view.y*7;
     if(y>600||x < -130||x>1090)continue;
     c.globalAlpha=.14+noise(i)*.15;
     cloud(c,x,y,.12+.44*noise(i*5),false);
@@ -297,18 +352,19 @@ function polarNight(c,t,p){
 }
 
 // Additional near-field layers run faster than the distant orbital backdrop.
-function orbit(c,index,t,p){
-  approach(c,960,540,index,t,p);
-  if(index===1)polarNight(c,t,p);
+function orbit(c,index,t,p,view){
+  approach(c,960,540,index,t,p,view);
+  if(index===1)polarNight(c,t,p,view);
   for(let i=0;i<55;i++){
     const z=noise(i*8+index),y=(noise(i+89)*620+t*(1.3+z*4))%620-65;
-    box(c,'#adeaff59',noise(i*2+32)*960,y,1+z,6+z*21);
+    box(c,'#adeaff59',noise(i*2+32)*1040-40+view.x*(10+48*z),y+view.y*(6+23*z),1+z,6+z*21);
   }
   for(let i=0;i<7;i++){
-    const n=i+index*13,y=(t*2.1+noise(n)*1680)%1680-180;
+    const n=i+index*13,z=noise(n+41);
+    const y=((t*(1.1+z*2.3)+noise(n)*1680)%1680+1680)%1680-220;
     if(index===1&&(i%2||p<.15))continue;
     const x=(index===1?i%4:i%2)?960-160*noise(n+1):160*noise(n+1);
-    c.save();c.translate(x,y);c.rotate(.1*Math.cos(n)+.03*Math.sin(t*.01));
+    c.save();c.translate(x+view.x*(21+36*z),y+view.y*(11+19*z));c.scale(.59+z*.55,.59+z*.55);c.rotate(.1*Math.cos(n)+.03*Math.sin(t*.01));
     if(index<7){
       // Relay masts and paired solar sails.
       box(c,'#0a142b',-8,-82,16,164);
@@ -330,12 +386,12 @@ function orbit(c,index,t,p){
     c.restore();
   }
 }
-function landscape(c,index,t,p){
+function landscape(c,index,t,p,view){
   const cave=index>=24;
   sky(c,cave?'#100d21':'#242745',cave?'#392040':'#97525f',cave?'#b3432c':'#f9ae66');
   for(let layer=0;layer<3;layer++){
-    const dist=t*(.28+layer*.53),color=cave?['#381c36','#22162e','#100e1d'][layer]:['#794250','#482c44','#261e33'][layer];
-    const baseline=306+layer*93;
+    const dist=t*(.28+layer*.53)-view.x*[6,21,52][layer],color=cave?['#381c36','#22162e','#100e1d'][layer]:['#794250','#482c44','#261e33'][layer];
+    const baseline=306+layer*93+view.y*[3,10,25][layer];
     for(let i=Math.floor(dist/100)-1;i<=Math.floor(dist/100)+10;i++){
       const x=i*100-dist,n=i+index*31+layer*17;
       const peak=baseline-50-noise(n)*117;
@@ -354,7 +410,7 @@ function landscape(c,index,t,p){
   }
   for(let i=0;i<55;i++){
     const x=1050-(noise(i+21)*1080+t*(1.8+noise(i)*3))%1080;
-    box(c,cave?'#ff9734a8':'#ffd99977',x,noise(i)*540,4+noise(i+88)*14,2);
+    box(c,cave?'#ff9734a8':'#ffd99977',x+view.x*63,noise(i)*600-30+view.y*34,4+noise(i+88)*14,2);
   }
   if(cave)box(c,'rgba(170,36,11,'+fade((index+p-25)*.022)+')',0,0,960,540);
 }
@@ -404,7 +460,7 @@ function discharge(c,x,y,age,seed,blue){
   }
   c.restore();
 }
-function thunderheads(c,t){
+function thunderheads(c,t,view){
   sky(c,'#030517','#261c4b','#101533');
   for(let i=0;i<85;i++)box(c,'#b6caff69',(noise(i)*960+t*.035)%960,noise(i+18)*342,1+i%2,1);
   glow(c,470,392,660,145,'#455edbaf');
@@ -417,7 +473,7 @@ function thunderheads(c,t){
     ring(c,0,0,40+490*Math.sqrt(u),ink,width);
   c.restore();
   for(let layer=0;layer<3;layer++){
-    const drift=t*(.17+layer*.26);
+    const drift=t*(.17+layer*.26)-view.x*(9+layer*19);
     const rim=['#7877b7','#435796','#263968'][layer];
     const base=['#414374','#283467','#0d1638'][layer];
     // Batch the cloud silhouettes so only the leading edges catch light.
@@ -425,7 +481,7 @@ function thunderheads(c,t){
       c.fillStyle=offset===0?rim:offset===5?base:'#060f304f';
       c.beginPath();
       for(let i=Math.floor(drift/105)-1;i<=Math.floor(drift/105)+11;i++){
-        const x=i*105-drift,y=379+layer*65+31*noise(i+9*layer)+.00018*(x-480)**2;
+        const x=i*105-drift,y=379+layer*65+view.y*(5+layer*9)+31*noise(i+9*layer)+.00018*(x-480)**2;
         c.rect(x-56,y+offset,112,180);
         for(let j=-2;j<=2;j++){
           const r=29+noise(i*7+j+layer)*33,cx=x+j*25,cy=y+offset+Math.abs(j)*7;
@@ -491,13 +547,13 @@ function twilight(c,t){
   ring(c,480,1640,1220,'#ffdab2aa',4);
 }
 // Orbit the relay on an inclined path. Only the scenery uses this camera.
-function relay(c,t){
+function relay(c,t,view){
   const tau=2*Math.PI,a=t*tau/1080+.23,cos=Math.cos(a),sin=Math.sin(a);
   const pitch=.29+.15*Math.sin(a+.5),up=Math.cos(pitch),tilt=Math.sin(pitch);
   c.save();c.translate(480,270);c.rotate(.082*sin);c.scale(1.18,1.18);
   c.translate(-480-42*sin,-270+12*cos);
   twilight(c,t+245*sin);c.restore();
-  c.save();c.translate(480+89*sin,271+37*cos);c.rotate(-.23+.16*Math.sin(a-.8));
+  c.save();c.translate(480+89*sin+view.x*28,271+37*cos+view.y*16);c.rotate(-.23+.16*Math.sin(a-.8));
   const distance=1030+105*cos;
   function point(x,y,z){
     const depth=x*sin+z*cos,k=990/(distance-depth*up-y*tilt);
@@ -573,25 +629,26 @@ function relay(c,t){
   c.restore();
   box(c,'#04092260',0,0,960,540);
 }
-export function scroll(c,w,h,index,t,p,storm=0,bossClock,solar=0){
-  if(index===0)return ascent(c,w,h,t,p);
+export function scroll(c,w,h,index,t,p,storm=0,bossClock,solar=0,view=still){
+  if(index===0)return ascent(c,w,h,t,p,view);
   if(rows.size)rows.clear();
   c.save();c.scale(w/960,h/540);
-  if(index===3)wreckage(c,t,p,bossClock);
-  else if(index===2)moonSky(c,t,p,solar,bossClock!=null);
-  else if(index===1&&bossClock!=null)relay(c,bossClock);
+  if(index===3)wreckage(c,t,p,bossClock,view);
+  else if(index===2)moonSky(c,t,p,solar,bossClock!=null,view);
+  else if(index===1&&bossClock!=null)relay(c,bossClock,view);
   else if(index===1&&storm>0){
-    if(storm<84)orbit(c,index,t,p);
+    if(storm<84)orbit(c,index,t,p,view);
     c.globalAlpha=fade(storm/84);
-    thunderheads(c,storm);
-  }else if(index<=10)orbit(c,index,t,p);
+    thunderheads(c,storm,view);
+  }else if(index<=10)orbit(c,index,t,p,view);
   else if(index<=12){
     sky(c,'#101b4b','#405d86','#ffbc84');
     for(let i=0;i<32;i++){
       c.globalAlpha=.19+.25*noise(i);
-      cloud(c,1160-(noise(i+20)*1460+t*(.7+noise(i)*2.5))%1460,noise(i+24)*560,.5+noise(i+16),index===12);
+      const z=noise(i),x=1190-((noise(i+20)*1610+t*(.7+z*2.5))%1610+1610)%1610;
+      cloud(c,x+view.x*(10+44*z),noise(i+24)*560+view.y*(6+30*z),.48+z,index===12);
     }
-  }else landscape(c,index,t,p);
+  }else landscape(c,index,t,p,view);
   c.restore();
 }
 
