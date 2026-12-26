@@ -565,6 +565,7 @@ export function tryAdvanceWave() {
     if(state.run.chapter&&!state.run.deployed){arrive();return;}
     if (state.run.objective?.hp>0) state.run.cash+=80;
     state.run.objective=null;
+    scene('battle');
     bankDrops(true);
     cleared();
     state.clearBullets();

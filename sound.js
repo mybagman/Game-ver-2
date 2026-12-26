@@ -572,6 +572,7 @@ export function unlock(){
   if(!ac||ac.state==='closed'){
     session('playback');
     try{ac=new Context();}catch{return;}
+    riseSource=null;
     master=ac.createGain();master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
     band=ac.createGain();band.connect(master);
@@ -632,8 +633,62 @@ export function testSound(){
     voice(master,'sine',hz,hz,now+.04+.14*i,.24,.32);
   }
 }
+// A Shepard–Risset glissando. Each voice rises one octave per loop and
+// hands off to the next at exactly the same phase and amplitude. The two
+// outer voices reach silence at the edges of the six-octave window.
+let riseBuffer, riseSource, encounter=false, paused=false;
+function renderRise(context){
+  const rate=16000, seconds=6, tau=Math.PI*2;
+  const buffer=context.createBuffer(1,rate*seconds,rate);
+  const samples=buffer.getChannelData(0);
+  const cycles=Math.round(43.65*seconds/Math.LN2);
+  for(let i=0;i<samples.length;i++){
+    const u=i/samples.length;
+    let phase=tau*cycles*(2**u-1),sample=0;
+    for(let j=0;j<6;j++){
+      const window=.5-.5*Math.cos(tau*(j+u)/6);
+      sample+=window*Math.sin(phase);
+      phase*=2;
+    }
+    samples[i]=sample/3;
+  }
+  return buffer;
+}
+function mixRise(){
+  if(!ac||ac.state==='closed')return;
+  const active=!paused&&!muted&&channels.music&&
+    (mode==='boss'||(mode==='battle'&&encounter));
+  if(active===!!riseSource)return;
+  const now=ac.currentTime;
+  if(!active){
+    const {source,envelope}=riseSource;
+    riseSource=null;
+    envelope.gain.setTargetAtTime(0,now,.075);
+    source.stop(now+.55);
+    return;
+  }
+  const source=ac.createBufferSource(),envelope=ac.createGain();
+  source.buffer=riseBuffer??=renderRise(ac);
+  source.loop=true;
+  envelope.gain.value=0;
+  envelope.gain.setTargetAtTime(.36,now,.42);
+  source.connect(envelope).connect(band);
+  source.onended=()=>{source.disconnect();envelope.disconnect();};
+  source.start(now);
+  riseSource={source,envelope};
+}
+// Early pilot attacks and mid-stage bosses use the regular battle scene.
+export function bossEncounter(on){
+  if(encounter===on)return;
+  encounter=on;mixRise();
+}
+export function pauseScore(on){
+  if(paused===on)return;
+  paused=on;mixRise();
+}
 function mix() {
   if (!ac) return;
+  mixRise();
   band.gain.setTargetAtTime(channels.music?({impact:.043,dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
   effects.gain.setTargetAtTime(channels.effects ? .52 : 0,ac.currentTime,.04);
   master.gain.setTargetAtTime(muted?0:.5,ac.currentTime,.015);
@@ -646,7 +701,7 @@ export function toggleSound() {
 export function soundLabel() { return muted?'M   UNMUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
-  mode=name; mix(); engine(false);
+  encounter=false;mode=name; mix(); engine(false);
 }
 // Thrust is an ignition transient with a falling air tail. No sustained oscillator.
 let thrust=0, heading=null, lastBank=0;

@@ -12,7 +12,7 @@ import {flyover} from './drawing/transit.js';
 import {touch,viewport,touchFrame,playerVisibility} from './touch.js';
 import {openingCinematicState} from './openingCinematic.js';
 import { dock, status, targets } from './campaign.js';
-import { scene, engine, sfx } from './sound.js';
+import { scene, engine, sfx, bossEncounter, pauseScore } from './sound.js';
 import * as state from './state.js';
 import {
   updatePlayerMovement,
@@ -76,6 +76,8 @@ function simulate(){
   state.run.ranked=muster();
   tactics(state.run.ranked);
   const watched=watchCommand(),bossClock=state.run.pair?.clock;
+  const r=state.run;
+  bossEncounter(!!(watched.length||r.visitor||r.flyby&&!r.flyby.done||r.squad&&!r.squad.done||r.trio&&!r.trio.done));
   const online=()=>!(state.run.empUntil>state.frameCount);
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
@@ -121,7 +123,9 @@ export function gameLoop(now) {
   }
   lastTick = !Number.isFinite(lastTick) || now-lastTick>100 || now<lastTick ? now : lastTick+interval;
   state.cinematic.menuOpen=!!openingCinematicState.menu;
-  if(touchFrame()){requestAnimationFrame(gameLoop);return;}
+  const paused=touchFrame();
+  pauseScore(paused);
+  if(paused){requestAnimationFrame(gameLoop);return;}
   if(state.run.loss){
     if(ensureCanvas()&&lossFrame(state.ctx,state.canvas.width,state.canvas.height)){
       state.run.loss=null;
@@ -642,7 +646,7 @@ export function continueFromCurrentWave() {
 
   hideGameOverUI();
 
-  scene('battle');
+  scene(state.run.deployed?'boss':'battle');
   // Don't respawn enemies - keep existing ones alive
   // This makes continuing feel like gaining an extra life
   requestAnimationFrame(gameLoop);
