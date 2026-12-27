@@ -1,3 +1,4 @@
+import {flock,steer} from './boids.js';
 import {launch as scatterShell} from './goody.js';
 import {deactivateVoltron} from './voltron.js';
 import * as s from './state.js';
@@ -66,13 +67,12 @@ function addDrone(group,owner,cap){
   while(drones.some(d=>d.index===index))index++;
   const role=group.ships?['shield','shield','gun','repair'][index]:'shield';
   const slot={shield:3,gun:0,repair:6}[role];
-  const d={type:'woven',woven:true,role,slot,index,x:owner.x,y:owner.y,
+  const d={type:'woven',woven:true,role,slot,index,x:clip(owner.x+(index%2?32:-32),s.canvas.width),y:owner.y,
     health:24,maxHealth:24,size:38,fromBoss:true,screen:role==='shield'?20:0};
   drones.push(d);s.pushEnemy(d);
 }
 function shield(d,ward,x,y){
-  d.x+=(clip(x,s.canvas.width)-d.x)*.19;
-  d.y+=(clip(y,s.canvas.height)-d.y)*.19;
+  steer(d,x,y,7.5,ward);
   d.ward=ward;
   if(d.flash>0)d.flash--;
 }
@@ -141,8 +141,7 @@ function engineer(g,m,alive){
   for(const d of g.drones){
     if(d.role!=='shield'){
       const gun=d.role==='gun',a=g.tick*.035+(gun?0:Math.PI);
-      d.x+=(clip(m.x+81*Math.cos(a),s.canvas.width)-d.x)*.16;
-      d.y+=(clip(m.y+74*Math.sin(a),s.canvas.height)-d.y)*.16;
+      steer(d,m.x+81*Math.cos(a),m.y+74*Math.sin(a),6.2,m);
       if(gun){
         const f=g.tick%(g.boost?122:150);
         if(f===65)d.lock={x:s.player.x,y:s.player.y};
@@ -161,6 +160,7 @@ function engineer(g,m,alive){
     if(g.tick%(g.link?55:g.boost?112:155)===0)d.screen=g.link?34:18;
     shield(d,q,q.x+74*Math.sin(g.tick*.04+d.index*Math.PI),q.y-60);
   }
+  flock(g.drones,s.canvas,59);
   if(g.returned)return;
   const wreck=g.ships.find(e=>e!==m&&e.health<=0&&(e.rebuilds||0)<3);
   if(!wreck)return;
@@ -372,9 +372,13 @@ function orbitShields(pair){
     const ward=allies[(i+Math.floor(t/165))%allies.length]||p;
     const radius=ward===ai?87:113;
     shield(d,ward,ward.x+radius*Math.cos(a),ward.y+radius*.82*Math.sin(a));
-    // Keep the companion targetable even when the two formations cross.
-    if(ai.health>0&&dist(d,ai)<39)d.x=clip(ai.x+(ai.x>s.canvas.width/2?-44:44),s.canvas.width);
+    // Push clear of Pin without snapping across the companion's hitbox.
+    if(ai.health>0&&dist(d,ai)<64)d.leader=ai;
+    if(t===0){
+      d.x=clip(d.goalX,s.canvas.width);d.y=clip(d.goalY,s.canvas.height);
+    }
   }
+  flock(pair.drones,s.canvas,66);
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 // Rendering and collisions share the same woven strands.

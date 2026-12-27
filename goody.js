@@ -1,3 +1,4 @@
+import {flock,steer} from './boids.js';
 import * as s from './state.js';
 import {sfx,dialogue} from './sound.js';
 import {drawLeader} from './pilots.js';
@@ -11,7 +12,6 @@ function radio(who,line){
   s.run.radio=who+'   /   '+line;s.run.radioUntil=s.frameCount+144;
   dialogue(who,line);
 }
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const angleTo=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const target=()=>({x:s.player.x,y:s.player.y});
 
@@ -63,8 +63,8 @@ function dodge(d,b){
     }
   }
   if(b>=d.ready-74&&b<d.ready-46&&d.bank!=null){
-    const u=(b-d.ready+74)/28,k=44*Math.sin(u*Math.PI);
-    d.x+=Math.cos(d.bank)*k;d.y+=Math.sin(d.bank)*k;
+    const u=(b-d.ready+74)/28,k=92*Math.sin(u*Math.PI);
+    d.goalX+=Math.cos(d.bank)*k;d.goalY+=Math.sin(d.bank)*k;
   }
 }
 function mend(d,units,amount,b){
@@ -86,18 +86,28 @@ function command(g,w,h,b){
   const threat=deployed?null:incoming(p,78);
   if(threat)g.focus=angleTo(p,threat);
   if(f===0&&!threat)g.focus=p.heading;
+  const spacing=h>.66*w?80:71;
   for(const d of g.drones){
-    formation(d,p,w,h,b);
-    const lane=d.team,phase=b*.032+lane*2.1;
-    const x=w*(.19+lane*.31+.058*Math.sin(phase));
-    const y=h*(.51+.09*Math.cos(phase)+(lane===1 ? .07 : 0));
-    const offset=(d.role==='gun'?1:d.role==='shield'?-1:0);
-    d.x=mix(d.x,x+offset*40,away);
-    d.y=mix(d.y,y+(d.role==='repair'?-42:21)+offset*9*Math.sin(phase),away);
+    // Launch from the fly-in positions, then follow a moving team centre.
+    // The front gun leans toward the pilot, the repairer stays behind.
+    const a=(d.team*3+Math.floor(d.slot/3))*tau/9+b*.022;
+    const homeX=p.x+Math.cos(a)*Math.min(155,w*.20);
+    const homeY=p.y+Math.sin(a)*Math.min(109,h*.21);
+    if(b===0){d.x=homeX;d.y=homeY;}
+    const phase=b*.027+d.team*tau/3;
+    const x=w*(.2+d.team*.30+.085*Math.sin(phase))+.14*(s.player.x-w*.5);
+    const y=h*(.5+.108*Math.cos(phase)+(d.team===1 ? .06 : 0));
+    const angle=Math.atan2(s.player.y-y,s.player.x-x);
+    const front=d.role==='gun'?1:d.role==='repair'?-.88:0;
+    const side=d.role==='shield' ? .76 : -.38;
+    const tx=x+spacing*(front*Math.cos(angle)-side*Math.sin(angle));
+    const ty=y+spacing*(front*Math.sin(angle)+side*Math.cos(angle));
+    const speed=7.4*(.68+.32*d.health/d.maxHealth);
+    steer(d,mix(homeX,tx,away),mix(homeY,ty,away),speed,p);
     if(away>.85||(!away&&f>280&&f<323))dodge(d,b);
-    d.x=clamp(d.x,29,w-29);d.y=clamp(d.y,29,h-29);
-    if(b>=d.until)d.links=[];
+    if(b>=d.until&&d.links.length)d.links=[];
   }
+  flock(g.drones,s.canvas,spacing);
   // A projector splits its charge between both wingmates in flight.
   // In orbit the surviving projectors concentrate around the incoming shot.
   for(const [i,d] of guards.entries()){
@@ -226,12 +236,6 @@ export function interceptDroneShield(b,damage){
 const roles=['gun','shield','repair'];
 const colours=['#ffad42','#a093ff','#61fae5'];
 const mix=(a,b,k)=>a+(b-a)*k;
-function formation(d,p,w,h,b){
-  const a=(d.slot%3*3+Math.floor(d.slot/3))*tau/9+b*.027;
-  d.x=p.x+Math.cos(a)*Math.min(153,w*.2);
-  d.y=p.y+Math.sin(a)*Math.min(102,h*.19);
-}
-
 // Every pass starts and ends at its own combat position.
 export function droneEntrance(c,w,h,g){
   const t=g.reveal++,p=g.chief,unit=Math.min(w/960,h/540);
@@ -365,7 +369,9 @@ export function drawSquad(c,g,reveal=false){
   if(!g.reveal)for(const d of g.drones){
     c.save();c.translate(d.x,d.y);
     if(h>0.66*w)c.scale(1.25,1.25);
-    drone(c,d,t,bearing(d));
+    const aim=bearing(d),speed=Math.hypot(d.flockX,d.flockY);
+    const turn=Math.atan2(d.flockY,d.flockX)-aim;
+    drone(c,d,t,aim+(d.lock?0:.55*Math.sin(turn)*Math.min(1,speed/4)));
     c.restore();
   }
   c.save();c.translate(p.x,p.y);c.rotate(p.heading-Math.PI/2);
