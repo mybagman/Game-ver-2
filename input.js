@@ -56,7 +56,7 @@ export function setupInputHandlers() {
     const starting=state.cinematic.playing && !state.cinematic.openingPlayed && waitingForAudio();
     unlock();
     if(titleKey(key)){e.preventDefault();return;}
-    if(starting && key!=='escape'){e.preventDefault();return;}
+    if(starting && !state.run.preflight && key!=='escape'){e.preventDefault();return;}
     if (key === "n") { nextTrack(); return; }
     if (state.run.squad?.reveal||state.run.trio?.intro||state.run.loss||state.run.defeat||state.run.transform||state.run.arrival) return;
     if (select(key)) { e.preventDefault(); return; }

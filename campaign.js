@@ -1,3 +1,4 @@
+import {previewSquad} from './commander.js';
 import {specialtyItems,fusionEffect,shieldGain} from './specialty.js';
 import {spec,colors,linked,hasPickups,boosts,goals,rank,loadout,clearPickups} from './progression.js';
 import {piercingRanks} from './railgun.js';
@@ -18,7 +19,7 @@ function parts(){
     ['Drone guns',[25,45,75],r,'relayGun',n=>'Escort damage +'+25*n+'%.',[-42,-6]],
     ['Bullet slow',[25,35,50,70,95],r,'slow',n=>'Link to slow shots '+12*n+'% near Glitch.',[42,-6]],
     ['Repair field',[20,35,50,70,90],r,'heal',n=>n+' HP/sec to both in ring.'+(n===5?' Armour + active shield regen.':n===4?' +15% armour.':''),[-58,22]],
-    ['Escort drones',[35,60,100],r,'escorts',n=>r.kit?.id===4?'Add one drone to the fleet.':n+(n===1?' escort':' escorts')+'. Replaced each wave.',[58,22]],
+    ['Escort drones',[35,60,100],r,'escorts',n=>n+(n===1?' escort':' escorts')+'. Replaced each wave.',[58,22]],
     ['Auto gun',[0,35,60,85,115],g,'blueCannonLevel',n=>['Offline','Single shot','Twin shots','Triple spread','Five-shot fan','Energy burst'][n]+' at nearest enemy.',[-65,-44]],
     ['Shockwave',[25,35,55,75,105],g,'redPunchLevel',n=>40*n+' damage to nearby ships.',[65,-44]],
     ['Piercing shot',[40,70,110],g,'railGunLevel',n=>piercingRanks[n].damage+' dmg • '+piercingRanks[n].pierceCount+' targets • −25% per hit • 1.5s',[0,39]],
@@ -60,7 +61,7 @@ const consumables=[
 ];
 const routes=[['Patrol',0,'Repair 25 hull. Standard formations.'],['Intercept',0,'Elite escort each wave. +20 salvage per clear.']];
 // One rotating list. Starter gear, passives and fusion follow the chosen class.
-const starters=['gun','gun','hull','hull','escorts'];
+const starters=['gun','gun','hull','hull'];
 // Each lesson introduces a new tool alongside alternatives. A learned skill
 // can bring its follow-up forward, without permanently discarding the others.
 const lessons=[
@@ -88,12 +89,6 @@ const lessons=[
     ['Chain teleport','Emergency recall','Second chance'],
     ['Time fracture','Rear guns','Speed boost'],
     ['EMP blast','Repulsor','Charge recovery']
-  ],[
-    ['Missile drones','Repair drones','Fleet capacity'],
-    ['Assault drones','Shield drones','Formations'],
-    ['Focus fire','Interceptors','Reconstruction'],
-    ['Kamikaze','Drone guns','Tractor field'],
-    ['Auto gun','Repair field','Recycler']
   ]
 ];
 const followUps=new Map([
@@ -105,8 +100,6 @@ const followUps=new Map([
   ['Chaff','Interceptor guns'],['Orbital armour','Layered armour'],['Shield generators','Shield recharge'],
   ['Kinetic ram','Reactive armour'],['Blink','Chain teleport'],['Afterimage','Emergency recall'],
   ['Temporal aura','Time fracture'],['Reflex drive','Phase shift'],
-  ['Missile drones','Focus fire'],['Repair drones','Shield drones'],['Fleet capacity','Formations'],
-  ['Kamikaze','Reconstruction']
 ]);
 function equipment(){
   return [...ship(),...parts()].map(([name,prices,target,key,describe,point,apply])=>{
@@ -146,15 +139,28 @@ export function workshopChoices(){
   const r=s.run,k=r.kit;
   if(!k)return specialtyItems();
   const step=k.steps||0;
+  if(k.id===4){
+    const pool=specialtyItems().filter(a=>a.cost!=null);
+    if(k.types.length<2)return pool;
+    const fusion=weapons().find(a=>a.ultimate&&!a.lock&&a.cost!=null);
+    if(fusion)pool.push({...fusion,name:'Fleet fusion',desc:'Overdrive all active drones for '+(6+2*r.fusion)+' seconds.'});
+    // Give each selected type a slot, then rotate fleet-wide upgrades.
+    const age=a=>k.shown?.[a.name]??-1;
+    pool.sort((a,b)=>age(a)-age(b)||a.rank-b.rank);
+    const picks=[];
+    for(const type of [...k.types,'fleet']){
+      const pick=pool.find(a=>(a.type??'fleet')===type);
+      if(pick)picks.push(pick);
+    }
+    for(const a of pool)if(picks.length<3&&!picks.includes(a))picks.push(a);
+    return picks.length?picks:[{name:'Fleet complete',complete:true,desc:'All drones fully upgraded.',hint:'Ready for launch.'}];
+  }
   const items=[...specialtyItems(),...weapons(),...equipment()].filter(item=>{
     if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
     if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
     if(item.name==='Blast radius'&&!k.mods[3]&&!k.mounts.some(m=>m.i===4))return false;
     if(item.key==='relayGun'&&!r.escorts)return false;
     if(item.lock||item.cost==null)return false;
-    // Escort and fleet ranks share the same six-drone limit.
-    if(k.id===4&&(item.key==='escorts'||item.name==='Fleet capacity')&&
-        2+r.escorts+(k.mods[7]||0)>=6)return false;
     return true;
   });
   const choices=[];
@@ -183,6 +189,7 @@ export function workshopChoices(){
   for(const a of available)if(!a.rank)add(a);
   for(const a of available)add(a);
   for(const a of items)add(a);
+  if(r.preflight&&step===0)return choices.map(a=>({...a,cost:0}));
   return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
 }
 function options(){
@@ -196,7 +203,7 @@ function installUpgrade(item){
   if(item.starter){
     const k=r.kit;
     k.purchases=0;k.steps=0;k.shown={};
-    equipment().find(part=>part.key===starters[k.id]).install();
+    if(starters[k.id])equipment().find(part=>part.key===starters[k.id]).install();
     r.message=item.name+' selected';
   }else{
     for(const offer of r.offers)r.kit.shown[offer.name]=r.kit.steps;
@@ -212,9 +219,21 @@ function installUpgrade(item){
     r.message=item.name+(item.rank?' upgraded':' learned');
   }
   r.cash-=item.cost;
+  if(r.preflight&&!item.starter){
+    const start=r.preflight;
+    r.preflight=null;r.page=null;r.offers=null;r.message='';
+    const pad=document.getElementById('dockPad');
+    if(pad)pad.hidden=true;
+    start();return;
+  }
   const next=r.offers=workshopChoices();
+  if(r.preflight)r.message='';
   r.cursor=Math.max(0,next.findIndex(a=>a.cost<=r.cash));
   if(r.kit.purchases===5&&item.cost)r.message='Fusion unlocked';
+}
+export function preflight(start){
+  s.run.preflight=start;
+  openDock();
 }
 function openDock(supplies=false){
   const r=s.run;
@@ -265,6 +284,7 @@ function travelAction(i){
 }
 function leave(){
   const r=s.run;
+  if(r.preflight)return;
   r.offers=null;
   if(r.travel&&r.page==='dock'){
     r.page='travel';r.cursor=0;
@@ -359,7 +379,7 @@ export function dockPointer(event,click){
       if(x>=24&&x<=155)select('arrowleft');
       if(x>=845&&x<=976)select('arrowright');
     }else if(y>=505&&y<=599){
-      if(x>=164&&x<632)purchase();
+      if(x>=164&&x<(r.preflight?836:632))purchase();
       else if(x>=650&&x<=836)leave();
     }
     return;
@@ -373,13 +393,15 @@ export function dockPointer(event,click){
 function action(item){
   if(item.starter)return 'Choose '+item.name;
   if(item.complete)return 'Complete';
-  if(!item.cost)return 'Learn free';
+  if(!item.cost)return s.run.preflight?'Equip free & continue':'Learn free';
   if(s.run.cash<item.cost)return 'Need '+(item.cost-s.run.cash)+' more salvage';
   return (item.rank?'Upgrade':'Learn')+'  •  '+item.cost;
 }
 function caption(item){
   if(item.starter)return 'Free • Keep this class for the run';
   if(item.complete)return 'Ready';
+  if(s.run.preflight)return item.droneType?'Starting squad • 3 drones':'Choose one free starting skill';
+  if(item.droneType)return 'Final drone type • '+item.cost+' salvage';
   if(item.special&&item.max===1)return 'New weapon • '+item.cost+' salvage';
   return 'Rank '+(item.rank+1)+' of '+item.max+'    •    '+item.cost+' salvage';
 }
@@ -415,7 +437,7 @@ function phoneDock(item,route,shop){
   el('buyItem').textContent=shop?action(item):route?'Confirm':'Buy  '+item.cost;
   el('buyItem').disabled=!!item.complete||item.cost>r.cash;
   el('buyItem').onclick=()=>select('enter');
-  el('leaveDock').hidden=route;
+  el('leaveDock').hidden=route||!!r.preflight;
   el('leaveDock').textContent=r.travel?'Cockpit':'Launch';
   el('leaveDock').onclick=()=>select('l');
 }
@@ -426,8 +448,8 @@ function choiceCard(c,item,count){
   function label(str,x,y,size,color,width=630){
     c.textAlign='center';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,width);
   }
-  label(item.starter?'CHOOSE YOUR CLASS':r.kit.name.toUpperCase()+'   /   STEP '+(r.kit.steps+1),330,54,29,white,590);
-  label(r.cash+' SALVAGE',833,54,24,gold,268);
+  label(item.starter?'CHOOSE YOUR CLASS':r.kit.name.toUpperCase()+(r.preflight?'':'   /   STEP '+(r.kit.steps+1)),330,54,29,white,590);
+  label(r.preflight?(item.starter?'1 / 2   SHIP':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);
   if(count>1)for(const side of [-1,1]){
     const x=500+side*410;
@@ -440,7 +462,7 @@ function choiceCard(c,item,count){
     const x=32+312*i,on=i===r.cursor;
     box(x,86,304,81,on?ink:'#203453');
     label(a.name,x+152,121,22,on?'#07132a':white,285);
-    label(a.cost==null?'COMPLETE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
+    label(a.cost==null?'COMPLETE':a.cost===0?'FREE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
   });
   c.save();
   if(!item.starter){c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);}
@@ -451,22 +473,26 @@ function choiceCard(c,item,count){
     const aura=item.key==='level'?item.rank+1:s.goldStarAura.level;
     drawPlayer8Bit(c,{x:423,y:211,rotation:-Math.PI/2,size:80,preview:path,gear,aura});
     mask(c,578,211,101,true,1,path,gear,aura);
+    if(item.droneType)previewSquad(c,item.type);
   }
   c.restore();
   label(item.name,500,318,36,ink);
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
   label(item.hint,500,435,19,muted);
-  const progress=r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
+  const progress=!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
   label(r.message||progress,500,472,18,'#7af2d9');
   const disabled=item.complete||item.cost>r.cash;
-  box(164,505,468,94,disabled?'#324663':gold);
-  label(action(item),398,561,26,disabled?white:'#07132a',438);
-  box(650,505,186,94,'#274361');
-  label(r.travel?'Cockpit':'Launch',743,561,24,white,165);
+  const buttonX=r.preflight?500:398;
+  box(164,505,r.preflight?672:468,94,disabled?'#324663':gold);
+  label(action(item),buttonX,561,26,disabled?white:'#07132a',438);
+  if(!r.preflight){
+    box(650,505,186,94,'#274361');
+    label(r.travel?'Cockpit':'Launch',743,561,24,white,165);
+  }
   if(!touch.enabled){
-    label('←   →',90,562,18,muted,116);label('L  Exit',910,562,17,muted,115);
-    label('Enter to confirm',398,590,15,disabled?muted:'#263858');
+    label('←   →',90,562,18,muted,116);if(!r.preflight)label('L  Exit',910,562,17,muted,115);
+    label('Enter to confirm',buttonX,590,15,disabled?muted:'#263858');
   }
 }
 export function dock(c,w,h){

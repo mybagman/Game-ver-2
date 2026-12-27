@@ -1,3 +1,4 @@
+import {preflight} from './campaign.js';
 import {player as fighter} from './state.js';
 import {waves} from './waves.js';
 import {touch,enterFullscreen} from './touch.js';
@@ -56,7 +57,7 @@ export function titleKey(key){
     if(action===0){
       enterFullscreen();
       if(touch.enabled)document.getElementById('flightMenu').hidden=true;
-      reel?.remove();reel=null;skipOpeningCinematic();return true;
+      reel?.remove();reel=null;seq.menu=null;preflight(skipOpeningCinematic);return true;
     }
   }
   if(['arrowup','w','arrowdown','s'].includes(key)){
@@ -71,7 +72,7 @@ export function titleKey(key){
         enterFullscreen();
         if(touch.enabled)document.getElementById('flightMenu').hidden=true;
         seq.menu=null;reel?.remove();reel=null;
-        if(showStory)beginPrologue();else skipOpeningCinematic();
+        preflight(showStory?beginPrologue:skipOpeningCinematic);
       }
     }else if(seq.cursor===count-1)openPage('main');
     else if(seq.cursor===3)showStory=!showStory;
@@ -709,7 +710,7 @@ function menu(c,t){
     if(seq.menu==='manual'){
       const lines=touch.enabled?['CENTRE   Drag gently for fine dodges','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','WEAPONS   All guns fire automatically','GLITCH   Tap to keep Glitch close','BOOST    Tap while moving • costs 12','Tap Firestorm to clear the screen.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','AUTO FIRE    Arrows override aim','AUTO     Ram, cannon, EMP and Fusion','Q        Scout or guard','U        Workshop between waves','B   Boost    F   Firestorm','WORKSHOP   Class, then upgrades','Stay close to Glitch for auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
-    }else if(seq.menu==='stages')label(c,'Stage '+(seq.startStage+1)+' of '+waves.length+'   /   Standard loadout',40,170,17,'#9feaff');
+    }else if(seq.menu==='stages')label(c,'Stage '+(seq.startStage+1)+' of '+waves.length+'   /   Choose loadout',40,170,17,'#9feaff');
     else label(c,'Applies to this session',40,170,16,'#94c2cf');
   }
   if(!native)choices().forEach((word,i)=>{

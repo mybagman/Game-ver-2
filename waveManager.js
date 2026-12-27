@@ -13,7 +13,7 @@ import {pages,cutIn} from './story.js';
 import {deployPilot,leaderSize} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
-import { launch, cleared, beginTravel } from './campaign.js';
+import { preflight, launch, cleared, beginTravel } from './campaign.js';
 import { scene, sfx, dialogue, engine } from './sound.js';
 import * as state from './state.js';
 import { waves } from './waves.js';
@@ -60,6 +60,7 @@ export function spawnWave(waveIndex,withArrival=false) {
     return;
   }
 
+  if(!state.run.kit)return preflight(()=>spawnWave(waveIndex,withArrival));
   const waveData = waves[waveIndex];
   console.log('[spawnWave] spawning wave', waveIndex, waveData);
 

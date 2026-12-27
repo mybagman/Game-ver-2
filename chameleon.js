@@ -146,25 +146,37 @@ function superTurn(pair,hurt){
   }
   const mirrors=pair.mirrors;
   // Patrol in formation, then break rank to intercept a predicted shot.
-  const assigned=new Set();
+  const assigned=new Set(),incoming=[s.bullets,s.homingMissiles,s.railGunShots];
   for(const m of mirrors){
     m.age++;if(m.cool)m.cool--;if(m.spark)m.spark--;
     const a=t*.021+m.slot*Math.PI/4,r=(m.slot%2?180:114)+(m.cool?28:0);
     let x=p.x+r*Math.cos(a),y=p.y+.81*r*Math.sin(a);
-    if(!m.cool&&!m.laser&&m.age>=22){
-      let best=190;
-      for(const b of s.bullets){
-        if(assigned.has(b))continue;
-        const bx=b.x+b.dx*9,by=b.y+b.dy*9;
-        const d=Math.hypot(bx-m.x,by-m.y)+.4*Math.hypot(bx-p.x,by-p.y);
-        if(d<best){best=d;m.target=b;x=bx;y=by;}
+    if(!m.cool&&!m.laser&&m.age>=12){
+      // Prioritise trajectories crossing Brock, then the nearest reachable
+      // shot. Each mirror claims a different projectile for this tick.
+      let best=Infinity;
+      for(const group of incoming)for(const b of group){
+        if(assigned.has(b)||b.reflected)continue;
+        const vx=b.dx??b.vx,vy=b.dy??b.vy,v2=vx*vx+vy*vy;
+        if(!v2)continue;
+        const px=p.x-b.x,py=p.y-b.y;
+        const eta=(px*vx+py*vy)/v2;
+        if(eta<=0||eta>54)continue;
+        const miss=Math.abs(px*vy-py*vx)/Math.sqrt(v2);
+        if(miss>255)continue;
+        const lead=Math.min(26,Math.max(1,eta-3),Math.max(1,((m.x-b.x)*vx+(m.y-b.y)*vy)/v2));
+        const bx=b.x+vx*lead,by=b.y+vy*lead;
+        const gap=Math.hypot(bx-m.x,by-m.y);
+        if(gap>lead*12+68)continue;
+        const cost=gap+miss*.85+eta*2+(miss<65?0:135);
+        if(cost<best){best=cost;m.target=b;x=bx;y=by;}
       }
       if(m.target)assigned.add(m.target);
     }
-    const speed=m.target?6:3.6;
+    const speed=m.target?12:4.5;
     m.tracking=!!m.target;m.target=null;
     const dx=within(x,s.canvas.width)-m.x,dy=within(y,s.canvas.height)-m.y;
-    const k=Math.min(.14,speed/(Math.hypot(dx,dy)||1));
+    const k=Math.min(m.tracking ? .42 : .14,speed/(Math.hypot(dx,dy)||1));
     m.dx=dx*k;m.dy=dy*k;m.x+=m.dx;m.y+=m.dy;
   }
   if(t%48===20&&mirrors.length<8){
@@ -192,7 +204,7 @@ export function mirrorHit(shot,damage){
   if(!pair?.mirrors||pair.pilot.health<=0||shot.reflected)return false;
   const m=pair.mirrors.find(m=>m.age>=28&&!m.cool&&!m.laser&&Math.hypot(shot.x-m.x,shot.y-m.y)<26);
   if(!m)return false;
-  m.laser={x:m.x,y:m.y,damage:2*damage,wait:12,last:m.slot,hops:0,trail:[]};
+  m.laser={x:m.x,y:m.y,damage:3*damage,wait:12,last:m.slot,hops:0,trail:[]};
   m.cool=40;
   sfx('switch');return true;
 }

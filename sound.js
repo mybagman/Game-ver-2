@@ -528,7 +528,7 @@ export function nextTrack() {
   if(ac)next=ac.currentTime+.15;
 }
 function schedule() {
-  if (ac?.state!=='running' || muted || document.hidden) return;
+  if (scoreSource || ac?.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
   while (next<ac.currentTime+.14) {
     if(title){neon(beat++,next);next+=30/148;continue;}
@@ -572,7 +572,7 @@ export function unlock(){
   if(!ac||ac.state==='closed'){
     session('playback');
     try{ac=new Context();}catch{return;}
-    riseSource=null;
+    scoreSource=null;
     master=ac.createGain();master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
     band=ac.createGain();band.connect(master);
@@ -633,63 +633,42 @@ export function testSound(){
     voice(master,'sine',hz,hz,now+.04+.14*i,.24,.32);
   }
 }
-// A Shepard–Risset glissando. Each voice rises one octave per loop and
-// hands off to the next at exactly the same phase and amplitude. The two
-// outer voices reach silence at the edges of the six-octave window.
-let riseBuffer, riseSource, encounter=false, paused=false;
-function renderRise(context){
-  const rate=16000, seconds=6, tau=Math.PI*2;
-  const buffer=context.createBuffer(1,rate*seconds,rate);
-  const samples=buffer.getChannelData(0);
-  const cycles=Math.round(43.65*seconds/Math.LN2);
-  for(let i=0;i<samples.length;i++){
-    const u=i/samples.length;
-    let phase=tau*cycles*(2**u-1),sample=0;
-    for(let j=0;j<6;j++){
-      const window=.5-.5*Math.cos(tau*(j+u)/6);
-      sample+=window*Math.sin(phase);
-      phase*=2;
-    }
-    samples[i]=sample/3;
-  }
-  return buffer;
+// Ascent opens with a rising octave stack, then moves into full orchestra.
+let scoreBuffer,scoreLoad,scoreSource,battle=null,playing=false,offset=0;
+function loadScore(){
+  if(scoreLoad||scoreBuffer||!ac)return;
+  const context=ac;
+  scoreLoad=fetch(new URL('./ascent.mp3',import.meta.url))
+    .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer();})
+    .then(data=>context.decodeAudioData(data))
+    .then(buffer=>{scoreBuffer=buffer;mix();})
+    .catch(()=>{scoreLoad=null;}); // The standard soundtrack remains available offline.
 }
-function mixRise(){
-  if(!ac||ac.state==='closed')return;
-  const active=!paused&&!muted&&channels.music&&
-    (mode==='boss'||(mode==='battle'&&encounter));
-  if(active===!!riseSource)return;
-  const now=ac.currentTime;
-  if(!active){
-    const {source,envelope}=riseSource;
-    riseSource=null;
-    envelope.gain.setTargetAtTime(0,now,.075);
-    source.stop(now+.55);
-    return;
-  }
-  const source=ac.createBufferSource(),envelope=ac.createGain();
-  source.buffer=riseBuffer??=renderRise(ac);
-  source.loop=true;
-  envelope.gain.value=0;
-  envelope.gain.setTargetAtTime(.36,now,.42);
-  source.connect(envelope).connect(band);
-  source.onended=()=>{source.disconnect();envelope.disconnect();};
-  source.start(now);
-  riseSource={source,envelope};
+function stopScore(){
+  if(!scoreSource)return;
+  const {source,started}=scoreSource;
+  offset=(offset+Math.max(0,ac.currentTime-started))%scoreBuffer.duration;
+  source.stop();source.disconnect();scoreSource=null;
 }
-// Early pilot attacks and mid-stage bosses use the regular battle scene.
-export function bossEncounter(on){
-  if(encounter===on)return;
-  encounter=on;mixRise();
+function mixScore(){
+  if(channels.music&&(mode==='battle'||mode==='boss'))loadScore();
+  if(!playing||mode!=='boss'||!scoreBuffer||muted||!channels.music){stopScore();return;}
+  if(scoreSource)return;
+  const source=ac.createBufferSource();
+  source.buffer=scoreBuffer;source.loop=true;
+  source.connect(master);
+  source.start(ac.currentTime,offset);
+  scoreSource={source,started:ac.currentTime};
 }
-export function pauseScore(on){
-  if(paused===on)return;
-  paused=on;mixRise();
+export function bossEncounter(pair,on){
+  if(pair===battle&&on===playing)return;
+  if(pair!==battle){stopScore();offset=0;battle=pair;}
+  playing=on;mix();
 }
 function mix() {
   if (!ac) return;
-  mixRise();
-  band.gain.setTargetAtTime(channels.music?({impact:.043,dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
+  mixScore();
+  band.gain.setTargetAtTime(channels.music&&!scoreSource?({impact:.043,dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
   effects.gain.setTargetAtTime(channels.effects ? .52 : 0,ac.currentTime,.04);
   master.gain.setTargetAtTime(muted?0:.5,ac.currentTime,.015);
 }
@@ -698,10 +677,10 @@ export function toggleSound() {
   if(muted){hush();session('auto');}else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':scoreSource?'ASCENT   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
-  encounter=false;mode=name; mix(); engine(false);
+  mode=name; mix(); engine(false);
 }
 // Thrust is an ignition transient with a falling air tail. No sustained oscillator.
 let thrust=0, heading=null, lastBank=0;

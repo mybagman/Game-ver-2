@@ -84,8 +84,8 @@ export function recall(group,leader,time,arena){
     const u=clamp((time+74-(d.team??i)*3)/58,0,1);
     const flare=Math.sin(Math.min(1,u*3)*Math.PI);
     const blend=Math.min(1,u*2.5)*Math.min(1,(24-time)/16);
-    const slot=wide?d.team*3+Math.floor(d.slot/3):d.index;
-    const angle=slot*2*Math.PI/(wide?9:4)+(wide?292*.022:0)+time*.032;
+    const slot=wide?d.team*3+Math.floor(d.slot/3):group.fleet?i:d.index;
+    const angle=slot*2*Math.PI/(wide?9:group.fleet?drones.length:4)+(wide?292*.022:0)+time*.032;
     const r=radius+flare*115;
     const x=leader.x+r*Math.cos(angle),y=leader.y+r*.79*Math.sin(angle);
     d.goalX+=(x-d.goalX)*blend;d.goalY+=(y-d.goalY)*blend;

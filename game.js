@@ -12,7 +12,7 @@ import {flyover} from './drawing/transit.js';
 import {touch,viewport,touchFrame,playerVisibility} from './touch.js';
 import {openingCinematicState} from './openingCinematic.js';
 import { dock, status, targets } from './campaign.js';
-import { scene, engine, sfx, bossEncounter, pauseScore } from './sound.js';
+import { scene, engine, sfx, bossEncounter } from './sound.js';
 import * as state from './state.js';
 import {
   updatePlayerMovement,
@@ -76,8 +76,6 @@ function simulate(){
   state.run.ranked=muster();
   tactics(state.run.ranked);
   const watched=watchCommand(),bossClock=state.run.pair?.clock;
-  const r=state.run;
-  bossEncounter(!!(watched.length||r.visitor||r.flyby&&!r.flyby.done||r.squad&&!r.squad.done||r.trio&&!r.trio.done));
   const online=()=>!(state.run.empUntil>state.frameCount);
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
@@ -124,7 +122,11 @@ export function gameLoop(now) {
   lastTick = !Number.isFinite(lastTick) || now-lastTick>100 || now<lastTick ? now : lastTick+interval;
   state.cinematic.menuOpen=!!openingCinematicState.menu;
   const paused=touchFrame();
-  pauseScore(paused);
+  const run=state.run,pair=run.deployed?run.pair:null;
+  const live=pair&&(pair.pilot.health>0||pair.ai.health>0);
+  bossEncounter(live?pair:null,!!live&&!paused&&!state.gameOver&&!state.waveTransition&&
+    !state.cinematic.playing&&!run.panel&&!run.page&&!run.arrival&&!run.loss&&!run.defeat&&
+    !run.transform&&!pair.assembly&&!pair.fate&&!run.trio?.intro&&!run.squad?.reveal&&!(run.flyby?.closeup&&!run.flyby.done));
   if(paused){requestAnimationFrame(gameLoop);return;}
   if(state.run.loss){
     if(ensureCanvas()&&lossFrame(state.ctx,state.canvas.width,state.canvas.height)){

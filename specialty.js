@@ -1,3 +1,4 @@
+import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
@@ -43,12 +44,6 @@ const modules=[
     ['Afterimage','Leave a decoy to attract incoming rounds.'],['Reflex drive','Automatically blink away from threats.'],
     ['Graze','Near misses restore boost.'],['Time fracture','Slow all shots after blinking.'],
     ['Chain teleport','Consecutive blinks before cooldown.',2],['Emergency recall','Return to Glitch on low hull.']
-  ],[
-    ['Assault drones','More damage from fleet guns.'],['Repair drones','Restore hull while drones survive.'],
-    ['Missile drones','Launch staggered guided missiles.'],['Shield drones','Restore and expand shields.'],
-    ['Interceptors','Destroy nearby projectiles.'],['Kamikaze','Sacrifice a damaged drone in a blast.'],
-    ['Reconstruction','Cut rebuild delay and boost cost.'],['Fleet capacity','One extra drone up to six.'],
-    ['Focus fire','Stronger attacks on priority targets.'],['Formations','Faster formation changes and firing.']
   ]
 ];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -71,7 +66,7 @@ function choose(id){
     blinkAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
   if(id===2){hull(80);shield(40);}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
-  if(id===4)s.miniDrones.length=0;
+  if(id===4){s.miniDrones.length=0;s.run.kit.types=[];}
 }
 function upgrade(id,i){
   const k=kit(),p=s.player;
@@ -82,7 +77,7 @@ function upgrade(id,i){
   if(id===2&&i===0)hull(25);
   if(id===2&&i===1)shield(20);
   if(id===2&&i===8)p.dashLevel=Math.max(p.dashLevel,1);
-  if(id===4&&i===3)shield(10);
+
 }
 export function specialtyItems(){
   const k=kit();
@@ -98,6 +93,7 @@ export function specialtyItems(){
     }
   }));
   const {id}=k,[name,ai,lane]=kits[id],list=[];
+  if(id===4)return commanderItems(k,row);
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
     list.push(row(title,id?['','Splash damage around each hit.','Arc to a second nearby enemy.','Sweep a wide arc ahead.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:a+' rounds • '+b+'s base reload',
@@ -300,67 +296,12 @@ function restoreShield(n){
   p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+n);
   p.shieldActive=p.shieldHealth>0;
 }
-function fleet(k,p,t){
-  const count=Math.min(6,2+s.run.escorts+level(7)),g=s.goldStar,e=k.target;
-  const mode=!k.sync?'Orbit':p.health<p.maxHealth*.45?'Fortress':
-    e&&(e.stage||e.ace||e.health>200)?'Execution':s.enemies.length>4?'Swarm':
-    s.lightning.length>15||!e?'Orbit':'Spearhead';
-  k.formation=mode;
-  if(!g.alive||s.run.empUntil>t)return;
-  for(let i=0;i<count;i++){
-    const d=k.fleet[i]??={x:g.x,y:g.y,hp:45,ready:0,next:t+i*5};
-    if(d.hp<=0){
-      if(!d.ready)d.ready=t+330-60*level(6);
-      const cost=14-3*level(6);
-      if(t<d.ready||p.boostMeter<cost||p.voltronMode)continue;
-      p.boostMeter-=cost;Object.assign(d,{x:g.x,y:g.y,hp:45,ready:0});
-    }
-    const victim=mode==='Swarm'?target(d):e;
-    const a=t*.038+i*2*Math.PI/count,dist=mode==='Fortress'?36:72;
-    let x=p.x+dist*Math.cos(a),y=p.y+dist*Math.sin(a);
-    if(mode==='Spearhead'){x=p.x+(i-(count-1)/2)*35;y=p.y-90+Math.abs(x-p.x)*.55;}
-    if(mode==='Swarm'&&victim){x=victim.x+85*Math.cos(a);y=victim.y+85*Math.sin(a);}
-    const step=Math.min(1,(4+level(9))/Math.max(1,Math.hypot(x-d.x,y-d.y)));
-    d.x+=(x-d.x)*step;d.y+=(y-d.y)*step;
-    if(t%60===0&&k.repairedAt!==t){
-      k.repairedAt=t;
-      p.health=Math.min(p.maxHealth,p.health+level(1)*(mode==='Fortress'?2:1));
-      if(level(3))restoreShield(2*level(3));
-    }
-    if(!victim||t<d.next)continue;
-    const angle=bearing(d,victim);
-    if(d.hp<16&&level(5)){
-      shot(d,angle,32*level(5),{drone:true,missile:true,homing:true,plasma:true,aoeRadius:85});
-      d.hp=0;continue;
-    }
-    const damage=(6+2*level(0))*(1+(mode==='Execution'?.2:.1)*level(8));
-    shot(d,angle,damage,{drone:true,color:'#eaadff',homing:mode==='Execution'});
-    if(level(2)&&t>=(d.missileAt||0)&&t>=(k.volleyAt||0)){
-      k.volleyAt=t+4;
-      shot(d,angle,13,{drone:true,homing:true,missile:true,color:'#ffd666'},9);
-      d.missileAt=t+150-28*level(2);
-    }
-    d.next=t+(p.voltronMode?12:36-4*level(9));
-  }
-  if(p.voltronMode&&e&&t%5===0){
-    const o={x:p.x+115*Math.cos(t),y:p.y+115*Math.sin(t)};
-    shot(o,bearing(o,e),12,{drone:true,homing:true,color:'#fbdcff'});
-  }
-}
 // Called before enemy displacement. Zero consumes the round.
 export function field(l){
   const k=kit(),p=s.player,t=s.frameCount;
   if(!k)return 1;
   const d=distance(l,p);
-  if(k.id===4){
-    if(!s.goldStar.alive||s.run.empUntil>t)return 1;
-    for(const drone of k.fleet)if(drone.hp>0){
-      const gap=distance(l,drone);
-      if(level(4)&&gap<45&&t>=(drone.block||0)){drone.block=t+70-16*level(4);pulse(l,22,'#f193ff');return 0;}
-      if(gap<12){drone.hp-=l.damage||15;pulse(l,18,'#ffd071');return 0;}
-    }
-    return 1;
-  }
+  if(k.id===4)return blockShot(k,l,t,pulse);
   if(k.id===2){
     if(d>200&&(!k.sync||distance(l,s.goldStar)>=90))return 1;
     if((k.sync||level(2))&&t>=k.chaffAt&&(l.destination||d<95)){
@@ -436,7 +377,7 @@ export function specialtyTick(){
     }else if(k.sync&&level(9)&&p.health<p.maxHealth*.3&&t>=k.recallAt){
       escape(true);k.recallAt=t+720-120*level(9);
     }
-  }else fleet(k,p,t);
+  }else fleet(k,p,t,shot,target,pulse);
 }
 export function drawSpecialty(c){
   const k=kit(),p=s.player,t=s.frameCount;
@@ -457,14 +398,12 @@ export function drawSpecialty(c){
     if(k.decoy?.end>t)arc(k.decoy,17,color,.8);
     if(t<k.phase)arc(p,26,'#fff');
   }
-  if(k.id===4&&s.goldStar.alive)for(const d of k.fleet)if(d.hp>0){
-    arc(d,7,color,1,0,Math.PI*2,4);arc(d,11,'#fff',.9,-1.57,-1.57+6.28*d.hp/45);
-  }
+  if(k.id===4)drawFleet(c,k,t,arc);
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
     k.id===1?(k.empty?'BACKUP':k.mounts.length+' emitters')+'  '+Math.floor(p.boostMeter):
     k.id===2?'Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length:
     k.id===3?(t<k.saveAt?'Dodge '+Math.ceil((k.saveAt-t)/60)+'s':'Dodge ready'):
-    (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.hp>0).length+'/'+k.fleet.length;
+    (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.health>0).length+'/'+k.fleet.length;
   c.font='bold 13px monospace';c.textAlign='center';
   const w=Math.min(290,s.canvas.width-12),x=s.canvas.width/2;
   c.fillStyle='#040d20dc';c.fillRect(x-w/2,139,w,20);
