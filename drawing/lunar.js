@@ -1,3 +1,4 @@
+import {drawRecall} from '../boids.js';
 import {sfx,dialogue} from '../sound.js';
 import {shape,ronin,mask} from './ronin.js';
 import {ring} from './armada.js';
@@ -162,6 +163,7 @@ function pulse(c,a,b,t,col){
   disc(c,a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k,3,col);
 }
 function projected(c,group){
+  drawRecall(c,group);
   const wards=new Set();
   for(const d of group?.drones||[]){
     if(d.health>0&&d.healing) pulse(c,d,d.healing,s.frameCount,'#7eff9e');

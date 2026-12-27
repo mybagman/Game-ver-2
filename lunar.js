@@ -1,4 +1,4 @@
-import {flock,steer} from './boids.js';
+import {flock,steer,recall} from './boids.js';
 import {launch as scatterShell} from './goody.js';
 import {deactivateVoltron} from './voltron.js';
 import * as s from './state.js';
@@ -160,6 +160,7 @@ function engineer(g,m,alive){
     if(g.tick%(g.link?55:g.boost?112:155)===0)d.screen=g.link?34:18;
     shield(d,q,q.x+74*Math.sin(g.tick*.04+d.index*Math.PI),q.y-60);
   }
+  recall(g,m,g.tick%330-286,s.canvas);
   flock(g.drones,s.canvas,59);
   if(g.returned)return;
   const wreck=g.ships.find(e=>e!==m&&e.health<=0&&(e.rebuilds||0)<3);
@@ -373,11 +374,12 @@ function orbitShields(pair){
     const radius=ward===ai?87:113;
     shield(d,ward,ward.x+radius*Math.cos(a),ward.y+radius*.82*Math.sin(a));
     // Push clear of Pin without snapping across the companion's hitbox.
-    if(ai.health>0&&dist(d,ai)<64)d.leader=ai;
+    if(ai.health>0&&dist(d,ai)<64)d.flockLeader=ai;
     if(t===0){
       d.x=clip(d.goalX,s.canvas.width);d.y=clip(d.goalY,s.canvas.height);
     }
   }
+  recall(pair,p,t%260-188,s.canvas);
   flock(pair.drones,s.canvas,66);
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};

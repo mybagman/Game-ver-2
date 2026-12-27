@@ -1,4 +1,4 @@
-import {flock,steer} from './boids.js';
+import {flock,steer,recall,drawRecall} from './boids.js';
 import * as s from './state.js';
 import {sfx,dialogue} from './sound.js';
 import {drawLeader} from './pilots.js';
@@ -107,6 +107,8 @@ function command(g,w,h,b){
     if(away>.85||(!away&&f>280&&f<323))dodge(d,b);
     if(b>=d.until&&d.links.length)d.links=[];
   }
+  recall(g,p,f-292,s.canvas);
+  if(f===218&&g.drones.length)sfx('dronePass',2);
   flock(g.drones,s.canvas,spacing);
   // A projector splits its charge between both wingmates in flight.
   // In orbit the surviving projectors concentrate around the incoming shot.
@@ -345,6 +347,7 @@ export function drawSquad(c,g,reveal=false){
   }
   const p=g.chief;
   if(!p){c.restore();return;}
+  if(!g.reveal)drawRecall(c,g);
   const ink='#090e25',gold='#ffbf58',red='#cc4939';
   if(!g.reveal)for(const d of g.drones){
     if(d.charge)for(const {q,a,r,span} of d.panels){

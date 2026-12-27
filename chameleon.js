@@ -148,10 +148,10 @@ function superTurn(pair,hurt){
   // Patrol in formation, then break rank to intercept a predicted shot.
   const assigned=new Set();
   for(const m of mirrors){
-    m.age++;if(m.cool)m.cool--;
-    const a=t*.021+m.slot*Math.PI/2,r=m.cool?177:116;
+    m.age++;if(m.cool)m.cool--;if(m.spark)m.spark--;
+    const a=t*.021+m.slot*Math.PI/4,r=(m.slot%2?180:114)+(m.cool?28:0);
     let x=p.x+r*Math.cos(a),y=p.y+.81*r*Math.sin(a);
-    if(!m.cool&&m.age>=22){
+    if(!m.cool&&!m.laser&&m.age>=22){
       let best=190;
       for(const b of s.bullets){
         if(assigned.has(b))continue;
@@ -167,16 +167,17 @@ function superTurn(pair,hurt){
     const k=Math.min(.14,speed/(Math.hypot(dx,dy)||1));
     m.dx=dx*k;m.dy=dy*k;m.x+=m.dx;m.y+=m.dy;
   }
-  if(t%100===20&&mirrors.length<4){
+  if(t%48===20&&mirrors.length<8){
     let slot=0;
     while(mirrors.some(m=>m.slot===slot))slot++;
-    const [x,y]=[[.18,.53],[.82,.53],[.36,.24],[.64,.24]][slot];
-    mirrors.push({slot,x:s.canvas.width*x,y:s.canvas.height*y,age:0,cool:0,uses:3});
+    const [x,y]=[[.18,.53],[.82,.53],[.36,.24],[.64,.24],[.12,.32],[.88,.32],[.36,.63],[.64,.63]][slot];
+    mirrors.push({slot,x:s.canvas.width*x,y:s.canvas.height*y,age:0,cool:0});
     sfx('switch');
   }
+  ricochets(pair,hurt);
   // A bank shot makes the mirrors a threat even to players who hold fire.
   if(t%97===68&&!p.shift){
-    const available=mirrors.filter(m=>m.age>=28&&!m.cool);
+    const available=mirrors.filter(m=>m.age>=28&&!m.cool&&!m.laser);
     const m=available[Math.floor(t/97)%available.length];
     if(m){
       const a=Math.atan2(m.y-p.y,m.x-p.x);
@@ -184,19 +185,76 @@ function superTurn(pair,hurt){
     }
   }
 }
-// Consume the original shot. Lock the return to the player's current location
-// and give them time to move. Reflected rounds cannot multiply again.
+// One emitter per mirror. Relay hits bend the same pulse without cloning
+// it or doubling damage a second time. Only the bright leading edge hits.
 export function mirrorHit(shot,damage){
   const pair=s.run.pair;
   if(!pair?.mirrors||pair.pilot.health<=0||shot.reflected)return false;
-  const m=pair.mirrors.find(m=>m.age>=28&&!m.cool&&Math.hypot(shot.x-m.x,shot.y-m.y)<26);
+  const m=pair.mirrors.find(m=>m.age>=28&&!m.cool&&!m.laser&&Math.hypot(shot.x-m.x,shot.y-m.y)<26);
   if(!m)return false;
-  const a=angle(m);
-  s.pushLightning({x:m.x,y:m.y,dx:5.4*Math.cos(a),dy:5.4*Math.sin(a),
-    size:10,damage:2*damage,bondColor:'#ff7761',reflected:true,wait:22});
+  m.laser={x:m.x,y:m.y,damage:2*damage,wait:12,last:m.slot,hops:0,trail:[]};
   m.cool=40;
-  if(--m.uses===0)pair.mirrors.splice(pair.mirrors.indexOf(m),1);
   sfx('switch');return true;
+}
+function route(pair,l){
+  // Cross the formation, then fire through a fixed point. A sidestep
+  // buys time until the pulse returns to the next available reflector.
+  if(l.hops<2||l.returning){
+    const count=pair.mirrors.length;
+    for(let i=0;i<count;i++){
+      const m=pair.mirrors[(l.last+Math.max(1,Math.floor((count-1)/2))+i)%count];
+      if(m.age<28||(!l.returning&&m.slot===l.last)||Math.hypot(m.x-l.x,m.y-l.y)<42)continue;
+      l.target=m;l.returning=false;return;
+    }
+  }
+  // Extend the locked ray to the arena edge, even for corner shots.
+  const a=angle(l),dx=Math.cos(a),dy=Math.sin(a);
+  const tx=dx?((dx>0?s.canvas.width:0)-l.x)/dx:Infinity;
+  const ty=dy?((dy>0?s.canvas.height:0)-l.y)/dy:Infinity;
+  const r=Math.min(tx,ty);
+  l.target={x:l.x+dx*r,y:l.y+dy*r};
+  l.hops=0;l.returning=true;
+}
+function ricochets(pair,hurt){
+  const p=s.player;
+  for(const m of pair.mirrors){
+    const l=m.laser;
+    if(!l)continue;
+    if(l.wait){l.wait--;l.x=m.x;l.y=m.y;continue;}
+    if(!l.target)route(pair,l);
+    const x=l.x,y=l.y,dx=l.target.x-x,dy=l.target.y-y;
+    const k=Math.min(1,15/(Math.hypot(dx,dy)||1));
+    const vx=k*dx,vy=k*dy;
+    l.trail.push({x,y});
+    if(l.trail.length>12)l.trail.shift();
+    l.x+=vx;l.y+=vy;
+    const u=Math.max(0,Math.min(1,((p.x-x)*vx+(p.y-y)*vy)/(vx*vx+vy*vy||1)));
+    if(!p.invulnerable&&!p.boosting&&!p.ramMode&&Math.hypot(x+u*vx-p.x,y+u*vy-p.y)<p.size/2+3){
+      m.laser=null;hurt(l.damage);continue;
+    }
+    if(k===1){
+      if(l.target.slot!=null){
+        l.last=l.target.slot;l.target.spark=7;l.hops++;
+      }
+      l.target=null;
+    }
+  }
+}
+function drawRicochets(c,mirrors){
+  c.save();c.lineJoin=c.lineCap='round';
+  for(const m of mirrors){
+    const l=m.laser;
+    if(!l)continue;
+    if(l.wait){ring(c,m.x,m.y,9+l.wait*1.7,'#ffb764',3);continue;}
+    c.beginPath();
+    for(const q of l.trail)c.lineTo(q.x,q.y);
+    c.lineTo(l.x,l.y);
+    for(const [width,col] of [[12,'#ff265444'],[5,'#ff4358'],[2,'#fff7ce']]){
+      c.lineWidth=width;c.strokeStyle=col;c.stroke();
+    }
+    ring(c,l.x,l.y,5,'#fffab5',4);
+  }
+  c.restore();
 }
 export function spectaclesTurn(pair,hurt){
   const {pilot:p,ai}=pair;
@@ -312,14 +370,15 @@ function drawSuper(c,pair){
     c.lineTo(0,30);c.lineTo(-19,16);c.lineTo(-19,-16);c.closePath();c.fill();c.stroke();
     c.strokeStyle='#abfaff';c.lineWidth=4;
     c.beginPath();c.moveTo(-13,6);c.lineTo(7,-16);c.moveTo(-5,14);c.lineTo(13,-5);c.stroke();
-    c.fillStyle='#ffda76';
-    for(let j=0;j<m.uses;j++)c.fillRect((j-(m.uses-1)/2)*8-2,33,4,4);
+    if(m.spark)ring(c,0,0,40-2*m.spark,'#fff7bd',m.spark*.6);
+    if(m.laser)ring(c,0,0,7,'#ff4c63',4);
     c.restore();
   }
 }
 export function drawBrock(c,pair){
   const {pilot:p,ai,ray}=pair;
   drawSuper(c,pair);
+  if(p.health>0&&pair.mirrors)drawRicochets(c,pair.mirrors);
   if(pair.twin&&ai.health>0){
     for(const r of pair.twin.rays)rayArt(c,r);
   }

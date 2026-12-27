@@ -23,6 +23,24 @@ export function drawPair(c){
   if(page.id===1)drawBrock(c,pair);
   if(page.id===0){
     if(pilot.health>0){
+      const jump=pilot.jump;
+      if(jump){
+        const u=1-jump.wait/jump.duration;
+        c.save();c.translate(jump.x,jump.y);
+        for(let i=0;i<8;i++){
+          const a=i*.898+u*1.4,r=i?(48-33*u):0;
+          const size=i?5+4*Math.sin(i+u*6)**2:14+12*u;
+          c.save();c.translate(r*Math.cos(a),r*Math.sin(a));c.rotate(i?a:.25*u);
+          c.beginPath();
+          for(let k=0;k<8;k++){
+            const v=k%2?size*.19:size;
+            c.lineTo(Math.cos(k*Math.PI/4)*v,Math.sin(k*Math.PI/4)*v*1.3);
+          }
+          c.closePath();c.lineJoin='round';c.strokeStyle='#153964';c.lineWidth=3;c.stroke();
+          c.fillStyle=i%2?'#78faff':'#fff5a5';c.fill();c.restore();
+        }
+        c.restore();
+      }
       const wake=pilot.wake;
       if(wake&&wake.until>s.frameCount){
         c.save();c.globalAlpha=Math.min(1,(wake.until-s.frameCount)/6);

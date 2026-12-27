@@ -14,12 +14,20 @@ function step(e,a,speed){
 // The recovery gives a second shot a chance to land.
 export function sidestep(e,king=false){
   if(e.rest>0)e.rest--;
+  if(king&&e.jump){
+    const j=e.jump;
+    if(--j.wait>0)return true;
+    e.wake={x:e.x,y:e.y,until:s.frameCount+9};
+    e.x=j.x;e.y=j.y;e.jump=null;
+    sfx('switch');
+    return true;
+  }
   if(!e.rest){
     for(const b of s.bullets){
       const dx=e.x-b.x,dy=e.y-b.y,v=Math.hypot(b.dx,b.dy);
       if(b.owner!=='player'||!v)continue;
       const along=(dx*b.dx+dy*b.dy)/v,cross=(dy*b.dx-dx*b.dy)/v;
-      if(along<=0||along>v*13||Math.abs(cross)>36)continue;
+      if(along<=0||along>v*(king?24:13)||Math.abs(cross)>36)continue;
       const a=Math.atan2(b.dy,b.dx)+Math.PI/2;
       const side=cross<0?-1:1;
       // Only Julius accelerates. Pawn and the cadets retain their old step.
@@ -29,10 +37,18 @@ export function sidestep(e,king=false){
       const top=king?Math.min(158,s.canvas.height*.32):44;
       const clear=x===bound(x,s.canvas.width)&&y===bound(y,s.canvas.height)&&y>=top;
       e.dodge=a+(side*(clear?1:-1)<0?Math.PI:0);
-      e.steps=8-Math.round(6*damage);
+      if(king){
+        // Freeze the destination so the sparkles and arrival agree exactly.
+        const length=reach*(e.slowTimer>0?1-(e.slowedBy||0):1);
+        const wait=16-Math.round(5*damage);
+        e.jump={x:bound(e.x+length*Math.cos(e.dodge),s.canvas.width),
+          y:Math.max(top,bound(e.y+length*Math.sin(e.dodge),s.canvas.height)),wait,duration:wait};
+        e.rest=68-Math.round(46*damage);
+        return true;
+      }
+      e.steps=8;
       e.stride=reach/e.steps;
-      e.rest=68-Math.round(46*damage);
-      if(king)e.wake={x:e.x,y:e.y,until:s.frameCount+e.steps+6};
+      e.rest=68;
       break;
     }
   }
@@ -87,8 +103,9 @@ export function kingTurn(pair,hurt){
       }
     }
     pair.hp=k.health;
+    if(k.shift||meet||pair.breakTime||pair.check||pair.flash)k.jump=null;
     if(!k.shift&&!meet&&!pair.breakTime&&!pair.check&&!pair.flash){
-      if(!sidestep(k,true)){
+      if((!k.jump&&!solo&&wave>=188&&wave<204)||!sidestep(k,true)){
         const banking=pair.chase>85;
         const orbit=t*.014+Math.max(0,pair.chase-85)*.003;
         const goal={x:s.canvas.width*(.5+.31*Math.sin(orbit)),
