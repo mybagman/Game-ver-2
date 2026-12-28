@@ -38,7 +38,7 @@ export function commanderItems(k,row){
     const picks=types.length?[...[0,1,2].filter(i=>i!==types[0]),types[0]+3]:[0,1,2];
     return picks.map(i=>{
       const [name,desc]=roles[i];
-      const a=row(name+' drones',desc,types.length?'Choose your second and final type':'One more drone type unlocks in the workshop.',2,0,1,types.length?25:0,()=>{
+      const a=row(name+' drones',desc,types.length?'Choose your second and final type':'One more drone type unlocks in Upgrades.',2,0,1,types.length?25:0,()=>{
         if(types.length<2&&!types.includes(i)&&(!types.length?i<3:i<3||i===types[0]+3)){
           types.push(i);
         }

@@ -8,15 +8,11 @@ import {ring} from './armada.js';
 
 const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
 const tau=2*Math.PI;
-export function beginLoss(){
+export function beginLoss(live=false){
   if(s.run.loss)return;
   const p=s.player;
   dropOnLoss();
   p.health=0;p.lives=Math.max(0,p.lives-1);
-  // Capture the arena once. Rendering the live world can advance some effects.
-  const still=document.createElement('canvas');
-  still.width=s.canvas.width;still.height=s.canvas.height;
-  still.getContext('2d').drawImage(s.canvas,0,0);
   const r=s.run,g=r.trio;
   const calls=['Cheetah! Cheetahhhhhh!','It’s not over yet!','Stay with me, Cheetah!','Cheetah? Answer me.'];
   const count=r.lossCount=(r.lossCount||0)+1;
@@ -39,6 +35,17 @@ export function beginLoss(){
       line='M seems to be the key to their survival. Take her down and we can defeat the rest.';
     }
   }
+  if(live){
+    r.radio='GLITCH   /   '+line;r.radioUntil=s.frameCount+(hint?260:112);
+    sfx('rupture');dialogue('GLITCH',line);
+    if(r.pair){r.pair.grab=r.pair.freeze=null;r.pair.stunUntil=0;}
+    r.ingress=null;r.glideX=r.glideY=0;
+    s.filterLightning(l=>Math.hypot(l.x-s.canvas.width/2,l.y-s.canvas.height/2)>105);
+    return;
+  }
+  const still=document.createElement('canvas');
+  still.width=s.canvas.width;still.height=s.canvas.height;
+  still.getContext('2d').drawImage(s.canvas,0,0);
   r.loss={tick:0,still,final:!p.lives,line,hint};
   engine(false);scene('impact');sfx('rupture');
 }

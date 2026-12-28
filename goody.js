@@ -1,3 +1,4 @@
+import {approachBoss} from './encounter.js';
 import {flock,steer,recall,drawRecall} from './boids.js';
 import * as s from './state.js';
 import {sfx,dialogue} from './sound.js';
@@ -200,7 +201,7 @@ export function interception(){
       const d={type:'satellite-drone',drone:true,slot:i,team:i%3,ready:0,links:[],role:roles[Math.floor(i/3)],maxHealth:36,x:chief.x,y:chief.y,health:36,size:40,fromBoss:true};
       g.drones.push(d);s.pushEnemy(d);
     }
-    g.reveal=1;
+    approachBoss();
     r.notice='GOODY   /   SECOND IN COMMAND';r.until=s.frameCount+145;
     sfx('launch');
   }

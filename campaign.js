@@ -55,11 +55,11 @@ function ship(){
   ];
 }
 const consumables=[
-  ['Hull repair',25,'Restore up to 50 HP.'],
-  ['Mask repair',20,'Revive and fully repair Gold Star.'],
-  ['Reserve ship',100,'One additional life.']
+  ['Repair ship',25,'Restore up to 50 hull.'],
+  ['Repair Glitch',20,'Revive Glitch and restore full health.'],
+  ['Extra life',100,'Gain one extra life.']
 ];
-const routes=[['Patrol',0,'Repair 25 hull. Standard formations.'],['Intercept',0,'Elite escort each wave. +20 salvage per clear.']];
+const routes=[['Standard',0,'Repair 25 hull now. Face regular squads.'],['Hard',0,'Fight an extra elite. Earn 20 more salvage per mission.']];
 // One rotating list. Starter gear, passives and fusion follow the chosen class.
 const starters=['gun','gun','hull','hull'];
 // Each lesson introduces a new tool alongside alternatives. A learned skill
@@ -340,7 +340,7 @@ function purchase(){
     if(p.health>=p.maxHealth)return deny('Hull already full');
     p.health=Math.min(p.maxHealth,p.health+50);
   }else if(i===1){
-    if(g.alive&&g.health>=g.maxHealth)return deny('Mask already full');
+    if(g.alive&&g.health>=g.maxHealth)return deny('Glitch is at full health');
     if(!g.alive)respawnGoldStar();
     g.health=g.maxHealth;
   }else p.lives++;
@@ -413,9 +413,9 @@ export function dockPointer(event,click){
 function action(item){
   if(item.starter)return 'Choose '+item.name;
   if(item.complete)return 'Complete';
-  if(!item.cost)return s.run.preflight?'Equip free & continue':'Learn free';
+  if(!item.cost)return s.run.preflight?'Equip & start':'Equip free';
   if(s.run.cash<item.cost)return 'Need '+(item.cost-s.run.cash)+' more salvage';
-  return (item.rank?'Upgrade':'Learn')+'  •  '+item.cost;
+  return (item.rank?'Upgrade':'Unlock')+'  •  '+item.cost;
 }
 function caption(item){
   if(item.starter)return 'Free • Keep this class for the run';
@@ -423,7 +423,7 @@ function caption(item){
   if(item.build)return 'Free • Keep this build for the run';
   if(s.run.preflight)return item.droneType?'Starting squad • 3 drones':'Choose one free starting skill';
   if(item.droneType)return 'Final drone type • '+item.cost+' salvage';
-  if(item.special&&item.max===1)return 'New weapon • '+item.cost+' salvage';
+  if(item.special&&item.max===1)return 'New skill • '+item.cost+' salvage';
   return 'Rank '+(item.rank+1)+' of '+item.max+'    •    '+item.cost+' salvage';
 }
 function description(item){
@@ -459,7 +459,7 @@ function phoneDock(item,route,shop){
   el('buyItem').disabled=!!item.complete||item.cost>r.cash;
   el('buyItem').onclick=()=>select('enter');
   el('leaveDock').hidden=route||!!r.preflight;
-  el('leaveDock').textContent=r.travel?'Cockpit':'Launch';
+  el('leaveDock').textContent=r.travel?'Back':'Launch';
   el('leaveDock').onclick=()=>select('l');
 }
 function choiceCard(c,item,count){
@@ -469,7 +469,7 @@ function choiceCard(c,item,count){
   function label(str,x,y,size,color,width=630){
     c.textAlign='center';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,width);
   }
-  label(item.starter?'CHOOSE YOUR CLASS':item.build?'CHOOSE YOUR ARMOUR BUILD':(r.kit.tank||r.kit.name).toUpperCase()+(r.preflight?'':'   /   STEP '+(r.kit.steps+1)),330,54,29,white,590);
+  label(item.starter?'CHOOSE YOUR CLASS':item.build?'CHOOSE YOUR ARMOUR BUILD':(r.preflight?'FREE SKILL':'UPGRADES')+'   /   '+(r.kit.tank||r.kit.name).toUpperCase(),330,54,29,white,590);
   label(r.preflight?(item.starter?'1 / 2   SHIP':item.build?'2 / 2   FREE BUILD':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);
   if(count>1)for(const side of [-1,1]){
@@ -509,10 +509,10 @@ function choiceCard(c,item,count){
   label(action(item),buttonX,561,26,disabled?white:'#07132a',438);
   if(!r.preflight){
     box(650,505,186,94,'#274361');
-    label(r.travel?'Cockpit':'Launch',743,561,24,white,165);
+    label(r.travel?'Back':'Launch',743,561,24,white,165);
   }
   if(!touch.enabled){
-    label('←   →',90,562,18,muted,116);if(!r.preflight)label('L  Exit',910,562,17,muted,115);
+    label('←   →',90,562,18,muted,116);if(!r.preflight)label('L  Back',910,562,17,muted,115);
     label('Enter to confirm',buttonX,590,15,disabled?muted:'#263858');
   }
 }
@@ -524,10 +524,10 @@ export function dock(c,w,h){
         pad.dataset.bound='true';
         pad.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>travelAction(i));
       }
-      const song=trackName(),key=[r.cleared,song,r.cash,loadout()].join('|');
+      const song=trackName(),key=[r.cleared,song,r.cash,loadout(),s.player.health,s.player.lives,s.goldStar.health].join('|');
       if(pad.dataset.view!==key){
         pad.dataset.view=key;
-        document.getElementById('destination').textContent='NEXT   /   '+r.travel.next.title.toUpperCase();
+        document.getElementById('destination').textContent='MISSION '+(r.travel.next.id+1)+'   /   '+r.travel.next.title.toUpperCase();
         document.getElementById('debrief').textContent=r.chapter.end+'   •   '+loadout()+'   •   '+(r.marks||0)+'/4 pulses';
         document.getElementById('playing').textContent='♫  '+song+'   •   '+r.cash+' salvage';
       }
@@ -545,7 +545,7 @@ export function dock(c,w,h){
     c.textAlign='left';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,max);
   }
   if(shop){choiceCard(c,item,list.length);c.restore();return;}
-  text(route?'CHOOSE A ROUTE':'SUPPLIES',30,43,27);
+  text(route?'CHOOSE DIFFICULTY':'REPAIRS & LIVES',30,43,27);
   text(r.cash+' SALVAGE',775,43,23,gold,195);
   list.forEach((a,i)=>{
     const y=130+i*82;
@@ -554,8 +554,8 @@ export function dock(c,w,h){
     text(a.cost||'GO',430,y+44,21,gold);
   });
   box(530,68,440,463,'#10162c');
-  text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    MASK '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,99,16,dim,400);
-  text(route?'NEXT SIX WAVES':item.name,550,134,21,gold,400);
+  text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    GLITCH '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,99,16,dim,400);
+  text(route?'NEXT SIX MISSIONS':item.name,550,134,21,gold,400);
   drawPlayer8Bit(c,{x:665,y:243,rotation:-Math.PI/2,size:118});
   mask(c,866,243,156,true);
   text(item.desc,550,425,18,pale,400);
@@ -563,14 +563,14 @@ export function dock(c,w,h){
   if(touch.enabled){
     box(530,539,245,70,mint);
     text(route?'CONFIRM':item.cost===undefined?'MAX RANK':'BUY  '+item.cost,558,582,23,'#061728',210);
-    if(!route){box(790,539,180,70,'#a52c40');text(r.travel?'COCKPIT':'LAUNCH',823,582,23);}
+    if(!route){box(790,539,180,70,'#a52c40');text(r.travel?'BACK':'LAUNCH',823,582,23);}
     text('Tap a choice, then confirm.',30,590,21);
     c.restore();return;
   }
   box(530,550,245,47,mint);
   text(route?'ENTER   CONFIRM':item.cost===undefined?'MAX RANK':'ENTER   BUY  '+item.cost,549,581,18,'#061728',210);
-  if(!route){box(790,550,180,47,'#a52c40');text(r.travel?'L  COCKPIT':'L   LAUNCH',820,581,18);}
-  text('1–3  Choose    Arrows  Browse    Enter  Buy',30,573,16);
+  if(!route){box(790,550,180,47,'#a52c40');text(r.travel?'L  BACK':'L   LAUNCH',820,581,18);}
+  text(route?'1–2  Choose     Enter  Confirm':'1–3  Choose     Enter  Buy',30,573,16);
   
   c.restore();
 }
@@ -596,7 +596,7 @@ export function status(ctx,w,h) {
     for(let i=1;i<=4;i++)ctx.fillRect(w/2-155+77.5*i-3,82,3,6);
   }
   ctx.fillStyle='#ffd374';
-  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'WORKSHOP':(touch.enabled?'':'Q ')+(r.kit?(r.guard?'HOLD':'ROAM'):(r.guard?'GUARD':'SCOUT')))+'  /  '+(r.hard?'INTERCEPT':'PATROL'),w/2,78,306);
+  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'UPGRADES':(touch.enabled?'':'Q ')+(r.kit?(r.guard?'HOLD':'ROAM'):(r.guard?'GUARD':'SCOUT')))+'  /  '+(r.hard?'HARD':'STANDARD'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pair?.page.id===0&&r.pair.pilot.health>0){
     const {fury,zen}=r.pair;
@@ -618,14 +618,6 @@ export function status(ctx,w,h) {
     ctx.fillStyle='#080f21';ctx.fillRect(w*.14,h*.5+44,w*.72,36);
     ctx.fillStyle='#ffdb91';ctx.font='bold 17px monospace';
     ctx.fillText(r.chapter.end,w/2,h*.5+68,w*.7);
-  }
-  if(r.radioUntil>s.frameCount&&!s.waveTransition){
-    const pad=touch.enabled&&document.getElementById('radioPad');
-    if(pad&&document.body.classList.contains('portrait')){
-      const pc=pad.getContext('2d');
-      pc.clearRect(0,0,pad.width,pad.height);
-      transmission(pc,pad.width,pad.height,null,true);
-    }else transmission(ctx,w,h);
   }
   if(!s.waveTransition&&r.chapter){
     const t=s.frameCount,base=h-(touch.enabled?10:21),age=t-r.pulse?.at;
@@ -692,4 +684,16 @@ export function targets(ctx,w,h){
     if(!e.rook)ctx.fillText('ELITE',e.x,e.y-38);
   }
   ctx.restore();
+}
+
+export function radioPanel(ctx,w,h){
+  const r=s.run;
+  if(r.radioUntil>s.frameCount&&!s.waveTransition){
+    const pad=touch.enabled&&document.getElementById('radioPad');
+    if(pad&&document.body.classList.contains('portrait')){
+      const pc=pad.getContext('2d');
+      pc.clearRect(0,0,pad.width,pad.height);
+      transmission(pc,pad.width,pad.height,null,true);
+    }else transmission(ctx,w,h);
+  }
 }

@@ -529,7 +529,7 @@ export function drawUI() {
   ctx.font='bold 13px monospace';
   ctx.fillStyle='#ffcf64';
   const mask=state.goldStar;
-  ctx.fillText(mask.alive?'AI MASK   '+Math.ceil(mask.health)+' HP':'MASK REBOOTING',weaponPanelX+9,weaponPanelY+20);
+  ctx.fillText(mask.alive?'GLITCH   '+Math.ceil(mask.health)+' HP':'GLITCH REBOOTING',weaponPanelX+9,weaponPanelY+20);
   const gear=[['Auto gun',mask.blueCannonLevel],['Shockwave',mask.redPunchLevel],
     ['Piercing shot',mask.railGunLevel],['Stun pulse',state.player.reflectorLevel]];
   gear.forEach(([name,lv],i)=>{
@@ -580,7 +580,7 @@ export function drawUI() {
   ctx.fillText(`SCORE: ${state.score}`, scorePanelX + 18, scorePanelY + 18);
   
   // Wave
-  ctx.fillText(`WAVE: ${state.wave + 1}`, scorePanelX + 150, scorePanelY + 18);
+  ctx.fillText(`MISSION ${state.wave + 1}`, scorePanelX + 140, scorePanelY + 18,98);
   
   // Aura level indicator
   if (state.goldStarAura.level > 0) {
@@ -609,13 +609,13 @@ export function drawUI() {
     ctx.fillStyle = 'rgba(0, 255, 136, 0.9)';
     ctx.font = '20px Orbitron, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('WAVE CLEARED', bx + bannerW / 2, by + 30);
+    ctx.fillText('MISSION CLEAR', bx + bannerW / 2, by + 30);
     
     // Timer
     const timeRemaining = Math.ceil((state.WAVE_BREAK_MS - state.waveTransitionTimer * (1000/60)) / 1000);
     ctx.fillStyle = 'rgba(255, 200, 50, 0.9)';
     ctx.font = '16px Orbitron, monospace';
-    ctx.fillText(`NEXT WAVE IN: ${timeRemaining}s`, bx + bannerW / 2, by + 55);
+    ctx.fillText(`NEXT MISSION IN: ${timeRemaining}s`, bx + bannerW / 2, by + 55);
     
     ctx.textAlign = 'left';
   }

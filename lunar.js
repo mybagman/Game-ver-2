@@ -1,3 +1,4 @@
+import {approachBoss} from './encounter.js';
 import {beamHit} from './specialty.js';
 import {flock,steer,recall} from './boids.js';
 import {launch as scatterShell} from './goody.js';
@@ -189,7 +190,7 @@ function squad(returned){
       nationality:i===1?'Chinese':undefined,rebuilt:returned,paid:returned,
       id:40+i,x:w*(.22+.28*i),y:returned?h*.27:46,size:i?56:78,heading:Math.PI/2};
   });
-  return {ships,tick:0,nextVoice:65,intro:returned?0:1,returned};
+  return {ships,tick:0,nextVoice:65,intro:0,returned};
 }
 function deployTrio(g){
   s.run.trio=g;
@@ -206,9 +207,16 @@ export function fateTurn(){
     pair.reinforce=0;p.denial=false;
     r.radioUntil=0;
     s.clearLightning();s.clearBullets();
-    dialogue('H',fateLine);sfx('overdrive');
+    radio('H',fateLine);sfx('overdrive');
+    finishFate(pair);
+    r.rewindAt=s.frameCount;
   }
-  if(r.trio?.returned&&!r.trio.done)friendsTurn();
+  if(r.trio?.returned&&!r.trio.done){
+    friendsTurn();
+    const age=s.frameCount-r.rewindAt;
+    if(age===132)radio('CHEETAH MAN','What is this sorcery?');
+    if(age===264)radio('GLITCH','It seems she can change the course of time.');
+  }
 }
 export function finishFate(pair){
   const g=pair.fate.group;
@@ -223,7 +231,8 @@ export function friendsTurn(){
   if(!r.trio){
     if(s.enemies.length)return true;
     s.clearLightning();
-    deployTrio(squad(false));r.radioUntil=0;
+    approachBoss();
+    deployTrio(squad(false));radio('L','We can take this clown!');
     r.notice='L   /   A   /   M      •      SOLAR WIND';r.until=s.frameCount+130;
     sfx('intercept');
   }

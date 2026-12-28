@@ -13,7 +13,7 @@ const sequence=132;
 function blocked(){
   const {run:r,player:p,goldStar:g}=s;
   if(r.empUntil>s.frameCount)return 'Mask offline';
-  if(!r.fusion)return 'Unlock Ultimate fusion in the workshop';
+  if(!r.fusion)return 'Unlock Fusion in Upgrades';
   if(r.cooldown)return 'Fusion recharge   '+Math.ceil(r.cooldown/60)+'s';
   if(!g.alive||g.health<=0||p.health<=0)return 'Waiting for mask reboot';
   if(p.boostMeter<50)return 'Need 50 charge';
@@ -27,10 +27,9 @@ export function activateVoltron(){
   if(reason){
     r.notice=reason;r.until=s.frameCount+95;return false;
   }
-  r.transform=sequence;
   Object.assign(s.player,{boosting:false,ramMode:false,dashing:false,megaCannonCharging:false});
-  if(r.pair?.page.id===0)ignite();
-  else {engine(false);sfx('launch');}
+  r.fusionAt=s.frameCount;
+  ignite();
   return true;
 }
 function ignite(){
@@ -52,7 +51,7 @@ export function updateVoltron(){
   const p=s.player;
   if(s.run.cooldown>0&&!s.waveTransition)s.run.cooldown--;
   if(!p.voltronMode){
-    if(!s.run.fusion||s.run.cooldown||blocked()||s.run.loss||s.run.defeat||s.run.arrival||s.run.visitor||s.run.pair?.assembly||
+    if(!s.run.fusion||s.run.cooldown||blocked()||s.run.loss||s.run.defeat||s.run.arrival||s.run.visitor||s.run.pair?.dockAt!=null||
         s.run.pair?.grab?.held||s.run.pair?.freeze?.held||s.run.pair?.stunUntil>s.frameCount)return;
     if(p.boosting||p.dashing||p.ramMode)return;
     let count=0;
