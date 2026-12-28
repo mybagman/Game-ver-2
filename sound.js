@@ -354,8 +354,11 @@ function quietOrbit(i,t){
     tone(bell+7,1.9,.039,.54);tone(bell+12,1.4,.025,1.08);
   }
 }
+const ascent={file:'ascent.mp3',name:'ASCENT',offset:0};
+const redline={file:'redline-orbit.mp3',name:'REDLINE ORBIT',offset:0};
 const tracks=[
   ['AFTERBURN',playStep,step,512],
+  [redline.name,redline],
   ['PACIFIC AFTERGLOW',cityPop,cityStep,512],
   ['BLACKOUT SIGNAL',blackout,pocket,256],
   ['FATE ENGINE (LO-FI)',symphony,eighth,256],
@@ -524,11 +527,13 @@ function cackle(t){
 export function trackName(){return tracks[track][0];}
 export function nextTrack() {
   if(title||prologue)return;
+  if(recording?.clip===redline)stopRecording();
+  redline.offset=0;
   track=(track+1)%tracks.length;beat=0;
-  if(ac)next=ac.currentTime+.15;
+  if(ac){next=ac.currentTime+.15;mix();}
 }
 function schedule() {
-  if (scoreSource || ac?.state!=='running' || muted || document.hidden) return;
+  if (paused || recording || ac?.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
   while (next<ac.currentTime+.14) {
     if(title){neon(beat++,next);next+=30/148;continue;}
@@ -537,9 +542,10 @@ function schedule() {
       continue;
     }
     const [,play,interval,length]=tracks[track];
+    if(play===redline)return; // mixScore owns playback until the clip ends.
     play(beat,next);
     next+=interval;
-    if(++beat===length){beat=0;track=(track+1)%tracks.length;}
+    if(++beat===length){beat=0;track=(track+1)%tracks.length;mix();return;}
   }
 }
 let installed=false;
@@ -572,7 +578,7 @@ export function unlock(){
   if(!ac||ac.state==='closed'){
     session('playback');
     try{ac=new Context();}catch{return;}
-    scoreSource=null;
+    recording=null;
     master=ac.createGain();master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
     band=ac.createGain();band.connect(master);
@@ -633,42 +639,62 @@ export function testSound(){
     voice(master,'sine',hz,hz,now+.04+.14*i,.24,.32);
   }
 }
-// Ascent opens with a rising octave stack, then moves into full orchestra.
-let scoreBuffer,scoreLoad,scoreSource,battle=null,playing=false,offset=0;
-function loadScore(){
-  if(scoreLoad||scoreBuffer||!ac)return;
+// An impact scene inherits the current encounter. This keeps Ascent running
+// even after the last boss is removed from the combat roster.
+let boss=false,paused=false,recording=null;
+function loadClip(clip){
+  if(clip.loading||clip.buffer||clip.failed)return;
   const context=ac;
-  scoreLoad=fetch(new URL('./ascent.mp3',import.meta.url))
+  clip.loading=fetch(new URL('./'+clip.file,import.meta.url))
     .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer();})
     .then(data=>context.decodeAudioData(data))
-    .then(buffer=>{scoreBuffer=buffer;mix();})
-    .catch(()=>{scoreLoad=null;}); // The standard soundtrack remains available offline.
+    .then(buffer=>{clip.buffer=buffer;mix();})
+    .catch(()=>{
+      clip.failed=true;
+      if(clip===redline&&tracks[track][1]===redline)nextTrack();
+      else mix();
+    }).finally(()=>{clip.loading=null;});
 }
-function stopScore(){
-  if(!scoreSource)return;
-  const {source,started}=scoreSource;
-  offset=(offset+Math.max(0,ac.currentTime-started))%scoreBuffer.duration;
-  source.stop();source.disconnect();scoreSource=null;
+function stopRecording(){
+  if(!recording)return;
+  const {source,gain,started,clip}=recording;
+  clip.offset=(clip.offset+Math.max(0,ac.currentTime-started))%clip.buffer.duration;
+  source.onended=null;source.stop();source.disconnect();gain.disconnect();
+  recording=null;
 }
 function mixScore(){
-  if(channels.music&&(mode==='battle'||mode==='boss'))loadScore();
-  if(!playing||mode!=='boss'||!scoreBuffer||muted||!channels.music){stopScore();return;}
-  if(scoreSource)return;
-  const source=ac.createBufferSource();
-  source.buffer=scoreBuffer;source.loop=true;
-  source.connect(master);
-  source.start(ac.currentTime,offset);
-  scoreSource={source,started:ac.currentTime};
+  if(channels.music&&(mode==='battle'||boss))loadClip(ascent);
+  const playlist=!title&&!prologue&&mode!=='end';
+  const clip=boss&&!ascent.failed?ascent:playlist&&tracks[track][1]===redline?redline:null;
+  if(recording&&(recording.clip!==clip||paused||muted||!channels.music))stopRecording();
+  if(!clip||paused||muted||!channels.music)return;
+  if(clip.failed){nextTrack();return;}
+  if(!clip.buffer){loadClip(clip);return;}
+  const volume=clip===ascent?1:mode==='impact' ? .12 : mode==='dock' ? .38 : 1;
+  if(recording){
+    recording.gain.gain.setTargetAtTime(volume,ac.currentTime,.07);
+    return;
+  }
+  const source=ac.createBufferSource(),gain=ac.createGain();
+  source.buffer=clip.buffer;source.loop=clip===ascent;
+  gain.gain.value=volume;
+  source.connect(gain).connect(master);
+  source.onended=()=>{
+    if(recording?.source!==source)return;
+    recording=null;source.disconnect();gain.disconnect();
+    clip.offset=0;nextTrack();
+  };
+  recording={source,gain,clip,started:ac.currentTime};
+  source.start(ac.currentTime,clip.offset);
 }
-export function bossEncounter(pair,on){
-  if(pair===battle&&on===playing)return;
-  if(pair!==battle){stopScore();offset=0;battle=pair;}
-  playing=on;mix();
+export function pauseScore(on){
+  if(on===paused)return;
+  paused=on;mix();
 }
 function mix() {
   if (!ac) return;
   mixScore();
-  band.gain.setTargetAtTime(channels.music&&!scoreSource?({impact:.043,dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
+  band.gain.setTargetAtTime(channels.music&&!paused&&!recording?({impact:.043,dock:.12,intro:.24,boss:.38,end:.06,title:.32}[mode] ?? .3):0,ac.currentTime,.1);
   effects.gain.setTargetAtTime(channels.effects ? .52 : 0,ac.currentTime,.04);
   master.gain.setTargetAtTime(muted?0:.5,ac.currentTime,.015);
 }
@@ -677,10 +703,16 @@ export function toggleSound() {
   if(muted){hush();session('auto');}else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':scoreSource?'ASCENT   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':recording?.clip===ascent?'ASCENT   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
-  mode=name; mix(); engine(false);
+  const inBattle=name==='boss'||(name==='impact'&&boss);
+  if(boss&&!inBattle){
+    stopRecording();ascent.offset=0;
+    if(ascent.failed)ascent.failed=false;
+  }
+  boss=inBattle;
+  mode=name;mix();engine(false);
 }
 // Thrust is an ignition transient with a falling air tail. No sustained oscillator.
 let thrust=0, heading=null, lastBank=0;

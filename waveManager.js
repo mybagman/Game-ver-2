@@ -566,7 +566,7 @@ export function tryAdvanceWave() {
     if(state.run.chapter&&!state.run.deployed){arrive();return;}
     if (state.run.objective?.hp>0) state.run.cash+=80;
     state.run.objective=null;
-    scene('battle');
+    // The boss score continues through breakup and planetfall until dock or end.
     bankDrops(true);
     cleared();
     state.clearBullets();
