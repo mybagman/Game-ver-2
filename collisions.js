@@ -17,7 +17,6 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
   if(!guaranteed&&state.player.ramMode)return;
   if(!guaranteed&&intercept())return;
   if(state.run.lastStand&&state.player.health<state.player.maxHealth*.35)damage*=1-.1*state.run.lastStand;
-  if(state.run.trio?.assist)damage*=.65;
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? (state.run.path[0]?.lane===1 ? .1 : .25) : 1);
   const before=state.player.health;
   damage=defend(damage,guaranteed);
@@ -302,7 +301,7 @@ export function checkBulletCollisions() {
       applyPlasmaAOE(b);
       state.bullets.splice(bi,1);continue;
     }
-    if(mirrorHit(b,damage)||interceptDroneShield(b,damage)||interceptLight(b,damage)||pawnMirror(b,damage)||deflect(b,damage)){
+    if(mirrorHit(b,damage)||interceptDroneShield(b,damage)||interceptLight(b,damage,weaponType(b))||pawnMirror(b,damage)||deflect(b,damage)){
       state.bullets.splice(bi,1);
       continue;
     }

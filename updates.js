@@ -1,5 +1,5 @@
 import {flight} from './ballistics.js';
-import {fireRate,breakStreak} from './arsenal.js';
+import {fireRate,breakStreak,beamStep} from './arsenal.js';
 import {primary,mobility} from './specialty.js';
 import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {fusionLane} from './voltron.js';
@@ -458,6 +458,7 @@ export function updateBullets() {
 
     const speed=state.wave===3?servoField(b)*state.coreDrag(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
+    if(b.mountShot&&b.beam&&!beamStep(b,speed))return false;
     if(b.gun!=null&&!flight(b,speed,state.wave,Math.max(state.canvas.width,state.canvas.height),state.frameCount))return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     

@@ -662,7 +662,33 @@ export function consumeLightningStrike() {
 }
 // All sources of damage honour the same stage boundaries, including a
 // point-blank fusion volley, the mask, splash damage and ram attacks.
-export function drainLightBarrier(unit,amount){
+// Read the current formation on impact: M can rebuild A as a new ship.
+export function protectedByA(e){
+  const g=run.trio,a=g?.ships?.[1],pair=run.pair;
+  if(!a||g.done||e===a||a.health<=0)return false;
+  const ally=g.ships.includes(e)||g.drones?.includes(e)||
+    (g.returned&&pair?.page?.id===2&&(e===pair.pilot||e===pair.ai||pair.drones?.includes(e)));
+  return !!ally&&enemies.includes(a);
+}
+// One resistance pass per hit, whether it lands on the screen or hull.
+export function weaponDamage(e,amount,weapon){
+  if(weapon!=='ballistic'&&weapon!=='energy')return amount;
+  const pair=run.pair;
+  if(protectedByA(e))return amount*.2;
+  if(pair?.page?.id===1&&(e===pair.pilot||e===pair.ai))return amount*.7;
+  return amount;
+}
+export function drainLightBarrier(unit,amount,shot){
+  // Reflect a volley as one readable, dodgeable return. The remaining
+  // rounds still wear down the barrier, even while its emitter resets.
+  if(shot&&!shot.reflected&&frameCount>=(unit.returnAt??0)){
+    const dx=shot.dx??shot.vx,dy=shot.dy??shot.vy,v=Math.hypot(dx,dy);
+    if(v>0){
+      unit.returnAt=frameCount+12;
+      pushLightning({x:shot.x,y:shot.y,dx:-6*dx/v,dy:-6*dy/v,wait:7,
+        size:9,bondColor:'#ff92cd',reflected:true,damage:Math.min(18,Math.max(4,amount))});
+    }
+  }
   unit.barrier=Math.max(0,unit.barrier-amount);
   unit.flashAt=run.pair.clock;
   if(!unit.barrier)sfx('switch');
@@ -681,6 +707,7 @@ export function coreDrag(shot){
   return approaching&&x*x+y*y<p.slowRadius**2 ? .5 : 1;
 }
 export function damageEnemy(e,amount,weapon,shot){
+  amount=weaponDamage(e,amount,weapon);
   if(weapon&&e.resist===weapon&&e.team?.health>0){
     amount*=.6;e.resistFlash=frameCount+7;
   }
@@ -777,7 +804,7 @@ function resolveDamage(e,amount,shot){
   }
   // Also protect against point-blank rounds, rams, splash and instant hits.
   if(e===run.pair?.pilot&&e.barrier>0&&run.pair.ai.health>0){
-    drainLightBarrier(e,amount);return;
+    drainLightBarrier(e,amount,shot);return;
   }
   if(e.type==='heirloom'){
     if(e.guard)return;
