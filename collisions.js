@@ -16,6 +16,7 @@ function applyPlayerDamage(damage, guaranteed=false) {
   if(state.run.lastStand&&state.player.health<state.player.maxHealth*.35)damage*=1-.1*state.run.lastStand;
   if(state.run.trio?.assist)damage*=.65;
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? (state.run.path[0]?.lane===1 ? .1 : .25) : 1);
+  const before=state.player.health;
   damage=defend(damage,guaranteed);
   if(!damage)return;
   sfx('hit');
@@ -32,6 +33,15 @@ function applyPlayerDamage(damage, guaranteed=false) {
     }
   } else {
     state.player.health -= damage;
+  }
+  const k=state.run.kit;
+  if(k?.tank==='Sustain'&&state.player.health<before){
+    k.hullHit=state.frameCount;
+    if(state.player.health<=0){k.drain=k.refund=0;return;}
+    if(k.mods[13]){
+      if(!k.refund)k.refundAt=state.frameCount+120;
+      k.refund+=(before-state.player.health)*.1*k.mods[13];
+    }
   }
 }
 
@@ -620,14 +630,18 @@ export function checkRamModeCollisions() {
   // Base shockwave radius scales with level
   const baseShockwaveRadius = 40;
   const shockwavePerLevel = 20; // 40, 60, 80 radius for levels 1-3
-  const shockwaveRadius = baseShockwaveRadius + (ramLevel - 1) * shockwavePerLevel;
+  const reach=state.run.kit?.tank==='Soak'?(state.run.kit.mods[16]||0)*20:0;
+  const shockwaveRadius = baseShockwaveRadius + (ramLevel - 1) * shockwavePerLevel + reach;
   
+  // Soak strikes each target once, even if knockback puts it in the blast.
+  const struck=state.run.kit?.ramHits;
   const hitEnemies = [];
   
   // Check collision with regular enemies
   for (let ei = state.enemies.length - 1; ei >= 0; ei--) {
     const enemy = state.enemies[ei];
     if(enemy.ramming)continue;
+    if(struck?.has(enemy))continue;
     const dist = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
     
     if (dist < state.player.size + (enemy.size || 30) / 2) {
@@ -656,6 +670,7 @@ export function checkRamModeCollisions() {
   // Check collision with tanks
   for (let ti = state.tanks.length - 1; ti >= 0; ti--) {
     const tank = state.tanks[ti];
+    if(struck?.has(tank))continue;
     const dist = Math.hypot(tank.x - state.player.x, tank.y - state.player.y);
     
     if (dist < state.player.size + 30) {
@@ -674,6 +689,7 @@ export function checkRamModeCollisions() {
   // Check collision with walkers
   for (let wi = state.walkers.length - 1; wi >= 0; wi--) {
     const walker = state.walkers[wi];
+    if(struck?.has(walker))continue;
     const dist = Math.hypot(walker.x - state.player.x, walker.y - state.player.y);
     
     if (dist < state.player.size + 25) {
@@ -692,6 +708,7 @@ export function checkRamModeCollisions() {
   // Check collision with mechs
   for (let mi = state.mechs.length - 1; mi >= 0; mi--) {
     const mech = state.mechs[mi];
+    if(struck?.has(mech))continue;
     const dist = Math.hypot(mech.x - state.player.x, mech.y - state.player.y);
     
     if (dist < state.player.size + 40) {
@@ -715,7 +732,8 @@ export function checkRamModeCollisions() {
   }
   
   // If we hit anything, create shockwave effect with level-based radius
-  if (hitEnemies.length > 0 && state.frameCount % 3 === 0) {
+  if (hitEnemies.length > 0 && (struck || state.frameCount % 3 === 0)) {
+    for(const target of hitEnemies)struck?.add(target);
     // Visual shockwave ring
     state.pushRedPunchEffect({
       x: state.player.x,
@@ -749,33 +767,40 @@ export function checkRamModeCollisions() {
     
     // AOE damage to enemies
     for (const enemy of state.enemies) {
+      if(struck?.has(enemy))continue;
       const dist = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
       if (dist < shockwaveRadius && dist > state.player.size + (enemy.size || 30) / 2) {
         state.damageEnemy(enemy,shockwaveAOEDamage);
+        struck?.add(enemy);
         createExplosion(enemy.x, enemy.y, "orange");
       }
     }
     
     // AOE damage to tanks
     for (const tank of state.tanks) {
+      if(struck?.has(tank))continue;
       const dist = Math.hypot(tank.x - state.player.x, tank.y - state.player.y);
       if (dist < shockwaveRadius && dist > state.player.size + 30) {
         tank.health -= shockwaveAOEDamage;
+        struck?.add(tank);
         createExplosion(tank.x, tank.y, "orange");
       }
     }
     
     // AOE damage to walkers
     for (const walker of state.walkers) {
+      if(struck?.has(walker))continue;
       const dist = Math.hypot(walker.x - state.player.x, walker.y - state.player.y);
       if (dist < shockwaveRadius && dist > state.player.size + 25) {
         walker.health -= shockwaveAOEDamage;
+        struck?.add(walker);
         createExplosion(walker.x, walker.y, "orange");
       }
     }
     
     // AOE damage to mechs
     for (const mech of state.mechs) {
+      if(struck?.has(mech))continue;
       const dist = Math.hypot(mech.x - state.player.x, mech.y - state.player.y);
       if (dist < shockwaveRadius && dist > state.player.size + 40) {
         if (mech.shieldActive && mech.shieldHealth > 0) {
@@ -783,6 +808,7 @@ export function checkRamModeCollisions() {
         } else {
           mech.health -= shockwaveAOEDamage;
         }
+        struck?.add(mech);
         createExplosion(mech.x, mech.y, "orange");
       }
     }

@@ -604,6 +604,16 @@ export function closeRange(e){
   return !player.ramMode&&!player.voltronMode&&Math.hypot(player.x-e.x,player.y-e.y)<(e.size||32)/2+36;
 }
 export function damageEnemy(e,amount){
+  const before=e.health;
+  resolveDamage(e,amount);
+  // Drain only real HP loss. Ignore absorbed damage, flybys and overkill.
+  const k=run.kit;
+  if(k?.tank==='Sustain'&&!e.flyby&&before>0&&e.health<before&&player.health>0&&player.health<player.maxHealth){
+    const rank=k.mods[11]||0;
+    k.drain=Math.min(3+rank,k.drain+(before-Math.max(0,e.health))*(4+rank)/100);
+  }
+}
+function resolveDamage(e,amount){
   // The coastal encounter strips his escort armour and forces an early exit.
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}

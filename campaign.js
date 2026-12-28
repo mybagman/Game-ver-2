@@ -77,13 +77,7 @@ const lessons=[
     ['Expanding aura','Penetration','Regeneration'],
     ['Particle beam','EMP resistance','Overcharge'],
     ['Plasma cannon','Crescent waves','Firepower aura']
-  ],[
-    ['Chaff','Orbital armour','Shield generators'],
-    ['Kinetic ram','Suppression field','Patch kit'],
-    ['Reactive armour','Layered armour','Shield recharge'],
-    ['Interceptor guns','Reinforced hull','Last stand'],
-    ['Mega cannon','Pulse guard','Repair field']
-  ],[
+  ],[],[
     ['Afterimage','Temporal aura','Blink'],
     ['Phase shift','Reflex drive','Graze'],
     ['Chain teleport','Emergency recall','Second chance'],
@@ -97,8 +91,7 @@ const followUps=new Map([
   ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],
   ['Crescent waves','Wave width'],['Expanding aura','Aura radius'],['Efficiency','Particle beam'],
   ['Plasma cannon','Penetration'],['Absorption','Boost capacity'],
-  ['Chaff','Interceptor guns'],['Orbital armour','Layered armour'],['Shield generators','Shield recharge'],
-  ['Kinetic ram','Reactive armour'],['Blink','Chain teleport'],['Afterimage','Emergency recall'],
+  ['Blink','Chain teleport'],['Afterimage','Emergency recall'],
   ['Temporal aura','Time fracture'],['Reflex drive','Phase shift'],
 ]);
 function equipment(){
@@ -139,6 +132,18 @@ export function workshopChoices(){
   const r=s.run,k=r.kit;
   if(!k)return specialtyItems();
   const step=k.steps||0;
+  if(k.id===2){
+    const pool=specialtyItems().filter(a=>a.cost!=null);
+    if(!k.tank)return pool;
+    // Rotate within the chosen build. When fusion unlocks, reserve a slot.
+    const recent=a=>k.shown?.[a.name]??-1;
+    pool.sort((a,b)=>recent(a)-recent(b)||a.rank-b.rank);
+    const fusion=weapons().find(a=>a.ultimate&&!a.lock&&a.cost!=null);
+    if(fusion){
+      if((k.purchases-5)%3===0||pool.length<3)pool.unshift(fusion);
+    }
+    return pool.length?pool.slice(0,3):[{name:'Build complete',complete:true,desc:'All armour upgrades installed.',hint:'Ready for launch.'}];
+  }
   if(k.id===4){
     const pool=specialtyItems().filter(a=>a.cost!=null);
     if(k.types.length<2)return pool;
@@ -400,6 +405,7 @@ function action(item){
 function caption(item){
   if(item.starter)return 'Free • Keep this class for the run';
   if(item.complete)return 'Ready';
+  if(item.build)return 'Free • Keep this build for the run';
   if(s.run.preflight)return item.droneType?'Starting squad • 3 drones':'Choose one free starting skill';
   if(item.droneType)return 'Final drone type • '+item.cost+' salvage';
   if(item.special&&item.max===1)return 'New weapon • '+item.cost+' salvage';
@@ -443,13 +449,13 @@ function phoneDock(item,route,shop){
 }
 function choiceCard(c,item,count){
   const r=s.run,lane=item.starter?item.lane:r.path[0].lane;
-  const ink=colors[lane],white='#f1f6ff',muted='#aec3de',gold='#ffce63';
+  const ink=item.tint||r.kit?.tint||colors[lane],white='#f1f6ff',muted='#aec3de',gold='#ffce63';
   function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
   function label(str,x,y,size,color,width=630){
     c.textAlign='center';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,width);
   }
-  label(item.starter?'CHOOSE YOUR CLASS':r.kit.name.toUpperCase()+(r.preflight?'':'   /   STEP '+(r.kit.steps+1)),330,54,29,white,590);
-  label(r.preflight?(item.starter?'1 / 2   SHIP':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
+  label(item.starter?'CHOOSE YOUR CLASS':item.build?'CHOOSE YOUR ARMOUR BUILD':(r.kit.tank||r.kit.name).toUpperCase()+(r.preflight?'':'   /   STEP '+(r.kit.steps+1)),330,54,29,white,590);
+  label(r.preflight?(item.starter?'1 / 2   SHIP':item.build?'2 / 2   FREE BUILD':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);
   if(count>1)for(const side of [-1,1]){
     const x=500+side*410;

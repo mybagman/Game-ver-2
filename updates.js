@@ -30,7 +30,8 @@ export function updatePlayerMovement() {
     state.player.ramModeTimer--;
     if(state.player.ramModeTimer<=0){
       state.player.ramMode=false;
-      state.player.ramModeCooldown=180;
+      const kit=state.run.kit;
+      state.player.ramModeCooldown=180-(kit?.tank==='Soak'?30*(kit.mods[15]||0):0);
     }
   }
   if (state.player.ramModeCooldown > 0) {
@@ -215,9 +216,10 @@ export function handleShooting() {
   if(p.health<=0||state.waveTransition||r.page||r.transform)return;
   if(r.salvo)launchNext(p,r);
   // A contact guard never changes steering speed or drains movement charge.
-  if((p.ramLevel||r.kit?.id===2&&r.kit.mods[8])&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
+  if((p.ramLevel||r.kit?.tank==='Soak')&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
     state.enemies.some(e=>e.health>0&&!e.flyby&&!e.ramming&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||30)/2+26)){
     p.ramMode=true;p.ramModeTimer=12;
+    if(r.kit?.tank==='Soak')r.kit.ramHits=new WeakSet();
   }
   if (state.shootCooldown > 0) state.decrementShootCooldown();
   

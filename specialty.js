@@ -37,7 +37,15 @@ const modules=[
     ['Chaff','Deflect incoming shells and aimed rounds.'],['Orbital armour','More hits per armour plate.'],
     ['Layered armour','One extra ring per rank.',2],['Suppression field','Stronger and wider slow zones.'],
     ['Reactive armour','Burst on damage. Higher ranks hit harder.'],['Interceptor guns','Shoot down nearby rounds more often.'],
-    ['Kinetic ram','Auto ram with increased impact damage.'],['Shield recharge','Recover shields even after a break.']
+    ['Kinetic ram','+20 direct ram damage per rank.'],['Shield recharge','Recover 2 shield per second per rank.'],
+    ['Ablative lining','Block 1 more damage per hit, up to half.'],
+    ['Life siphon','+1% drain and +1 hull per second to the cap.'],
+    ['Nanite repair','Heal 1 hull per second after 3s without hull damage.'],
+    ['Damage refund','Recover 10% of hull lost after 2 seconds.'],
+    ['Emergency patch','Below 35% hull, repair 10 HP. 15s cooldown.'],
+    ['Rapid rearm','Reduce ram cooldown by 0.5s per rank.'],
+    ['Breach wave','Extend the ram shockwave by 20px per rank.'],
+    ['Brace','Take 15% less collision damage per rank.']
   ],[
     ['Temporal aura','Wider, stronger bullet slowdown.'],['Second chance','Shorter lethal dodge cooldown.'],
     ['Blink','Increase dash teleport distance.'],['Phase shift','Extend invulnerability after blinking.'],
@@ -46,6 +54,39 @@ const modules=[
     ['Chain teleport','Consecutive blinks before cooldown.',2],['Emergency recall','Return to Glitch on low hull.']
   ]
 ];
+// The opening choice fixes the workshop pool until the next run.
+// Module IDs refer to the Heavy Armour rows above, in offer order.
+const tanks=[
+  {name:'Barrier',title:'Barrier / Mitigation',color:'#58dcff',
+    desc:'+30 shield and block 1 damage per hit, up to half.',
+    hint:'Strengthen shields, armour plates and projectile defences.',
+    skills:[1,10,9,3,2,5,4,7]},
+  {name:'Sustain',title:'Sustain / Drain',color:'#68ffbc',
+    desc:'Heal 4% of damage dealt, up to 3 hull per second.',
+    hint:'Develop life drain, automatic repairs and damage refunds.',
+    skills:[11,12,13,14,0,6]},
+  {name:'Soak',title:'Soak / Engage',color:'#ffb35e',
+    desc:'+60 hull, dash and automatic close-range ram.',
+    hint:'Build a bigger hull and break formations with shockwaves.',
+    skills:[0,8,17,15,16,6,5]}
+];
+function tankChoices(k,row){
+  if(!k.tank)return tanks.map(build=>({
+    ...row(build.title,build.desc,build.hint,1,0,1,0,()=>{
+      if(k.tank)return;
+      k.tank=build.name;k.tint=build.color;
+      if(k.tank==='Barrier')shield(30);
+      if(k.tank==='Sustain'){k.drain=0;k.refund=0;k.hullHit=0;k.patchReady=0;}
+      if(k.tank==='Soak'){hull(60);s.player.dashLevel=Math.max(1,s.player.dashLevel);}
+    }),tint:build.color,build:true
+  }));
+  const build=tanks.find(b=>b.name===k.tank);
+  return build.skills.map(i=>{
+    const [name,desc,max=3]=modules[2][i],rank=level(i);
+    return row(name,desc,build.title+' • Heavy Armour',1,rank,max,
+      rank<max?[20,35,55][rank]:undefined,()=>upgrade(2,i));
+  });
+}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const kit=()=>s.run.kit;
 const level=i=>kit().mods[i]||0;
@@ -76,7 +117,7 @@ function upgrade(id,i){
   if(id===1&&i===1)s.run.regen+=.30;
   if(id===2&&i===0)hull(25);
   if(id===2&&i===1)shield(20);
-  if(id===2&&i===8)p.dashLevel=Math.max(p.dashLevel,1);
+  if(id===2&&i===3)for(const plate of k.plates)if(plate.hp>0)plate.hp++;
 
 }
 export function specialtyItems(){
@@ -93,6 +134,7 @@ export function specialtyItems(){
     }
   }));
   const {id}=k,[name,ai,lane]=kits[id],list=[];
+  if(id===2)return tankChoices(k,row);
   if(id===4)return commanderItems(k,row);
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
@@ -261,7 +303,10 @@ export function defend(damage,contact){
   const k=kit(),t=s.frameCount,p=s.player;
   if(k?.id===2){
     if(level(6)&&t>=k.reactAt){pulse(p,105,'#ffb544',15*level(6));k.reactAt=t+60;}
-    return damage*.6;
+    const reduced=damage*.6;
+    if(k.tank==='Barrier')return Math.max(reduced*.5,reduced-1-level(10));
+    if(k.tank==='Soak'&&contact)return reduced*(1-.15*level(17));
+    return reduced;
   }
   if(k?.id!==3)return damage;
   if(t<k.phase)return 0;
@@ -271,7 +316,22 @@ export function defend(damage,contact){
   }
   return damage;
 }
+function mendHull(k,p,t){
+  // Pay out once per second. Never bank repairs at full health.
+  if(p.health>=p.maxHealth){k.drain=0;k.refund=0;return;}
+  let heal=0;
+  if(t%60===0){
+    heal=k.drain;k.drain=0;
+    if(t-k.hullHit>=180)heal+=level(12);
+  }
+  if(k.refund&&t>=k.refundAt){heal+=k.refund;k.refund=0;}
+  if(level(14)&&p.health<p.maxHealth*.35&&t>=k.patchReady){
+    heal+=10*level(14);k.patchReady=t+900;
+  }
+  if(heal>0){p.health=Math.min(p.maxHealth,p.health+heal);pulse(p,49,k.tint);}
+}
 function armour(k,p,t){
+  if(k.tank==='Sustain')mendHull(k,p,t);
   const count=(1+level(4)+(p.voltronMode?2:0))*4;
   k.plates.length=Math.min(count,k.plates.length);
   for(let i=0;i<count;i++){
@@ -382,7 +442,7 @@ export function specialtyTick(){
 export function drawSpecialty(c){
   const k=kit(),p=s.player,t=s.frameCount;
   if(!k)return;
-  const color=['#ffb65a','#72ffe9','#58dcff','#bcaaff','#f69cff'][k.id];
+  const color=k.tint||['#ffb65a','#72ffe9','#58dcff','#bcaaff','#f69cff'][k.id];
   c.save();
   function arc(o,r,col,alpha=1,start=0,end=2*Math.PI,width=2){
     c.strokeStyle=col;c.globalAlpha=alpha;c.lineWidth=width;c.beginPath();c.arc(o.x,o.y,r,start,end);c.stroke();c.globalAlpha=1;
@@ -401,7 +461,9 @@ export function drawSpecialty(c){
   if(k.id===4)drawFleet(c,k,t,arc);
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
     k.id===1?(k.empty?'BACKUP':k.mounts.length+' emitters')+'  '+Math.floor(p.boostMeter):
-    k.id===2?'Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length:
+    k.id===2?(k.tank==='Soak'?'Soak • Ram '+(p.ramModeCooldown?Math.ceil(p.ramModeCooldown/60)+'s':'ready'):
+      k.tank==='Sustain'?'Sustain • Drain '+(4+level(11))+'%':
+      'Barrier • Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length):
     k.id===3?(t<k.saveAt?'Dodge '+Math.ceil((k.saveAt-t)/60)+'s':'Dodge ready'):
     (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.health>0).length+'/'+k.fleet.length;
   c.font='bold 13px monospace';c.textAlign='center';
