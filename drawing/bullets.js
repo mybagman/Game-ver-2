@@ -164,11 +164,30 @@ function drawSonicFront(c,shots,first,last){
   c.restore();
 }
 
+export function drawSlug(c,b,angle,heavy=false){
+  const r=heavy?4:b.sticky?5:Math.max(2,Math.min(4,(b.size||5)*.4));
+  const length=heavy?23:b.sticky?8:r*4;
+  c.save();c.translate(b.x,b.y);c.rotate(angle);
+  // Broken powder trail and a jacketed round with a copper driving band.
+  c.fillStyle='#fc8b324a';c.fillRect(-length*1.85,-r*.6,length*1.4,r*1.2);
+  c.fillStyle='#ffb43e';c.fillRect(-length*1.35,-1,length,2);
+  c.fillStyle='#452515';c.fillRect(-length*.55,-r-1,length*.92,2*r+2);
+  c.fillStyle=heavy?'#a1a5ae':'#de822c';c.fillRect(-length*.5,-r,length*.8,r*2);
+  c.fillStyle='#ffe49a';c.fillRect(-length*.45,-r,length*.72,r*.72);
+  c.fillStyle='#ffb43e';c.fillRect(-length*.38,-r,2,2*r);
+  c.fillStyle=b.sticky?'#f54b1e':'#fff1bc';
+  c.beginPath();c.moveTo(length*.25,-r);c.lineTo(length*.67,0);c.lineTo(length*.25,r);c.fill();
+  c.restore();
+}
 export function drawBullets() {
   for (let i = 0; i < state.bullets.length; i++) {
     const b = state.bullets[i];
     if (!b) continue;
 
+    if(b.ballistic&&!b.missile){
+      drawSlug(state.ctx,b,Math.atan2(b.dy,b.dx),b.heavy||b.megaCannon);
+      continue;
+    }
     if(b.sonic){
       const first=i;
       while(state.bullets[i+1]?.sonic===b.sonic&&state.bullets[i+1].segment===state.bullets[i].segment+1)i++;
@@ -434,6 +453,7 @@ export function drawEmpProjectiles() {
   for (let i = 0; i < state.empProjectiles.length; i++) {
     const emp = state.empProjectiles[i];
     if (!emp) continue;
+    if(emp.ballistic){drawSlug(state.ctx,emp,Math.atan2(emp.dy,emp.dx));continue;}
     
     const x = emp.x, y = emp.y;
     const size = emp.size || 12;
@@ -627,6 +647,16 @@ export function drawLightningStrikes() {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     
+    if(strike.ballistic){
+      // The same two-hit payload appears as staggered pinpoint volleys.
+      for(const [j,q] of strike.targets.entries()){
+        const u=Math.min(1,(strike.maxLife-strike.life+1-j*2)/5);
+        if(u<=0||u>=1)continue;
+        const x=q.x-strike.x,y=q.y-strike.y;
+        drawSlug(ctx,{x:strike.x+x*u,y:strike.y+y*u},Math.atan2(y,x));
+      }
+      ctx.restore();continue;
+    }
     // Draw thin electric blue arcs
     let sourceX = state.player.x;
     let sourceY = state.player.y;

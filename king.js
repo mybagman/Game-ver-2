@@ -139,7 +139,7 @@ export function kingTurn(pair,hurt){
   }
   if(pair.breakTime>0){pair.breakTime--;ai.target=null;}
   if(king){
-    k.beat=t;k.heading=pair.check?pair.beam.angle:angle(k,p);
+    k.beat=t;k.heading=pair.check?pair.beam.angle:angle(k,s.aimTarget());
     if(k.slowTimer>0)k.slowTimer--;
     if(pair.flash>0)pair.flash--;
     if(pair.check){
@@ -194,14 +194,14 @@ export function kingTurn(pair,hurt){
   // Pawn never retreats. Each advance ends in a committed charge.
   const beat=wave%(solo?84:102);
   if(beat===44){
-    ai.target={x:p.x,y:p.y};ai.aim=angle(ai,p);ai.hit=false;
+    ai.target=s.aimPoint();ai.aim=angle(ai,ai.target);ai.hit=false;
     if(!solo&&!k.shift)for(const side of [-1,1])fire(k,k.heading+side*.34,5,true);
   }
   if(beat===74||beat===0)ai.target=null;
   if(!ai.target){
     step(ai,angle(ai,p),Math.min(solo?3:2,distance(ai,p)));
     sidestep(ai);
-    if(beat===26)for(const side of [-1,1])fire(ai,angle(ai,p)+side*.22,3.8);
+    if(beat===26)for(const side of [-1,1])fire(ai,angle(ai,s.aimTarget())+side*.22,3.8);
   }else if(beat>=62){
     ai.ramming=true;
     step(ai,ai.aim,13);

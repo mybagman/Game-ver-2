@@ -8,7 +8,7 @@ const captains={
   8:{pilot:'Tane Vale',item:'compass',name:'Tide Compass',color:'#64fbd9',hp:760}
 };
 const tau=2*Math.PI;
-const aim=e=>Math.atan2(s.player.y-e.y,s.player.x-e.x);
+const aim=(e,q=s.aimTarget())=>Math.atan2(q.y-e.y,q.x-e.x);
 const round=(e,a,v,damage)=>s.pushLightning({x:e.x,y:e.y,dx:v*Math.cos(a),dy:v*Math.sin(a),size:8,damage});
 export function spawnAce(index){
   const ace=captains[index];

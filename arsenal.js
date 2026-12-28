@@ -25,14 +25,14 @@ export function quickLoad(){
   if(!cue)return;
   const k=s.run.kit,m=cue.mount;
   (m||k).tried=true;
-  if(!cue.ready){sfx('switch');return;}
+  if(!cue.ready){sfx(m?'magazine':'switch');return;}
   if(m){
     m.reload=0;m.wait=0;m.ammo=m.capacity;
   }else{
     s.player.boostMeter=Math.max(s.player.boostMeter,s.player.maxBoostMeter*.65);
     k.empty=s.run.burnout=false;
   }
-  k.critical=s.frameCount+90;sfx('overdrive');
+  k.critical=s.frameCount+90;sfx(m?'magazine':'overdrive');
 }
 export function breakStreak(){
   const k=s.run.kit;
@@ -44,7 +44,20 @@ export function fireRate(){
 }
 export function landed(b,e,oldHP){
   const k=s.run.kit,t=s.frameCount;
-  if(!k||!b.mountShot||e.health>=oldHP||oldHP<=0||e.flyby)return;
+  if(!k||e.health>=oldHP||oldHP<=0||e.flyby)return;
+  if(k.id===3&&k.mods[10]&&b.pilotShot){
+    // Count one precision hit per frame so a whole spread cannot reset a dash.
+    const kill=e.health<=0;
+    if(!kill&&k.lastHit===t)return;
+    k.streak=k.prey===e&&t<k.streakEnd?k.streak+1:1;
+    k.prey=e;k.lastHit=t;k.streakEnd=t+60;
+    if((kill||k.streak>=6)&&t>=(k.refreshAt||0)&&(s.player.dashCooldown||k.chain)){
+      k.chain=k.blinkAt=k.streak=s.player.dashCooldown=0;
+      k.refreshAt=t+120-20*(k.mods[10]-1);k.refreshFlash=t+18;sfx('switch');
+    }
+    return;
+  }
+  if(!b.mountShot)return;
   if(k.id===1&&k.mods[8]&&k.heatTick!==t){
     k.heatTick=t;k.heat=Math.min(100,(k.heat||0)+5);
   }
@@ -109,6 +122,7 @@ export function tether(k,p,t){
     }
   }
   if(!k.link)return;
+  if(!previous||t%11===0)sfx('tetherHum');
   if(!p.voltronMode)p.boostMeter-=cost;
   if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage);
 }

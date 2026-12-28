@@ -2,6 +2,7 @@ import {strikeStar} from './king.js';
 import {hitWreck} from './graveyard.js';
 import {mirrorHit} from './chameleon.js';
 // railgun.js - Rail gun weapon system for Gold Star (replaces homing missiles)
+import {drawSlug} from './drawing/bullets.js';
 import * as state from './state.js';
 import { createExplosion } from './utils.js';
 
@@ -149,6 +150,7 @@ export function drawRailGunShots(ctx) {
   for (const shot of state.railGunShots) {
     ctx.save();
     
+    if(shot.ballistic){drawSlug(ctx,shot,shot.angle,true);ctx.restore();continue;}
     // Draw energy trail behind the shot
     const trailLength = 40;
     const trailX = shot.x - Math.cos(shot.angle) * trailLength;

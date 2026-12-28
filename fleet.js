@@ -8,7 +8,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const bearing=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const move=(e,a,v)=>{e.x+=Math.cos(a)*v;e.y+=Math.sin(a)*v;};
 function lock(e,frames){
-  e.aim=bearing(e,s.player);e.windup=frames;
+  e.aim=bearing(e,s.aimTarget());e.windup=frames;
 }
 // Castle moves along a rank, then locks its firing lanes until the volley ends.
 function flyRook(e,speed){
@@ -37,7 +37,7 @@ function flyRook(e,speed){
   lock(e,e.follow?28:35);
 }
 export function fly(e){
-  const red=e.type==='red-square',p=s.player,d=distance(e,p);
+  const red=e.type==='red-square',p=s.aimTarget(),d=distance(e,p);
   e.heading=bearing(e,p);
   const speed=e.slowTimer>0?1-(e.slowedBy||0):1;
   if(e.slowTimer>0)e.slowTimer--;
@@ -68,7 +68,7 @@ export function fly(e){
 }
 
 export function support(e){
-  e.heading=bearing(e,s.player);
+  e.heading=bearing(e,s.aimTarget());
   e.angle=(e.angle||0)+.045;
   const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.entry&&!a.attachedTo&&!a.salvo);
   const score=a=>distance(e,a)-(a.windup||a.rush?170:0)-(a===e.ward?65:0);
@@ -100,7 +100,7 @@ export function support(e){
       e.mirrors=[-1,1].map(side=>{
         const x=Math.max(14,Math.min(s.canvas.width-14,e.x+side*dx));
         const y=Math.max(14,Math.min(s.canvas.height-14,e.y+side*dy));
-        return {x,y,aim:bearing({x,y},s.player)};
+        return {x,y,aim:bearing({x,y},s.aimTarget())};
       });
       sfx('switch');
     }
@@ -167,7 +167,7 @@ export function fleetYard(d){
     a.x+=(d.x+d.ring*Math.cos(angle)-a.x)*speed;
     a.y+=(d.y+d.ring*Math.sin(angle)-a.y)*speed;
     a.visualOrbitX=a.x;a.visualOrbitY=a.y;
-    if(d.clock===175)a.aim=bearing(a,s.player);
+    if(d.clock===175)a.aim=bearing(a,s.aimTarget());
   }
   if(!d.attachments.length||d.clock>=232){
     for(const a of d.attachments)Object.assign(a,{attachedTo:null,rush:44,salvo:true,windup:0});
@@ -175,7 +175,7 @@ export function fleetYard(d){
   }else if(d.clock===92||d.clock===148){
     const spread=1+(d.stage||1);
     for(let j=-spread;j<=spread;j++){
-      const a=bearing(d,s.player)+j*.31;
+      const a=bearing(d,s.aimTarget())+j*.31;
       s.pushLightning({x:d.x,y:d.y,dx:4*Math.cos(a),dy:4*Math.sin(a),damage:13,size:7});
     }
   }

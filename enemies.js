@@ -1,7 +1,7 @@
 import {yardTurn} from './graveyard.js';
 function hullContact(e){
   const p=state.player,r=state.run;
-  if(e.servo||p.ramMode||p.voltronMode||p.dashing||p.invulnerable||r.pair?.grab?.held||
+  if(state.phased()||e.servo||p.ramMode||p.voltronMode||p.dashing||p.invulnerable||r.pair?.grab?.held||
      state.frameCount<(r.impactReady||0))return;
   // Scripted rams already deliver their own impact.
   if(e===r.pair?.ai&&(r.pair.grab||r.pair.freeze))return;
@@ -155,7 +155,7 @@ export function updateTanks() {
     const desiredY = groundY - tank.height/2;
     tank.y += (desiredY - tank.y) * 0.2;
 
-    tank.turretAngle = Math.atan2(state.player.y - tank.y, state.player.x - tank.x);
+    tank.turretAngle = Math.atan2(state.aimTarget().y - tank.y, state.aimTarget().x - tank.x);
 
     tank.shootTimer = (tank.shootTimer || 0) + 1;
     if (tank.shootTimer > 120) {
@@ -238,7 +238,7 @@ export function updateWalkers() {
     if (walker.shootTimer > 90) {
       walker.shootTimer = 0;
       for (let j = -1; j <= 1; j++) {
-        const angle = Math.atan2(state.player.y - walker.y, state.player.x - walker.x) + j * 0.2;
+        const angle = Math.atan2(state.aimTarget().y - walker.y, state.aimTarget().x - walker.x) + j * 0.2;
         state.pushLightning({
           x: walker.x,
           y: walker.y,
@@ -415,7 +415,7 @@ export function updateMechs() {
         mech.shootTimer = 0;
         const angles = [ -0.2, 0, 0.2 ];
         angles.forEach(angleOffset => {
-          const angle = Math.atan2(state.player.y - mech.y, state.player.x - mech.x) + angleOffset;
+          const angle = Math.atan2(state.aimTarget().y - mech.y, state.aimTarget().x - mech.x) + angleOffset;
           state.pushLightning({
             x: mech.x,
             y: mech.y,
@@ -584,7 +584,7 @@ export function updateMoltenDiamond(d) {
       d.shootTimer = (d.shootTimer || 0) + 1;
       if (d.shootTimer > 100) {
         d.shootTimer = 0;
-        const angleToPlayer = Math.atan2(state.player.y - d.y, state.player.x - d.x);
+        const angleToPlayer = Math.atan2(state.aimTarget().y - d.y, state.aimTarget().x - d.x);
         state.pushLightning({
           x: d.x,
           y: d.y,
@@ -645,7 +645,7 @@ export function updateMoltenDiamond(d) {
     d.crystalTimer = 0;
     const crystalCount = d.currentPhase;
     for (let i = 0; i < crystalCount; i++) {
-      const angle = Math.atan2(state.player.y - d.y, state.player.x - d.x) + (Math.random() - 0.5) * 0.5;
+      const angle = Math.atan2(state.aimTarget().y - d.y, state.aimTarget().x - d.x) + (Math.random() - 0.5) * 0.5;
       state.pushLightning({
         x: d.x,
         y: d.y,
@@ -897,7 +897,7 @@ export function updateDragon(dragon) {
     }
   } else {
     // Normal flying movement (circle around player)
-    const angleToPlayer = Math.atan2(state.player.y - dragon.y, state.player.x - dragon.x);
+    const angleToPlayer = Math.atan2(state.aimTarget().y - dragon.y, state.aimTarget().x - dragon.x);
     const orbitAngle = angleToPlayer + Math.PI / 2; // Perpendicular to player
     dragon.x += Math.cos(orbitAngle) * dragon.speed * 0.7;
     dragon.y += Math.sin(orbitAngle) * dragon.speed * 0.7;
@@ -909,7 +909,7 @@ export function updateDragon(dragon) {
     dragon.fireBreathCooldown = 200;
     
     // Spray fire projectiles in a cone toward player
-    const angleToPlayer = Math.atan2(state.player.y - dragon.y, state.player.x - dragon.x);
+    const angleToPlayer = Math.atan2(state.aimTarget().y - dragon.y, state.aimTarget().x - dragon.x);
     const fireCount = 5;
     for (let i = 0; i < fireCount; i++) {
       const spread = 0.4; // Cone spread
@@ -1007,7 +1007,7 @@ export function updateDrill(drill) {
     if (drill.drillTimer > 100) {
       drill.drillTimer = 0;
       // Fire spinning drill projectile
-      const angleToPlayer = Math.atan2(state.player.y - drill.y, state.player.x - drill.x);
+      const angleToPlayer = Math.atan2(state.aimTarget().y - drill.y, state.aimTarget().x - drill.x);
       state.pushLightning({
         x: drill.x,
         y: drill.y,
@@ -1225,7 +1225,7 @@ export function updateDropships() {
         dropship.burstCount++;
         
         // Fire at player with slight spread
-        const angle = Math.atan2(state.player.y - dropship.y, state.player.x - dropship.x);
+        const angle = Math.atan2(state.aimTarget().y - dropship.y, state.aimTarget().x - dropship.x);
         const spread = (Math.random() - 0.5) * 0.3;
         state.pushLightning({
           x: dropship.x,

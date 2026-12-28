@@ -220,8 +220,16 @@ export function drawPlayer(zoom=1) {
   }
   if(t<r.flashAt)arc(24+Math.abs(30-r.flashAt+t)*1.8,0,Math.PI*2,r.flashColor,3);
   c.restore();
-  // Draw thruster particles BEFORE the ship so they appear behind
-  drawThrusterParticles(state.ctx, state.player);
+  const clone=r.kit?.decoy,hidden=state.aimTarget()!==p;
+  if(clone?.end>t&&r.kit.mods[4]){
+    c.save();c.globalAlpha=.65;c.globalCompositeOperation='lighter';
+    drawPlayer8Bit(c,clone,zoom);
+    c.fillStyle='#98f9ff';
+    for(let i=-2;i<=2;i++)c.fillRect(clone.x-12*zoom,clone.y+(i*5+t%4)*zoom,24*zoom,zoom);
+    c.restore();
+  }
+  if(!hidden&&!state.phased())drawThrusterParticles(c,p);
+  c.save();c.globalAlpha=hidden?.28:state.phased()?.5:1;
 
   // draw 8-bit sprite centered on player.x, player.y
   if(state.player.voltronMode){
@@ -231,6 +239,7 @@ export function drawPlayer(zoom=1) {
     apex(state.ctx,0,0,.9,state.frameCount);
     state.ctx.restore();
   } else drawPlayer8Bit(state.ctx, state.player,zoom);
+  c.restore();
   
   // Ram Mode visual effect - energy aura around player
   if (state.player.ramMode) {
@@ -266,8 +275,22 @@ export function drawPlayer(zoom=1) {
     state.ctx.restore();
   }
 
+  const muzzle=r.kit?.muzzle;
+  if(muzzle&&t-muzzle.tick<3){
+    const f=1-(t-muzzle.tick)/3;
+    c.save();c.translate(p.x,p.y);c.rotate(muzzle.a);
+    c.scale(zoom,zoom);c.translate(p.size*.76,0);
+    const reach=(muzzle.heavy?32:17)*f;
+    for(const [col,scale] of [['#ff6d19',1],['#fff6b3',.62]]){
+      c.fillStyle=col;c.beginPath();c.moveTo(0,-3);
+      c.lineTo(8*scale,-8*scale);c.lineTo(6*scale,-2);
+      c.lineTo(reach*scale,0);c.lineTo(6*scale,2);
+      c.lineTo(8*scale,8*scale);c.lineTo(0,3);c.fill();
+    }
+    c.restore();
+  }
   // firing indicator (small dot) when gold star aura active and either shooting or moving
-  if (state.goldStarAura.active && (state.shootCooldown > 0 || (state.keys["arrowup"] || state.keys["arrowdown"] || state.keys["arrowleft"] || state.keys["arrowright"]))) {
+  if (r.kit?.id!==0 && state.goldStarAura.active && (state.shootCooldown > 0 || (state.keys["arrowup"] || state.keys["arrowdown"] || state.keys["arrowleft"] || state.keys["arrowright"]))) {
     const indicatorDistance = (state.player.size / 2 + 8)*zoom;
     const dotX = state.player.x + Math.cos(state.firingIndicatorAngle) * indicatorDistance;
     const dotY = state.player.y + Math.sin(state.firingIndicatorAngle) * indicatorDistance;

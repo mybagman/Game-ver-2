@@ -279,20 +279,53 @@ export function pushEnemy(e) {
   assignPilot(e);
   enemies.push(e);
 }
+// Only acquisition uses the hologram. Collisions still use the real ship.
+export function phased(){
+  return run.kit?.id===3&&frameCount<run.kit.phase;
+}
+export function aimTarget(){
+  const k=run.kit;
+  return k?.id===3&&k.decoy?.end>frameCount&&frameCount<k.cloak?k.decoy:player;
+}
+export function aimPoint(){
+  const {x,y}=aimTarget();
+  return {x,y};
+}
 export function pushBullet(b) {
+  const k=run.kit;
+  if(k?.id===3&&b.owner==='player'&&!b.drone&&!b.rear&&!b.fragment){
+    b.pilotShot=true;
+    if(k.mods[11]&&frameCount>=(k.strideAt||0)){
+      k.strideAt=frameCount+18;k.strideEnd=frameCount+10;
+    }
+  }
+  // Presentation follows the ship, independently of splash, piercing or fusion flags.
+  if(run.kit?.id===0&&(b.owner==='player'||b.owner==='gold')){
+    b.ballistic=b.missile?'rocket':b.heavy||b.megaCannon?'siegeGun':
+      b.sticky||b.plasma||b.repulsor?'shellGun':b.gunSound||'rifle';
+    if(!b.fragment){
+      sfx(b.ballistic);
+      if(b.mountShot){
+        if(k.muzzle?.tick!==frameCount||b.heavy)
+          k.muzzle={tick:frameCount,a:k.angle,heavy:!!b.heavy};
+      }
+    }
+  }
   if (b.owner === 'player' && !b.drone) {
     b.damage = (b.damage ?? 10) * run.damage * (run.kit?.id===4?.65:1) * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
-    const special=b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
+    const energy=k?.id===1&&!b.missile;
+    const special=energy?(b.emitter||(b.megaCannon||b.plasma?'fluxOrb':b.repulsor?'sonicPulse':b.beam?'particleGun':'ionLaser')):
+      b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
       b.repulsor?'repulseGun':player.voltronMode?'fusionGun':b.homing?'seeker':null;
-    if(special)sfx(special);
-    else if(!b.rear){
+    if(!b.ballistic&&special)sfx(special);
+    else if(!b.ballistic&&!b.rear){
       sfx(run.quad?'quad':run.triple?'triple':run.twin?'twin':'shot');
       if(goldStarAura.active&&goldStarAura.level)sfx('auraGun');
-    }else sfx('droneGun');
-  }else if(b.owner==='gold'){
+    }else if(!b.ballistic)sfx('droneGun');
+  }else if(!b.ballistic&&b.owner==='gold'){
     sfx('glitchGun');
-  }else if(b.drone){
+  }else if(!b.ballistic&&b.drone){
     sfx('droneGun');
   }
   if(b.drone&&run.relayGun)b.damage=(b.damage||6)*(1+.25*run.relayGun);
@@ -316,8 +349,17 @@ export function pushRedPunchEffect(e) { redPunchEffects.push(e); }
 export function pushAuraSpark(s) { auraSparks.push(s); }
 export function pushAuraShockwave(s) { auraShockwaves.push(s); }
 export function pushHomingMissile(m) { sfx('rocket');homingMissiles.push(m); }
-export function pushRailGunShot(r) { sfx('rail');railGunShots.push(r); }
-export function pushEmpProjectile(e) { if(e.owner==='player'||e.owner==='gold')sfx('empGun');empProjectiles.push(e); }
+export function pushRailGunShot(r) {
+  r.ballistic=run.kit?.id===0;
+  sfx(r.ballistic?'siegeGun':'rail');railGunShots.push(r);
+}
+export function pushEmpProjectile(e) {
+  if(e.owner==='player'||e.owner==='gold'){
+    e.ballistic=run.kit?.id===0;
+    sfx(e.ballistic?'shellGun':'empGun');
+  }
+  empProjectiles.push(e);
+}
 export function pushGroundObject(g) { groundObjects.push(g); }
 export function pushMegatonneBomb(b) { megatonneBombs.push(b); }
 export function pushLightningStrike(s) { lightningStrikes.push(s); }

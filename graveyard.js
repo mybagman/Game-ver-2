@@ -95,7 +95,7 @@ function lash(y,hook,q,hurt){
       const tip=point(hook,a+side*(.54-1.08*sweep+bend),reach*extend*u);
       const prev=path[i-1],dx=tip.x-prev.x,dy=tip.y-prev.y;
       const v=Math.min(1,Math.max(0,((q.x-prev.x)*dx+(q.y-prev.y)*dy)/(dx*dx+dy*dy||1)));
-      if(k>=32&&!chain.caught&&!q.dashing&&!q.ramMode&&!q.invulnerable&&
+      if(k>=32&&!s.phased()&&!chain.caught&&!q.dashing&&!q.ramMode&&!q.invulnerable&&
           Math.hypot(prev.x+v*dx-q.x,prev.y+v*dy-q.y)<16){
         hurt(y.power?26:18);chain.caught=true;sfx('hit');
       }
@@ -104,7 +104,7 @@ function lash(y,hook,q,hurt){
     return path;
   });
   if(k===30)sfx('launch');
-  if(chain.caught&&k>73&&!q.ramMode&&!q.dashing)steer(q,hook.x,hook.y,y.power?5:3);
+  if(!s.phased()&&chain.caught&&k>73&&!q.ramMode&&!q.dashing)steer(q,hook.x,hook.y,y.power?5:3);
   if(k>=94)y.chain=null;
 }
 function discharge(y,source){
@@ -293,7 +293,7 @@ export function yardTurn(hurt){
 }
 
 // All locks are points in the arena. Moving after lock-on beats the attack.
-const canHit=q=>!q.invulnerable&&!q.dashing&&!q.ramMode&&!q.boosting&&q.health>0;
+const canHit=q=>!s.phased()&&!q.invulnerable&&!q.dashing&&!q.ramMode&&!q.boosting&&q.health>0;
 export function muzzle(p,side){
   return point(point(p,p.heading+Math.PI/2,side*39),p.heading,47);
 }
@@ -306,7 +306,7 @@ function cannonTurn(pair,hurt){
     const a=aim(p,q)+Math.PI/2;
     const gap=f===140?82:32;
     for(const side of [-1,1]){
-      const mark=point(q,a,side*gap);
+      const mark=point(s.aimTarget(),a,side*gap);
       shells.push({side,x:clamp(mark.x,s.canvas.width),y:clamp(mark.y,s.canvas.height),
         age:0,radius:64});
     }
@@ -415,7 +415,7 @@ function operateArm(pair,unit,hurt){
   unit.end=point(p,bearing,p.turret?130:96);
   if(!unit.arm&&!p.shift&&t>=unit.ready&&!pair.shells?.length){
     const close=distance(p,q)<=192;
-    unit.arm={close,age:0,mark:{x:q.x,y:q.y}};
+    unit.arm={close,age:0,mark:s.aimPoint()};
     unit.ready=t+(p.turret?182:close?136:182);
     if(!p.turret)pair.armReady=unit.ready;
   }
@@ -483,9 +483,9 @@ function recoil(ai,f){
 
 function freezeTurn(pair,k,hurt){
   const ai=pair.ai,q=s.player;
-  if(!alive(ai)||q.invulnerable||q.health<=0){pair.freeze=null;return false;}
+  if(!alive(ai)||s.phased()||q.invulnerable||q.health<=0){pair.freeze=null;return false;}
   if(k%315===204&&!ai.guard){
-    pair.freeze={x:q.x,y:q.y,age:0};
+    pair.freeze={...s.aimPoint(),age:0};
   }
   const f=pair.freeze;
   if(!f)return false;
@@ -526,20 +526,20 @@ function reactorTurn(pair,y,hurt){
   const f=(k-101)%210;
   core.guns=Array.from({length:6},(_,i)=>{
     const b=point(p,i*Math.PI/3+k*.008,78);
-    const a=aim(b,s.player);
+    const a=aim(b,s.aimTarget());
     const fire=(k-100)%60===10*i;
     if(fire)s.pushLightning({...b,dx:4.5*Math.cos(a),dy:4.5*Math.sin(a),
       size:7,damage:6,bondColor:'#ffb848',battery:true});
     return {...b,a,fire};
   });
   if(f===0){
-    core.ray={angle:aim(core,s.player),width:40,age:0};
+    core.ray={angle:aim(core,s.aimTarget()),width:40,age:0};
   }
   const ray=core.ray;
   if(!ray)return;
 
   ray.age=f;
-  if(f<26){ray.angle=aim(core,s.player);ray.mark={x:s.player.x,y:s.player.y};}
+  if(f<26){ray.angle=aim(core,s.aimTarget());ray.mark=s.aimPoint();}
   if(f===82)sfx('blast');
   if(f>=58&&f<124){
     const sweep=Math.max(0,f-82)/42;
@@ -652,11 +652,11 @@ export function crusher(pair,hurt){
     ai.x=clamp(ai.x,w);ai.y=clamp(ai.y,h);
     if(!q.invulnerable&&!pair.arm?.close&&!pair.shells.length&&t>=(pair.ready||45)&&(distance(p,q)<235||t%390>=260)){
       pair.arm=null;pair.servos=[];
-      pair.grab={x:q.x,y:q.y,age:0};
+      pair.grab={...s.aimPoint(),age:0};
     }
     return;
   }
-  if(q.invulnerable){pair.grab=null;return;}
+  if(s.phased()||q.invulnerable){pair.grab=null;return;}
   const g=pair.grab;
   if(!g.held&&strike(ai,g,q,!q.ramMode&&!q.dashing&&!q.boosting&&!q.voltronMode)==='miss'){
     pair.grab=null;pair.ready=t+112;return;

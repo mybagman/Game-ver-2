@@ -34,14 +34,14 @@ export function drift(p,x,y){
   const edge=(pos,limit,v)=>smooth((v>0?limit-pos:pos)/96);
   const pair=r.pair;
   if(pair?.snare>0){
-    if(thrust||p.invulnerable)pair.snare=0;
+    if(s.phased()||thrust||p.invulnerable)pair.snare=0;
     else{pair.snare--;r.glideX*=.86;r.glideY*=.86;}
   }
   p.vx=r.glideX+gustX*edge(x,w,gustX);
   p.vy=r.glideY+gustY*edge(y,h,gustY);
   if(pair?.pull>0){
     const {pilot,ai}=pair;
-    if(thrust||p.invulnerable||pilot.health<=0||(!pair.spiral&&ai.health<=0))pair.pull=0;
+    if(s.phased()||thrust||p.invulnerable||pilot.health<=0||(!pair.spiral&&ai.health<=0))pair.pull=0;
     else{
       const dx=pilot.x-x,dy=pilot.y-y,d=Math.hypot(dx,dy);
       const force=1.55*smooth((d-74)/64)/Math.max(1,d);
@@ -256,7 +256,7 @@ export function friendsTurn(){
         const d=dist(wave,q);
         if(wave.hit.has(q)||Math.abs(wave.radius-d)>22)continue;
         wave.hit.add(q);
-        if(q===s.player&&(q.ramMode||q.dashing))continue;
+        if(q===s.player&&(s.phased()||q.ramMode||q.dashing))continue;
         const a=aim(wave,q);
         q.x=clip(q.x+Math.cos(a)*118,w);q.y=clip(q.y+Math.sin(a)*118,h);
         if(q===s.player){r.glideX=Math.cos(a)*7;r.glideY=Math.sin(a)*7;}
@@ -452,7 +452,7 @@ function fortress(pair,together,hurt){
     return;
   }
   if(f===54){
-    pair.combo={emp:t%520>=260,x:q.x,y:q.y,age:0};
+    pair.combo={emp:t%520>=260,...s.aimPoint(),age:0};
     for(let j=-1;j<=1;j++)bolt(centre,aim(centre,q)+j*.34,3.5,7,'#ffabec',{linked:true});
   }
   const cast=pair.combo;
@@ -462,7 +462,7 @@ function fortress(pair,together,hurt){
     if(cast.age===42){
       sfx('cannon');
       const hit=cast.emp?dist(q,cast)<98:segmentDistance(q,centre,cast)<20;
-      if(hit&&!q.invulnerable&&!q.boosting&&!q.dashing&&!q.ramMode){
+      if(hit&&!s.phased()&&!q.invulnerable&&!q.boosting&&!q.dashing&&!q.ramMode){
         if(cast.emp){
           deactivateVoltron();
           s.run.empUntil=s.frameCount+180;q.boostMeter=Math.max(0,q.boostMeter-50);
@@ -558,7 +558,7 @@ export function pinTurn(pair,hurt){
   if(human&&!p.shift){
     p.orbit=(p.orbit||0)+(f<59||f>211 ? .17 : 1);
     p.x=w*(.5+.29*Math.sin(p.orbit*.012));p.y=h*(.31+.08*Math.sin(p.orbit*.03));
-    p.heading=aim(p,s.player);p.beat=t;
+    p.heading=aim(p,s.aimTarget());p.beat=t;
     p.denial=f>=118&&f<193;
     if(t%(34-3*p.stage)===8){
       const spread=Math.floor(t/30)%2 ? .14 : .22;
@@ -571,9 +571,9 @@ export function pinTurn(pair,hurt){
       const x=clip(p.x+Math.cos(t*.022)*off,w),y=clip(p.y+Math.sin(t*.022)*off,h);
       ai.x+=(x-ai.x)*.13;ai.y+=(y-ai.y)*.13;
     }
-    if(t%64===12)bolt(ai,aim(ai,s.player),5,7,'#ffd9fc');
+    if(t%64===12)bolt(ai,aim(ai,s.aimTarget()),5,7,'#ffd9fc');
     if(f===19){
-      const a=aim(ai,s.player);
+      const a=aim(ai,s.aimTarget());
       pair.threads={age:0,hp:42,hit:false,tips:[-.26,0,.26].map(offset=>({
         x:ai.x+Math.cos(a+offset)*Math.hypot(w,h),y:ai.y+Math.sin(a+offset)*Math.hypot(w,h)
       }))};
@@ -592,8 +592,8 @@ export function pinTurn(pair,hurt){
   fortress(pair,together,hurt);
   // Cosmic-ray lanes lock to the old position and only hit once per pass.
   if(f===102){
-    const x=s.player.x,k=t%520<260 ? .22 : -.22;
-    pair.cosmic={x:x-k*s.player.y,k,age:0};
+    const {x,y}=s.aimTarget(),k=t%520<260 ? .22 : -.22;
+    pair.cosmic={x:x-k*y,k,age:0};
   }
   const ray=pair.cosmic;
   if(ray){

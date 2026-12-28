@@ -12,7 +12,7 @@ import { createExplosion } from './utils.js';
 
 // Helper function to apply damage to player with shield absorption
 function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
-  if (state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
+  if (state.phased() || state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
   if(!guaranteed&&state.player.ramMode)return;
   if(!guaranteed&&intercept())return;
   if(state.run.lastStand&&state.player.health<state.player.maxHealth*.35)damage*=1-.1*state.run.lastStand;
@@ -67,7 +67,7 @@ export function updateLightning() {
     if(state.run.yard&&coverAt(l))return false;
     if(mirrorHit(l,l.damage||15))return false;
 
-    if (!l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
+    if (!state.phased() && !l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
       l.hits?.add(state.player);
       if(!state.player.invulnerable&&!state.player.boosting&&intercept(l))return false;
       if (state.player.reflectAvailable) {
@@ -145,7 +145,8 @@ function applyPlasmaAOE(bullet,direct=null) {
   
   splashWreck(bullet,aoeRadius,aoeDamage);
   // Create explosion visual
-  const explosionColor = bullet.megaCannon ? "megashot" : "plasma";
+  const debrisColor=bullet.ballistic?'#ffac45':'purple';
+  const explosionColor = bullet.ballistic?'#ff762a':bullet.megaCannon ? "megashot" : "plasma";
   createExplosion(bullet.x, bullet.y, explosionColor);
   
   // Mega cannon specific EMP effect
@@ -160,7 +161,7 @@ function applyPlasmaAOE(bullet,direct=null) {
       dx: Math.cos(angle) * 3,
       dy: Math.sin(angle) * 3,
       radius: 8,
-      color: "rgba(255, 100, 255, 0.8)",
+      color: bullet.ballistic?(i%2?"#ffd077":"#b44d24"):"rgba(255, 100, 255, 0.8)",
       life: 20
     });
   }
@@ -176,7 +177,7 @@ function applyPlasmaAOE(bullet,direct=null) {
         e.slowTimer = bullet.empDuration;
         e.slowedBy = bullet.empStrength;
       }
-      createExplosion(e.x, e.y, "purple");
+      createExplosion(e.x, e.y, debrisColor);
     }
   });
   
@@ -188,7 +189,7 @@ function applyPlasmaAOE(bullet,direct=null) {
         tank.slowTimer = bullet.empDuration;
         tank.slowedBy = bullet.empStrength;
       }
-      createExplosion(tank.x, tank.y, "purple");
+      createExplosion(tank.x, tank.y, debrisColor);
     }
   });
   
@@ -200,7 +201,7 @@ function applyPlasmaAOE(bullet,direct=null) {
         walker.slowTimer = bullet.empDuration;
         walker.slowedBy = bullet.empStrength;
       }
-      createExplosion(walker.x, walker.y, "purple");
+      createExplosion(walker.x, walker.y, debrisColor);
     }
   });
   
@@ -219,7 +220,7 @@ function applyPlasmaAOE(bullet,direct=null) {
         mech.slowTimer = bullet.empDuration;
         mech.slowedBy = bullet.empStrength;
       }
-      createExplosion(mech.x, mech.y, "purple");
+      createExplosion(mech.x, mech.y, debrisColor);
     }
   });
   
@@ -231,7 +232,7 @@ function applyPlasmaAOE(bullet,direct=null) {
         dropship.slowTimer = bullet.empDuration;
         dropship.slowedBy = bullet.empStrength;
       }
-      createExplosion(dropship.x, dropship.y, "purple");
+      createExplosion(dropship.x, dropship.y, debrisColor);
     }
   });
 }
@@ -623,9 +624,10 @@ function createLightningStrike(level) {
   
   if (targets.length > 0) {
     // Create single lightning strike bolt (short duration for performance)
-    sfx('arcGun');
+    const ballistic=state.run.kit?.id===0;
+    sfx(ballistic?'buckshot':state.run.kit?.id===1?'arcPulse':'arcGun');
     state.pushLightningStrike({
-      targets: targets,
+      ballistic,x:state.player.x,y:state.player.y,targets,
       life: 12, // Shorter duration for better performance
       maxLife: 12,
       color: "rgba(100, 180, 255, 0.8)"

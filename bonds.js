@@ -114,7 +114,7 @@ export function discipleTurn(e){
     return;
   }
   if(!--e.lesson){
-    const mark={x:s.player.x,y:s.player.y};
+    const mark=s.aimPoint();
     fire({page:e.mentor,pilot:e,round:0,student:true,
       cast:{mark,origin:e,angle:bearing(e,mark)}},e,e.mentor.id===17?1:0);
   }
@@ -216,7 +216,7 @@ export function updatePair(hurt){
     pair.cast=null;
   }
   if(pair.beat===20){
-    const mark={x:s.player.x,y:s.player.y};
+    const mark=s.aimPoint();
     pair.cast={mark,origin:{x:source.x,y:source.y},angle:bearing(source,mark)};
   }
   const f=pair.beat-50;
@@ -226,7 +226,7 @@ export function updatePair(hurt){
     if(f===0)sfx('comms');
   }
   if(pair.solo&&pair.beat===101){
-    const a=bearing(source,s.player);
+    const a=bearing(source,s.aimTarget());
     for(let j=-1;j<=1;j++)s.pushLightning({x:source.x,y:source.y,dx:5*Math.cos(a+j*.24),dy:5*Math.sin(a+j*.24),damage:12,size:9,bondColor:page.color});
   }
   if(++pair.beat>=pair.period){pair.beat=0;pair.round++;}

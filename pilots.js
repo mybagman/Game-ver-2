@@ -39,12 +39,13 @@ export function signature(e,hurt){
       e.x+=(w*(.5+.34*Math.sin(t*.018+id))-e.x)*.034*slow;
       e.y+=(h*(.34+.19*Math.cos(t*.024+id))-e.y)*.038*slow;
     }
-    e.heading=aim(e,p);
+    e.heading=aim(e,s.aimTarget());
     if(f===14&&id)spread(e,e.heading,e.stage*2-1);
   }
   if(!f){e.mark=null;e.hit=false;}
   if(f===32){
-    e.mark={x:clamp(p.x,w),y:clamp(p.y,h)};
+    const q=s.aimTarget();
+    e.mark={x:clamp(q.x,w),y:clamp(q.y,h)};
     e.lock=aim(e,e.mark);
 
   }
@@ -61,7 +62,7 @@ export function signature(e,hurt){
     case 2: if(fire)for(const x of [0,w])for(const y of [0,h])burst({x,y});break;
     case 3: if(fire)for(const x of [0,w])spread(side(x),x?Math.PI:0,7,.22);break;
     case 4:
-      if(f>=45&&f<82&&!p.dashing){p.x+=(e.x-p.x)*.009;p.y+=(e.y-p.y)*.009;}
+      if(f>=45&&f<82&&!s.phased()&&!p.dashing){p.x+=(e.x-p.x)*.009;p.y+=(e.y-p.y)*.009;}
       if(fire)radial(e,16);break;
     case 6: if(fire||f===120)spread(e,a,7,.16,5);break;
     case 9: if(fire||f===103)radial(e,16,f===82?0:.2);break;
@@ -70,7 +71,7 @@ export function signature(e,hurt){
     case 13: if(fire){burst(e);burst(mirror);}break;
     case 14: if(fire)radial(m,14);break;
     case 15: if(fire||f===113)radial(centre,12,f*.012);break;
-    case 16: if([82,96,110].includes(f))spread(e,aim(e,p),5,.23,5);break;
+    case 16: if([82,96,110].includes(f))spread(e,aim(e,s.aimTarget()),5,.23,5);break;
     case 17: if(fire)for(let y=12;y<h;y+=38)if(Math.abs(y-m.y)>52)shot({x:0,y},0,5);break;
     case 18: if(f>=82&&f<136&&f%6===0)radial(e,4,f*.032);break;
     case 19: if(fire)for(let i=-2;i<=2;i++)for(const x of [0,w])shot({x,y:m.y+i*32},x?Math.PI:0,6);

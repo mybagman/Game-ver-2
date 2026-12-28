@@ -80,11 +80,12 @@ const lessons=[
     ['Efficiency','Crescent waves','Firepower aura'],
     ['Absorption','Overcharger','Tether beam']
   ],[],[
-    ['Afterimage','Temporal aura','Blink'],
-    ['Phase shift','Reflex drive','Graze'],
-    ['Chain teleport','Emergency recall','Second chance'],
-    ['Time fracture','Rear guns','Speed boost'],
-    ['EMP blast','Repulsor','Charge recovery']
+    ['Pursuit','Phase blade','Afterimage'],
+    ['Temporal aura','Strafe drive','Blink'],
+    ['Chain teleport','Reflex drive','Phase shift'],
+    ['Time fracture','Emergency recall','Second chance'],
+    ['Graze','Afterimage','Phase blade'],
+    ['Pursuit','Strafe drive','Charge recovery']
   ]
 ];
 const followUps=new Map([
@@ -95,7 +96,8 @@ const followUps=new Map([
   ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],
   ['Crescent waves','Wave width'],['Expanding aura','Aura radius'],['Efficiency','Particle beam'],
   ['Plasma cannon','Penetration'],['Absorption','Boost capacity'],
-  ['Blink','Chain teleport'],['Afterimage','Emergency recall'],
+  ['Pursuit','Strafe drive'],['Phase blade','Phase shift'],['Strafe drive','Chain teleport'],
+  ['Blink','Chain teleport'],['Afterimage','Time fracture'],
   ['Temporal aura','Time fracture'],['Reflex drive','Phase shift'],
 ]);
 function equipment(){
@@ -122,6 +124,10 @@ function weapons(){
     [form?.name||'Fusion','fusion',n=>form?(fusionEffect()||form.effect)+' '+(4+2*n)+'s at 100 charge.':'Class fusion.']
   ];
   return nodes.map(([name,key,describe],i)=>{
+    if(r.kit.id===0){
+      name=({arc:'Double tap',plasma:'Blast shells',repulsor:'Concussion rounds'})[key]||name;
+      if(key==='arc')describe=n=>'Hit two nearby enemies every '+(12-2*n)+' volleys.';
+    }
     const target=i===6?s.goldStarAura:r,rank=target[key],ultimate=i===9;
     const prices=ultimate?[110,145,190]:i===6?[25,40,55,70,90]:i<3?[30,50,80]:[40,65,95];
     const max=prices.length,cost=prices[rank],closed=i<3&&!!pattern&&!rank;

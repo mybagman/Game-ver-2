@@ -55,9 +55,12 @@ const modules=[
   ],[
     ['Temporal aura','Stronger shot slowdown and 10% more beam resistance per rank.'],['Second chance','Shorter lethal dodge cooldown.'],
     ['Blink','Increase dash teleport distance.'],['Phase shift','Extend invulnerability after blinking.'],
-    ['Afterimage','Leave a decoy to attract incoming rounds.'],['Reflex drive','Auto-dodge shots and cut beam cooldown by 0.75s per rank.'],
+    ['Afterimage','Blink to cloak and leave a moving hologram that draws enemy aim.'],['Reflex drive','Auto-dodge shots and cut beam cooldown by 0.75s per rank.'],
     ['Graze','Near misses restore boost.'],['Time fracture','Slow all shots after blinking.'],
-    ['Chain teleport','Consecutive blinks before cooldown.',2],['Emergency recall','Return to Glitch on low hull.']
+    ['Chain teleport','Consecutive blinks before cooldown.',2],['Emergency recall','Return to Glitch on low hull.'],
+    ['Pursuit','Refresh blink on a kill or six hits on one foe. 2s recovery, shorter per rank.'],
+    ['Strafe drive','Firing gives brief speed bursts. +20% movement per rank.'],
+    ['Phase blade','Blink to cut bullets ahead for 0.2s. Each rank widens the arc.']
   ]
 ];
 // The opening choice fixes the workshop pool until the next run.
@@ -204,7 +207,7 @@ export function primary(a,boost,fused=false){
   const pattern=boost*(1+.06*(r.twin+r.triple+r.quad))*(fused?2:1);
   k.angle=a;
   if(k.id&&!fused&&(r.empUntil>s.frameCount||k.empty)){
-    shot(p,a,4,{color:'#adb7c9'});return -2;
+    shot(p,a,4,{color:'#adb7c9',emitter:'backupPulse'});return -2;
   }
   let fired=false;
   for(const mount of k.mounts){
@@ -256,7 +259,7 @@ export function primary(a,boost,fused=false){
       const [,,seconds,,dmg]=guns[i],blast=fused||i===4||level(3)>0;
       if(!fused&&--mount.ammo<=0){
         mount.duration=mount.reload=Math.round(seconds*60*(1-.15*level(1)));
-        mount.capacity=capacity(i);mount.tried=false;sfx('switch');
+        mount.capacity=capacity(i);mount.tried=false;sfx('magazine');
       }
       const sticky=!i&&level(8)&&(mount.sequence=(mount.sequence||0)+1)%9===1;
       const igniter=!i&&level(8)&&mount.sequence%9===2;
@@ -266,7 +269,8 @@ export function primary(a,boost,fused=false){
         return;
       }
       fan(i===2?5+n:n,i===2?.13:n===2?0:.115,dmg,{
-        tracker:!i&&hose,beam:i===5,size:[5,4,5,9,12,8][i],color:i===5?'#fff6bc':'#ff943e',plasma:blast,
+        gunSound:['rifle','rotary','buckshot','autocannon','shellGun','siegeGun'][i],
+        tracker:!i&&hose,size:[5,4,5,9,12,8][i],color:i===5?'#fff6bc':'#ff943e',plasma:blast,
         aoeRadius:blast?38+12*level(3)+18*level(5)+(i===4?38:0):0,
         pierces:level(2)+(i===5?3:0),frags:level(4)},[hose?19:14,15,12,13,10,21][i]);
       return;
@@ -281,13 +285,15 @@ export function primary(a,boost,fused=false){
     if(!fused)p.boostMeter-=drain;
     if(heavy&&!fused)k.recoil=t+12;
     const d=dmg*(k.sync?1.25:1);
+    const emitter=['ionLaser','fluxOrb','arcPulse','sonicPulse','auraPulse','particleGun'][i];
     if(i===4){
+      sfx(emitter);
       pulse(p,135+35*level(5),'#53fff3',d*power*r.damage);
       if(k.sync)pulse(s.goldStar,95+35*level(5),'#e988ff',d*.45*power*r.damage);
     }else{
       const wave=i===3,spread=wave ? .14+.016*level(4) : n===2?0:.105;
       fan(wave?5+n+level(4):n,spread,d,{
-        sonic:wave?{x:p.x,y:p.y,angle:a,spread,born:s.frameCount}:null,
+        emitter,sonic:wave?{x:p.x,y:p.y,angle:a,spread,born:s.frameCount}:null,
         bounces:i===0||i===5?level(10):0,size:wave?11:i===1?23:7,color:wave?'#88ffed':'#73caff',plasma:i===1,aoeRadius:i===1?85:0,
         pierces:level(3)+(i===5||i===1?2:0),beam:i===0||i===5},wave?10:i===1?6:18);
       if(i===2)s.triggerArc(3);
@@ -296,7 +302,7 @@ export function primary(a,boost,fused=false){
 }
 export function impact(b,e){
   if(b.frags){
-    for(let j=0;j<b.frags*2;j++)shot(e,j*Math.PI/b.frags,Math.min(2,b.damage*.12),{size:4});
+    for(let j=0;j<b.frags*2;j++)shot(e,j*Math.PI/b.frags,Math.min(2,b.damage*.12),{size:4,fragment:true});
     b.frags=0;
   }
   if(!b.pierces)return false;
@@ -307,16 +313,27 @@ export function impact(b,e){
 export function mobility(){
   const k=kit();
   if(k?.id===0&&level(7)&&s.player.dashing)return 1.22;
+  if(k?.id===3&&s.frameCount<k.strideEnd)return 1.4*(1+.2*level(11));
   const thrust=s.frameCount<k?.recoil&&!s.player.dashing?.65:1;
   return thrust*([0.85,1,0.7,1.4,1][k?.id]??1);
 }
 function blink(x,y){
   const k=kit(),p=s.player,t=s.frameCount;
   pulse(p,50,'#a68aff');
-  if(level(4)||k.sync)k.decoy={x:p.x,y:p.y,end:t+20+30*level(4)};
+  const a=Math.atan2(y-p.y,x-p.x);
+  if(level(4)||k.sync){
+    k.decoy={x:p.x,y:p.y,rotation:p.rotation,size:p.size,end:t+20+30*level(4)};
+    if(level(4))k.cloak=t+20+10*level(4);
+  }
+  if(level(12))k.blade={a,end:t+12};
   p.x=Math.max(24,Math.min(s.canvas.width-24,x));
   p.y=Math.max(24,Math.min(s.canvas.height-24,y));
   s.run.glideX=s.run.glideY=0;
+  if(k.decoy){k.decoy.lastX=p.x;k.decoy.lastY=p.y;}
+  // Phasing sheds soft control effects. Hard captures still lock manual input.
+  p.slowTimer=0;
+  if(s.run.yard)s.run.yard.mistSlow=0;
+  if(s.run.pair){s.run.pair.snare=0;s.run.pair.pull=0;}
   k.phase=t+14+7*level(3);k.fracture=t+15*level(7);
   pulse(p,70,'#74faff');sfx('switch');
 }
@@ -444,6 +461,9 @@ export function field(l){
     l.grazed=true;recharge(k.id===3?1+level(6):level(6));
   }
   if(k.id===1)return 1;
+  if(k.blade?.end>t&&d<=84&&Math.cos(bearing(p,l)-k.blade.a)>.5-.18*(level(12)-1)){
+    pulse(l,19,'#bafcff');sfx('parry');return 0;
+  }
   if(k.decoy?.end>t&&!l.lured&&distance(k.decoy,l)<100){
     const a=bearing(l,k.decoy),v=Math.hypot(l.dx,l.dy);
     l.dx=v*Math.cos(a);l.dy=v*Math.sin(a);l.lured=true;
@@ -481,7 +501,7 @@ export function specialtyTick(){
     let loading=false;
     for(const m of k.mounts)if(m.reload>0&&!p.voltronMode){
       m.reload=Math.max(0,m.reload-(k.sync?1.35:1));
-      if(!m.reload){m.ammo=capacity(m.i);sfx('switch');}
+      if(!m.reload){m.ammo=capacity(m.i);sfx('magazine');}
       else loading=true;
     }
     if(k.sync&&!p.voltronMode&&t%(loading?15:48)===0){
@@ -501,6 +521,13 @@ export function specialtyTick(){
     if(k.empty&&p.boostMeter>=p.maxBoostMeter*.65){k.empty=false;r.burnout=false;}
   }else if(k.id===2)armour(k,p,t);
   else if(k.id===3){
+    const d=k.decoy;
+    if(d&&t>=d.end)k.decoy=null;
+    else if(d&&level(4)){
+      d.x=Math.max(20,Math.min(s.canvas.width-20,d.x+p.x-d.lastX));
+      d.y=Math.max(20,Math.min(s.canvas.height-20,d.y+p.y-d.lastY));
+      d.rotation=p.rotation;d.lastX=p.x;d.lastY=p.y;
+    }
     if(p.voltronMode&&t%48===0){
       escape();for(let i=0;i<8;i++)shot(p,i*Math.PI/4,12,{homing:true});
     }else if(k.sync&&level(9)&&p.health<p.maxHealth*.3&&t>=k.recallAt){
@@ -528,6 +555,13 @@ export function drawSpecialty(c){
     if(k.wall&&t>=(k.wallAt||0))arc(p,70,'#fff',.8,k.wall.a-.45,k.wall.a+.45,4);
     if(k.decoy?.end>t)arc(k.decoy,17,color,.8);
     if(t<k.phase)arc(p,26,'#fff');
+    if(k.blade?.end>t){
+      const half=Math.acos(.5-.18*(level(12)-1)),a=k.blade.a,u=(k.blade.end-t)/12;
+      arc(p,84-18*u,'#90eaff',u,a-half,a+half,7);
+      arc(p,87-18*u,'#fff',u,a-half,a+half,2);
+    }
+    if(t<k.refreshFlash)arc(p,30+(k.refreshFlash-t),'#80ffb9',.85,0,2*Math.PI,3);
+    if(t<k.strideEnd)arc(p,22,'#befaff',.8,p.rotation+2.2,p.rotation+4.08,3);
   }
   if(k.id===4)drawFleet(c,k,t,arc);
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
@@ -541,6 +575,15 @@ export function drawSpecialty(c){
   c.font='bold 13px monospace';c.textAlign='center';
   const w=Math.min(290,s.canvas.width-12),x=s.canvas.width/2;
   c.fillStyle='#040d20dc';c.fillRect(x-w/2,139,w,20);
+  if(k.id===3){
+    const chain=t<k.blinkAt?k.chain:0;
+    const left=Math.max(0,2+level(8)-chain);
+    const dash=p.dashCooldown>9?'Blink '+(p.dashCooldown/60).toFixed(1)+'s':'Blink ×'+left;
+    const pursuit=!level(10)?'':t<k.refreshFlash?' • RESET':t<k.refreshAt?
+      ' • Reset '+((k.refreshAt-t)/60).toFixed(1)+'s':' • Hits '+(t<k.streakEnd?Math.min(6,k.streak):0)+'/6';
+    c.fillStyle='#040d20dc';c.fillRect(x-88,159,176,17);
+    c.fillStyle=t<k.refreshFlash?'#80ffb9':'#c5c6ff';c.fillText(dash+pursuit,x,172,168);
+  }
   c.fillStyle=color;c.fillText((k.mode||'Scout')+'  /  '+detail,x,153,w-8);
   c.restore();
 }

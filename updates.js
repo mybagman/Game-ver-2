@@ -520,7 +520,7 @@ export function updateEmpProjectiles() {
         dx: 0,
         dy: 0,
         radius: 20,
-        color: "rgba(100, 200, 255, 0.9)",
+        color: emp.ballistic?"#ffac4a":"rgba(100, 200, 255, 0.9)",
         life: 20
       });
       
@@ -533,7 +533,7 @@ export function updateEmpProjectiles() {
           r: ring * 20,
           life: 30 - ring * 5,
           maxLife: 30 - ring * 5,
-          color: `rgba(100, 200, 255, ${0.7 - ring * 0.2})`,
+          color: emp.ballistic?"#ffb75f99":`rgba(100, 200, 255, ${0.7 - ring * 0.2})`,
           fill: false,
           ring: true
         });
@@ -552,7 +552,7 @@ export function updateEmpProjectiles() {
         ];
         
         // Use different visual color for player EMP
-        const empColor = emp.owner === "player" ? "rgba(200, 255, 150, 0.8)" : "rgba(150, 220, 255, 0.8)";
+        const empColor = emp.ballistic?'#ffc66b':emp.owner === "player" ? "rgba(200, 255, 150, 0.8)" : "rgba(150, 220, 255, 0.8)";
         
         for (const target of allTargets) {
           const dist = Math.hypot((target.x || 0) - emp.x, (target.y || 0) - emp.y);
@@ -577,7 +577,7 @@ export function updateEmpProjectiles() {
       } else if (emp.owner === "diamond") {
         // Diamond EMP affects player
         const distToPlayer = Math.hypot(state.player.x - emp.x, state.player.y - emp.y);
-        if (distToPlayer < emp.aoe) {
+        if (!state.phased() && distToPlayer < emp.aoe) {
           // Apply slow effect to player
           if(state.run.kit?.id===1)state.run.empUntil=state.frameCount+emp.slowDuration;
           state.player.slowedBy = emp.slowStrength;

@@ -6,14 +6,14 @@ import {shape} from './drawing/ronin.js';
 import {ring} from './drawing/armada.js';
 
 const tau=Math.PI*2;
-const bearing=o=>Math.atan2(s.player.y-o.y,s.player.x-o.x);
+const bearing=(o,q=s.aimTarget())=>Math.atan2(q.y-o.y,q.x-o.x);
 const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
 function radio(who,line){
   s.run.radio=who+'   /   '+line;s.run.radioUntil=s.frameCount+144;
   dialogue(who,line);
 }
 const angleTo=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
-const target=()=>({x:s.player.x,y:s.player.y});
+const target=s.aimPoint;
 
 // The shell flies to the marked point even if the player moves. All
 // fragments share hit tracking to avoid stacking damage at the epicentre.
@@ -97,7 +97,7 @@ function command(g,w,h,b){
     const phase=b*.027+d.team*tau/3;
     const x=w*(.2+d.team*.30+.085*Math.sin(phase))+.14*(s.player.x-w*.5);
     const y=h*(.5+.108*Math.cos(phase)+(d.team===1 ? .06 : 0));
-    const angle=Math.atan2(s.player.y-y,s.player.x-x);
+    const angle=bearing({x,y});
     const front=d.role==='gun'?1:d.role==='repair'?-.88:0;
     const side=d.role==='shield' ? .76 : -.38;
     const tx=x+spacing*(front*Math.cos(angle)-side*Math.sin(angle));

@@ -277,7 +277,7 @@ export function unlock(){
   if(!ac||ac.state==='closed'){
     session('playback');
     try{ac=new Context();}catch{return;}
-    recording=null;
+    recording=outgoing=null;
     master=ac.createGain();master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
     band=ac.createGain();band.connect(master);
@@ -340,7 +340,26 @@ export function testSound(){
 }
 // An impact scene inherits the current encounter. This keeps Ascent running
 // even after the last boss is removed from the combat roster.
-let boss=false,paused=false,recording=null;
+let boss=false,paused=false,recording=null,outgoing=null;
+const entrance=3.2;
+function clearTail(){
+  if(!outgoing)return;
+  const {source,gain}=outgoing;
+  outgoing=null;
+  source.onended=null;source.stop();source.disconnect();gain.disconnect();
+}
+// Approximate equal-power curves on the audio clock. They run through
+// frame drops and scene changes without scheduling timers on the main thread.
+function fade(param,volume,incoming,seconds){
+  const now=ac.currentTime;
+  param.cancelScheduledValues?.(now);
+  param.setValueAtTime(incoming?0:volume,now);
+  for(let i=1;i<=16;i++){
+    const u=i/16;
+    const weight=incoming?Math.sin(u*Math.PI/2):Math.cos(u*Math.PI/2);
+    param.linearRampToValueAtTime(volume*weight,now+u*seconds);
+  }
+}
 function loadClip(clip){
   if(clip.loading||clip.buffer||clip.failed)return;
   const context=ac;
@@ -357,11 +376,22 @@ function loadClip(clip){
       mix();
     }).finally(()=>{clip.loading=null;});
 }
-function stopRecording(){
+function stopRecording(seconds=0){
+  clearTail();
   if(!recording)return;
   const {source,gain,started,clip}=recording;
   clip.offset=(clip.offset+Math.max(0,ac.currentTime-started))%clip.buffer.duration;
-  source.onended=null;source.stop();source.disconnect();gain.disconnect();
+  if(seconds){
+    outgoing=recording;
+    fade(gain.gain,gain.gain.value,false,seconds);
+    source.onended=()=>{
+      source.disconnect();gain.disconnect();
+      if(outgoing?.source===source)outgoing=null;
+    };
+    source.stop(ac.currentTime+seconds);
+  }else{
+    source.onended=null;source.stop();source.disconnect();gain.disconnect();
+  }
   recording=null;
 }
 function upcoming(){return tracks[(track+1)%tracks.length];}
@@ -373,26 +403,39 @@ function mixScore(){
     track=(track+1)%tracks.length;
   }
   const clip=boss&&!ascent.failed?ascent:playlist?tracks[track]:null;
-  if(recording&&(recording.clip!==clip||paused||muted||!channels.music))stopRecording();
+  if(paused||muted||!channels.music||!clip){stopRecording();return;}
+  // If a boss arrives before decoding finishes, let the level keep playing.
+  if(clip===ascent&&!clip.buffer){loadClip(clip);return;}
+  let blend=0;
+  if(recording&&recording.clip!==clip){
+    if(clip===ascent){
+      const old=recording;
+      const remaining=old.clip.buffer.duration-old.clip.offset-(ac.currentTime-old.started);
+      blend=Math.max(0,Math.min(entrance,remaining));
+    }
+    stopRecording(blend);
+  }
   // Only retain two decoded level songs on mobile, even after a full rotation.
   for(const song of tracks)if(song!==tracks[track]&&song!==upcoming())song.buffer=null;
-  if(!clip||paused||muted||!channels.music||clip.failed)return;
+  if(clip.failed)return;
   if(!clip.buffer){loadClip(clip);return;}
   const volume=clip===ascent?1:mode==='impact' ? .12 : mode==='dock' ? .38 : 1;
   if(recording){
-    recording.gain.gain.setTargetAtTime(volume,ac.currentTime,.07);
+    // The intro may transition between boss and impact several times.
+    if(ac.currentTime>=recording.fadeEnd)recording.gain.gain.setTargetAtTime(volume,ac.currentTime,.07);
     return;
   }
   const source=ac.createBufferSource(),gain=ac.createGain();
   source.buffer=clip.buffer;source.loop=clip===ascent;
-  gain.gain.value=volume;
+  if(blend)fade(gain.gain,volume,true,blend);
+  else gain.gain.value=volume;
   source.connect(gain).connect(master);
   source.onended=()=>{
     if(recording?.source!==source)return;
     recording=null;source.disconnect();gain.disconnect();
     clip.offset=0;nextTrack();
   };
-  recording={source,gain,clip,started:ac.currentTime};
+  recording={source,gain,clip,started:ac.currentTime,fadeEnd:ac.currentTime+blend};
   source.start(ac.currentTime,clip.offset);
   if(clip!==ascent)loadClip(upcoming());
 }
@@ -417,7 +460,8 @@ export function scene(name) {
   if (mode===name) return;
   const inBattle=name==='boss'||(name==='impact'&&boss);
   if(boss&&!inBattle){
-    stopRecording();ascent.offset=0;
+    if(recording?.clip===ascent)stopRecording();
+    ascent.offset=0;
     if(ascent.failed)ascent.failed=false;
   }
   boss=inBattle;
@@ -443,6 +487,24 @@ const crack=[0,.036,0,.91,.44,8],bolt=[.028,.043,0,.47,.19,6];
 const report=[0,.16,245,72,.32,7],tail=[.008,.22,0,.13,.33,6];
 const weapons={
   rookGun:[[0,.26,132,47,.32,6],[.035,.15,0,.3,.44,6],bolt],
+  // Energy emitters use harmonic sweeps, detuned pairs and delayed tails.
+  ionLaser:[[0,.104,1530,510,.16,3],[0,.084,3050,1010,.049,4],[.024,.105,1540,521,.06,4]],
+  fluxOrb:[[0,.14,203,486,.18,2],[.01,.21,210,492,.14,3],[.075,.36,485,80,.235,4],[.1,.29,952,166,.08,4]],
+  arcPulse:[[0,.043,3200,710,.13,4],[.019,.081,890,2490,.08,4],[.056,.12,1870,265,.16,5],[.01,.105,0,.92,.11,6]],
+  sonicPulse:[[0,.27,397,54,.27,3],[.004,.28,407,55,.21,3],[.035,.23,803,124,.095,4],[.014,.19,0,.23,.18,4]],
+  auraPulse:[[0,.34,234,934,.125,3],[0,.32,351,1401,.08,4],[.05,.3,232,912,.105,3],[.095,.36,178,62,.21,4]],
+  particleGun:[[0,.094,810,1540,.086,3],[0,.1,827,1564,.08,3],[.015,.085,1640,430,.065,3]],
+  tetherHum:[[0,.23,196,232,.095,1.9],[0,.23,200,224,.08,2],[.016,.213,591,658,.045,3]],
+  backupPulse:[[0,.089,565,195,.13,4],[.012,.078,1130,390,.07,4]],
+  // Short reports, propellant noise and cycling metal. No high synth sweeps.
+  rifle:[crack,[0,.095,176,81,.36,6],[.003,.125,0,.23,.46,6],bolt],
+  rotary:[[0,.024,0,.95,.46,8],[0,.076,158,65,.28,6],[.019,.032,0,.56,.23,7]],
+  buckshot:[crack,[0,.23,142,46,.43,7],[.004,.21,0,.48,.72,5],[.09,.042,0,.66,.24,6]],
+  autocannon:[crack,[0,.23,124,49,.44,6],[0,.16,0,.29,.62,6],[.061,.045,0,.82,.32,7]],
+  shellGun:[crack,[0,.28,106,41,.46,6],[.012,.27,0,.21,.69,5],bolt],
+  siegeGun:[crack,[.004,.36,138,36,.57,6],[.006,.33,0,.31,.76,5],[.1,.18,0,.12,.36,6]],
+  parry:[[0,.065,0,.82,.37,5],[0,.095,1590,730,.15,6],[.01,.12,3120,1590,.06,7]],
+  magazine:[[0,.05,0,.6,.35,6],[.065,.058,0,.9,.44,7],[.094,.066,0,.33,.38,5]],
   shot:[crack,report,tail,bolt],
   twin:[crack,report,[.023,.05,0,.7,.42,7],[.023,.15,205,67,.31,7],tail],
   triple:[crack,report,[.014,.048,0,.8,.39,7],[.032,.06,0,.53,.38,7],[.032,.16,312,96,.25,7]],
@@ -488,14 +550,18 @@ function weaponSound(id,time){
   const source=ac.createBufferSource();
   source.buffer=buffer;
   if(source.playbackRate)source.playbackRate.value=.97+.06*Math.random();
-  source.connect(effects);source.start(time);
+  // Stacked guns can discharge on one frame. Leave headroom for the impact.
+  if(['rifle','rotary','buckshot','autocannon','shellGun','siegeGun'].includes(id)){
+    const trim=ac.createGain();trim.gain.value=.68;source.connect(trim).connect(effects);
+  }else source.connect(effects);
+  source.start(time);
 }
 
 export function sfx(id,index=0) {
   if(!channels.effects||!ac||muted||document.hidden)return;
   if(ac.state!=='running'){resume();if(ac.state!=='running')return;}
   const t=ac.currentTime;
-  if(t-(last.get(id)??-1)<(id==='blast' ? .11 : .065))return;
+  if(t-(last.get(id)??-1)<(id==='blast' ? .11 : id==='rotary'||id==='rifle'||id==='particleGun'||id==='ionLaser' ? .04 : .065))return;
   last.set(id,t);
   if(Object.hasOwn(weapons,id))return weaponSound(id,t);
   const fx=(type,a,b,d,v,delay=0)=>voice(effects,type,a,b,t+delay,d,v);

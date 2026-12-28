@@ -5,7 +5,7 @@ import {drawLeader} from './pilots.js';
 import {ring} from './drawing/armada.js';
 import {heirloom} from './drawing/heirlooms.js';
 
-const angle=o=>Math.atan2(s.player.y-o.y,s.player.x-o.x);
+const angle=(o,q=s.aimTarget())=>Math.atan2(q.y-o.y,q.x-o.x);
 const within=(v,n)=>Math.max(48,Math.min(n-48,v));
 function volley(o,n,gap,speed,damage,linked=false){
   const a=angle(o);
