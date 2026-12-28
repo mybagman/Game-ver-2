@@ -187,7 +187,7 @@ function target(o,priority=false,side=false){
 function pulse(o,r,color,damage=0){
   const fx=kit().effects;
   if(fx.length<20)fx.push({x:o.x,y:o.y,r,color,t:s.frameCount});
-  if(damage)for(const e of s.enemies)if(e.health>0&&!e.flyby&&distance(o,e)<r+(e.size||0)/2)s.damageEnemy(e,damage);
+  if(damage)for(const e of s.enemies)if(e.health>0&&!e.flyby&&distance(o,e)<r+(e.size||0)/2)s.damageEnemy(e,damage,kit().id===1?'energy':undefined);
 }
 function recharge(n){
   const p=s.player;

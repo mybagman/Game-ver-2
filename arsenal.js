@@ -76,7 +76,7 @@ export function landed(b,e,oldHP){
     k.effects.push({x:e.x,y:e.y,r:radius,color:'#ffac46',t});
     for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
       for(const q of group)if(q.health>0&&!q.flyby&&Math.hypot(e.x-q.x,e.y-q.y)<radius)
-        s.damageEnemy(q,(q===e?12:26)*s.run.damage);
+        s.damageEnemy(q,(q===e?12:26)*s.run.damage,'ballistic');
     }
     sfx('airburst');
   }
@@ -124,7 +124,7 @@ export function tether(k,p,t){
   if(!k.link)return;
   if(!previous||t%11===0)sfx('tetherHum');
   if(!p.voltronMode)p.boostMeter-=cost;
-  if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage);
+  if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage,'energy');
 }
 export function drawArsenal(c,k,p,t,arc){
   if(k.link?.health>0){

@@ -1,3 +1,4 @@
+import {drawEscort,drawCaptain} from '../patrol.js';
 import {rig,yardSignals} from './graveyard.js';
 import {lunarShip,moonSignals} from './lunar.js';
 import {drawSquad,drone} from '../goody.js';
@@ -16,6 +17,7 @@ export function drawEnemies(units=state.enemies) {
   
   units.forEach(e => {
     if (!e || e.goody||e.drone||e.type==='battery'||e.type==='heirloom') return;
+    if(e.escort){drawEscort(state.ctx,e);return;}
     if(e.sawDrone)return;
     if(e.operator||e.page?.id===3){rig(state.ctx,e);return;}
     if(e.lam){lunarShip(state.ctx,e);return;}
@@ -2041,6 +2043,7 @@ export function flightSignals(c){
   for(const e of state.enemies){
     if(e.flyby&&!state.run.flyby?.closeup&&e.y>65)tag(e,'JULIUS  /  '+(e.departing?'WITHDRAWING':'THE KING'),'#ffe391',61);
     if(e.rook)tag(e,'ROOK  /  '+Math.ceil(e.health)+' HP','#ffcc57',58);
+    if(e.patrol)drawCaptain(c,e);
     if(e.mentor){
       const x=e.x,y=e.y-25;
       c.strokeStyle=e.mentor.color;c.lineWidth=2.5;

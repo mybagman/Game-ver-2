@@ -77,7 +77,16 @@ export function updateLightning() {
         createExplosion(state.player.x, state.player.y, "cyan");
         return false;
       } else {
-        applyPlayerDamage(l.damage);
+        const p=state.player,before=p.health+p.shieldHealth;
+        // The breaker only adds damage against remaining shields.
+        const extra=l.breaker&&p.shieldActive?Math.min(12,Math.max(0,p.shieldHealth-l.damage)):0;
+        applyPlayerDamage(l.damage+extra);
+        if(l.surge&&p.health+p.shieldHealth<before&&!p.voltronMode&&
+           !(r.empUntil>state.frameCount)&&!(r.surgeReady>state.frameCount)){
+          r.empUntil=state.frameCount+54;
+          r.surgeReady=state.frameCount+300;
+          sfx('switch');
+        }
         return false;
       }
     }
@@ -102,6 +111,10 @@ export function updateLightning() {
 }
 
 // Helper function to get bullet damage
+function weaponType(b){
+  if(b.missile||b.ballistic)return 'ballistic';
+  if(b.emitter||b.beam||b.plasma||b.owner==='player'&&!b.drone&&state.run.kit?.id===1)return 'energy';
+}
 function getBulletDamage(bullet) {
   return bullet.damage || 10;
 }
@@ -171,7 +184,7 @@ function applyPlasmaAOE(bullet,direct=null) {
     if (!e) return;
     const dist = Math.hypot(e.x - bullet.x, e.y - bullet.y);
     if (dist <= aoeRadius) {
-      if(e!==direct)state.damageEnemy(e,aoeDamage);
+      if(e!==direct)state.damageEnemy(e,aoeDamage,weaponType(bullet));
       // Apply EMP slow effect from mega cannon
       if (hasEMP) {
         e.slowTimer = bullet.empDuration;
@@ -463,7 +476,7 @@ export function checkBulletCollisions() {
           const bulletDamage = getBulletDamage(b);
           const armour=e.ace?.item==='gauntlet'&&!e.braking ? .16:1;
           const before=e.health;
-          state.damageEnemy(e,(b.owner === "player" ? bulletDamage*trackedDamage(b,e) : 6)*armour);
+          state.damageEnemy(e,(b.owner === "player" ? bulletDamage*trackedDamage(b,e) : 6)*armour,weaponType(b));
           landed(b,e,before);
           applyPlasmaAOE(b,e);
           
@@ -495,7 +508,8 @@ export function checkBulletCollisions() {
             state.enemies.splice(ei,1);
             
             if (!e.fromBoss) {
-              if (e.type === "boss") state.addScore(100);
+              if(e.escort)state.addScore(3);
+              else if (e.type === "boss") state.addScore(100);
               else if (e.type === "mini-boss") state.addScore(50);
               else if (e.type === "triangle") { state.addScore(10); }
               else if (e.type === "red-square") { state.addScore(10); }
@@ -565,7 +579,7 @@ export function updateLightningStrikes() {
            state.walkers.includes(target)||state.mechs.includes(target)||state.dropships.includes(target)){
           // Apply continuous damage
           const damagePerFrame = state.run.kit?.id===1 ? .52 : 1;
-          state.damageEnemy(target,damagePerFrame);
+          state.damageEnemy(target,damagePerFrame,strike.ballistic?'ballistic':'energy');
           
           // Visual feedback
           if (state.frameCount % 5 === 0) {
