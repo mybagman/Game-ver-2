@@ -294,6 +294,12 @@ export function aimPoint(){
 export function enteringBattle(){
   return frameCount<run.ingress?.armedAt;
 }
+export function droneOverclock(){
+  const k=run.kit;
+  return k?.id===4&&frameCount<k.clockEnd&&goldStar.alive&&goldStar.health>0&&
+    !(run.empUntil>frameCount)&&k.fleet.some(d=>d.health>0&&d.role===k.clockRole)
+    ? (k.clockRole===5 ? .18 : .12) : 0;
+}
 export function pushBullet(b) {
   if((b.owner==='player'||b.owner==='gold')&&enteringBattle())return;
   const k=run.kit;
@@ -316,7 +322,10 @@ export function pushBullet(b) {
     }
   }
   if (b.owner === 'player' && !b.drone) {
-    b.damage = (b.damage ?? 10) * run.damage * (run.kit?.id===4?.65:1) * (player.voltronMode ? player.voltronPowerMultiplier : 1);
+    // The gun tradeoff follows the loadout, even while attack bits rebuild.
+    const attackWing=k?.id===4&&k.types.some(i=>i===0||i===3);
+    const pilotPower=(attackWing ? .65 : 1)*(1+droneOverclock());
+    b.damage = (b.damage ?? 10) * run.damage * pilotPower * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
     const energy=k?.id===1&&!b.missile;
     if(energy&&b.emitter!=='backupPulse')b.coilStart=frameCount;
@@ -618,6 +627,17 @@ export function updatePlayerPosition(x, y) {
   player.x = x;
   player.y = y;
 }
+// Combat repairs only. Dock services, respawns and max hull purchases
+// never charge the reactor. Excess healing gives charge, never stored HP.
+export function repairHull(amount){
+  if(player.health<=0||amount<=0)return 0;
+  const gain=Math.min(amount,Math.max(0,player.maxHealth-player.health));
+  player.health+=gain;
+  const k=run.kit;
+  if(k?.tank==='Sustain')
+    k.reactor=Math.min(12,(k.reactor||0)+gain+2*(amount-gain));
+  return gain;
+}
 export function updatePlayerHealth(amount) {
   player.health = Math.max(0, Math.min(player.maxHealth, player.health + amount));
 }
@@ -671,7 +691,7 @@ export function damageEnemy(e,amount,weapon,shot){
   resolveDamage(e,amount,shot);
   // Drain only real HP loss. Ignore absorbed damage, flybys and overkill.
   const k=run.kit;
-  if(k?.tank==='Sustain'&&!e.flyby&&before>0&&e.health<before&&player.health>0&&player.health<player.maxHealth){
+  if(k?.tank==='Sustain'&&weapon!=='reactor'&&!e.flyby&&before>0&&e.health<before&&player.health>0){
     const rank=k.mods[11]||0;
     k.drain=Math.min(3+rank,k.drain+(before-Math.max(0,e.health))*(4+rank)/100);
   }
@@ -709,7 +729,8 @@ function resolveDamage(e,amount,shot){
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
   // Evasion rewards direct pilot hits inside the usual standoff radius.
   // Collision damage, splash and drone fire retain their existing rules.
-  if(closeRange(e)&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
+  const breached=run.kit?.tank==='Soak'&&shot?.owner==='player'&&frameCount<e.breachEnd;
+  if(closeRange(e)&&!breached&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
   if(e.coreShip||e.turret){
     const pair=run.pair;
     if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;

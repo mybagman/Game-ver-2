@@ -219,7 +219,9 @@ export function handleShooting() {
   if(r.salvo)launchNext(p,r);
   // A contact guard never changes steering speed or drains movement charge.
   if((p.ramLevel||r.kit?.tank==='Soak')&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
-    state.enemies.some(e=>e.health>0&&!e.flyby&&!e.ramming&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||30)/2+26)){
+    (state.enemies.some(e=>e.health>0&&!e.flyby&&!e.ramming&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||30)/2+26)||
+      r.kit?.tank==='Soak'&&[state.diamonds,state.tanks,state.walkers,state.mechs].some(group=>
+        group.some(e=>e.health>0&&(e.type!=='diamond'||e.vulnerable)&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||50)/2+26)))){
     p.ramMode=true;p.ramModeTimer=12;
     if(r.kit?.tank==='Soak')r.kit.ramHits=new WeakSet();
   }

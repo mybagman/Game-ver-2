@@ -81,8 +81,7 @@ export function collectBoost(id){
   const p=s.player;
   r.flashAt=s.frameCount+30;r.flashColor=b.color;
   if(id===2){
-    const gain=p.health>0?Math.min(5,p.maxHealth-p.health):0;
-    p.health+=gain;
+    const gain=s.repairHull(5);
     r.boostText=gain?'REPAIR  +'+Math.ceil(gain)+' HP':'HULL FULL';
   }else if(id===3){
     const limit=p.maxBoostMeter+(p.boostMeter>=p.maxBoostMeter?50:0);
@@ -146,7 +145,7 @@ export function bank(value){
   const radius=145+50*r.pulseGuard;
   r.pulse={x,y,at:s.frameCount,radius};
   if(r.patchKit&&s.player.health>0){
-    s.player.health=Math.min(s.player.maxHealth,s.player.health+5*r.patchKit*(r.marks-before));
+    s.repairHull(5*r.patchKit*(r.marks-before));
   }
   s.filterLightning(l=>l.wait>0||Math.hypot(l.x-x,l.y-y)>radius);
   r.pickup='PULSE '+r.marks+'/4   •   +'+bonus+' BONUS SALVAGE';

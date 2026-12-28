@@ -137,10 +137,10 @@ export function applyGoldStarAuraEffects() {
   }
   if (!a.active || !r.heal) return;
   for (const unit of [p,g]) {
-    if (unit.health<=0 || unit.health>=unit.maxHealth) continue;
+    if(unit.health<=0||unit.health>=unit.maxHealth&&!(unit===p&&r.kit?.tank==='Sustain'))continue;
     unit.healAccumulator=(unit.healAccumulator||0)+r.heal/60;
     const hp=Math.floor(unit.healAccumulator);
-    unit.health=Math.min(unit.maxHealth,unit.health+hp);
+    if(unit===p)state.repairHull(hp);else unit.health=Math.min(unit.maxHealth,unit.health+hp);
     unit.healAccumulator-=hp;
   }
   if(r.heal===5 && p.shieldActive) p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+.05);

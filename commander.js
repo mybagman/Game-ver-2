@@ -4,17 +4,17 @@ import {sfx} from './sound.js';
 
 // The second slot can specialise the first, but never opens a third slot.
 const roles=[
-  ['Attack','Fire staggered bursts at nearby enemies.','#ffb449',
+  ['Attack','Staggered bursts. Ship guns deal 35% less damage.','#ffb449',
     ['Burst power','+2 damage per round.'],['Rapid cycling','Fire more frequently.']],
-  ['Shield','HOLD protects you and nearby Glitch. ROAM splits cover.','#5ae2ff',
+  ['Shield','Guard you and Glitch. Every 3 blocks charge a laser.','#5ae2ff',
     ['Wide screen','Extend each shield by 6 pixels.'],['Quick charge','Recharge shields 10 frames faster.']],
-  ['Repair','Repair your ship or Glitch, prioritising lower HP.','#66ffc0',
+  ['Repair','Heal the weaker ship. Full hull boosts guns by 12%.','#66ffc0',
     ['Repair tools','Restore 2 more HP per pulse.'],['Fast service','Shorten time between repairs.']],
-  ['Siege','Attack specialist • Guided explosive missiles.','#ff715c',
+  ['Siege','Missiles mark targets for +30% Attack drone damage.','#ff715c',
     ['Warheads','+5 damage per missile.'],['Missile racks','Reduce missile reload time.']],
-  ['Bulwark','Shield specialist • Deploy a multi-hit barrier.','#9fafff',
+  ['Bulwark','Multi-hit shield. Last block primes a piercing shot.','#9fafff',
     ['Layered barrier','Absorb one more shot per charge.'],['Barrier cells','Shorten barrier recharge time.']],
-  ['Restoration','Repair specialist • Repair your ship and Glitch together.','#f3acff',
+  ['Restoration','Heal both ships. Full hull boosts guns by 18%.','#f3acff',
     ['Healing wave','+1 HP to every unit per pulse.'],['Pulse rate','Shorten time between healing waves.']]
 ];
 // Tactical refits change the existing drone's behaviour, never its type.
@@ -38,7 +38,10 @@ export function commanderItems(k,row){
     const picks=types.length?[...[0,1,2].filter(i=>i!==types[0]),types[0]+3]:[0,1,2];
     return picks.map(i=>{
       const [name,desc]=roles[i];
-      const a=row(name+' drones',desc,types.length?'Choose your second and final type':'One more drone type unlocks in Upgrades.',2,0,1,types.length?25:0,()=>{
+      const linked=i===1&&types.includes(2)||i===2&&types.includes(1);
+      const hint=linked?'Blocks and repairs charge a Glitch strike.':
+        types.length?'Choose your second and final type':'One more drone type unlocks in Upgrades.';
+      const a=row(name+' drones',desc,hint,2,0,1,types.length?25:0,()=>{
         if(types.length<2&&!types.includes(i)&&(!types.length?i<3:i<3||i===types[0]+3)){
           types.push(i);
         }
@@ -118,6 +121,36 @@ function escort(k,active,p,g,t,enemy,speed){
     if(!d.charge)evade(k,d,t,speed);
   }
 }
+// Keep charge shared across the fleet so adding drones cannot fire six
+// counters on one frame. Glitch needs both support roles online to link.
+function link(k){
+  if(k.types.includes(1)&&k.types.includes(2))k.network=Math.min(4,(k.network||0)+1);
+}
+function counterfire(k,active,enemy,t,shot,pulse){
+  if(!enemy||s.enteringBattle())return;
+  const shield=active.find(d=>d.role===1);
+  const bulwark=active.find(d=>d.role===4&&d.charged);
+  const gun=bulwark||(k.counter>=3&&shield);
+  if(gun&&t>=(k.counterAt||0)){
+    if(bulwark)gun.charged=false;else k.counter=0;
+    k.counterAt=t+48;
+    shot(gun,Math.atan2(enemy.y-gun.y,enemy.x-gun.x),bulwark?28:20,{
+      drone:true,beam:true,pierces:bulwark?2:0,color:roles[gun.role][2],size:9},18);
+    pulse(gun,34,roles[gun.role][2]);
+  }
+  if(k.network>=4&&shield&&t>=(k.linkAt||0)){
+    const repair=active.find(d=>d.role===2);
+    if(!repair)return;
+    k.network=0;k.linkAt=t+150;
+    for(const unit of [shield,s.goldStar,repair]){
+      const color=unit===s.goldStar?'#ffe77d':roles[unit.role][2];
+      shot(unit,Math.atan2(enemy.y-unit.y,enemy.x-unit.x),10,
+        {drone:true,beam:true,homing:true,color,size:8},15);
+      pulse(unit,38,color);
+    }
+    sfx('overdrive');
+  }
+}
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
   if(!g.alive||g.health<=0||s.run.empUntil>t||!k.types.length)return;
@@ -136,7 +169,7 @@ export function fleet(k,p,t,shot,target,pulse){
       const cost=14-3*rebuild;
       if(t<d.ready||p.boostMeter<cost||p.voltronMode)continue;
       p.boostMeter-=cost;
-      Object.assign(d,{x:g.x,y:g.y,health:1,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0});
+      Object.assign(d,{x:g.x,y:g.y,health:1,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0,charged:false});
       d.anchored=false;d.launchAt=0;
       pulse(d,32,roles[role][2]);
     }
@@ -186,6 +219,16 @@ export function fleet(k,p,t,shot,target,pulse){
     if(d.anchored)steer(d,d.x,d.y,0,null);
   }
   flock(active,s.canvas,47);
+  counterfire(k,active,enemy,t,shot,pulse);
+  // One shared burst per window. Healing remains available while boosted.
+  if(enemy&&p.health>=p.maxHealth&&t>=(k.nextClock||0)){
+    const medic=active.find(d=>d.role===5)||active.find(d=>d.role===2);
+    if(medic){
+      k.clockRole=medic.role;k.clockEnd=t+(medic.role===5?120:90);
+      k.nextClock=t+180;
+      pulse(p,62,roles[medic.role][2]);
+    }
+  }
   for(const d of wing.drones){
     const i=d.role,power=mod(k,i*2),rate=mod(k,i*2+1),boost=p.voltronMode ? .55 : 1;
     if(t>=d.next){
@@ -193,18 +236,22 @@ export function fleet(k,p,t,shot,target,pulse){
         const all=i===5;
         if(service(d,p,[g],all?2+power:4+2*power,all,t)){
           const urgent=all&&mod(k,21)&&(p.health<p.maxHealth*.35||g.health<g.maxHealth*.35);
+          link(k);
           if(!all&&mod(k,18))restore(5);
           d.next=t+Math.round(((all?215:138)-24*rate)*boost*(urgent?.5:1));
           pulse(d,all?96:32,roles[i][2]);
         }else d.next=t+12;
       }else{
-        const victim=enemy;
+        // Attack bits follow a live Siege mark even if Glitch switches targets.
+        const mark=k.marked;
+        const victim=enemy&&i===0&&t<mark?.siegeMark&&mark.health>0&&!mark.shift&&
+          !mark.releasing&&(s.enemies.includes(mark)||s.diamonds.includes(mark))?mark:enemy;
         if(!victim||t<(k.volleyAt||0))continue;
         const a=Math.atan2(victim.y-d.y,victim.x-d.x),siege=i===3;
         d.heading=a;k.volleyAt=t+3;
         const bunker=siege&&mod(k,19);
         shot(d,a,siege?19+5*power:7+2*power,{drone:true,color:roles[i][2],
-          missile:siege,homing:siege,heavy:!!bunker,pierces:bunker?2:0,plasma:siege,aoeRadius:siege?64:0},siege?9:13);
+          siege,attackBit:!siege,missile:siege,homing:siege,heavy:!!bunker,pierces:bunker?2:0,plasma:siege,aoeRadius:siege?64:0},siege?9:13);
         d.next=t+Math.round((siege?108-18*rate:34-5*rate)*boost/(d.anchored?1.4:1));
       }
     }
@@ -228,7 +275,10 @@ export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
   for(const d of k.fleet)if(d.health>0&&d.role%3===1&&d.charge&&covers(d,l)){
     if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .55 : 1);
-    if(d.role===1&&mod(k,17))restore(3);
+    if(d.role===1){
+      k.counter=Math.min(3,(k.counter||0)+1);link(k);
+      if(mod(k,17))restore(3);
+    }else if(!d.charge)d.charged=true;
     if(d.role===4&&!d.charge&&mod(k,20))pulse(d,108,roles[4][2],14);
     pulse(l,22,roles[d.role][2]);return 0;
   }
@@ -241,6 +291,9 @@ export function blockShot(k,l,t,pulse){
 export function drawFleet(c,k,t,arc){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return;
   if(k.wing)drawRecall(c,k.wing);
+  if(t<k.marked?.siegeMark&&k.marked.health>0)
+    arc(k.marked,(k.marked.size||30)/2+7,roles[3][2],.95,0,Math.PI*2*(k.marked.siegeMark-t)/90,3);
+  if(s.droneOverclock())arc(s.player,27,roles[k.clockRole][2],.7,t*.12,t*.12+Math.PI,3);
   const g=s.goldStar;
   if(k.drones?.length){
     const u=(t%90)/90;
