@@ -1,10 +1,17 @@
 // Activate only after the complete build is cached. Open games keep running
 // and get the new screen layout on their next navigation.
 const prefix='soul-circuit-'+self.registration.scope+'-';
-const version=prefix+'66';
+const version=prefix+'67';
 const files=[
   './ascent.mp3',
   './redline-orbit.mp3',
+  './afterburn.mp3',
+  './pacific-afterglow.mp3',
+  './blackout-signal.mp3',
+  './fate-engine.mp3',
+  './sky-breaker.mp3',
+  './low-tide-at-dock-nine.mp3',
+  './quiet-orbit.mp3',
   './commander.js',
   './boids.js',
   './specialty.js',

@@ -1,4 +1,4 @@
-// "Afterburn" — original 32-bar arcade rock score, 156 BPM. All synthesis is local.
+// "Afterburn" — original 32-bar arcade rock score, 156 BPM. Local fallback if the playlist cannot load.
 let ac, master, band, effects, noise;
 let track = 0;
 let beat = 0, next = 0, mode = "intro", muted = false;
@@ -61,311 +61,11 @@ function playStep(i,t) {
     if (bar>=24 || mode==='boss') note(pitch-12,len*1.7,.12,'triangle');
   }
 }
-// "Blackout Signal" — original half-time hip-hop arrangement, 94 BPM.
-// A clipped string answer sits over a syncopated sub and a swung backbeat.
-const pocket = 60 / 94 / 4;
-const bass = [30,30,26,28,30,33,26,25,30,28,26,28,33,28,26,25];
-const answers = [
-  [[1,73],[3,69],[7,68],[10,66],[14,61]],
-  [[2,64],[5,66],[9,73],[11,76],[15,73]],
-  [[0,69],[6,66],[9,62],[12,64]],
-  [[2,68],[7,71],[10,64],[13,68],[15,69]]
-];
-function blackout(i,time) {
-  const bar=Math.floor(i/16)%16,k=i%16,root=bass[bar];
-  const t=time+(k%2 ? .016 : 0);
-  const hit=(shape,start,end,duration,level,lag=0)=>voice(band,shape,start,end,t+lag,duration,level);
-  const tone=(n,d,v,type='triangle',lag=0)=>hit(type,hz(n),hz(n),d,v,lag);
-  if([0,3,8,11,14].includes(k) && (k!==14 || bar%2)){
-    hit('sine',165,39,.29,.65);
-    hit('triangle',110,43,.11,.22);
-    const f=hz(root+(k===11?7:k===14?12:0));
-    hit('sine',f*1.06,f,k===0 ? .65 : .43,.55,.026);
-    tone(root+12,.31,.16,'triangle',.032);
-  }
-  if(k===4 || k===12){
-    hit('triangle',215,137,.15,.23);
-    for(const lag of [0,.013,.031])hit('noise',0,0,lag===0 ? .18 : .084,.14,lag);
-  }
-  if(k%2===0 || (bar%4===3 && k>9))hit('noise',0,0,k===6 ? .16 : .038,k%4===0 ? .04 : .079);
-  if(k===0 || k===7){
-    const minor=[30,25].includes(root);
-    for(const n of [root+24,root+31,root+36+(minor?3:4)]){
-      tone(n,.38,.105);
-      tone(n+.07,.22,.046,'sawtooth',.008);
-    }
-  }
-  if(bar%8!==7)for(const [at,n] of answers[bar%4])if(k===at){
-    tone(n,.235,.19);tone(n+12,.085,.06,'sine');tone(n,.17,.045,'triangle',pocket*3);
-  }
-  if(bar>=8 && [2,10].includes(k)){
-    const f=hz(root+43);
-    hit('sine',f*.93,f,.54,.13);
-  }
-}
-// Fate Engine. Original arcade arrangement of the public-domain opening
-// of Beethoven's Symphony No. 5 in C minor. Durations are eighth notes.
-const fate = [
-  [[1,79,1],[2,79,1],[3,79,1],[4,75,4]],[],
-  [[1,77,1],[2,77,1],[3,77,1],[4,74,4]],[],
-  [[1,79,1],[2,79,1],[3,79,1],[4,75,3],[7,72,1]],
-  [[0,80,2],[2,80,1],[3,80,1],[4,77,3],[7,74,1]],
-  [[0,82,2],[2,82,1],[3,82,1],[4,79,3],[7,75,1]],
-  [[0,84,2],[2,83,1],[3,80,1],[4,79,4]],
-  [[1,72,1],[2,75,1],[3,79,1],[4,84,2],[6,82,2]],
-  [[0,80,3],[3,75,1],[4,72,1],[5,75,1],[6,80,2]],
-  [[0,77,1],[1,80,1],[2,84,1],[3,87,1],[4,86,2],[6,84,2]],
-  [[0,83,4],[5,74,1],[6,77,1],[7,79,1]],
-  [[0,75,4],[5,79,1],[6,79,1],[7,79,1]],
-  [[0,80,4],[5,77,1],[6,77,1],[7,77,1]],
-  [[0,74,2],[2,71,2],[4,67,1],[5,71,1],[6,74,1],[7,77,1]],
-  [[0,72,7]]
-];
-// Swing the offbeats, lay the snare behind the beat and double the keys
-// with a softly detuned sine. The second pass leaves room for the bass.
-const eighth=30/80;
-function symphony(i,t){
-  const bar=Math.floor(i/8)%16,k=i%8;
-  const root=[36,36,31,31,36,41,39,31,36,32,41,31,36,32,31,36][bar];
-  const chord={36:[51,55,58,62],31:[53,56,59,62],41:[51,55,56,60],
-    39:[50,55,58,65],32:[51,55,58,60]}[root];
-  const at=t+(k%2 ? .044 : 0);
-  function keys(n,d,v,delay=0){
-    const f=hz(n);
-    voice(band,'sine',f*1.003,f*.997,at+delay,d,v);
-    voice(band,'triangle',f*1.007,f,at+delay,.48*d,v*.34);
-  }
-  if(k===0||k===5&&bar%2)chord.forEach((n,j)=>keys(n,k?1:2.3,k ? .044 : .075,j*.012));
-  for(const [pos,n,len] of fate[bar])if(k===pos){
-    keys(n-12,.32+len*.34,.23);
-    if(i<128||bar%4===0)keys(n,len*.28,.066,.01);
-    if(len>=3)keys(n-12,.48,.048,eighth*1.5);
-  }
-  if(i>=128&&bar===15&&k>3)return;
-  if(k===0||k===4||k===7&&bar%2){
-    const f=hz(root+(k===7?7:0));
-    voice(band,'sine',f*1.04,f,at,k===7 ? .45 : 1.42,.39);
-  }
-  if(k===0||k===3||k===5&&bar%2===0||k===4&&bar%2){
-    voice(band,'sine',125,36,at,.36,.57);
-    voice(band,'noise',0,0,at,.032,.045);
-  }
-  if(k===2||k===6){
-    voice(band,'triangle',197,128,at+.022,.17,.17);
-    voice(band,'noise',0,0,at+.026,.19,.118);
-  }
-  voice(band,'noise',0,0,at,k===7 ? .105 : .054,k%2 ? .032 : .056);
-  if(k===7&&bar%4===3)voice(band,'noise',0,0,at+.145,.05,.031);
-}
-// Sky Breaker. Original 168 BPM anime-rock opening with brass calls,
-// muted rhythm guitar, octave bass and a harmonised final chorus.
-const stride=60/168/4;
-const skyChords=[38,33,35,31,38,33,31,33,35,30,31,38,28,35,31,33,
-  31,33,30,35,28,31,33,33,38,33,35,31,38,33,31,38];
-const skyLead=[
-  [[0,74,3],[3,76,1],[4,78,5],[10,81,2],[12,86,4]],
-  [[0,85,6],[7,81,1],[8,76,3],[12,73,2],[14,76,2]],
-  [[0,78,3],[4,74,2],[6,71,2],[8,78,3],[11,81,1],[12,83,4]],
-  [[0,79,6],[6,78,2],[8,76,4],[12,74,3]],
-  [[2,71,2],[4,74,3],[8,78,2],[10,76,1],[12,74,3]],
-  [[0,73,4],[6,69,2],[8,73,3],[12,76,3]],
-  [[0,67,3],[3,69,1],[4,71,4],[10,74,2],[12,79,3]],
-  [[0,76,5],[6,73,2],[8,69,3],[12,73,2],[14,76,2]],
-  [[0,79,7],[8,83,4],[12,81,4]],
-  [[0,81,6],[6,85,2],[8,88,6]],
-  [[0,85,4],[4,81,3],[8,78,5],[14,81,2]],
-  [[0,83,8],[8,78,2],[10,81,2],[12,83,4]],
-  [[0,76,3],[4,79,3],[8,83,3],[12,86,3]],
-  [[0,86,6],[6,83,2],[8,79,5],[14,76,2]],
-  [[0,81,4],[4,85,4],[8,88,7]],
-  [[0,86,12]]
-];
-const skyOrder=[0,1,2,3,0,1,6,7,4,5,6,0,4,2,6,7,8,9,10,11,12,13,14,7,0,1,2,3,0,1,13,15];
-function skyBreaker(i,t){
-  const bar=Math.floor(i/16),k=i%16,root=skyChords[bar],chorus=bar>=16;
-  const note=(n,len,gain,wave='triangle',bend=0,delay=0)=>
-    voice(band,wave,hz(n+bend),hz(n),t+delay,stride*len,gain);
-  for(const [at,n,len] of skyLead[skyOrder[bar]])if(k===at){
-    note(n,len*1.9,.155,'sawtooth',-.14);
-    note(n-12,len*2,.29);
-    note(n+.07,len*1.45,.086,'square',0,.012);
-    if(chorus)note(n+7,len*1.65,.074,'sawtooth',.09);
-  }
-  if(k%2===0)note(root+(k%4===2?12:0),2.65,.39);
-  if([0,3,6,8,11,14].includes(k)){
-    const sustain=(k===0||k===8)?3.5:1.4;
-    note(root+12,sustain,.14,'sawtooth',.1);
-    note(root+19,sustain,.095,'square');
-  }
-  if(k===0||k===6||k===8||k===11)voice(band,'sine',158,37,t,.205,.57);
-  if(k===4||k===12||(bar%8===7&&k>12)){
-    voice(band,'noise',0,0,t,.185,.25);
-    voice(band,'triangle',230,115,t,.13,.18);
-  }
-  if(k%2===0)voice(band,'noise',0,0,t,k===0&&bar%4===0 ? .56 : .055,.078);
-}
-// "Pacific Afterglow" — 108 BPM, 32 bars of electric piano, syncopated
-// octave bass, muted guitar upstrokes and a two-part brass hook.
-const cityStep=60/108/4;
-const changes=[
-  [38,54,57,61,64],[37,52,56,59,63],[35,50,54,57,61],[33,49,52,55,59],
-  [31,47,50,54,57],[30,46,49,52,56],[35,50,54,57,61],[40,56,59,62,66]
-];
-const hook=[
-  [69,0,0,73,76,0,78,0,0,76,0,73,0,69,0,0],
-  [68,0,71,0,0,75,0,76,0,0,73,0,71,0,0,0],
-  [66,0,0,69,73,0,76,0,0,78,0,81,0,78,0,0],
-  [76,0,0,0,0,73,0,71,0,67,0,64,0,0,0,0]
-];
-function cityPop(i,t){
-  const bar=i>>4,k=i%16,[bass,...chord]=changes[bar%8];
-  const note=(m,d,v,type='triangle',delay=0)=>voice(band,type,hz(m),hz(m),t+delay,d,v);
-  if([0,3,6,10,12,15].includes(k)){
-    const m=k===15?changes[(bar+1)%8][0]-1:bass+(k===3||k===10?12:k===6?7:0);
-    note(m,.22,.38);voice(band,'sine',hz(m)*1.08,hz(m),t,.19,.27);
-  }
-  if([0,6,11].includes(k))chord.forEach((m,n)=>{
-    note(m,.56,.105,'sine',n*.007);note(m+12,.16,.033,'triangle',n*.007);
-  });
-  if([2,7,10,14].includes(k))for(const m of chord.slice(1))note(m+12,.065,.027,'sawtooth');
-  if(bar%8>=4){
-    const m=hook[bar%4][k];
-    if(m){
-      note(m,.31,.15);note(m+.08,.24,.065,'sawtooth');
-      note(m,.22,.05,'triangle',cityStep*3);
-      if(bar>=16)note(m-7,.19,.052);
-    }
-  }else if([3,9,13].includes(k)){
-    const m=chord[(bar+k)%4]+12;
-    note(m,.5,.14,'sine');note(m+12,.34,.044,'sine');
-  }
-  if(k%4===0||k===11)voice(band,'sine',148,39,t,.23,.48);
-  if(k===4||k===12){voice(band,'noise',0,0,t,.18,.18);voice(band,'triangle',240,150,t,.12,.19);}
-  if(k%2===0||bar%4===3)voice(band,'noise',0,0,t,k===14?.17:.04,.06);
-}
-// "Low Tide at Dock Nine" — two choruses of a minor blues in D, 12/8.
-// Each row leaves space for the organ to answer the bent guitar notes.
-const bluesStep=60/72/3;
-const bluesChords={
-  D:[38,53,57,60,64],G:[31,53,58,62,69],
-  B:[34,53,57,62,65],A:[33,55,58,61,64]
-};
-const bluesChanges='DDDDGGDDBADA';
-const licks=[
-  [[2,69,1],[3,72,2],[5,73,5,74]],
-  [[6,77,1],[8,76,1],[9,74,3]],
-  [[0,65,2,66],[2,62,3],[8,60,1],[9,62,3]],
-  [[7,69,1],[8,72,1],[9,74,2],[11,77,1]],
-  [[0,79,5,81],[6,79,2],[8,77,1],[9,74,2]],
-  [[3,70,3],[8,65,1],[9,67,3]],
-  [[2,68,1],[3,69,4],[8,65,1],[9,62,3]],
-  [[6,74,1],[7,77,1],[8,79,1],[9,80,3,81]],
-  [[0,81,4],[5,77,1],[6,74,3]],
-  [[2,73,3],[6,70,2],[8,69,1],[9,67,2]],
-  [[0,65,2],[2,64,1],[3,62,6]],
-  [[6,57,2],[8,60,1],[9,61,3]]
-];
-function lowTide(i,t){
-  const bar=Math.floor(i/12)%12,k=i%12,late=i>=144;
-  const [root,...keys]=bluesChords[bluesChanges[bar]];
-  const note=(n,len,gain,delay=0,type='sine',end=n)=>
-    voice(band,type,hz(n),hz(end),t+delay,len*bluesStep,gain);
-  if(k===0||k===6||k===11){
-    const n=k===11?bluesChords[bluesChanges[(bar+1)%12]][0]-1:root+(k===6?7:0);
-    note(n,k===11?1.4:6,.42);note(n+12,1.6,.115,0,'triangle');
-  }
-  if(k===0||k===8||late&&k===5){
-    keys.forEach((n,j)=>{
-      note(n,k===0?10:3,k===0 ? .10 : .071,.011*j);
-      note(n+12,2,.028,.011*j,'triangle');
-    });
-  }
-  if(k===0||k===6||late&&k===11)voice(band,'sine',145,35,t,.35,.52);
-  if(k===3||k===9){
-    voice(band,'noise',0,0,t+.024,.24,.135);
-    voice(band,'triangle',192,122,t+.024,.13,.15);
-  }
-  if(k%3!==1)voice(band,'noise',0,0,t,k===0 ? .21 : .07,k%3 ? .032 : .052);
-  for(const [at,n,len,end=n] of licks[bar])if(k===at){
-    const bend=late&&len>=3&&end===n ? .65 : 0;
-    note(n-bend,len*1.34,.204,0,'triangle',end);
-    note(n+12-bend,len*.81,.071,.007,'sine',end+12);
-    note(end,len*.82,.059,bluesStep*1.5);
-    if(late&&len>=3)note(end-12,len,.12,.035,'triangle');
-  }
-  if(late&&k===3&&bar%2===1){
-    for(const n of keys.slice(1)){
-      note(n+12,3,.077,.04);note(n+19,2,.032,.055);
-    }
-  }
-}
-// "Quiet Orbit" — 32 bars at 80 BPM. Rootless electric piano voicings,
-// a brushed backbeat and a flugelhorn answer drifting bell echoes.
-const orbitStep=30/80;
-const jazzChanges=[
-  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,67],[33,55,61,65,70],
-  [38,53,57,60,64],[31,53,59,63,68],[36,52,57,62,67],[36,52,58,62,69],
-  [41,52,57,60,67],[34,50,56,60,65],[40,55,59,62,66],[33,55,61,65,70],
-  [38,53,60,64,69],[31,53,59,64,69],[36,52,59,62,69],[33,55,61,65,70]
-];
-const orbitMelody=[
-  [[2,69,2],[4,72,1],[5,76,3]],[[1,74,3],[6,71,1],[7,69,1]],
-  [[0,67,5],[6,64,1]],[[3,67,1],[4,70,2],[7,73,1]],
-  [[0,72,2],[2,69,1],[5,65,3]],[[3,68,1],[4,71,2],[7,68,1]],
-  [[0,67,4],[5,62,1],[6,64,2]],[],
-  [[1,72,1],[2,76,3],[6,79,2]],[[1,77,2],[4,74,1],[5,72,3]],
-  [[0,71,4],[6,66,1],[7,67,1]],[[2,70,2],[5,73,1],[6,77,2]],
-  [[1,76,2],[3,72,1],[4,69,3]],[[0,67,2],[3,71,1],[4,74,2],[7,71,1]],
-  [[0,72,6]],[[4,64,1],[5,67,1],[6,70,1],[7,73,1]]
-];
-function quietOrbit(i,t){
-  const bar=(i>>3)%16,k=i%8,second=i>=128;
-  const [bass,...keys]=jazzChanges[bar],at=t+(k%2 ? .052 : 0);
-  function tone(n,d,g,delay=0,shape='sine',slide=0){
-    voice(band,shape,hz(n+slide),hz(n),at+delay,d,g);
-  }
-  if(k===0||k===5&&bar%2===0||k===3&&bar%2){
-    keys.forEach((n,j)=>{
-      tone(n,k ? .98 : 2.9,k ? .063 : .095,.012*j,'sine',-.065);
-      tone(n+12,.25,.024,.012*j,'triangle');
-    });
-  }
-  if(k===0||k===4||k===7&&bar%2){
-    const n=k===7?jazzChanges[(bar+1)%16][0]-1:bass+(k===4?7:0);
-    tone(n,k===7 ? .55 : 1.58,.36,0,'sine',.6);
-    tone(n+12,.48,.072,0,'triangle');
-  }
-  if(k===0||k===5||second&&k===3&&bar%2===0)voice(band,'sine',115,34,at,.34,.48);
-  if(k===2||k===6){
-    voice(band,'noise',0,0,at+.027,.25,.09);
-    tone(53,.14,.11,.03,'triangle',1);
-  }
-  voice(band,'noise',0,0,at,k===7 ? .13 : .056,k%2 ? .019 : .039);
-  for(const [beat,n,d] of orbitMelody[bar])if(k===beat){
-    const pitch=n-(second?12:0);
-    tone(pitch,d*.54,.185,.015,second?'triangle':'sine',second?-.35:.03);
-    tone(pitch+12,d*.28,.048,.02);
-    tone(n,d*.33,.054,orbitStep*1.5);
-    tone(n+12,d*.32,.025,orbitStep*3);
-  }
-  if(k===1&&bar%2===1){
-    const bell=keys[3]+12;
-    tone(bell,2.7,.074);tone(bell+.09,2.3,.044);
-    tone(bell+7,1.9,.039,.54);tone(bell+12,1.4,.025,1.08);
-  }
-}
 const ascent={file:'ascent.mp3',name:'ASCENT',offset:0};
-const redline={file:'redline-orbit.mp3',name:'REDLINE ORBIT',offset:0};
 const tracks=[
-  ['AFTERBURN',playStep,step,512],
-  [redline.name,redline],
-  ['PACIFIC AFTERGLOW',cityPop,cityStep,512],
-  ['BLACKOUT SIGNAL',blackout,pocket,256],
-  ['FATE ENGINE (LO-FI)',symphony,eighth,256],
-  ['SKY BREAKER',skyBreaker,stride,512],
-  ['LOW TIDE AT DOCK NINE',lowTide,bluesStep,288],
-  ['QUIET ORBIT',quietOrbit,orbitStep,256]
-];
+  'AFTERBURN','REDLINE ORBIT','PACIFIC AFTERGLOW','BLACKOUT SIGNAL',
+  'FATE ENGINE','SKY BREAKER','LOW TIDE AT DOCK NINE','QUIET ORBIT'
+].map(name=>({name,file:name.toLowerCase().replace(/ /g,'-')+'.mp3',offset:0}));
 // The prologue has its own score and leaves track one ready for combat.
 // "Neon Dawn" — a bright, syncopated attract loop in A major.
 let title=false;
@@ -458,7 +158,7 @@ function hush(){
   speaking=false;
 }
 export function endPrologue(){
-  title=false;hush();prologue=false;beat=0;track=0;next=ac?ac.currentTime+.05:0;
+  title=false;hush();prologue=false;beat=0;track=0;tracks[0].offset=0;next=ac?ac.currentTime+.05:0;
 }
 export function dialogue(actor,line){
   hush();
@@ -524,12 +224,14 @@ function cackle(t){
     }
   });
 }
-export function trackName(){return tracks[track][0];}
+export function trackName(){return tracks[track].name;}
 export function nextTrack() {
   if(title||prologue)return;
-  if(recording?.clip===redline)stopRecording();
-  redline.offset=0;
+  if(recording?.clip===tracks[track])stopRecording();
+  tracks[track].offset=0;
   track=(track+1)%tracks.length;beat=0;
+  // Manual advance can retry a track after connectivity returns.
+  tracks[track].failed=false;
   if(ac){next=ac.currentTime+.15;mix();}
 }
 function schedule() {
@@ -541,11 +243,8 @@ function schedule() {
       overture(beat++,next);next+=.25;
       continue;
     }
-    const [,play,interval,length]=tracks[track];
-    if(play===redline)return; // mixScore owns playback until the clip ends.
-    play(beat,next);
-    next+=interval;
-    if(++beat===length){beat=0;track=(track+1)%tracks.length;mix();return;}
+    if(mode!=='end'&&!tracks[track].failed)return;
+    playStep(beat,next);next+=step;beat=(beat+1)%512;
   }
 }
 let installed=false;
@@ -648,11 +347,14 @@ function loadClip(clip){
   clip.loading=fetch(new URL('./'+clip.file,import.meta.url))
     .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer();})
     .then(data=>context.decodeAudioData(data))
-    .then(buffer=>{clip.buffer=buffer;mix();})
+    .then(buffer=>{
+      // A quick skip may finish decoding after the user has moved on.
+      if(clip===ascent||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
+      mix();
+    })
     .catch(()=>{
       clip.failed=true;
-      if(clip===redline&&tracks[track][1]===redline)nextTrack();
-      else mix();
+      mix();
     }).finally(()=>{clip.loading=null;});
 }
 function stopRecording(){
@@ -662,13 +364,19 @@ function stopRecording(){
   source.onended=null;source.stop();source.disconnect();gain.disconnect();
   recording=null;
 }
+function upcoming(){return tracks[(track+1)%tracks.length];}
 function mixScore(){
   if(channels.music&&(mode==='battle'||boss))loadClip(ascent);
   const playlist=!title&&!prologue&&mode!=='end';
-  const clip=boss&&!ascent.failed?ascent:playlist&&tracks[track][1]===redline?redline:null;
+  // Skip unavailable recordings without recursing when the device is offline.
+  if(playlist&&!boss)for(let n=0;n<tracks.length&&tracks[track].failed;n++){
+    track=(track+1)%tracks.length;
+  }
+  const clip=boss&&!ascent.failed?ascent:playlist?tracks[track]:null;
   if(recording&&(recording.clip!==clip||paused||muted||!channels.music))stopRecording();
-  if(!clip||paused||muted||!channels.music)return;
-  if(clip.failed){nextTrack();return;}
+  // Only retain two decoded level songs on mobile, even after a full rotation.
+  for(const song of tracks)if(song!==tracks[track]&&song!==upcoming())song.buffer=null;
+  if(!clip||paused||muted||!channels.music||clip.failed)return;
   if(!clip.buffer){loadClip(clip);return;}
   const volume=clip===ascent?1:mode==='impact' ? .12 : mode==='dock' ? .38 : 1;
   if(recording){
@@ -686,6 +394,7 @@ function mixScore(){
   };
   recording={source,gain,clip,started:ac.currentTime};
   source.start(ac.currentTime,clip.offset);
+  if(clip!==ascent)loadClip(upcoming());
 }
 export function pauseScore(on){
   if(on===paused)return;
@@ -703,7 +412,7 @@ export function toggleSound() {
   if(muted){hush();session('auto');}else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':recording?.clip===ascent?'ASCENT   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track][0]+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':recording?.clip===ascent?'ASCENT   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track].name+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name) {
   if (mode===name) return;
   const inBattle=name==='boss'||(name==='impact'&&boss);
