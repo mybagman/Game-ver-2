@@ -501,7 +501,7 @@ export function assemblyFrame(c,w,h,pair){
   rect(c,ink,-480,-270,960,36);rect(c,ink,-480,234,960,36);
   if(t>=63){
     c.fillStyle=ice;c.textAlign='center';c.font='italic 900 20px monospace';
-    c.fillText(t<110?'HULL DESTROYED':t<205?'KHARN   /   '+crewLine:'SHIP CORE   //   DESTROY BOTH ARMS',0,258);
+    c.fillText(t<110?'CORE SHIP DESTROYED':t<205?'KHARN   /   '+crewLine:'HULK WARP CANNON   //   DESTROY BOTH ARMS',0,258);
   }
   for(const beat of [55,205])if(t>=beat&&t<beat+10){
     c.globalAlpha=1-(t-beat)/10;rect(c,'#e3faff',-480,-270,960,540);
@@ -511,6 +511,33 @@ export function assemblyFrame(c,w,h,pair){
 }
 
 export function rig(c,e){
+  if(e.coreShip){
+    const split=s.run.pair?.ejection;
+    if(split&&e.health>0){
+      const u=(s.run.pair.clock-split.start)/42;
+      const hull=split.hull;
+      for(const side of [-1,1]){
+        c.save();c.translate(hull.x+side*u*110,hull.y+40*u);
+        c.rotate(side*u);c.globalAlpha=1-u;
+        c.beginPath();c.rect(0,-100,side*100,200);c.clip();
+        rig(c,{...hull,x:0,y:0});c.restore();
+      }
+      ring(c,hull.x,hull.y,12+u*100,amber,8*(1-u));
+    }
+    c.save();c.translate(e.x,e.y);c.rotate(e.heading-Math.PI/2);
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      poly(c,ink,4,12,34,-27,28,12,11,22);
+      poly(c,edge,9,12,30,-18,24,9,12,18);
+      poly(c,amber,12,10,27,-9,19,10);
+      rect(c,ice,18,-9,5,14);c.restore();
+    }
+    poly(c,ink,-13,-17,0,-26,13,-17,10,15,0,35,-10,15);
+    poly(c,steel,-9,-16,0,-22,9,-16,7,14,0,27,-7,14);
+    poly(c,ice,-5,-19,0,-34-5*Math.sin(s.frameCount*.6),5,-19);
+    ring(c,0,0,9,ink,6);ring(c,0,0,8,ice,3);ring(c,0,0,3,amber,5);
+    c.restore();return;
+  }
   if(e.turret){
     c.save();c.translate(e.x,e.y);
     ring(c,0,0,40,ink,78);ring(c,0,0,68,steel,13);
@@ -738,6 +765,10 @@ function clawStrike(c,{ai,freeze,grab}){
     ring(c,f.x,f.y,24+64*t,color,6-4*t);c.restore();
   }
   c.save();c.translate(ai.x,ai.y);c.rotate(a);
+  if(lock&&!f.speed){
+    ring(c,0,0,31+f.age-18,'#ff783e',4);
+    ring(c,0,0,25,'#fff9cb',2);
+  }
   if(f.speed&&!f.held)poly(c,color,-20,-9,-20-4*f.speed,0,-20,9);
   // Expose the piston on wind-up and compress it as the jaws take the load.
   const piston=34+30*(f.wind||0)-28*(f.kick||0);
@@ -842,7 +873,7 @@ function drawOrdnance(c,pair){
   }
   if(p.coreShield>0){
     const ratio=p.coreShield/p.maxCoreShield;
-    c.beginPath();c.arc(p.x,p.y,84,-Math.PI/2,Math.PI*(2*ratio-.5));
+    c.beginPath();c.arc(p.x,p.y,p.coreShip?41:84,-Math.PI/2,Math.PI*(2*ratio-.5));
     c.strokeStyle=ice;c.lineWidth=5;c.stroke();
     rect(c,ink,p.x-48,p.y+41,96,17);c.fillStyle=ice;
     c.fillText('SHIELD '+Math.ceil(100*ratio)+'%',p.x,p.y+54);
@@ -850,10 +881,21 @@ function drawOrdnance(c,pair){
   if(p.turret&&pair.servos?.some(u=>u.health>0)){
     ring(c,p.x,p.y,87,'#61ffff55',11);ring(c,p.x,p.y,93,ice,2);
   }
-  if(pair.servos?.some(u=>!u.servo||u.health>0)&&p.health>0)ring(c,p.x,p.y,228,'#6cfcff38',2);
+  if(!p.coreShip&&pair.servos?.some(u=>!u.servo||u.health>0)&&p.health>0)ring(c,p.x,p.y,228,'#6cfcff38',2);
   for(const unit of pair.servos||[]){
     if(p.health<=0||unit.health<=0)continue;
     const {end:b,close,age=99}=unit.arm||unit;
+    if(unit.reflector){
+      c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.y-p.y,b.x-p.x));
+      poly(c,ink,-12,0,0,-29,10,0,0,29);
+      poly(c,unit.cool?steel:ice,-7,0,0,-25,6,0,0,25);
+      if(!unit.cool){
+        ring(c,0,0,28,unit.flash?'white':'#62ffff77',2);
+        c.beginPath();c.arc(0,0,26,-Math.PI/2,Math.PI*(unit.charge/19-.5));
+        c.strokeStyle=ice;c.lineWidth=3;c.stroke();
+      }
+      c.restore();rebound(c,unit);continue;
+    }
     if(!unit.arm&&!unit.cool){
       ring(c,b.x,b.y,34,unit.flash?'#ddffff9f':'#4efffc45',37);
       ring(c,b.x,b.y,50,'#4efffc88',10);

@@ -658,14 +658,24 @@ export function damageEnemy(e,amount){
   // lethal hit before exposing the new health pool to any other projectile.
   const pair=run.pair;
   if(before>0&&!e.health&&!e.turret&&e===pair?.pilot&&pair.page.id===3){
-    pair.assembly={tick:0,hull:{...e}};
-    pair.reactor={age:99,x:canvas.width/2,y:canvas.height/2};
+    const hull={...e};
     pair.grab=pair.arm=pair.salvage=pair.cast=pair.leech=null;
     pair.servos=[];pair.shells=[];pair.spikes=[];pair.beat=0;
+    Object.assign(e,{plates:[],shift:0,exposed:0,flare:0,salvoAngle:null,releasing:true});
+    if(!e.coreShip){
+      // Eject on the battlefield. Keep the same boss identity and Claw's rebuild timer.
+      pair.ejection={hull,start:pair.clock};
+      pair.ready=pair.clock+100;
+      const hp=Math.round(e.maxHealth*.7);
+      Object.assign(e,{coreShip:true,hullHP:e.maxHealth,size:60,health:hp,maxHealth:hp,coreShield:120,maxCoreShield:120});
+      sfx('rupture');
+      return;
+    }
+    pair.assembly={tick:0,hull};
+    pair.reactor={age:99,x:canvas.width/2,y:canvas.height/2};
     Object.assign(run.yard,{gate:null,scrap:[],route:3600,orbit:80});
-    Object.assign(e,{turret:true,releasing:true,health:e.maxHealth,size:156,
-      x:canvas.width/2,y:canvas.height/2,plates:[],shift:0,exposed:0,flare:0,
-      salvoAngle:null,coreShield:120,maxCoreShield:120});
+    Object.assign(e,{coreShip:false,turret:true,health:e.hullHP,maxHealth:e.hullHP,size:156,
+      x:canvas.width/2,y:canvas.height/2,coreShield:120,maxCoreShield:120});
     sfx('rupture');
   }
 }
@@ -675,14 +685,14 @@ function resolveDamage(e,amount){
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
   if(closeRange(e))amount*=.12;
-  if(e.turret){
+  if(e.coreShip||e.turret){
     const pair=run.pair;
-    if(e.releasing||pair?.servos?.some(u=>u.health>0))return;
+    if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;
     const blocked=Math.min(e.coreShield,amount);
     e.coreShield-=blocked;amount-=blocked;
     if(blocked&&!e.coreShield)sfx('rupture');
     e.health=Math.max(0,e.health-amount);
-    if(!e.health&&pair){
+    if(!e.health&&e.turret&&pair){
       pair.ai.health=0;
       const yard=run.yard;
       for(const saw of yard.saws||[])saw.health=0;

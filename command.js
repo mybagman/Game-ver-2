@@ -161,7 +161,7 @@ function rays(e){
   return Array.from({length:n-3},(_,i)=>e.counterAngle+(i-1)*tau/n);
 }
 export function counterattack(e){
-  if(!e.stage||e.health<=0||e.turret)return false;
+  if(!e.stage||e.health<=0||e.coreShip||e.turret)return false;
   if(e.shift){
     if(!--e.shift){
       for(const angle of rays(e))round(e,angle,e.stage===3?4.6:3.8,13);
@@ -183,10 +183,12 @@ export function counterattack(e){
 }
 export function drawEncounter(c,e){
   if(!e.stage)return;
-  if(e.turret){
+  if(e.page?.id===3){
     c.save();
     const w=s.canvas.width,span=Math.min(340,w*.45),y=hudY();
-    text(c,(s.run.pair?.servos?.some(u=>u.health>0)?'BREAK BOTH ARMS   /   LOCKED   ':'KHARN   /   WARP CANNON   ')+Math.ceil(100*e.health/e.maxHealth)+'%',w/2,y,'#9ffcff',span);
+    const title=e.turret?(s.run.pair?.servos?.some(u=>u.health>0)?'3/3   BREAK BOTH ARMS':'3/3   WARP CANNON'):
+      e.coreShip?'2/3   CORE SHIP':'1/3   ARMOURED HULL';
+    text(c,'KHARN   '+title+'   '+Math.ceil(100*e.health/e.maxHealth)+'%',w/2,y,'#9ffcff',span);
     c.fillStyle='#080d23';c.fillRect((w-span)/2,y+6,span,7);
     c.fillStyle='#73fff7';c.fillRect((w-span)/2,y+6,span*e.health/e.maxHealth,7);c.restore();
     return;

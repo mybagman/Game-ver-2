@@ -379,12 +379,13 @@ export function servoField(b){
     p.flash=8;return 0;
   }
   for(const unit of pair.servos){
-    if(unit.health<=0||unit.arm||unit.cool||!unit.end||distance(b,unit.end)>54)continue;
+    if(unit.health<=0||unit.arm||unit.cool||!unit.end||distance(b,unit.end)>(unit.reflector?29:54))continue;
     unit.charge-=Math.max(8,b.damage||10);
     if(unit.charge<=0)unit.cool=120;
     reflectShot(b,unit);
     return 0;
   }
+  if(p.coreShip)return 1;
   return pair.servos.some(u=>!u.servo||u.health>0) ? .58 : 1;
 }
 function servoTurn(pair,hurt){
@@ -449,7 +450,11 @@ function operateArm(pair,unit,hurt){
 // Both claws use the same physical motion for the sprite and the hit test.
 function strike(ai,f,q,canGrab){
   const age=++f.age;
-  if(!f.lock){f.x=q.x;f.y=q.y;}
+  // Commit before launch. Both the crusher and freeze claw can be sidestepped.
+  if(!f.lock){
+    Object.assign(f,s.aimPoint());
+    if(age>=18)f.lock=true;
+  }
   if(age<=30){
     f.origin??={x:ai.x,y:ai.y};
     f.angle=aim(f.origin,f);
@@ -459,15 +464,17 @@ function strike(ai,f,q,canGrab){
     return;
   }
   if(age===31)sfx('launch');
-  if(!f.lock&&(distance(ai,f)<138||age>=62))f.lock=true;
   f.angle=aim(ai,f);
   f.speed=Math.min(22,2+.20*(age-30)**2);
   const gap=distance(ai,f);
   Object.assign(ai,point(ai,f.angle,Math.min(gap,f.speed)));
-  if(distance(ai,q)<36&&canGrab){
+  if(distance(ai,q)<25&&canGrab){
     f.held=1;f.x=q.x;f.y=q.y;
     sfx('hit');
-  }else if(gap<=f.speed||age>=112)return 'miss';
+  }else if(gap<=f.speed||age>=112){
+    ai.retractUntil=s.frameCount+18;
+    return 'miss';
+  }
 }
 function placeClaw(ai,origin,angle,d){
   const pos=point(origin,angle,d);
@@ -595,7 +602,7 @@ export function leech(loss){
     targets.push(unit);
   }
   mend(p,'health',p.maxHealth,.5);
-  if(p.turret)mend(p,'coreShield',p.maxCoreShield,.25);
+  if(p.turret||p.coreShip)mend(p,'coreShield',p.maxCoreShield,.25);
   const i=p.plates.length-1;
   if(i>=0&&p.plates[i]<p.plateCaps[i]){
     p.plates[i]=Math.min(p.plateCaps[i],p.plates[i]+loss*.25);
@@ -606,6 +613,35 @@ export function leech(loss){
     if(u.charge!=null&&!u.cool&&!(u.health<=0))mend(u,'charge',38,.25);
   }
   if(targets.length)pair.leech={start:pair.clock,targets:[...new Set(targets)]};
+}
+
+function coreFlight(pair,w,h){
+  const {pilot:p,clock:t}=pair;
+  if(pair.ejection){
+    const age=t-pair.ejection.start;
+    steer(p,w/2,h*.26,7);
+    if(age<42)return;
+    pair.ejection=null;p.releasing=false;
+    pair.servos=[-1,1].map(side=>({side,charge:38,reflector:true}));
+    sfx('launch');
+  }
+  const gate=s.run.yard.gate;
+  if(!pair.grab?.held)steer(p,gate?gate.x:w*(.5+.32*Math.sin(t*.027)),h*(.32+.14*Math.sin(t*.043)),6);
+  p.heading=aim(p,s.aimTarget());
+  for(const u of pair.servos){
+    if(u.cool&&!--u.cool)u.charge=38;
+    if(u.flash)u.flash--;
+    u.end=point(p,t*.032+u.side*Math.PI/2,89);
+  }
+  // Paired bursts leave a lane between them. Reflectors open as they orbit.
+  if(!pair.grab&&[0,15,30].includes(t%126)){
+    for(const side of [-1,1]){
+      const a=p.heading+side*(.27-(t%126)*.008);
+      s.pushLightning({...point(p,p.heading+side*Math.PI/2,24),dx:6*Math.cos(a),dy:6*Math.sin(a),
+        damage:11,size:9,bondColor:'#70ffef'});
+    }
+    sfx('cannon');
+  }
 }
 
 export function crusher(pair,hurt){
@@ -621,7 +657,10 @@ export function crusher(pair,hurt){
   }
   y.route=Math.min(3600,(y.route||0)+1);
   if(y.route===3600)y.orbit=(y.orbit||0)+1;
-  if(alive(p)){
+  if(alive(p)&&p.coreShip){
+    coreFlight(pair,w,h);
+    if(pair.ejection)return;
+  }else if(alive(p)){
     if(p.exposed)p.exposed--;
     // Kharn dives through the opening first. The pilot has the remaining
     // length of the deck to cross the marked gap.
@@ -641,9 +680,11 @@ export function crusher(pair,hurt){
       }
     }
   }else pair.salvage=null;
-  cannonTurn(pair,hurt);
-  spikeTurn(pair,hurt);
-  servoTurn(pair,hurt);
+  if(!p.coreShip){
+    cannonTurn(pair,hurt);
+    spikeTurn(pair,hurt);
+    servoTurn(pair,hurt);
+  }
   if(!alive(ai)||!alive(p)||q.health<=0){
     pair.grab=null;return;
   }
@@ -651,12 +692,12 @@ export function crusher(pair,hurt){
     steer(ai,p.x+114*Math.cos(t*.026),p.y+88*Math.sin(t*.026),5);
     ai.x=clamp(ai.x,w);ai.y=clamp(ai.y,h);
     if(!q.invulnerable&&!pair.arm?.close&&!pair.shells.length&&t>=(pair.ready||45)&&(distance(p,q)<235||t%390>=260)){
-      pair.arm=null;pair.servos=[];
+      pair.arm=null;if(!p.coreShip)pair.servos=[];
       pair.grab={...s.aimPoint(),age:0};
     }
     return;
   }
-  if(s.phased()||q.invulnerable){pair.grab=null;return;}
+  if(s.phased()||q.invulnerable){pair.grab=null;pair.ready=t+112;return;}
   const g=pair.grab;
   if(!g.held&&strike(ai,g,q,!q.ramMode&&!q.dashing&&!q.boosting&&!q.voltronMode)==='miss'){
     pair.grab=null;pair.ready=t+112;return;
