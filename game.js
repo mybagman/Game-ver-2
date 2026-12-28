@@ -1,17 +1,14 @@
 import {specialtyTick,drawSpecialty} from './specialty.js';
-import {dropOnLoss} from './progression.js';
 import {chaseSky} from './drawing/descent.js';
-import {assemblyFrame} from './drawing/graveyard.js';
-import {friendsIntro,fateFrame,spiralBanner} from './drawing/lunar.js';
+import {flyIn,drawEntry,drawBursts} from './encounter.js';
+import {spiralBanner} from './drawing/lunar.js';
 import {muster,tactics,salvage,insignia} from './ranks.js';
-import {watchCommand,beginDefeat,defeatFrame} from './drawing/defeat.js';
-import {droneEntrance} from './goody.js';
+import {watchCommand,beginDefeat,drawBreakups} from './drawing/defeat.js';
 import {beginLoss,lossFrame} from './drawing/loss.js';
 import {arrival} from './drawing/arrival.js';
-import {flyover} from './drawing/transit.js';
 import {touch,viewport,touchFrame,playerVisibility} from './touch.js';
 import {openingCinematicState} from './openingCinematic.js';
-import { dock, status, targets } from './campaign.js';
+import { dock, status, targets, radioPanel } from './campaign.js';
 import { scene, engine, sfx, pauseScore } from './sound.js';
 import * as state from './state.js';
 import {
@@ -35,7 +32,7 @@ import { updateMiniDrones, drawMiniDrones } from './minidrones.js';
 import { tryAdvanceWave, spawnWave, renderCinematic } from './waveManager.js';
 import { updateReflectorSystem, updateHomingMissiles, drawHomingMissiles } from './homingMissiles.js';
 import { updateRailGunSystem, updateRailGunShots, drawRailGunShots } from './railgun.js';
-import { updateVoltron, drawVoltronUI, fusionFrame } from './voltron.js';
+import { updateVoltron, drawVoltronUI } from './voltron.js';
 import { renderOpeningCinematic, isOpeningCinematicComplete } from './openingCinematic.js';
 /* patched imports: consolidated drawing helpers from drawing.js */
 // Replace the single `from './drawing.js'` import with these direct imports:
@@ -75,10 +72,11 @@ function simulate(){
 
   state.run.ranked=muster();
   tactics(state.run.ranked);
-  const watched=watchCommand(),bossClock=state.run.pair?.clock;
+  const watched=watchCommand();
   const online=()=>!(state.run.empUntil>state.frameCount);
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
+  flyIn();
   trackScenery(state.run,state.player,state.canvas);
   try { if (online()) updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
   specialtyTick();
@@ -106,7 +104,7 @@ function simulate(){
   try { checkBulletCollisions(); } catch (e) { console.error('[gameLoop] checkBulletCollisions error:', e); }
   try { checkRamModeCollisions(); } catch (e) { console.error('[gameLoop] checkRamModeCollisions error:', e); }
   salvage(state.run.ranked);
-  if(beginDefeat(watched,bossClock)&&state.player.health>0)return false;
+  beginDefeat(watched);
   try { return tryAdvanceWave() === true; }
   catch (e) { console.error('[gameLoop] tryAdvanceWave error:', e);return false; }
 }
@@ -137,23 +135,6 @@ export function gameLoop(now) {
       scene(state.run.deployed?'boss':'battle');
     }
     requestAnimationFrame(gameLoop);return;
-  }
-  if(state.run.defeat){
-    if(ensureCanvas())defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
-    requestAnimationFrame(gameLoop);return;
-  }
-  if(state.run.pair?.assembly){
-    if(ensureCanvas())assemblyFrame(state.ctx,state.canvas.width,state.canvas.height,state.run.pair);
-    requestAnimationFrame(gameLoop);return;
-  }
-  if(state.run.pair?.fate){
-    if(ensureCanvas())fateFrame(state.ctx,state.canvas.width,state.canvas.height,state.run.pair);
-    requestAnimationFrame(gameLoop);return;
-  }
-  if(state.run.transform){
-    if(ensureCanvas()) fusionFrame(state.ctx,state.canvas.width,state.canvas.height);
-    requestAnimationFrame(gameLoop);
-    return;
   }
   if (state.run.page) {
     if (ensureCanvas()) dock(state.ctx,state.canvas.width,state.canvas.height);
@@ -191,24 +172,6 @@ export function gameLoop(now) {
     if(ensureCanvas())arrival(state.ctx,state.canvas.width,state.canvas.height,touch.enabled?playerVisibility():1);
     requestAnimationFrame(gameLoop);return;
   }
-  if(state.run.trio?.intro){
-    if(ensureCanvas())friendsIntro(state.ctx,state.canvas.width,state.canvas.height,state.run.trio);
-    requestAnimationFrame(gameLoop);return;
-  }
-  if(state.run.squad?.reveal){
-    if(ensureCanvas()){
-      renderFrame();drawPlayer(touch.enabled?playerVisibility():1);
-      droneEntrance(state.ctx,state.canvas.width,state.canvas.height,state.run.squad);
-    }
-    requestAnimationFrame(gameLoop);return;
-  }
-  if(state.run.flyby?.closeup&&!state.run.flyby.done){
-    if(ensureCanvas()){
-      renderFrame();drawPlayer(touch.enabled?playerVisibility():1);
-      flyover(state.ctx,state.canvas.width,state.canvas.height,state.run.flyby);
-    }
-    requestAnimationFrame(gameLoop);return;
-  }
   const steps=now-lastTick>=interval-.8?2:1;
   // At 30-50 Hz run at most one extra fixed step, without drawing twice.
   // Re-enter the scene checks on the next frame if an encounter changes.
@@ -217,18 +180,16 @@ export function gameLoop(now) {
     if(i)lastTick+=interval;
     victory=simulate();
     const r=state.run;
-    if(r.defeat||state.player.health<=0){
-      if(r.defeat&&state.player.health>0)defeatFrame(state.ctx,state.canvas.width,state.canvas.height);
-      else if(state.run.pair?.page.id===0&&state.player.lives>1){
-        // Keep the fight running through a respawn.
-        dropOnLoss();state.player.lives--;sfx('rupture');respawnPlayer();
+    if(state.player.health<=0){
+      if(state.player.lives>1){
+        beginLoss(true);
+        respawnPlayer();
         state.player.rotation=-Math.PI/2;
       }else if(ensureCanvas()){renderFrame();beginLoss();}
       requestAnimationFrame(gameLoop);return;
     }
     if(victory||state.gameOver||state.waveTransition||state.cinematic.playing||r.page||
-       r.transform||r.arrival||r.trio?.intro||r.squad?.reveal||r.flyby?.closeup||
-       r.pair?.assembly||r.pair?.fate||r.pair?.pilot.shift===48)break;
+       r.arrival||r.pair?.pilot.shift===48)break;
   }
 
   if (!ensureCanvas()) return;
@@ -245,9 +206,10 @@ export function gameLoop(now) {
     try { drawRedPunchEffects(); } catch (e) { console.error('[gameLoop] drawRedPunchEffects error:', e); }
   }
 
+  const zoom=drawEntry(state.ctx);
   // draw player on top of many world objects (keep original drawPlayer if present)
   if (!touch.enabled && typeof drawPlayer === 'function') {
-    try { drawPlayer(); } catch (e) { console.error('[gameLoop] drawPlayer error:', e); }
+    try { drawPlayer(zoom); } catch (e) { console.error('[gameLoop] drawPlayer error:', e); }
   } else if (!touch.enabled && state.player && state.ctx) {
     // fallback: simple player representation if drawPlayer helper isn't available.
     try {
@@ -275,7 +237,7 @@ export function gameLoop(now) {
     status(state.ctx,state.canvas.width,state.canvas.height);
     if(state.run.pair?.spiral)spiralBanner(state.ctx,state.run.pair.spiral);
     // Keep the fighter above boss tags, linked AI and radio captions on phones.
-    if(touch.enabled)drawPlayer(playerVisibility());
+    if(touch.enabled)drawPlayer(playerVisibility()*zoom);
   }
   if (!state.run.page && !state.cinematic.playing) {
     engine(state.player.vx || state.player.vy, state.player.dashing || state.player.boosting || state.player.ramMode, Math.atan2(state.player.vy,state.player.vx));
@@ -338,6 +300,9 @@ export function renderFrame() {
   // Keep live fighters and projectiles in front of Vesper’s flight decks.
   if(state.wave===10)drawDiamonds();
 
+  radioPanel(ctx,canvas.width,canvas.height);
+  drawBreakups(ctx);
+  drawBursts(ctx);
   // 5) Enemies / bullets / dropships / mechs / tanks / walkers
   if (typeof drawEnemies === 'function') {
     try { drawEnemies(); } catch (e) {}

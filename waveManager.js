@@ -1,3 +1,4 @@
+import {approachBoss} from './encounter.js';
 import {friendsTurn,fateTurn} from './lunar.js';
 import {bankDrops} from './goldstar.js';
 import {prepareArrival} from './drawing/arrival.js';
@@ -7,10 +8,9 @@ import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
 import {deployPatrol} from './patrol.js';
 import {planStage,enterFlight} from './stages.js';
-import {warning} from './drawing/scroll.js';
 import {startFlight} from './progression.js';
 import {crewPass} from './graveyard.js';
-import {pages,cutIn} from './story.js';
+import {pages} from './story.js';
 import {deployPilot,leaderSize} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
@@ -89,7 +89,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   r.commandGroups=[];
   r.pair=null;
   r.deployed=false;
-  r.panel=0;
+  r.ingress=r.landingPulse=null;r.breakups=[];r.clearAt=0;r.rewindAt=r.fusionAt=undefined;
   scene('battle');
   if (r.hard) {
     spawns.spawnTriangles(1);
@@ -116,13 +116,12 @@ function arrive(){
   const r=state.run,page=r.chapter;
   r.visitor=null;
   r.deployed=true;
-  // Julius enters on the live flight deck. Other chapters retain their panels.
-  r.panel=page.id===0?0:1;
-  state.cinematic.playing=!!r.panel;
-  if(!r.panel)dialogue(page.name.toUpperCase(),page.line);
+  state.cinematic.playing=false;
+  bankDrops(true);
+  approachBoss();
+  dialogue(page.name.toUpperCase(),page.line);
   state.cinematic.openingPlayed=true;
   engine(false);scene('boss');sfx('intercept');
-  state.clearBullets();state.clearLightning();
   let officer;
   if([5,7,8].includes(page.id))officer=spawnAce(page.id);
   else if(!r.commandGroups.length)officer=deployPilot(page);
@@ -136,7 +135,7 @@ function arrive(){
   deployPair(officer);
   r.notice=(page.name+'  +  '+r.pair.ai.pilot).toUpperCase();
   r.until=state.frameCount+155;
-  r.radioUntil=0;
+  r.radio=page.name+'   /   '+page.line;r.radioUntil=state.frameCount+156;
 }
 
 function sendFormations(){
@@ -169,7 +168,7 @@ function coastalPass(r,now){
   if(!r.flyby){
     const ship={type:'interceptor',flyby:true,leader:true,fromBoss:true,page:r.chapter,
       pilot:r.chapter.name,size:leaderSize,health:80,x:w*.2,y:-48,heading:Math.PI/2};
-    state.pushEnemy(ship);r.flyby={ship,start:now,closeup:1};
+    state.pushEnemy(ship);r.flyby={ship,start:now,closeup:0};
     r.notice='JULIUS   /   COASTAL INTERCEPT';r.until=now+98;
     r.radio='JULIUS   /   I will sacrifice my rook!';
     r.radioUntil=now+170;sfx('intercept');
@@ -181,6 +180,7 @@ function coastalPass(r,now){
     e.x=w*(.5+.05*Math.sin(t*.032));e.y=h*(.41+.017*Math.sin(t*.06));
     e.heading=Math.atan2(state.player.y-e.y,state.player.x-e.x);
     if(!pass.launched&&(t>=88||e.health<=1||!state.enemies.includes(e))){
+      approachBoss();
       pass.launched=true;pass.launchTime=t;
       spawns.spawnTriangles(1);
       const rook=state.enemies.at(-1);
@@ -285,21 +285,6 @@ function playPlanetfallCinematic() {
 
 // Render cinematic based on type
 export function renderCinematic(ctx, width, height) {
-  const r=state.run;
-  if(r.panel){
-    if(r.panel<=102){
-      warning(ctx,width,height,r.chapter,r.panel++);
-      return true;
-    }
-    if(r.panel===103)sfx('launch');
-    cutIn(ctx,width,height,r.chapter,r.panel-102);
-    if(r.panel===120)dialogue(r.chapter.name.toUpperCase(),r.chapter.line);
-    if(++r.panel>352){
-      r.panel=0;state.cinematic.playing=false;
-      return false;
-    }
-    return true;
-  }
   if (!cinematicState.active) return false;
   
   cinematicState.frame++;
@@ -564,7 +549,7 @@ export function tryAdvanceWave() {
                           state.tanks.length === 0 && state.walkers.length === 0 && state.mechs.length === 0;
 
   if (allEnemiesClear && !state.waveTransition) {
-    if (state.player.health<=0) return;
+    if(state.player.health<=0||state.frameCount<state.run.clearAt) return;
     if(state.run.chapter&&!state.run.deployed){arrive();return;}
     if (state.run.objective?.hp>0) state.run.cash+=80;
     state.run.objective=null;

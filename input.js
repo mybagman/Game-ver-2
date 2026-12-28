@@ -59,7 +59,7 @@ export function setupInputHandlers() {
     if(titleKey(key)){e.preventDefault();return;}
     if(starting && !state.run.preflight && key!=='escape'){e.preventDefault();return;}
     if (key === "n") { nextTrack(); return; }
-    if (state.run.squad?.reveal||state.run.trio?.intro||state.run.loss||state.run.defeat||state.run.transform||state.run.arrival) return;
+    if (state.run.loss||state.run.defeat||state.run.transform||state.run.arrival) return;
     if (select(key)) { e.preventDefault(); return; }
     if (state.cinematic.playing) {
       if (!state.cinematic.openingPlayed && ['escape','enter',' '].includes(key)) skipOpeningCinematic();
@@ -74,7 +74,7 @@ export function setupInputHandlers() {
     // Steering and firing never activate speed boost.
     const p = state.player;
     const moving=touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d;
-    if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
+    if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
     if(key==='r'&&!state.gameOver&&!touch.paused){quickLoad();return;}
     if(key==='b'){
       if(p.speedLevel && moving && !p.boostCooldown && !p.ramMode && !p.dashing &&

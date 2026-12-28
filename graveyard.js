@@ -1,7 +1,8 @@
+import {approachBoss} from './encounter.js';
 import {beamHit} from './specialty.js';
 import {deactivateVoltron} from './voltron.js';
 import * as s from './state.js';
-import {sfx,dialogue} from './sound.js';
+import {sfx,dialogue,crewLine} from './sound.js';
 
 const aim=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -22,6 +23,7 @@ export function crewPass(){
   if(!y.crew){
     if(s.enemies.length)return true;
     s.clearLightning();
+    approachBoss();
     y.crew=team.map(([pilot,bond,color,last],i)=>{
       const health=(i===2?230:280)*(r.hard?1.2:1);
       const e={id:44+i,operator:true,pilot,bond,color,last,type:'operator',size:68,
@@ -594,7 +596,7 @@ function rebuildClaw(pair){
 // components stay broken. Only Claw has an independent rebuild cycle.
 export function leech(loss){
   const pair=s.run.pair;
-  if(pair?.page.id!==3||pair.assembly||!alive(pair.pilot)||loss<=0)return;
+  if(pair?.page.id!==3||pair.dockAt!=null||!alive(pair.pilot)||loss<=0)return;
   const p=pair.pilot,targets=[];
   function mend(unit,key,cap,rate){
     if(unit[key]>=cap)return;
@@ -648,7 +650,18 @@ export function crusher(pair,hurt){
   const {pilot:p,clock:t}=pair,q=s.player,{width:w,height:h}=s.canvas;
   const y=s.run.yard;
   if(!y)return;
-  if(pair.assembly)return;
+  if(pair.dockAt!=null){
+    const age=t-pair.dockAt;
+    if(age===1){
+      s.clearLightning();
+      q.invulnerable=true;q.invulnerableTimer=Math.max(q.invulnerableTimer,86);
+      s.run.radio='Kharn   /   '+crewLine;s.run.radioUntil=s.frameCount+135;
+      s.run.notice='WARP CANNON   /   BREAK BOTH ARMS';s.run.until=s.frameCount+135;
+      dialogue('Kharn',crewLine);sfx('overdrive');
+    }
+    if(age<48)return;
+    pair.dockAt=null;sfx('launch');
+  }
   if(alive(p))rebuildClaw(pair);
   const ai=pair.ai;
   if(alive(p)&&p.turret){

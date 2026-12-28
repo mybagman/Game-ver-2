@@ -1,5 +1,4 @@
 import {loadout,spec} from '../progression.js';
-import {touch} from '../touch.js';
 import * as s from '../state.js';
 import {shape,mask,ronin} from './ronin.js';
 import {scroll} from './scroll.js';
@@ -27,19 +26,20 @@ export function transmission(c,w,h,age,pad=false){
   const leader=name===chapter.name||name==='JULIUS';
   const angry=leader&&r.pair?.pilot.rage;
   const ink=angry?'#ff6047':name==='GLITCH'?'#79ffec':chapter.color;
-  const side=touch.enabled&&!pad&&age==null;
-  const k=pad?w/521:Math.min(w/(side?1320:990),h/444),width=518*k;
-  const bottom=pad||age!=null||s.player.y<h-114*k;
-  const y=side?h*.75-86*k:bottom?h-93*k:6;
-  // Move a top transmission to the opposite side of the HUD when possible.
-  const x=bottom&&!side?(w-width)/2:s.player.x<w/2?w-width-10:10;
+  const k=pad?w/521:Math.min(w/1290,h/555),width=518*k;
+  // Hold the panel on one flank. Only swap when the pilot gets close.
+  if(r.lastTransmission!==r.radio)r.radioRight=s.player.x<w/2;
+  if(s.player.x<w*.38)r.radioRight=true;
+  if(s.player.x>w*.62)r.radioRight=false;
+  const x=pad?(w-width)/2:r.radioRight?w-width-10:10;
+  const y=pad?(h-84*k)/2:h*.39;
   if(r.lastTransmission!==r.radio){
     r.lastTransmission=r.radio;r.openFrame=s.frameCount;
   }
   const t=age??(s.frameCount-r.openFrame);
   c.save();c.translate(x,y+(1-smooth(t/10))*16);
   c.scale(k,k);
-  box(c,0,0,518,84,'#030918ee');box(c,0,0,518,2,ink);
+  box(c,0,0,518,84,'#030918e0');box(c,0,0,518,2,ink);
   box(c,0,0,94,84,angry?'#7e1629':'#24365a');
   c.save();c.beginPath();c.rect(0,-15,94,99);c.clip();
   c.translate(46,44+75*(1-smooth(t/10)));
@@ -48,7 +48,7 @@ export function transmission(c,w,h,age,pad=false){
   else if(name==='CHEETAH MAN')ronin(c,0,0,.35,t,true,1,true);
   else{
     const id=name==='GOODY'?-1:name==='Rook'||name==='ROOK'?14:1+[...name].reduce((n,ch)=>n*3%1024+ch.charCodeAt(0),0)%32;
-    const friend=name==="Ranger"?r.trio?.army:r.trio?.ships.find(e=>e.pilot===name);
+    const friend=name==='Ranger'?r.trio?.army:r.trio?.ships.find(e=>e.pilot===name)||r.yard?.crew?.find(e=>e.pilot===name);
     c.scale(.32,.32);portrait(c,friend||(leader?chapter:{id,color:ink}),t,angry?r.pair.reaction:null);
   }
   c.restore();
@@ -91,7 +91,7 @@ export function flyover(c,w,h,pass){
   if(t>=102)pass.closeup=0;
 }
 
-export const controls=['CONTINUE','WORKSHOP','SUPPLIES','NEXT SONG'];
+export const controls=['NEXT MISSION','UPGRADES','REPAIRS & LIVES','NEXT TRACK'];
 export function transit(c,w,h,portraitMode=false){
   const r=s.run,v=r.travel,t=v.tick++,j=v.next.id;
   c.save();c.scale(w/960,h/540);
@@ -126,16 +126,16 @@ export function transit(c,w,h,portraitMode=false){
   mask(c,727,214+Math.sin(t*.05)*6,113,true);
   for(let i=0;i<3;i++)box(c,655+i*18,292+i*4,145-i*36,2,'#76faffaa');
   box(c,0,0,960,61,'#060d20');
-  text(c,'STAGE '+String(s.wave+1).padStart(2,'0')+' CLEAR',24,38,23,'#ffcd62',224);
-  text(c,'NEXT   /   '+v.next.title.toUpperCase(),260,38,21,'#e8ffff',420);
+  text(c,'MISSION '+String(s.wave+1).padStart(2,'0')+' CLEAR',24,38,23,'#ffcd62',224);
+  text(c,'NEXT   '+v.next.title.toUpperCase(),260,38,21,'#e8ffff',420);
   text(c,r.cash+' SALVAGE',742,38,20,'#82ffdd',200);
   box(c,20,76,362,69,'#060d20ed');
   text(c,loadout()+'    /    '+(r.marks||0)+'/4 PULSES',34,102,18,spec()?.color||'#ffdf91',330);
-  text(c,r.kit?'WORKSHOP  /  CHOOSE AN UPGRADE':'WORKSHOP  /  CHOOSE YOUR CLASS',34,130,16,'#93f8eb',330);
+  text(c,'GLITCH  '+(s.goldStar.alive?Math.ceil(s.goldStar.health)+' / '+s.goldStar.maxHealth:'OFFLINE'),34,130,17,'#93f8eb',330);
   if(portraitMode){
     box(c,0,380,960,160,'#070d20f7');
     text(c,'HULL  '+Math.ceil(s.player.health)+' / '+s.player.maxHealth+'     LIVES  '+s.player.lives,30,455,33,'#94edfa',810);
-    text(c,'CHEETAH MAN    //    GLITCH',30,506,23,'#ffe2aa',810);
+    text(c,'GLITCH   '+(s.goldStar.alive?Math.ceil(s.goldStar.health)+' / '+s.goldStar.maxHealth:'OFFLINE'),30,506,26,'#ffe2aa',810);
     c.restore();return;
   }
   box(c,0,380,960,160,'#070d20f7');
@@ -146,7 +146,10 @@ export function transit(c,w,h,portraitMode=false){
     const x=18+i*233,on=i===r.cursor;
     box(c,x,455,222,70,on?'#ffcb63':'#203350');
     box(c,x,455,222,3,on?'#fff7c3':'#67d9fa');
-    text(c,(on?'▸ ':'')+label,x+15,499,22,on?'#111428':'#fff',194);
+    const color=on?'#111428':'#fff';
+    text(c,(on?'▸ ':'')+label,x+12,486,21,color,198);
+    const hint=['Launch mission '+(j+1),'Improve your ship','Fix ship or Glitch','Change music'][i];
+    text(c,hint,x+13,510,15,on?'#33334b':'#addeff',196);
   });
   if(t<112)box(c,0,0,960,540,'rgba(226,250,255,'+(112-t)/16+')');
   c.restore();

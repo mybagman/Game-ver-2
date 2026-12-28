@@ -12,7 +12,7 @@ import { getDashSpeedMultiplier, BOOST_SPEED_MULTIPLIER, BOOST_REGENERATION_RATE
 import { triggerTunnelCollision } from './drawing/Effects.js';
 
 export function updatePlayerMovement() {
-  if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount){
+  if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount){
     state.run.glideX=state.run.glideY=state.player.vx=state.player.vy=0;return;
   }
   // Update dash timers
@@ -212,7 +212,7 @@ function launchNext(p,r){
 }
 
 export function handleShooting() {
-  if(state.run.pair?.assembly||state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
+  if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
   if(state.run.fireStorm)firestorm();
   const p=state.player,r=state.run;
   if(p.health<=0||state.waveTransition||r.page||r.transform)return;

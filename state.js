@@ -674,7 +674,7 @@ export function damageEnemy(e,amount,weapon){
       sfx('rupture');
       return;
     }
-    pair.assembly={tick:0,hull};
+    pair.dockAt=pair.clock;
     pair.reactor={age:99,x:canvas.width/2,y:canvas.height/2};
     Object.assign(run.yard,{gate:null,scrap:[],route:3600,orbit:80});
     Object.assign(e,{coreShip:false,turret:true,health:e.hullHP,maxHealth:e.hullHP,size:156,
