@@ -645,7 +645,10 @@ export function drainLightBarrier(unit,amount){
 export function closeRange(e){
   return !player.ramMode&&!player.voltronMode&&Math.hypot(player.x-e.x,player.y-e.y)<(e.size||32)/2+36;
 }
-export function damageEnemy(e,amount){
+export function damageEnemy(e,amount,weapon){
+  if(weapon&&e.resist===weapon&&e.team?.health>0){
+    amount*=.6;e.resistFlash=frameCount+7;
+  }
   const before=e.health;
   resolveDamage(e,amount);
   // Drain only real HP loss. Ignore absorbed damage, flybys and overkill.

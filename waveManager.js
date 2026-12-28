@@ -5,6 +5,7 @@ import {interception} from './goody.js';
 import {openStage,visit} from './chameleon.js';
 import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
+import {deployPatrol} from './patrol.js';
 import {planStage,enterFlight} from './stages.js';
 import {warning} from './drawing/scroll.js';
 import {startFlight} from './progression.js';
@@ -79,7 +80,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   state.filterPowerUps(p=>p.type!=='combat');
   startFlight();
   r.impactReady=0;r.yard=waveIndex===3?{tick:0,scrap:[],energy:0}:null;
-  r.arrival=null;r.trio=null;r.empUntil=0;r.glideX=r.glideY=0;
+  r.arrival=null;r.trio=null;r.empUntil=0;r.surgeReady=0;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);
   r.pending=[];
   r.objective=null;
@@ -151,13 +152,14 @@ function sendFormations(){
     forces.forEach((units,j)=>{
       for(let i=before[j];i<units.length;i++)units[i].mentor=r.chapter;
     });
-    for(let i=start;i<state.enemies.length;i++){
+    for(let i=start,end=state.enemies.length;i<end;i++){
       const unit=state.enemies[i];
       if(['red-square','triangle','reflector'].includes(unit.type)&&group.flight%5===2&&
         r.lastLesson!==group.flight){
         unit.lesson=45;unit.captain=true;r.lastLesson=group.flight;
       }
-      enterFlight(state.enemies[i],group,state.canvas.width,state.canvas.height,r.chapter.id);
+      enterFlight(unit,group,state.canvas.width,state.canvas.height,r.chapter.id);
+      if(group.escorts)deployPatrol(unit,group,r.chapter.id);
     }
   }
 }
@@ -232,7 +234,7 @@ function missionTick(){
   const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
   const hold=next.group.flight===8&&next.at<=now&&
     ((state.wave===3&&crewPass())||(state.wave===1&&interception())||(state.wave===2&&friendsTurn()));
-  if(hold||next.at<=now && active>=(state.wave<3?6:10)){
+  if(hold||next.at<=now && active>=(next.group.escorts?4:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
     r.stageStart++;
     for(const order of r.pending)order.at++;

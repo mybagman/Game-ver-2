@@ -96,7 +96,7 @@ export function updateRailGunShots() {
       if (dist < enemySize / 2 + shot.size / 2) {
         // Hit! Apply damage
         const elite=enemy.stage||enemy.page||enemy.rook||enemy.goody||enemy.lam||enemy.type==='heirloom';
-        state.damageEnemy(enemy,shot.damage*(elite ? .6 : 1));
+        state.damageEnemy(enemy,shot.damage*(elite ? .6 : 1),shot.ballistic?'ballistic':'energy');
         shot.damage*=.75;
         shot.hitEnemies.push(enemy);
         

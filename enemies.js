@@ -1,3 +1,4 @@
+import {updatePatrols} from './patrol.js';
 import {yardTurn} from './graveyard.js';
 function hullContact(e){
   const p=state.player,r=state.run;
@@ -14,7 +15,7 @@ function hullContact(e){
   p.x=Math.max(16,Math.min(state.canvas.width-16,e.x+Math.cos(a)*(reach+46)));
   p.y=Math.max(16,Math.min(state.canvas.height-16,e.y+Math.sin(a)*(reach+46)));
   r.glideX=r.glideY=0;
-  applyPlayerDamage(e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true);
+  applyPlayerDamage(e.escort?8:e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true);
   createExplosion(e.x,e.y,'orange');
 }
 
@@ -1057,7 +1058,7 @@ export function updateEnemies() {
     if (!e || e.health<=0) return false;
     if(e.sawDrone||e.operator||e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
     if(e.entry){flyIn(e);return true;}
-    if(e.attachedTo||e.type==='battery')return true;
+    if(e.escort||e.attachedTo||e.type==='battery')return true;
     if(e.lesson)discipleTurn(e);
     if(counterattack(e))return true;
     if(e.page?.id>3&&!e.ace&&e.type!=='mother-core')signature(e,applyPlayerDamage);
@@ -1165,6 +1166,7 @@ export function updateEnemies() {
     return true;
   });
 
+  if(state.wave<4)updatePatrols();
   updatePair(applyPlayerDamage);
   if(state.wave===3)yardTurn(applyPlayerDamage);
   for(const e of state.enemies){
