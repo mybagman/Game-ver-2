@@ -64,7 +64,7 @@ function playStep(i,t) {
 const ascent={file:'ascent.mp3',name:'ASCENT',offset:0};
 const tracks=[
   'AFTERBURN','REDLINE ORBIT','PACIFIC AFTERGLOW','BLACKOUT SIGNAL',
-  'FATE ENGINE','SKY BREAKER','LOW TIDE AT DOCK NINE','QUIET ORBIT'
+  'FATE ENGINE','SKY BREAKER','LOW TIDE AT DOCK NINE','QUIET ORBIT','MIDNIGHT VECTOR'
 ].map(name=>({name,file:name.toLowerCase().replace(/ /g,'-')+'.mp3',offset:0}));
 // The prologue has its own score and leaves track one ready for combat.
 // "Neon Dawn" — a bright, syncopated attract loop in A major.

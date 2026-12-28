@@ -208,19 +208,13 @@ export function fateTurn(){
     r.radioUntil=0;
     s.clearLightning();s.clearBullets();
     radio('H',fateLine);sfx('overdrive');
-    finishFate(pair);
-    r.rewindAt=s.frameCount;
+    return;
   }
-  if(r.trio?.returned&&!r.trio.done){
-    friendsTurn();
-    const age=s.frameCount-r.rewindAt;
-    if(age===132)radio('CHEETAH MAN','What is this sorcery?');
-    if(age===264)radio('GLITCH','It seems she can change the course of time.');
-  }
+  if(r.trio?.returned&&!r.trio.done)friendsTurn();
 }
 export function finishFate(pair){
   const g=pair.fate.group;
-  pair.fate=null;pair.clock=0;
+  pair.fate=null;pair.clock=0;s.run.rewindAt=s.frameCount;
   deployTrio(g);
   s.run.glideX=s.run.glideY=0;
   s.run.notice='L   /   A   /   M';s.run.until=s.frameCount+98;

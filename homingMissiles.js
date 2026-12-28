@@ -98,8 +98,9 @@ export function updateHomingMissiles() {
     }
     
     // Update position
-    missile.x += missile.vx;
-    missile.y += missile.vy;
+    const drag=state.coreDrag(missile);
+    missile.x += missile.vx*drag;
+    missile.y += missile.vy*drag;
     if(mirrorHit(missile,AOE_DAMAGE))return false;
     if(strikeStar(missile)||hitWreck(missile,AOE_DAMAGE)){
       applyAOEDamage(missile.x,missile.y,AOE_RADIUS,AOE_DAMAGE);return false;

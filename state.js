@@ -650,9 +650,22 @@ export function drainLightBarrier(unit,amount){
 export function closeRange(e){
   return !player.ramMode&&!player.voltronMode&&Math.hypot(player.x-e.x,player.y-e.y)<(e.size||32)/2+36;
 }
+// Scale only this step. A shot recovers its full velocity on leaving the
+// field or passing the fighter. Reflections and homing retain their direction.
+export function coreDrag(shot){
+  const p=run.pair?.pilot;
+  if(!p?.coreShip||!p.slowRadius)return 1;
+  const x=shot.x-p.x,y=shot.y-p.y;
+  const approaching=x*(shot.dx??shot.vx)+y*(shot.dy??shot.vy)<0;
+  return approaching&&x*x+y*y<p.slowRadius**2 ? .5 : 1;
+}
 export function damageEnemy(e,amount,weapon){
   if(weapon&&e.resist===weapon&&e.team?.health>0){
     amount*=.6;e.resistFlash=frameCount+7;
+  }
+  if(e.coreShip&&(weapon==='ballistic'||weapon==='energy')){
+    amount*=.7;
+    e.resistUntil=frameCount+7;
   }
   const before=e.health;
   resolveDamage(e,amount);
@@ -672,14 +685,16 @@ export function damageEnemy(e,amount,weapon){
     Object.assign(e,{plates:[],shift:0,exposed:0,flare:0,salvoAngle:null,releasing:true});
     if(!e.coreShip){
       // Eject on the battlefield. Keep the same boss identity and Claw's rebuild timer.
-      pair.ejection={hull,start:pair.clock};
+      pair.ejection={hull,tick:0};
       pair.ready=pair.clock+100;
       const hp=Math.round(e.maxHealth*.7);
       Object.assign(e,{coreShip:true,hullHP:e.maxHealth,size:60,health:hp,maxHealth:hp,coreShield:120,maxCoreShield:120});
       sfx('rupture');
       return;
     }
+    pair.assembly={hull,tick:0};
     pair.dockAt=pair.clock;
+    e.slowRadius=0;
     pair.reactor={age:99,x:canvas.width/2,y:canvas.height/2};
     Object.assign(run.yard,{gate:null,scrap:[],route:3600,orbit:80});
     Object.assign(e,{coreShip:false,turret:true,health:e.hullHP,maxHealth:e.hullHP,size:156,

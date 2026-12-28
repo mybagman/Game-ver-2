@@ -452,7 +452,7 @@ export function updateBullets() {
       }
     }
 
-    const speed=state.wave===3?servoField(b):royalField(b) ? .48 : denial(b);
+    const speed=state.wave===3?servoField(b)*state.coreDrag(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     
@@ -507,8 +507,9 @@ export function updateEmpProjectiles() {
       }
     }
     
-    emp.x += emp.dx;
-    emp.y += emp.dy;
+    const drag=emp.owner==="diamond"?1:state.coreDrag(emp);
+    emp.x += emp.dx*drag;
+    emp.y += emp.dy*drag;
     
     // Check if EMP reached target location
     const distToTarget = Math.hypot(emp.x - emp.targetX, emp.y - emp.targetY);
@@ -606,8 +607,9 @@ export function updateEmpProjectiles() {
 
 export function updateMegatonneBombs() {
   state.filterMegatonneBombs(bomb => {
-    bomb.x += bomb.dx;
-    bomb.y += bomb.dy;
+    const drag=state.coreDrag(bomb);
+    bomb.x += bomb.dx*drag;
+    bomb.y += bomb.dy*drag;
     bomb.frame = (bomb.frame || 0) + 1;
     
     // Check if bomb reached the screen center
