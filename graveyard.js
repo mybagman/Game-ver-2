@@ -2,7 +2,7 @@ import {approachBoss} from './encounter.js';
 import {beamHit} from './specialty.js';
 import {deactivateVoltron} from './voltron.js';
 import * as s from './state.js';
-import {sfx,dialogue,crewLine} from './sound.js';
+import {sfx,dialogue} from './sound.js';
 
 const aim=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -619,16 +619,17 @@ export function leech(loss){
 
 function coreFlight(pair,w,h){
   const {pilot:p,clock:t}=pair;
-  if(pair.ejection){
-    const age=t-pair.ejection.start;
-    steer(p,w/2,h*.26,7);
-    if(age<42)return;
-    pair.ejection=null;p.releasing=false;
-    pair.servos=[-1,1].map(side=>({side,charge:38,reflector:true}));
-    sfx('launch');
-  }
+  if(pair.ejection)return;
   const gate=s.run.yard.gate;
-  if(!pair.grab?.held)steer(p,gate?gate.x:w*(.5+.32*Math.sin(t*.027)),h*(.32+.14*Math.sin(t*.043)),6);
+  // Double both pursuit speed and the rate at which the flight path changes.
+  const age=t-pair.fighterStart;
+  if(!pair.grab?.held){
+    const x=gate?gate.x:w*(.5+.32*Math.cos(age*.054));
+    const y=h*(.32+.14*Math.sin(age*.086));
+    const step=Math.min(.17,12/(Math.hypot(x-p.x,y-p.y)||1));
+    p.x+=(x-p.x)*step;p.y+=(y-p.y)*step;
+  }
+  p.slowRadius=155*Math.min(1,age/24);
   p.heading=aim(p,s.aimTarget());
   for(const u of pair.servos){
     if(u.cool&&!--u.cool)u.charge=38;
@@ -650,17 +651,10 @@ export function crusher(pair,hurt){
   const {pilot:p,clock:t}=pair,q=s.player,{width:w,height:h}=s.canvas;
   const y=s.run.yard;
   if(!y)return;
+  if(pair.assembly||pair.ejection)return;
   if(pair.dockAt!=null){
-    const age=t-pair.dockAt;
-    if(age===1){
-      s.clearLightning();
-      q.invulnerable=true;q.invulnerableTimer=Math.max(q.invulnerableTimer,86);
-      s.run.radio='Kharn   /   '+crewLine;s.run.radioUntil=s.frameCount+135;
-      s.run.notice='WARP CANNON   /   BREAK BOTH ARMS';s.run.until=s.frameCount+135;
-      dialogue('Kharn',crewLine);sfx('overdrive');
-    }
-    if(age<48)return;
-    pair.dockAt=null;sfx('launch');
+    pair.dockAt=null;
+    s.run.notice='WARP CANNON   /   BREAK BOTH ARMS';s.run.until=s.frameCount+135;
   }
   if(alive(p))rebuildClaw(pair);
   const ai=pair.ai;
@@ -672,7 +666,6 @@ export function crusher(pair,hurt){
   if(y.route===3600)y.orbit=(y.orbit||0)+1;
   if(alive(p)&&p.coreShip){
     coreFlight(pair,w,h);
-    if(pair.ejection)return;
   }else if(alive(p)){
     if(p.exposed)p.exposed--;
     // Kharn dives through the opening first. The pilot has the remaining

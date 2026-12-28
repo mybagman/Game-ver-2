@@ -16,6 +16,8 @@ import {deployPilot,leaderSize} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
 import { preflight, launch, cleared, beginTravel } from './campaign.js';
+import {fateFrame} from './drawing/lunar.js';
+import {ejectionFrame,assemblyFrame} from './drawing/graveyard.js';
 import { scene, sfx, dialogue, engine } from './sound.js';
 import * as state from './state.js';
 import { waves } from './waves.js';
@@ -295,6 +297,22 @@ function playPlanetfallCinematic() {
 // Render cinematic based on type
 export function renderCinematic(ctx, width, height) {
   const r=state.run;
+  const pair=r.pair;
+  if(pair?.fate||pair?.ejection||pair?.assembly){
+    if(pair.fate)fateFrame(ctx,width,height,pair);
+    else if(pair.ejection)ejectionFrame(ctx,width,height,pair);
+    else assemblyFrame(ctx,width,height,pair);
+    if(!pair.fate&&!pair.ejection&&!pair.assembly){
+      state.cinematic.playing=false;
+      state.clearLightning();state.clearBullets();
+      for(const shots of [state.homingMissiles,state.railGunShots,state.empProjectiles,
+        state.megatonneBombs,state.lightningStrikes,state.redPunchEffects])shots.length=0;
+      r.salvo=null;r.glideX=r.glideY=0;
+      state.player.invulnerable=true;
+      state.player.invulnerableTimer=Math.max(90,state.player.invulnerableTimer||0);
+    }
+    return state.cinematic.playing;
+  }
   if(r.panel){
     const t=r.panel++;
     if(t<=102)warning(ctx,width,height,r.chapter,t);
@@ -566,6 +584,13 @@ export function tryAdvanceWave() {
   
   if (state.run.page || missionTick()) return;
   if(state.wave===2&&state.run.deployed)fateTurn();
+  const pair=state.run.pair;
+  if(pair?.fate||pair?.ejection||pair?.assembly){
+    state.cinematic.playing=true;
+    state.run.radioUntil=0;
+    engine(false);
+    return;
+  }
   const allEnemiesClear = state.enemies.length === 0 && state.diamonds.length === 0 && state.tunnels.length === 0 && 
                           state.tanks.length === 0 && state.walkers.length === 0 && state.mechs.length === 0;
 

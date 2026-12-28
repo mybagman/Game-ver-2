@@ -1,3 +1,4 @@
+import {fireball} from './loss.js';
 import {sfx,dialogue,crewLine} from '../sound.js';
 import * as s from '../state.js';
 import {shape as poly} from './ronin.js';
@@ -450,8 +451,8 @@ export function assemblyFrame(c,w,h,pair){
     c.scale(1.05+.19*split-.78*dock,1.05+.19*split-.78*dock);
     operatorFace(c,3,amber,t>120);c.restore();
   }
-  if(split&&dock<1){
-    c.save();c.globalAlpha=split*(1-dock);
+  if(dock>0&&dock<1){
+    c.save();c.globalAlpha=dock*(1-dock);
     const size=.47+.53*dock;
     c.scale(size,size);rig(c,{turret:true,x:0,y:0});c.restore();
   }
@@ -510,20 +511,91 @@ export function assemblyFrame(c,w,h,pair){
   if(t>=252)pair.assembly=null;
 }
 
+// A cockpit cut-in tracks the flypast. Pivot the gauntlet at the elbow
+// so the knuckles lead each shake and the forearm stays attached.
+function defiance(c,t){
+  const lift=smooth(t/21),shake=Math.sin(t*.32)*lift;
+  c.save();c.translate(-139,146);c.rotate(-.38+.34*lift+.12*shake);
+  poly(c,ink,-43,12,-54,-117,42,-125,51,0);
+  poly(c,steel,-34,5,-41,-108,34,-110,40,-3);
+  poly(c,amber,-32,-14,-40,-87,31,-100,35,-76,-17,-64);
+  c.translate(0,-129-8*shake);c.rotate(-.11*shake);
+  poly(c,ink,-60,-47,-33,-69,46,-67,67,-38,58,29,22,57,-45,47);
+  poly(c,steel,-48,-30,50,-33,49,20,18,44,-36,36);
+  for(let j=0;j<4;j++){
+    c.save();c.translate(-39+j*26,-48+Math.abs(1-j)*5);
+    rect(c,ink,-14,-16,28,52);rect(c,edge,-11,-11,22,39);
+    rect(c,steel,-11,4,22,19);rect(c,amber,-8,-7,16,6);c.restore();
+  }
+  poly(c,ink,60,-30,71,-9,54,24,5,12,-4,-9,15,-27);
+  poly(c,edge,54,-23,61,-9,48,13,10,3,8,-7,20,-18);
+  rect(c,ink,-46,36,90,23);rect(c,amber,-40,41,79,10);c.restore();
+}
+
+export function ejectionFrame(c,w,h,pair){
+  const scene=pair.ejection,t=++scene.tick;
+  const burst=smooth((t-39)/46),fly=smooth((t-68)/65),exit=smooth((t-180)/46);
+  if(t===19)sfx('rupture');
+  if(t===41)sfx('blast');
+  if(t===78)sfx('launch');
+  if(t===112)dialogue('Kharn','You only broke the armour!');
+  if(t===188)sfx('boost');
+  c.save();c.scale(w/960,h/540);
+  wreckage(c,t,1,null);rect(c,'#06061796',0,0,960,540);
+  for(let i=0;i<46;i++){
+    const x=1150-((i*93+t*(5+i%7*2))%1320);
+    rect(c,i%3?'#7bbcff45':'#ffb75688',x,40+i*109%460,18+fly*(i%6)*33,2);
+  }
+  if(t<94){
+    c.save();c.translate(480+burst*66,255+Math.sin(t*2)*5);
+    const z=2.35+smooth(t/50)*.87;c.scale(z,z);
+    for(const sign of [-1,1]){
+      c.save();c.translate(sign*burst*133,burst*55);c.rotate(sign*burst*.8);
+      c.beginPath();c.rect(0,-120,sign*122,240);c.clip();
+      rig(c,{...scene.hull,heading:Math.PI/2,x:0,y:0,health:0});c.restore();
+    }
+    c.restore();
+    for(let j=0;j<4;j++){
+      const age=t-[6,17,27,39][j];
+      if(age<0||age>54)continue;
+      c.save();c.translate([380,569,483,480][j],[202,295,160,260][j]);
+      const zoom=j===3?1.45:.45;c.scale(zoom,zoom);fireball(c,age);c.restore();
+    }
+  }
+  if(t>=68){
+    const x=-140+740*fly+(t-68)*.66+520*exit,y=338-83*fly+13*Math.sin(t*.07)-134*exit;
+    const z=1.3+3.45*fly-3*exit;
+    c.save();c.translate(x,y);c.rotate(-.16+.19*Math.sin(t*.04));c.scale(z,z);
+    for(const sign of [-1,1])poly(c,'#62eaffb0',-6,sign*22,-120,sign*20,-7,sign*16);
+    rig(c,{coreShip:true,x:0,y:0,heading:0,tick:t});c.restore();
+    const open=smooth((t-98)/24)*(1-smooth((t-187)/22));
+    if(open){
+      c.save();c.translate(-530*(1-open),0);
+      poly(c,amber,0,36,521,36,364,500,0,500);
+      poly(c,'#371827',0,36,511,36,354,500,0,500);c.clip();
+      for(let i=0;i<28;i++)poly(c,'#81342f',0,i*19,279,283,0,i*19+10);
+      c.translate(279,252);c.scale(1.12,1.12);operatorFace(c,3,amber,true);
+      defiance(c,t-98);c.restore();
+    }
+  }
+  rect(c,ink,0,0,960,38);rect(c,ink,0,488,960,52);
+  c.textAlign='center';c.fillStyle=amber;c.font='bold 18px monospace';
+  c.fillText(t<76?'01   /   HULL BREACH':'02   /   KHARN   +   CORE FIGHTER',480,26);
+  c.fillStyle='#fff6ea';c.font='italic 900 26px sans-serif';
+  if(t>=105)c.fillText('“You only broke the armour!”',480,523);
+  c.restore();
+  if(t>=222){
+    pair.ejection=null;pair.fighterStart=pair.clock;
+    Object.assign(pair.pilot,{x:w*.82,y:h*.32,releasing:false,heading:Math.PI});
+    pair.servos=[-1,1].map(side=>({side,charge:38,reflector:true}));
+    s.run.notice='CORE   /   BALLISTIC + ENERGY RESIST   /   SHOT SLOW';
+    s.run.until=s.frameCount+160;
+  }
+}
+
 export function rig(c,e){
   if(e.coreShip){
-    const split=s.run.pair?.ejection;
-    if(split&&e.health>0){
-      const u=(s.run.pair.clock-split.start)/42;
-      const hull=split.hull;
-      for(const side of [-1,1]){
-        c.save();c.translate(hull.x+side*u*110,hull.y+40*u);
-        c.rotate(side*u);c.globalAlpha=1-u;
-        c.beginPath();c.rect(0,-100,side*100,200);c.clip();
-        rig(c,{...hull,x:0,y:0});c.restore();
-      }
-      ring(c,hull.x,hull.y,12+u*100,amber,8*(1-u));
-    }
+    const tick=e.tick??s.frameCount;
     c.save();c.translate(e.x,e.y);c.rotate(e.heading-Math.PI/2);
     for(const side of [-1,1]){
       c.save();c.scale(side,1);
@@ -534,8 +606,13 @@ export function rig(c,e){
     }
     poly(c,ink,-13,-17,0,-26,13,-17,10,15,0,35,-10,15);
     poly(c,steel,-9,-16,0,-22,9,-16,7,14,0,27,-7,14);
-    poly(c,ice,-5,-19,0,-34-5*Math.sin(s.frameCount*.6),5,-19);
-    ring(c,0,0,9,ink,6);ring(c,0,0,8,ice,3);ring(c,0,0,3,amber,5);
+    poly(c,ice,-5,-19,0,-34-5*Math.sin(tick*.6),5,-19);
+    poly(c,ink,-17,-7,17,-7,13,8,-13,8);
+    rect(c,'#77102d',-14,-2,28,4);
+    const eye=6*Math.sin(tick*.08);
+    flare(c,eye,0,18,'#ff063b');
+    ring(c,eye,0,5,'#ff1538',4);ring(c,eye,0,1.6,'#fff0db',3);
+    rect(c,'#ff395e',eye-12,-.5,24,1);
     c.restore();return;
   }
   if(e.turret){
@@ -870,6 +947,15 @@ function drawOrdnance(c,pair){
       if(u!==p&&!(u.health<=0))stream(p,u.servo||u===ai||u.sawDrone?u:u.end||p);
     }
     c.fillStyle='#ff91bb';c.fillText('LEECH',p.x,p.y-29);c.restore();
+  }
+  if(p.coreShip&&p.slowRadius>0){
+    const r=p.slowRadius;
+    ring(c,p.x,p.y,r,'#ff506b94',1.6);
+    for(let j=0;j<3;j++){
+      const f=((t+j*22)%66)/66;
+      ring(c,p.x,p.y,r*(1-.72*f),'#ff557333',2);
+    }
+    if(s.frameCount<p.resistUntil)ring(c,p.x,p.y,36,'#ff887a',3);
   }
   if(p.coreShield>0){
     const ratio=p.coreShield/p.maxCoreShield;

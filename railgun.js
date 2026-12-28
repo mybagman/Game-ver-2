@@ -68,8 +68,9 @@ export function updateRailGunShots() {
     }
     
     // Update position
-    shot.x += shot.vx;
-    shot.y += shot.vy;
+    const drag=state.coreDrag(shot);
+    shot.x += shot.vx*drag;
+    shot.y += shot.vy*drag;
     if(mirrorHit(shot,shot.damage))return false;
     const wreck=hitWreck(shot,shot.damage);
     if(strikeStar(shot)&&--shot.pierceCount<=0)return false;
