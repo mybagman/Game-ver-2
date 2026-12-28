@@ -253,7 +253,13 @@ export function moonSignals(c){
       ring(c,wave.x,wave.y,r,'#77ffd6',4);
       ring(c,wave.x,wave.y,r+10,'#acffea80',7);
     }
-    if(!pair?.spiral&&g.boost&&a.health>0)for(const q of [l,m])if(q.health>0)pulse(c,a,q,g.tick,'#ffcc57');
+    const allies=g.returned&&pair?[l,m,pair.pilot,pair.ai]:[l,m];
+    const linked=allies.filter(q=>q.health>0&&s.protectedByA(q));
+    if(linked.length){
+      if(!pair?.spiral)for(const q of linked)pulse(c,a,q,g.tick,'#ffcc57');
+      c.fillStyle=ink;c.fillRect(a.x-74,a.y-58,148,21);
+      c.fillStyle='#ffcf66';c.fillText('ALLY RESIST 80%',a.x,a.y-42,144);
+    }
     if(g.link&&!pair?.spiral){
       for(const [x,y] of [[l,a],[a,m],[m,l]])line(c,x,y,'#fff49b',4);
       c.fillStyle='#fff49b';c.fillText('AMPLIFIED',(l.x+m.x)/2,Math.max(l.y,m.y)+80);
@@ -274,7 +280,7 @@ export function moonSignals(c){
       if(g.repair&&e.pilot==='M')line(c,e,g.repair,'#82ffe7',4);
       c.fillStyle=ink;c.fillRect(e.x-30,e.y+39,60,20);
       c.fillStyle=e.color;c.fillRect(e.x-30,e.y+56,60*e.health/e.maxHealth,3);
-      c.fillText(e===a&&g.boost?'A ↑':e.pilot,e.x,e.y+53);
+      c.fillText(e===a&&linked.length?'A ↑':e.pilot,e.x,e.y+53);
     }
     if(!g.returned){c.fillStyle='#ffcf90';c.fillText('↻  SOLAR VORTEX',s.canvas.width/2,129);}
   }
@@ -462,7 +468,7 @@ export function friendsIntro(c,w,h,g){
     shape(c,ink,-50,329,320,312,320,420,-50,420);
     c.textAlign='center';c.fillStyle=e.color;c.font='italic 900 52px sans-serif';
     c.fillText(e.pilot,143,372);c.font='bold 17px monospace';
-    c.fillStyle='#fff';c.fillText(['TIDAL CANNON','SQUAD BOOST','SALVAGE RIG'][i],143,397);
+    c.fillStyle='#fff';c.fillText(['TIDAL CANNON','ALLY RESIST 80%','SALVAGE RIG'][i],143,397);
     c.restore();
   }
   c.textAlign='center';c.font='italic 900 28px sans-serif';c.fillStyle='#fff2d4';

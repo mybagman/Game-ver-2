@@ -3,6 +3,53 @@ import {drawSpring} from './drawing/bullets.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
+// Optical loss follows the same encounter clocks as the visible weather.
+export function atmosphere(){
+  const r=s.run;
+  if(s.wave===0){
+    const t=r.pair?.chase||0;
+    if(t>=320&&t<442)return 'Water';
+    if(t>=900)return 'Snow';
+  }
+  if(s.wave===1&&r.squad&&!r.squad.done)return 'Storm';
+  return '';
+}
+function transmission(distance){
+  const span=Math.max(s.canvas.width,s.canvas.height);
+  const u=Math.min(1,distance/span);
+  const loss=atmosphere() ? .48 : s.wave<2 ? .12 : 0;
+  return (1-u*loss)*(1-.34*u*u);
+}
+export function beamStep(b,speed){
+  const dx=b.dx*speed,dy=b.dy*speed;
+  if(s.tunnels.length&&obstructed(b,{x:b.x+dx,y:b.y+dy},true))return false;
+  const from=b.pathLength||0;
+  b.pathLength=from+Math.hypot(dx,dy);
+  // Use a ratio so a ricochet or piercing hit keeps its own damage change.
+  b.damage*=transmission(b.pathLength)/transmission(from);
+  return true;
+}
+export function wasteHeat(k,cost){
+  k.temp=Math.min(100,(k.temp||0)+1.5*cost);
+  if(k.temp>=100&&!k.ventTime){
+    k.ventTime=72;k.tried=false;sfx('switch');
+  }
+}
+export function coolEmitter(k){
+  if(k.ventTime>0){
+    k.temp=100*(--k.ventTime/72);
+  }else k.temp=Math.max(0,(k.temp||0)-.30);
+}
+// Only one tracking step per target per simulation frame. Split beams
+// cannot earn a full burn from one volley.
+function dwell(k,e){
+  const t=s.frameCount;
+  if(k.trace!==e||t-k.traceAt>14){k.trace=e;k.burn=0;}
+  else if(t!==k.traceAt)k.burn=Math.min(36,k.burn+t-k.traceAt);
+  k.traceAt=t;
+  return .85+.55*k.burn/36;
+}
+
 // Each magazine has one timing attempt. With multiple empty guns, show
 // the earliest available window, then move on to the next magazine.
 export function timing(){
@@ -16,6 +63,9 @@ export function timing(){
       if(u<=.8&&(!mount||u>progress)){progress=u;mount=m;}
     }
     if(!mount)return;
+  }else if(k.id===1&&k.ventTime&&!k.tried){
+    progress=1-k.ventTime/72;
+    if(progress>.8)return;
   }else if(k.id===1&&k.empty&&!k.tried){
     progress=p.boostMeter/(p.maxBoostMeter*.65);
     if(progress>.8)return;
@@ -30,6 +80,8 @@ export function quickLoad(){
   if(!cue.ready){sfx(m?'magazine':'switch');return;}
   if(m){
     finishReload(m);
+  }else if(k.ventTime){
+    k.ventTime=k.temp=0;
   }else{
     s.player.boostMeter=Math.max(s.player.boostMeter,s.player.maxBoostMeter*.65);
     k.empty=s.run.burnout=false;
@@ -87,6 +139,7 @@ export function landed(b,e,oldHP){
 }
 export function trackedDamage(b,e){
   const k=s.run.kit;
+  if(k?.id===1&&b.beam&&b.mountShot)return dwell(k,e);
   if(b.attackBit&&s.frameCount<e.siegeMark)return 1.30;
   if(k?.tank==='Soak'&&s.frameCount<e.breachEnd&&b.owner==='player')return 1.25;
   if(k?.id===3&&b.pilotShot){
@@ -105,9 +158,9 @@ export function trackedDamage(b,e){
 
 // Only solid wrecks and intact sections block a tether. Clip the segment
 // against each rectangle, so a breached gate really opens a firing lane.
-function obstructed(p,q){
+function obstructed(p,q,tunnelsOnly=false){
   const dx=q.x-p.x,dy=q.y-p.y,den=dx*dx+dy*dy||1;
-  const y=s.run.yard;
+  const y=tunnelsOnly?null:s.run.yard;
   for(const b of y?.scrap||[]){
     if(b.hp<=0)continue;
     const u=Math.max(0,Math.min(1,((b.x-p.x)*dx+(b.y-p.y)*dy)/den));
@@ -125,7 +178,7 @@ export function tether(k,p,t){
   const cost=.24*(1-.15*(k.mods[2]||0));
   const previous=k.link;
   k.link=null;
-  if(k.empty||s.run.empUntil>t||(!p.voltronMode&&p.boostMeter<cost))return;
+  if(k.empty||k.ventTime||s.run.empUntil>t||(!p.voltronMode&&p.boostMeter<cost))return;
   let best=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
@@ -138,8 +191,8 @@ export function tether(k,p,t){
   }
   if(!k.link)return;
   if(!previous||t%11===0)sfx('tetherHum');
-  if(!p.voltronMode)p.boostMeter-=cost;
-  if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage,'energy');
+  if(!p.voltronMode){p.boostMeter-=cost;wasteHeat(k,cost);}
+  if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage*transmission(Math.hypot(k.link.x-p.x,k.link.y-p.y))*dwell(k,k.link),'energy');
 }
 export function drawArsenal(c,k,p,t,arc){
   if(k.link?.health>0){
@@ -160,13 +213,13 @@ export function drawArsenal(c,k,p,t,arc){
   }
   const x=s.canvas.width/2;
   if(k.id===1&&k.mods[8]){
-    c.fillStyle='#11162b';c.fillRect(x-75,159,150,5);
-    c.fillStyle=k.heat>=60?'#ff8375':'#69dfff';c.fillRect(x-75,159,1.5*(k.heat||0),5);
+    c.fillStyle='#11162b';c.fillRect(x-75,176,150,3);
+    c.fillStyle=k.heat>=60?'#ff8375':'#69dfff';c.fillRect(x-75,176,1.5*(k.heat||0),3);
   }
   const cue=timing();
   if(!cue&&!(k.critical>t))return;
   c.save();
-  if(k.id===0&&!p.voltronMode)c.translate(0,10);
+  if(!p.voltronMode)c.translate(0,k.id===1?13:10);
   c.fillStyle='#050c20eb';c.fillRect(x-76,167,152,26);
   c.font='bold 12px monospace';c.textAlign='center';
   if(cue){

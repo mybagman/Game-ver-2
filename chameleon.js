@@ -78,15 +78,17 @@ function screens(pair){
   }
   add(ai,51,Math.PI);
 }
-export function interceptLight(b,damage){
+export function interceptLight(b,damage,weapon){
   const pair=s.run.pair;
   if(!pair?.screens||pair.ai.health<=0)return false;
   for(const {unit,radius,a,closed} of pair.screens){
     if(!unit.barrier||unit.health<=0)continue;
     const dx=b.x-unit.x,dy=b.y-unit.y,d=Math.hypot(dx,dy);
-    if(Math.abs(d-radius)>8)continue;
+    // Sweep the last step so fast shots cannot skip the thin arc.
+    const vx=b.dx??b.vx??0,vy=b.dy??b.vy??0;
+    if(Math.abs(d-radius)>8&&(d>radius||Math.hypot(dx-vx,dy-vy)<radius))continue;
     if(!closed&&dx*Math.cos(a)+dy*Math.sin(a)<d*Math.cos(1.13))continue;
-    s.drainLightBarrier(unit,damage);
+    s.drainLightBarrier(unit,s.weaponDamage(unit,damage,weapon),b);
     return true;
   }
   return false;
@@ -434,7 +436,7 @@ export function drawBrock(c,pair){
     }
     rayArt(c,ray);
   }
-  const label=p.barrier?'BARRIER':p.superMode?'SUPER':'CALLOUS';
+  const label=p.barrier?'REFLECT':p.superMode?'SUPER':'CALLOUS';
   const x=within(p.x,s.canvas.width),y=p.y>s.canvas.height-102?p.y-75:p.y+74;
   c.fillStyle='#060b20';c.fillRect(x-49,y-12,98,22);
   c.fillStyle='#ff745b';c.fillRect(x-49,y-15,98*p.health/p.maxHealth,4);

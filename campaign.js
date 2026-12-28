@@ -207,7 +207,7 @@ export function workshopChoices(){
   if(r.preflight&&step===0)return choices.map(a=>{
     const action=touch.enabled?'Tap':'Press R';
     const hint=k.id===0?action+' on green to reload and fire critical rounds.':
-      k.id===1?action+' on green during burnout to vent and fire critical rounds.':a.hint;
+      k.id===1?action+' on green to vent and fire critical rounds.':a.hint;
     return {...a,cost:0,hint};
   });
   return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
@@ -439,6 +439,7 @@ function phoneDock(item,route,shop){
   const el=id=>pad.querySelector('#'+id);
   el('itemTitle').textContent=item.name+(shop?' • '+caption(item):'');
   el('itemInfo').textContent=description(item)+(shop?' '+item.hint:'');
+  if(item.starter)el('itemInfo').textContent+=' '+axes.map((axis,i)=>axis+' '+profiles[item.classId][i]).join(' · ');
   const choices=el('skillChoices'),show=shop&&!!r.kit;
   choices.hidden=!show;
   el('prevItem').parentElement.hidden=show;
@@ -462,9 +463,44 @@ function phoneDock(item,route,shop){
   el('leaveDock').textContent=r.travel?'Back':'Launch';
   el('leaveDock').onclick=()=>select('l');
 }
+// Relative starting profiles, rated 1–5. Keep axis order fixed as players browse.
+const axes=['Power','Speed','Defence','Support','Uptime'];
+const profiles=[
+  [5,2,3,1,2], // Ballistics
+  [5,3,2,2,2], // Energy
+  [3,1,5,2,4], // Heavy Armour
+  [3,5,1,1,5], // Evasion
+  [2,3,3,5,4]  // Drone Commander
+];
+function statsCircle(c,id,ink){
+  const values=profiles[id];
+  c.save();c.translate(659,225);
+  const points=values.map((_,i)=>[Math.sin(i*2*Math.PI/5),-Math.cos(i*2*Math.PI/5)]);
+  c.lineWidth=1.5;
+  for(let j=1;j<=5;j++){
+    c.beginPath();c.arc(0,0,j*17,0,2*Math.PI);
+    c.strokeStyle=j===5?'#7092b7':'#304966';c.stroke();
+  }
+  c.beginPath();
+  for(const [x,y] of points){c.moveTo(0,0);c.lineTo(x*85,y*85);}
+  c.strokeStyle='#526e92';c.stroke();
+  c.beginPath();
+  points.forEach(([x,y],i)=>c.lineTo(x*values[i]*17,y*values[i]*17));
+  c.closePath();c.fillStyle=ink;c.globalAlpha=.28;c.fill();
+  c.globalAlpha=1;c.strokeStyle=ink;c.lineWidth=3;c.stroke();
+  c.font='bold 18px monospace';c.textAlign='center';
+  points.forEach(([x,y],i)=>{
+    c.beginPath();c.arc(x*values[i]*17,y*values[i]*17,4,0,Math.PI*2);
+    c.fillStyle='#f4faff';c.fill();
+    c.fillText(axes[i]+' '+values[i],x*130,y*110+6,94);
+  });
+  c.restore();
+}
+
 function choiceCard(c,item,count){
   const r=s.run,lane=item.starter?item.lane:r.path[0].lane;
-  const ink=item.tint||r.kit?.tint||colors[lane],white='#f1f6ff',muted='#aec3de',gold='#ffce63';
+  const ink=item.starter?['#ffb65a','#72ffe9','#58dcff','#bcaaff','#f69cff'][item.classId]:item.tint||r.kit?.tint||colors[lane];
+  const white='#f1f6ff',muted='#aec3de',gold='#ffce63';
   function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
   function label(str,x,y,size,color,width=630){
     c.textAlign='center';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,width);
@@ -478,7 +514,10 @@ function choiceCard(c,item,count){
     label(side<0?'‹':'›',x,294,75,ink,100);
     label(side<0?'PREV':'NEXT',x,344,19,white,110);
   }
-  if(item.starter)label((r.cursor+1)+' / '+count,500,127,19,muted);
+  if(item.starter){
+    label('SHIP '+(r.cursor+1)+' / '+count,341,131,20,muted);
+    statsCircle(c,item.classId,ink);
+  }
   else options().forEach((a,i)=>{
     const x=32+312*i,on=i===r.cursor;
     box(x,86,304,81,on?ink:'#203453');
@@ -486,7 +525,8 @@ function choiceCard(c,item,count){
     label(a.cost==null?'COMPLETE':a.cost===0?'FREE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
   });
   c.save();
-  if(!item.starter){c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);}
+  if(item.starter){c.translate(341,208);c.scale(.9,.9);c.translate(-500,-211);}
+  else{c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);}
   const path=item.starter?[{id:0,lane,rank:1}]:r.path;
   if(item.ultimate)apex(c,500,211,1.35,performance.now()/17);
   else{
@@ -497,7 +537,7 @@ function choiceCard(c,item,count){
     if(item.droneType)previewSquad(c,item.type);
   }
   c.restore();
-  label(item.name,500,318,36,ink);
+  label(item.name,item.starter?341:500,318,36,ink,item.starter?320:630);
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
   label(item.hint,500,435,19,muted);
