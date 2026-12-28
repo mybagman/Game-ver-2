@@ -261,7 +261,7 @@ export function yardTurn(hurt){
     b.x+=b.dx;b.y+=b.dy;b.spin+=.018;
     if(distance(b,q)<b.r+9&&!pair?.grab?.held){
       if(!q.ramMode&&!q.dashing&&!q.voltronMode&&t>=(y.safe||0)){
-        hurt(b.thrown?22:16);y.safe=t+32;
+        hurt(b.thrown?22:16,false,!!b.thrown);y.safe=t+32;
       }
       fracture(b,b.hp||0);return false;
     }
@@ -282,7 +282,7 @@ export function yardTurn(hurt){
     const block=gate.plates.find(b=>b.hp>0&&Math.abs(q.x-b.x)<b.width/2+8);
     if(block&&Math.abs(q.y-gate.y)<24&&!gate.hit&&!pair.grab?.held){
       if(q.ramMode)fracture(block,block.hp);
-      gate.hit=true;if(!q.dashing&&!q.ramMode)hurt(20);
+      gate.hit=true;if(!q.dashing&&!q.ramMode)hurt(20,false,false);
     }
     if(gate.y>h+45||f===0)y.gate=null;
   }
@@ -499,35 +499,10 @@ function freezeTurn(pair,k,hurt){
 }
 function reactorTurn(pair,y,hurt){
   const {pilot:p,ai}=pair,{width:w,height:h}=s.canvas;
-  const core=pair.reactor??={age:0,x:w/2,y:h/2};
+  const core=pair.reactor;
   const k=++core.age;
-  if(k===1){
-    pair.grab=pair.arm=pair.salvage=null;pair.shells=[];pair.spikes=[];
-    y.gate=null;sfx('switch');
-  }
-  if(k<=100){
-    steer(p,core.x,core.y,14);
-    if(alive(ai))steer(ai,core.x,core.y,15);
-    if(k===72)sfx('overdrive');
-    if(k===99)pair.assembly={tick:0};
-    if(k<100)return;
-    // Keep Kharn's command identity for targeting, scoring and defeat.
-    Object.assign(p,{turret:true,health:p.maxHealth,size:156,x:core.x,y:core.y,
-      shift:0,exposed:0,plates:[],flare:0,salvoAngle:null});
-    pair.solo=null;y.unlocked=true;
-  }
+  p.releasing=false;
   p.x=core.x=w/2;p.y=core.y=h/2;
-  if(!alive(pair.ai)){
-    core.replaceAt??=k===100?k:k+300;
-    if(k>=core.replaceAt){
-      const hp=pair.ai.maxHealth;
-      pair.ai={type:'heirloom',pilot:'Claw',bond:pair.ai.bond,size:54,
-        health:hp,maxHealth:hp,x:p.x,y:p.y,fromBoss:true,parryChance:.22,
-        guard:0,awakened:false,shownDefeat:true};
-      s.pushEnemy(pair.ai);pair.solo=null;sfx('launch');
-      core.replaceAt=null;
-    }
-  }
   if(!freezeTurn(pair,k,hurt)&&alive(pair.ai)){
     steer(pair.ai,p.x+158*Math.cos(k*.022),p.y+120*Math.sin(k*.022),7);
   }
@@ -587,29 +562,61 @@ function reactorTurn(pair,y,hurt){
   if(f>=124)core.ray=null;
 }
 
+function rebuildClaw(pair){
+  const {ai,pilot:p,clock:t}=pair;
+  if(alive(ai))return;
+  if(pair.rebuildAt==null){
+    pair.rebuildAt=t+300;
+    pair.freeze=pair.grab=pair.cast=null;
+    s.filterLightning(l=>!(l.bondColor&&l.wait>0));
+  }
+  if(t<pair.rebuildAt)return;
+  pair.ai={type:'heirloom',pilot:ai.pilot,bond:ai.bond,size:54,
+    health:ai.maxHealth,maxHealth:ai.maxHealth,x:p.x,y:p.y,fromBoss:true,
+    parryChance:.22,guard:0,awakened:false,shownDefeat:true};
+  s.pushEnemy(pair.ai);
+  pair.rebuildAt=null;pair.ready=t+60;pair.solo=null;
+  sfx('launch');
+}
+
+// Leech uses damage that made it through the player's defences. Destroyed
+// components stay broken. Only Claw has an independent rebuild cycle.
+export function leech(loss){
+  const pair=s.run.pair;
+  if(pair?.page.id!==3||pair.assembly||!alive(pair.pilot)||loss<=0)return;
+  const p=pair.pilot,targets=[];
+  function mend(unit,key,cap,rate){
+    if(unit[key]>=cap)return;
+    unit[key]=Math.min(cap,unit[key]+loss*rate);
+    targets.push(unit);
+  }
+  mend(p,'health',p.maxHealth,.5);
+  if(p.turret)mend(p,'coreShield',p.maxCoreShield,.25);
+  const i=p.plates.length-1;
+  if(i>=0&&p.plates[i]<p.plateCaps[i]){
+    p.plates[i]=Math.min(p.plateCaps[i],p.plates[i]+loss*.25);
+    targets.push(p);
+  }
+  for(const u of [pair.ai,...(pair.servos||[]),...(s.run.yard.saws||[])]){
+    if(alive(u))mend(u,'health',u.maxHealth,.25);
+    if(u.charge!=null&&!u.cool&&!(u.health<=0))mend(u,'charge',38,.25);
+  }
+  if(targets.length)pair.leech={start:pair.clock,targets:[...new Set(targets)]};
+}
+
 export function crusher(pair,hurt){
-  const {ai,pilot:p,clock:t}=pair,q=s.player,{width:w,height:h}=s.canvas;
+  const {pilot:p,clock:t}=pair,q=s.player,{width:w,height:h}=s.canvas;
   const y=s.run.yard;
   if(!y)return;
-  // One minute of simulation time, independent of damage and upgrades.
+  if(pair.assembly)return;
+  if(alive(p))rebuildClaw(pair);
+  const ai=pair.ai;
+  if(alive(p)&&p.turret){
+    reactorTurn(pair,y,hurt);
+    return;
+  }
   y.route=Math.min(3600,(y.route||0)+1);
   if(y.route===3600)y.orbit=(y.orbit||0)+1;
-  if(alive(p)&&(p.turret||p.health<=p.maxHealth/4)){
-    if(!y.pursuit){
-      y.pursuit=true;pair.servos=[];
-      pair.grab=pair.arm=pair.salvage=null;pair.shells=[];pair.spikes=[];
-      sfx('overdrive');
-    }
-    if(y.orbit>=80){
-      reactorTurn(pair,y,hurt);
-      return;
-    }else{
-      p.exposed=0;
-      steer(p,y.gate?.x??w*(.5+.32*Math.sin(t*.013)),h*.21,5);
-      if(alive(ai))steer(ai,p.x+75,p.y+42,6);
-      return;
-    }
-  }else if(!alive(p))pair.reactor=null;
   if(alive(p)){
     if(p.exposed)p.exposed--;
     // Kharn dives through the opening first. The pilot has the remaining

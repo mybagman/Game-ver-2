@@ -1,7 +1,7 @@
 import {strikeStar} from './king.js';
 import {field as specialField,defend,impact} from './specialty.js';
 import {intercept} from './progression.js';
-import {hitWreck,splashWreck} from './graveyard.js';
+import {hitWreck,splashWreck,leech} from './graveyard.js';
 import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
 import {interceptLight,mirrorHit} from './chameleon.js';
@@ -10,7 +10,7 @@ import * as state from './state.js';
 import { createExplosion } from './utils.js';
 
 // Helper function to apply damage to player with shield absorption
-function applyPlayerDamage(damage, guaranteed=false) {
+function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
   if (state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
   if(!guaranteed&&state.player.ramMode)return;
   if(!guaranteed&&intercept())return;
@@ -20,6 +20,7 @@ function applyPlayerDamage(damage, guaranteed=false) {
   const before=state.player.health;
   damage=defend(damage,guaranteed);
   if(!damage)return;
+  const absorbedShield=state.player.shieldActive?state.player.shieldHealth:0;
   sfx('hit');
   
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
@@ -35,6 +36,7 @@ function applyPlayerDamage(damage, guaranteed=false) {
   } else {
     state.player.health -= damage;
   }
+  if(canLeech)leech(Math.min(damage,before+absorbedShield));
   const k=state.run.kit;
   if(k?.tank==='Sustain'&&state.player.health<before){
     k.hullHit=state.frameCount;

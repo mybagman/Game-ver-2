@@ -34,7 +34,7 @@ export function deployPair(pilot){
   if(id===3){
     ai.health=ai.maxHealth=Math.round(hp*1.35);
     ai.parryChance=.22;
-    pilot.plates=[85,110,135];pilot.size=92;
+    pilot.plateCaps=[85,110,135];pilot.plates=[...pilot.plateCaps];pilot.size=92;
     if(s.run.yard)s.run.yard.scrap=[];
   }
   if(id===2)initFortress(s.run.pair);
@@ -153,7 +153,7 @@ export function updatePair(hurt){
     if(ai.guard>0)ai.guard--;
     if((page.id>3)||(!human&&!pair.focus&&!pair.threads&&!pair.twin))fly(ai,pilot,page.id,pair.clock,!human);
   }
-  if(!pair.solo&&(!machine||!human)&&!(human&&pilot.turret)){
+  if(!pair.solo&&(!machine||!human)&&!(human&&page.id===3)){
     pair.solo=machine?ai:pilot;
     if(page.id===1){pair.cycle=0;pair.ray=null;pair.focus=null;pair.twin=null;pilot.barrier=0;}
     pair.cast=null;pair.beat=0;
@@ -200,7 +200,7 @@ export function updatePair(hurt){
   }
   if(page.id===3){
     crusher(pair,hurt);
-    if(pair.reactor){pair.cast=null;pair.beat=0;return;}
+    if(pair.reactor||!machine){pair.cast=null;pair.beat=0;return;}
   }
   if(page.id===2){pinTurn(pair,hurt);return;}
   if(page.id===1)spectaclesTurn(pair,hurt);

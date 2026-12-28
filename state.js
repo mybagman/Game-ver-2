@@ -612,6 +612,20 @@ export function damageEnemy(e,amount){
     const rank=k.mods[11]||0;
     k.drain=Math.min(3+rank,k.drain+(before-Math.max(0,e.health))*(4+rank)/100);
   }
+  // Keep the same target for the wave and scoring systems. Resolve the
+  // lethal hit before exposing the new health pool to any other projectile.
+  const pair=run.pair;
+  if(before>0&&!e.health&&!e.turret&&e===pair?.pilot&&pair.page.id===3){
+    pair.assembly={tick:0,hull:{...e}};
+    pair.reactor={age:99,x:canvas.width/2,y:canvas.height/2};
+    pair.grab=pair.arm=pair.salvage=pair.cast=pair.leech=null;
+    pair.servos=[];pair.shells=[];pair.spikes=[];pair.beat=0;
+    Object.assign(run.yard,{gate:null,scrap:[],route:3600,orbit:80});
+    Object.assign(e,{turret:true,releasing:true,health:e.maxHealth,size:156,
+      x:canvas.width/2,y:canvas.height/2,plates:[],shift:0,exposed:0,flare:0,
+      salvoAngle:null,coreShield:120,maxCoreShield:120});
+    sfx('rupture');
+  }
 }
 function resolveDamage(e,amount){
   // The coastal encounter strips his escort armour and forces an early exit.
@@ -621,14 +635,17 @@ function resolveDamage(e,amount){
   if(closeRange(e))amount*=.12;
   if(e.turret){
     const pair=run.pair;
-    if(pair?.servos?.some(u=>u.health>0))return;
+    if(e.releasing||pair?.servos?.some(u=>u.health>0))return;
+    const blocked=Math.min(e.coreShield,amount);
+    e.coreShield-=blocked;amount-=blocked;
+    if(blocked&&!e.coreShield)sfx('rupture');
     e.health=Math.max(0,e.health-amount);
     if(!e.health&&pair){
       pair.ai.health=0;
       const yard=run.yard;
       for(const saw of yard.saws||[])saw.health=0;
       yard.links=[];yard.saws=[];yard.blades=[];yard.chain=yard.mist=null;yard.mistSlow=0;
-      pair.freeze=pair.reactor=null;pair.spikes=[];
+      pair.rebuildAt=pair.leech=pair.freeze=pair.reactor=null;pair.spikes=[];
     }
     return;
   }
@@ -680,11 +697,6 @@ function resolveDamage(e,amount){
     return;
   }
   if(!e.stage){e.health-=amount;return;}
-  // Keep even a rail shot from skipping the reactor ignition.
-  if(e.plates&&e.stage===3&&!run.yard?.unlocked){
-    e.health=Math.max(e.maxHealth/4,e.health-amount);
-    return;
-  }
   const floor=e.maxHealth*(3-e.stage)/3;
   e.health=Math.max(floor,e.health-amount);
   if(e.health===floor&&floor>0){
