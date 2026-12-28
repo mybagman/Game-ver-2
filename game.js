@@ -301,7 +301,6 @@ export function renderFrame() {
   if(state.wave===10)drawDiamonds();
 
   radioPanel(ctx,canvas.width,canvas.height);
-  drawBreakups(ctx);
   drawBursts(ctx);
   // 5) Enemies / bullets / dropships / mechs / tanks / walkers
   if (typeof drawEnemies === 'function') {
@@ -325,6 +324,9 @@ export function renderFrame() {
     try { drawMechs(); } catch (e) {}
   }
 
+  // Wrecks come forward over the live fleet, beneath shots and the player.
+  if(state.wave!==10)drawDiamonds();
+  drawBreakups(ctx);
   // 6) Bullets and related effects
   if (typeof drawBullets === 'function') {
     try { drawBullets(); } catch (e) {}
@@ -339,10 +341,7 @@ export function renderFrame() {
     try { updateAndDrawReflectionEffects(); } catch (e) {}
   }
 
-  // 7) Items / diamonds / lightning / debris / explosions / homing missiles
-  if (typeof drawDiamonds === 'function') {
-    if(state.wave!==10)drawDiamonds();
-  }
+  // 7) Items / lightning / debris / explosions / homing missiles
   if (typeof drawPowerUps === 'function') {
     try { drawPowerUps(); } catch (e) {}
   }

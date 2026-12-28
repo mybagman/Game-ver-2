@@ -2,7 +2,10 @@
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
-const flight=46,protection=120;
+const flight=150,protection=flight+42;
+const ease=u=>u*u*(3-2*u);
+const sweep=u=>Math.sin(Math.PI*u)**2;
+
 const bound=(x,max)=>Math.max(22,Math.min(max-22,x));
 
 export function approachBoss(){
@@ -17,7 +20,7 @@ export function approachBoss(){
     r.kit.decoy=null;r.kit.cloak=0;r.kit.charges?.clear();
   }
   const side=s.wave>=11,angle=side?0:-Math.PI/2;
-  const x=side?25:w*.24,y=side?h*.79:h-25;
+  const x=side?25:w*.12,y=side?h*.88:h-25;
   r.ingress={start:s.frameCount,side,trail:[]};
   Object.assign(p,{x,y,rotation:angle,targetRotation:angle,vx:0,vy:0,slowTimer:0,
     dashing:false,boosting:false,ramMode:false,invulnerable:true,
@@ -59,42 +62,60 @@ export function flyIn(){
   }
   if(age<=flight){
     const u=age/flight,v=(age-1)/flight;
-    const step=(1-v)**3-(1-u)**3,bank=Math.sin(Math.PI*u)-Math.sin(Math.PI*v);
-    // Add only this tick's flight displacement to the player's own movement.
-    p.x=bound(p.x+(entry.side?(.21*w-25)*step+w*.12*bank:w*.26*step),w);
-    p.y=bound(p.y+(entry.side?-h*.29*step:(25-h*.26)*step-h*.14*bank),h);
-    if(age===15)sfx('boost');
+    const step=ease(u)-ease(v),bank=sweep(u)-sweep(v);
+    // Sweep through the near plane, then bank back into firing position.
+    // Deltas preserve steering input throughout the manoeuvre.
+    p.x=bound(p.x+(entry.side?(.21*w-25)*step+w*.22*bank:w*(.38*step+.31*bank)),w);
+    p.y=bound(p.y+(entry.side?h*(-.38*step-.25*bank):(25-h*.26)*step-h*.24*bank),h);
+    if(age===34)sfx('boost');
+    if(age===93)sfx('turn');
   }
   entry.trail.push({x:p.x,y:p.y});
-  if(entry.trail.length>14)entry.trail.shift();
+  if(entry.trail.length>26)entry.trail.shift();
 }
 
 export function drawEntry(c){
   const {run:r,player:p,canvas:{width:w,height:h}}=s;
   const e=r.ingress;
   if(!e)return 1;
-  const age=s.frameCount-e.start,u=Math.max(0,1-age/flight);
+  const age=s.frameCount-e.start,u=Math.min(1,age/flight);
+  const surge=sweep(u),fade=1-ease(u),zoom=1+2.2*fade+1.6*surge;
   c.save();
-  if(u>0){
-    c.globalAlpha=u*.65;
-    for(let i=0;i<38;i++){
-      const x=(i*193)%w,y=(i*73)%h,z=(age*22+i*117);
-      c.fillStyle=i%4?'#b8fbff':'#ffcc67';
-      if(e.side)c.fillRect(w-z%w,y,85*u,1.6);
-      else c.fillRect(x,z%h,1.6,78*u);
+  if(u<1){
+    // Accelerating perspective streaks radiate from the approach vector.
+    c.save();c.translate(w*(e.side?.79:.5),h*(e.side?.5:.24));
+    const span=Math.hypot(w,h);
+    c.globalAlpha=fade*.31+.43*surge;
+    for(let i=0;i<68;i++){
+      const f=(i*.618+u*1.5+u*u*1.2)%1;
+      c.rotate(2.4);
+      c.fillStyle=i%5?'#89e9ff':'#ffcd71';
+      c.fillRect(60+span*f*f,0,5+(60+125*surge)*f*f,1+f*1.6);
     }
+    c.restore();
     c.lineCap='round';
     for(let i=1;i<e.trail.length;i++){
-      const a=e.trail[i-1],b=e.trail[i];
-      c.strokeStyle='#71edff';c.lineWidth=i*1.6;
-      c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+      const a=e.trail[i-1],b=e.trail[i],k=i/e.trail.length;
+      c.globalAlpha=k*fade;
+      for(const sign of [-1,1]){
+        const dx=e.side?0:sign*6*zoom,dy=e.side?sign*6*zoom:0;
+        c.strokeStyle='#27afff';c.lineWidth=6*zoom*k;
+        c.beginPath();c.moveTo(a.x+dx,a.y+dy);c.lineTo(b.x+dx,b.y+dy);c.stroke();
+        c.strokeStyle='#efffff';c.lineWidth=2*zoom*k;c.stroke();
+      }
+    }
+    for(const delay of [30,46,92]){
+      const t=(age-delay)/36;
+      if(t<0||t>=1)continue;
+      c.globalAlpha=.75*(1-t);c.strokeStyle='#8ffaff';c.lineWidth=5-4*t;
+      c.beginPath();c.ellipse(p.x,p.y,36+210*t,14+80*t,e.side?Math.PI/2:0,0,Math.PI*2);c.stroke();
     }
   }
   const left=1-age/protection;
   c.globalAlpha=.94;c.strokeStyle=left<.25?'#ffcf67':'#73ffff';c.lineWidth=3;
-  c.beginPath();c.arc(p.x,p.y,31+26*u,-Math.PI/2,2*Math.PI*left-Math.PI/2);c.stroke();
+  c.beginPath();c.arc(p.x,p.y,31+17*(zoom-1),-Math.PI/2,2*Math.PI*left-Math.PI/2);c.stroke();
   c.restore();
-  return 1+1.9*u*u;
+  return zoom;
 }
 
 // Local pulses keep enemy movement and the pilot's hitbox visible.

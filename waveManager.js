@@ -10,7 +10,8 @@ import {deployPatrol} from './patrol.js';
 import {planStage,enterFlight} from './stages.js';
 import {startFlight} from './progression.js';
 import {crewPass} from './graveyard.js';
-import {pages} from './story.js';
+import {pages,cutIn} from './story.js';
+import {warning} from './drawing/scroll.js';
 import {deployPilot,leaderSize} from './pilots.js';
 import {spawnAce,mountBatteries,armEncounter} from './command.js';
 import {carrier,approach} from './drawing/armada.js';
@@ -89,7 +90,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   r.commandGroups=[];
   r.pair=null;
   r.deployed=false;
-  r.ingress=r.landingPulse=null;r.breakups=[];r.clearAt=0;r.rewindAt=r.fusionAt=undefined;
+  r.panel=0;r.ingress=r.landingPulse=null;r.breakups=[];r.clearAt=0;r.rewindAt=r.fusionAt=undefined;
   scene('battle');
   if (r.hard) {
     spawns.spawnTriangles(1);
@@ -113,15 +114,21 @@ export function spawnWave(waveIndex,withArrival=false) {
 }
 
 function arrive(){
-  const r=state.run,page=r.chapter;
-  r.visitor=null;
-  r.deployed=true;
-  state.cinematic.playing=false;
+  const r=state.run;
+  r.visitor=null;r.radioUntil=0;
   bankDrops(true);
-  approachBoss();
-  dialogue(page.name.toUpperCase(),page.line);
-  state.cinematic.openingPlayed=true;
+  state.clearLightning();state.clearBullets();
+  r.panel=1;
+  state.cinematic.playing=state.cinematic.openingPlayed=true;
   engine(false);scene('boss');sfx('intercept');
+}
+
+// Deploy only on the last panel so the full shield and flight start together.
+function launchDuel(){
+  const r=state.run,page=r.chapter;
+  r.panel=0;r.deployed=true;
+  state.cinematic.playing=false;
+  approachBoss();
   let officer;
   if([5,7,8].includes(page.id))officer=spawnAce(page.id);
   else if(!r.commandGroups.length)officer=deployPilot(page);
@@ -135,7 +142,7 @@ function arrive(){
   deployPair(officer);
   r.notice=(page.name+'  +  '+r.pair.ai.pilot).toUpperCase();
   r.until=state.frameCount+155;
-  r.radio=page.name+'   /   '+page.line;r.radioUntil=state.frameCount+156;
+  r.radio='GLITCH   /   '+page.hint;r.radioUntil=state.frameCount+156;
 }
 
 function sendFormations(){
@@ -285,6 +292,18 @@ function playPlanetfallCinematic() {
 
 // Render cinematic based on type
 export function renderCinematic(ctx, width, height) {
+  const r=state.run;
+  if(r.panel){
+    const t=r.panel++;
+    if(t<=102)warning(ctx,width,height,r.chapter,t);
+    else{
+      if(t===103)sfx('launch');
+      if(t===120)dialogue(r.chapter.name.toUpperCase(),r.chapter.line);
+      cutIn(ctx,width,height,r.chapter,t-102);
+    }
+    if(t===352)launchDuel();
+    return !!r.panel;
+  }
   if (!cinematicState.active) return false;
   
   cinematicState.frame++;
