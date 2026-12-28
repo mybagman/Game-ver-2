@@ -1,3 +1,4 @@
+import {drawSpring} from './drawing/bullets.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
@@ -132,6 +133,10 @@ export function drawArsenal(c,k,p,t,arc){
     c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);
     c.lineWidth=7;c.strokeStyle='#66eaff66';c.stroke();
     c.lineWidth=2;c.strokeStyle='#d4ffff';c.stroke();
+    const dx=p.x-q.x,dy=p.y-q.y,length=Math.hypot(dx,dy);
+    c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(dy,dx));
+    drawSpring(c,length,7,t*.39,'#59f6ff',6*Math.max(2,Math.round(length/12)),0);
+    c.restore();
     arc(q,9+3*Math.sin(t*.35),'#86faff',.9);
   }
   if(k.lock?.health>0&&t<k.lockUntil)arc(k.lock,(k.lock.size||24)/2+7,'#ffcf70',.9,-Math.PI/2,Math.PI*(k.focus/5-.5),3);

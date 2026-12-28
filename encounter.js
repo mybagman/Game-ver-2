@@ -1,8 +1,8 @@
-// Boss entries use simulation ticks. The pilot keeps steering and firing.
+// Boss entries use simulation ticks. The pilot keeps steering while the guns are locked.
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
-const flight=150,protection=flight+42;
+const flight=66,protection=flight+30;
 const ease=u=>u*u*(3-2*u);
 const sweep=u=>Math.sin(Math.PI*u)**2;
 
@@ -15,13 +15,13 @@ export function approachBoss(){
   for(const group of [s.homingMissiles,s.railGunShots,s.empProjectiles,s.megatonneBombs,
     s.lightningStrikes,s.reflectionEffects,s.minionsToAdd,s.redPunchEffects])group.length=0;
   if(r.yard)Object.assign(r.yard,{scrap:[],shards:[],gate:null,chain:null,blades:[],mist:null,mistSlow:0});
-  r.glideX=r.glideY=r.empUntil=0;r.salvo=null;
+  r.glideX=r.glideY=r.empUntil=0;r.salvo=null;s.setShootCooldown(0);
   if(r.kit){
-    r.kit.decoy=null;r.kit.cloak=0;r.kit.charges?.clear();
+    r.kit.link=null;r.kit.muzzle=null;r.kit.decoy=null;r.kit.cloak=0;r.kit.charges?.clear();
   }
   const side=s.wave>=11,angle=side?0:-Math.PI/2;
   const x=side?25:w*.12,y=side?h*.88:h-25;
-  r.ingress={start:s.frameCount,side,trail:[]};
+  r.ingress={start:s.frameCount,armedAt:s.frameCount+flight,side,trail:[]};
   Object.assign(p,{x,y,rotation:angle,targetRotation:angle,vx:0,vy:0,slowTimer:0,
     dashing:false,boosting:false,ramMode:false,invulnerable:true,
     invulnerableTimer:Math.max(p.invulnerableTimer||0,protection+1)});
@@ -67,11 +67,11 @@ export function flyIn(){
     // Deltas preserve steering input throughout the manoeuvre.
     p.x=bound(p.x+(entry.side?(.21*w-25)*step+w*.22*bank:w*(.38*step+.31*bank)),w);
     p.y=bound(p.y+(entry.side?h*(-.38*step-.25*bank):(25-h*.26)*step-h*.24*bank),h);
-    if(age===34)sfx('boost');
-    if(age===93)sfx('turn');
+    if(age===14)sfx('boost');
+    if(age===40)sfx('turn');
   }
   entry.trail.push({x:p.x,y:p.y});
-  if(entry.trail.length>26)entry.trail.shift();
+  if(entry.trail.length>16)entry.trail.shift();
 }
 
 export function drawEntry(c){
@@ -104,8 +104,8 @@ export function drawEntry(c){
         c.strokeStyle='#efffff';c.lineWidth=2*zoom*k;c.stroke();
       }
     }
-    for(const delay of [30,46,92]){
-      const t=(age-delay)/36;
+    for(const delay of [11,22,41]){
+      const t=(age-delay)/25;
       if(t<0||t>=1)continue;
       c.globalAlpha=.75*(1-t);c.strokeStyle='#8ffaff';c.lineWidth=5-4*t;
       c.beginPath();c.ellipse(p.x,p.y,36+210*t,14+80*t,e.side?Math.PI/2:0,0,Math.PI*2);c.stroke();

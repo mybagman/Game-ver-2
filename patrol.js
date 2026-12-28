@@ -145,3 +145,63 @@ export function drawCaptain(c,e){
   }
   c.restore();
 }
+
+// Common region follows membership, independent of the individual role colours.
+// Split distant wings so empty lanes between groups stay clear.
+const flightColors=['#ffb14c','#69eaff','#ff7999','#baff80','#ca96ff','#ff9562'];
+export function drawRegions(c){
+  const groups=new Map();
+  for(const units of [s.enemies,s.tanks,s.walkers,s.mechs])for(const e of units){
+    if(!(e.health>0)||e.broken)continue;
+    const drone=e.type==='satellite-drone';
+    const lead=e.escort?e.team:e;
+    if(e.escort&&(!(lead.health>0)||!s.enemies.includes(lead)))continue;
+    const key=drone?~e.team:lead.formation;
+    if(key==null)continue;
+    let group=groups.get(key);
+    if(!group){
+      const color=lead.patrol?roles[lead.patrol.focus].color:flightColors[Math.abs(key)%flightColors.length];
+      groups.set(key,group={color,ships:[]});
+    }
+    group.ships.push(e);
+  }
+  for(const {ships,color} of groups.values()){
+    while(ships.length>1){
+      const wing=[ships.pop()];
+      for(const a of wing)for(let j=ships.length-1;j>=0;j--){
+        const b=ships[j];
+        if((a.x-b.x)**2+(a.y-b.y)**2<205**2)wing.push(ships.splice(j,1)[0]);
+      }
+      if(wing.length>1)outline(c,wing,color);
+    }
+  }
+}
+
+function outline(c,wing,color){
+  // Rounded convex hull, including the two-ship capsule case.
+  wing.sort((a,b)=>a.x-b.x||a.y-b.y);
+  function half(points){
+    const edge=[];
+    for(const p of points){
+      while(edge.length>1){
+        const a=edge[edge.length-2],b=edge[edge.length-1];
+        if((b.x-a.x)*(p.y-a.y)>(b.y-a.y)*(p.x-a.x))break;
+        edge.pop();
+      }
+      edge.push(p);
+    }
+    edge.pop();return edge;
+  }
+  const hull=half(wing).concat(half(wing.reverse()));
+  const n=hull.length;
+  if(hull[0].x===hull[1].x&&hull[0].y===hull[1].y)return;
+  c.save();c.beginPath();
+  let normal=bearing(hull[n-1],hull[0])-Math.PI/2;
+  for(let i=0;i<n;i++){
+    const p=hull[i],next=bearing(p,hull[(i+1)%n])-Math.PI/2;
+    c.arc(p.x,p.y,31,normal,next);
+    normal=next;
+  }
+  c.closePath();c.fillStyle=color+'13';c.fill();
+  c.strokeStyle=color+'85';c.lineWidth=1.6;c.stroke();c.restore();
+}

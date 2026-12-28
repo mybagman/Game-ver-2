@@ -1,5 +1,6 @@
 import {specialtyTick,drawSpecialty} from './specialty.js';
 import {chaseSky} from './drawing/descent.js';
+import {drawRegions} from './patrol.js';
 import {flyIn,drawEntry,drawBursts} from './encounter.js';
 import {spiralBanner} from './drawing/lunar.js';
 import {muster,tactics,salvage,insignia} from './ranks.js';
@@ -77,10 +78,11 @@ function simulate(){
   // Updates (order preserved)
   try { updatePlayerMovement(); } catch (e) { console.error('[gameLoop] updatePlayerMovement error:', e); }
   flyIn();
+  const armed=!state.enteringBattle();
   trackScenery(state.run,state.player,state.canvas);
   try { if (online()) updateGoldStarAura(); } catch (e) { console.error('[gameLoop] updateGoldStarAura error:', e); }
   specialtyTick();
-  try { handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
+  try { if(armed)handleShooting(); } catch (e) { console.error('[gameLoop] handleShooting error:', e); }
   try { updateBullets(); } catch (e) { console.error('[gameLoop] updateBullets error:', e); }
   try { updateEmpProjectiles(); } catch (e) { console.error('[gameLoop] updateEmpProjectiles error:', e); }
   try { updateMegatonneBombs(); } catch (e) { console.error('[gameLoop] updateMegatonneBombs error:', e); }
@@ -91,14 +93,14 @@ function simulate(){
   try { updateTunnels(); } catch (e) { console.error('[gameLoop] updateTunnels error:', e); }
   try { updateRedPunchEffects(); } catch (e) { console.error('[gameLoop] updateRedPunchEffects error:', e); }
   try { if (online()) updateGoldStar(); else bankDrops(); } catch (e) { console.error('[gameLoop] updateGoldStar error:', e); }
-  try { if (online()) updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
+  try { if (armed&&online()) updateMiniDrones(); } catch (e) { console.error('[gameLoop] updateMiniDrones error:', e); }
   try { updateEnemies(); } catch (e) { console.error('[gameLoop] updateEnemies error:', e); }
 
   try { updateDebris(); } catch (e) { console.error('[gameLoop] updateDebris error:', e); }
   try { updateCloudParticles(); } catch (e) { console.error('[gameLoop] updateCloudParticles error:', e); }
-  try { if (online()) updateReflectorSystem(); } catch (e) { console.error('[gameLoop] updateReflectorSystem error:', e); }
+  try { if (armed&&online()) updateReflectorSystem(); } catch (e) { console.error('[gameLoop] updateReflectorSystem error:', e); }
   try { updateHomingMissiles(); } catch (e) { console.error('[gameLoop] updateHomingMissiles error:', e); }
-  try { if (online()) updateRailGunSystem(); } catch (e) { console.error('[gameLoop] updateRailGunSystem error:', e); }
+  try { if (armed&&online()) updateRailGunSystem(); } catch (e) { console.error('[gameLoop] updateRailGunSystem error:', e); }
   try { updateRailGunShots(); } catch (e) { console.error('[gameLoop] updateRailGunShots error:', e); }
   try { updateVoltron(); } catch (e) { console.error('[gameLoop] updateVoltron error:', e); }
   try { checkBulletCollisions(); } catch (e) { console.error('[gameLoop] checkBulletCollisions error:', e); }
@@ -300,6 +302,7 @@ export function renderFrame() {
   // Keep live fighters and projectiles in front of Vesper’s flight decks.
   if(state.wave===10)drawDiamonds();
 
+  drawRegions(ctx);
   radioPanel(ctx,canvas.width,canvas.height);
   drawBursts(ctx);
   // 5) Enemies / bullets / dropships / mechs / tanks / walkers

@@ -159,8 +159,40 @@ function drawSonicFront(c,shots,first,last){
   line(1,10,'#46ecff35');
   line(1,5,'#47ffea');
   line(2,2,'#f3ffff');
-  crest(-13-ripple,4,'#9afff5c0');
-  crest(-24-ripple,2,'#5dcfff88');
+  // Follow the live sonic segments so holes remain visible on impact.
+  for(let i=1;i<=6;i++){
+    const lag=i*8+6*(Math.sin(age*.36-i*.86)-Math.sin(age*.36));
+    crest(-lag,3.5,'#9afff5ac');
+  }
+  c.restore();
+}
+
+export function drawSpring(c,length,radius,phase,color,steps=42,taper=.56){
+  c.beginPath();
+  for(let i=0;i<=steps;i++){
+    const u=i/steps,theta=i*Math.PI/3;
+    const along=u+.07*(Math.sin(phase-2*Math.PI*u)-Math.sin(phase));
+    const r=radius*(1-taper*u);
+    const x=-length*along+r*.62*Math.cos(theta),y=r*Math.sin(theta);
+    if(i)c.lineTo(x,y);else c.moveTo(x,y);
+  }
+  c.strokeStyle=color;c.globalAlpha=.23;c.lineWidth=4;c.stroke();
+  c.globalAlpha=.94;c.lineWidth=1.4;c.stroke();
+}
+
+// A travelling compression wave runs along the spring. The bright tip
+// stays on the projectile's actual collision centre, including bank shots.
+function coil(c,b){
+  const age=state.frameCount-b.coilStart+1,phase=age*.39;
+  const orb=b.plasma||b.megaCannon,arc=b.emitter==='arcPulse';
+  const color=b.color==='#fff69b'?b.color:arc?'#d392ff':orb?'#59adff':
+    b.emitter==='particleGun'?'#86ffbc':b.color==='#ed99ff'?b.color:'#59f6ff';
+  const radius=orb?13:arc?7:5;
+  const length=Math.min(age*Math.hypot(b.dx,b.dy), (orb?68:53)*(1+.22*Math.sin(phase)));
+  c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.dy,b.dx));
+  drawSpring(c,length,radius,phase,color);
+  c.fillStyle=color;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
+  c.fillStyle='#efffff';c.beginPath();c.arc(1,0,radius*.61,0,Math.PI*2);c.fill();
   c.restore();
 }
 
@@ -194,6 +226,7 @@ export function drawBullets() {
       drawSonicFront(state.ctx,state.bullets,first,i);
       continue;
     }
+    if(b.coilStart!=null){coil(state.ctx,b);continue;}
     if(b.beam){
       const c=state.ctx;c.save();c.strokeStyle=b.color;c.lineWidth=5;
       c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-b.dx*2,b.y-b.dy*2);c.stroke();c.restore();continue;

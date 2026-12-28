@@ -291,7 +291,11 @@ export function aimPoint(){
   const {x,y}=aimTarget();
   return {x,y};
 }
+export function enteringBattle(){
+  return frameCount<run.ingress?.armedAt;
+}
 export function pushBullet(b) {
+  if((b.owner==='player'||b.owner==='gold')&&enteringBattle())return;
   const k=run.kit;
   if(k?.id===3&&b.owner==='player'&&!b.drone&&!b.rear&&!b.fragment){
     b.pilotShot=true;
@@ -315,6 +319,7 @@ export function pushBullet(b) {
     b.damage = (b.damage ?? 10) * run.damage * (run.kit?.id===4?.65:1) * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
     const energy=k?.id===1&&!b.missile;
+    if(energy&&b.emitter!=='backupPulse')b.coilStart=frameCount;
     const special=energy?(b.emitter||(b.megaCannon||b.plasma?'fluxOrb':b.repulsor?'sonicPulse':b.beam?'particleGun':'ionLaser')):
       b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
       b.repulsor?'repulseGun':player.voltronMode?'fusionGun':b.homing?'seeker':null;
