@@ -62,10 +62,13 @@ function playStep(i,t) {
   }
 }
 const ascent={file:'ascent.mp3',name:'ASCENT',offset:0};
+const clipFor=name=>({name,file:name.toLowerCase().replace(/ /g,'-')+'.mp3',offset:0});
+const bossThemes=['CROWN OF IRON','BREAK THE LIMIT','THREADBARE SKY','SALVAGE HEART'].map(clipFor);
+let bossTheme=ascent;
 const tracks=[
   'AFTERBURN','REDLINE ORBIT','PACIFIC AFTERGLOW','BLACKOUT SIGNAL',
   'FATE ENGINE','SKY BREAKER','LOW TIDE AT DOCK NINE','QUIET ORBIT','MIDNIGHT VECTOR'
-].map(name=>({name,file:name.toLowerCase().replace(/ /g,'-')+'.mp3',offset:0}));
+].map(clipFor);
 // The prologue has its own score and leaves track one ready for combat.
 // "Neon Dawn" — a bright, syncopated attract loop in A major.
 let title=false;
@@ -338,7 +341,7 @@ export function testSound(){
     voice(master,'sine',hz,hz,now+.04+.14*i,.24,.32);
   }
 }
-// An impact scene inherits the current encounter. This keeps Ascent running
+// An impact scene inherits the current encounter. This keeps the score running
 // even after the last boss is removed from the combat roster.
 let boss=false,paused=false,recording=null,outgoing=null;
 const entrance=3.2;
@@ -368,7 +371,7 @@ function loadClip(clip){
     .then(data=>context.decodeAudioData(data))
     .then(buffer=>{
       // A quick skip may finish decoding after the user has moved on.
-      if(clip===ascent||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
+      if(clip===bossTheme||clip===ascent&&bossTheme.failed||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
       mix();
     })
     .catch(()=>{
@@ -396,19 +399,20 @@ function stopRecording(seconds=0){
 }
 function upcoming(){return tracks[(track+1)%tracks.length];}
 function mixScore(){
-  if(channels.music&&(mode==='battle'||boss))loadClip(ascent);
+  const theme=bossTheme.failed?ascent:bossTheme;
+  if(channels.music&&(mode==='battle'||boss))loadClip(theme);
   const playlist=!title&&!prologue&&mode!=='end';
   // Skip unavailable recordings without recursing when the device is offline.
   if(playlist&&!boss)for(let n=0;n<tracks.length&&tracks[track].failed;n++){
     track=(track+1)%tracks.length;
   }
-  const clip=boss&&!ascent.failed?ascent:playlist?tracks[track]:null;
+  const clip=boss&&!theme.failed?theme:playlist?tracks[track]:null;
   if(paused||muted||!channels.music||!clip){stopRecording();return;}
   // If a boss arrives before decoding finishes, let the level keep playing.
-  if(clip===ascent&&!clip.buffer){loadClip(clip);return;}
+  if(clip===theme&&!clip.buffer){loadClip(clip);return;}
   let blend=0;
   if(recording&&recording.clip!==clip){
-    if(clip===ascent){
+    if(clip===theme){
       const old=recording;
       const remaining=old.clip.buffer.duration-old.clip.offset-(ac.currentTime-old.started);
       blend=Math.max(0,Math.min(entrance,remaining));
@@ -419,14 +423,14 @@ function mixScore(){
   for(const song of tracks)if(song!==tracks[track]&&song!==upcoming())song.buffer=null;
   if(clip.failed)return;
   if(!clip.buffer){loadClip(clip);return;}
-  const volume=clip===ascent?1:mode==='impact' ? .12 : mode==='dock' ? .38 : 1;
+  const volume=clip===theme?1:mode==='impact' ? .12 : mode==='dock' ? .38 : 1;
   if(recording){
     // The intro may transition between boss and impact several times.
     if(ac.currentTime>=recording.fadeEnd)recording.gain.gain.setTargetAtTime(volume,ac.currentTime,.07);
     return;
   }
   const source=ac.createBufferSource(),gain=ac.createGain();
-  source.buffer=clip.buffer;source.loop=clip===ascent;
+  source.buffer=clip.buffer;source.loop=clip===theme;
   if(blend)fade(gain.gain,volume,true,blend);
   else gain.gain.value=volume;
   source.connect(gain).connect(master);
@@ -437,7 +441,7 @@ function mixScore(){
   };
   recording={source,gain,clip,started:ac.currentTime,fadeEnd:ac.currentTime+blend};
   source.start(ac.currentTime,clip.offset);
-  if(clip!==ascent)loadClip(upcoming());
+  if(clip!==theme)loadClip(upcoming());
 }
 export function pauseScore(on){
   if(on===paused)return;
@@ -455,14 +459,23 @@ export function toggleSound() {
   if(muted){hush();session('auto');}else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':recording?.clip===ascent?'ASCENT   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track].name+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
-export function scene(name) {
-  if (mode===name) return;
+export function soundLabel() { return muted?'M   UNMUTE':recording?.source.loop?recording.clip.name+'   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track].name+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function scene(name,stage) {
+  // Only a new mission changes the score. Respawns and the impact scene
+  // keep the current theme and playback position.
+  const selected=stage==null?bossTheme:bossThemes[stage]??ascent;
+  if(mode===name&&selected===bossTheme)return;
   const inBattle=name==='boss'||(name==='impact'&&boss);
-  if(boss&&!inBattle){
-    if(recording?.clip===ascent)stopRecording();
-    ascent.offset=0;
-    if(ascent.failed)ascent.failed=false;
+  if((boss&&!inBattle)||selected!==bossTheme){
+    if(recording?.source.loop)stopRecording();
+    bossTheme.offset=ascent.offset=0;
+    bossTheme.failed=ascent.failed=false;
+  }
+  if(selected!==bossTheme){
+    // Keep only one decoded boss score on mobile.
+    bossTheme.buffer=null;
+    ascent.buffer=null;
+    bossTheme=selected;
   }
   boss=inBattle;
   mode=name;mix();engine(false);
