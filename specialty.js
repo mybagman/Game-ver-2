@@ -5,22 +5,22 @@ import {sfx} from './sound.js';
 
 // Each row is a workshop choice, followed by the kit's exclusive modules.
 const kits=[
-  ['Ballistics','Gunner',0,'Timed reloads grant critical fire. Move 15% slower.','Explosive barrage'],
-  ['Energy','Reactor',0,'Vent for critical fire. Weapons spend boost. Weak to EMP.','Unlimited beam waves'],
+  ['Ballistics','Gunner',0,'72 rounds. Timed reloads grant critical fire. Move 15% slower.','Explosive barrage'],
+  ['Energy','Reactor',0,'Laser costs 4.5 boost. Vent for critical fire. Weak to EMP.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
-  ['Evasion','Phantom',1,'Auto-blink through beams. −40 hull, half shields.','Time freeze and blink strikes'],
+  ['Evasion','Phantom',1,'Auto-blink. Up to +60% up close. −40 hull, half shields.','Time freeze and blink strikes'],
   ['Drone Commander','Commander',2,'Glitch leads 3 one-hit drones. −35% ship firepower.','Fleet swarm']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
-  ['Machine gun',120,1.5,5,10],['Gatling cannon',250,3,3,7],
-  ['Scatter cannon',12,1.8,19,48],['Heavy autocannon',30,2.5,12,31],
-  ['Explosive cannon',8,3,27,73],['Siege railgun',5,3.5,36,115]
+  ['Machine gun',72,2.4,5,10],['Gatling cannon',140,4,3,6],
+  ['Scatter cannon',8,2.8,26,48],['Heavy autocannon',14,3.6,18,34],
+  ['Explosive cannon',2,5,60,118],['Siege railgun',1,7,90,200]
 ];
-// Charge per volley, frames, damage.
+// Charge per volley, frames, base damage. Cost is shared across installed emitters.
 const beams=[
-  ['Laser beam',3,5,10],['Plasma cannon',22,30,60],['Chain lightning',12,14,24],
-  ['Crescent waves',11,16,40],['Expanding aura',21,22,48],['Particle beam',4,3,9]
+  ['Laser beam',4.5,5,10],['Plasma cannon',36,42,60],['Chain lightning',15,14,28],
+  ['Crescent waves',17,16,32],['Expanding aura',28,28,44],['Particle beam',3.3,3,6]
 ];
 const modules=[
   [
@@ -112,7 +112,7 @@ function shield(n){
 }
 function choose(id){
   const p=s.player;
-  s.run.kit={id,mods:[],mounts:id<2?[{i:0,ammo:120,reload:0,wait:0}]:[],plates:[],fleet:[],effects:[],
+  s.run.kit={id,mods:[],mounts:id<2?[{i:0,ammo:id?0:guns[0][1],reload:0,wait:0}]:[],plates:[],fleet:[],effects:[],
     blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
   if(id===2){hull(80);shield(40);}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
@@ -152,8 +152,8 @@ export function specialtyItems(){
   if(id===4)return commanderItems(k,row);
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
-    list.push(row(title,id?['','Slow piercing orb. Shreds debris but slows thrust.','Arc to a second nearby enemy.','Sweep a wide arc ahead.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Pierces 3 foes and shreds cover. Recoil and 3.5s reload.':a+' rounds • '+b+'s base reload',
-      id?'Stacks with your weapons and shares boost.':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
+    list.push(row(title,id?['','Slow piercing orb. Shreds debris but slows thrust.','Arc to a second nearby enemy.','Sweep a wide arc ahead.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Single shot • Pierces 3 foes • '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
+      id?a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
         k.mounts.push({i,ammo:id?0:capacity(i),reload:0,wait:0});
       }));
   });
@@ -198,9 +198,9 @@ export function primary(a,boost,fused=false){
   if(!k||k.id>1)return 0;
   const count=k.mounts.length;
   // One common trigger clock, independent firing intervals and magazines.
-  // Budget starts near stock DPS. Extra guns add 20% of the first gun's
-  // budget each, shared across all mounts and normalised for cadence.
-  const scale=.42*(1+.20*(count-1))/count;
+  // Share the burst budget. A slow cannon's volley has a fixed yield
+  // independent of its cooldown, so longer waits cannot amplify damage.
+  const scale=.42*(1+(k.id ? .23 : .19)*(count-1))/count;
   const hose=!k.id&&level(7);
   const hot=k.id&&level(8);
   const cycle=hose||k.mounts.some(m=>(k.id?beams[m.i][2]:guns[m.i][3])===3)?3:5;
@@ -215,15 +215,21 @@ export function primary(a,boost,fused=false){
   for(const mount of k.mounts){
     const i=mount.i;
     if(!fused&&mount.reload>0)continue;
+    if(mount.readyAt>s.frameCount)continue;
     if(mount.wait>0){mount.wait-=cycle;continue;}
     const period=k.id?beams[i][2]:hose&&!i?3:guns[i][3];
-    const base=k.id?beams[i][3]:guns[i][4];
+    const artillery=!k.id&&i>=4;
     const critical=s.frameCount<k.critical?1.5:1;
-    const power=pattern*scale*2*period/base*critical*(hot?.75+.0035*(k.heat||0):1);
-    mount.wait+=period-cycle;
+    const power=pattern*scale*critical*(hot?.75+.0035*(k.heat||0):1)*(hose&&!i ? .6 : 1);
+    // Artillery cycles on the simulation clock even if all other guns
+    // are reloading. Rapid fire cannot turn a broadside into a stream.
+    if(artillery)mount.readyAt=s.frameCount+period;
+    else mount.wait+=period-cycle;
     fireMount(mount,i,power);
   }
-  if(!fired)return -1;
+  // Waiting mounts still consume one trigger interval. Polling them every
+  // frame would speed up other guns whenever the main magazine runs dry.
+  if(!fired)return k.empty?-1:-cycle;
   k.salvos=(k.salvos||0)+1;
   if(!k.id&&level(6)&&k.salvos%(6-level(6))===0)
     for(const side of [-1,1])shot(p,a+side*Math.PI/2,4);
@@ -237,7 +243,7 @@ export function primary(a,boost,fused=false){
   function fireMount(mount,i,power){
     const t=s.frameCount;
     const heavy=k.id?i===1:i===5;
-    if(heavy&&!k.id&&!fused)k.recoil=t+16;
+    if(!k.id&&i>=4&&!fused)k.recoil=t+(i===4?10:16);
     function fan(count,spread,dmg,props,v){
       props.mountShot=true;
       props.heavy=heavy;
@@ -261,7 +267,7 @@ export function primary(a,boost,fused=false){
       const [,,seconds,,dmg]=guns[i],blast=fused||i===4||level(3)>0;
       if(!fused&&--mount.ammo<=0){
         mount.duration=mount.reload=Math.round(seconds*60*(1-.15*level(1)));
-        mount.capacity=capacity(i);mount.tried=false;sfx('magazine');
+        mount.wait=0;mount.capacity=capacity(i);mount.tried=false;sfx('magazine');
       }
       const sticky=!i&&level(8)&&(mount.sequence=(mount.sequence||0)+1)%9===1;
       const igniter=!i&&level(8)&&mount.sequence%9===2;
@@ -277,9 +283,8 @@ export function primary(a,boost,fused=false){
         pierces:level(2)+(i===5?3:0),frags:level(4)},[hose?19:14,15,12,13,10,21][i]);
       return;
     }
-    const [,cost,interval,dmg]=beams[i];
-    // Limit the drain of fast emitters so a new beam still increases output.
-    const drain=Math.min(cost,.72*interval)*(1-.15*level(2))*(1+.025*(count-1))/count;
+    const [,cost,,dmg]=beams[i];
+    const drain=cost*(1-.15*level(2))*(1+.035*(count-1))/count;
     if(!fused&&p.boostMeter<drain){
       k.tried=false;k.empty=true;return;
     }
@@ -630,6 +635,8 @@ export function drawSpecialty(c){
     c.fillStyle='#040d20dc';c.fillRect(x-w/2,159,w,17);
     c.fillStyle=t<k.refreshFlash?'#80ffb9':'#c5c6ff';c.fillText(dash+pursuit+echo,x,172,w-8);
   }
-  c.fillStyle=color;c.fillText((k.mode||'Scout')+'  /  '+detail,x,153,w-8);
+  const bonus=k.id===3&&t<k.closeUntil&&k.closeBonus;
+  c.fillStyle=bonus?'#87ffe3':color;
+  c.fillText((bonus?'Close +'+bonus+'%':k.mode||'Scout')+'  /  '+detail,x,153,w-8);
   c.restore();
 }
