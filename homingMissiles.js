@@ -1,3 +1,4 @@
+import {strikeStar} from './king.js';
 import {sfx} from './sound.js';
 import {hitWreck,splashWreck} from './graveyard.js';
 import {mirrorHit} from './chameleon.js';
@@ -100,7 +101,7 @@ export function updateHomingMissiles() {
     missile.x += missile.vx;
     missile.y += missile.vy;
     if(mirrorHit(missile,AOE_DAMAGE))return false;
-    if(hitWreck(missile,AOE_DAMAGE)){
+    if(strikeStar(missile)||hitWreck(missile,AOE_DAMAGE)){
       applyAOEDamage(missile.x,missile.y,AOE_RADIUS,AOE_DAMAGE);return false;
     }
     

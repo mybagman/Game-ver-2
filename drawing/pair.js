@@ -24,22 +24,22 @@ export function drawPair(c){
   if(page.id===0){
     if(pilot.health>0){
       const jump=pilot.jump;
-      if(jump){
-        const u=1-jump.wait/jump.duration;
-        c.save();c.translate(jump.x,jump.y);
-        for(let i=0;i<8;i++){
-          const a=i*.898+u*1.4,r=i?(48-33*u):0;
-          const size=i?5+4*Math.sin(i+u*6)**2:14+12*u;
-          c.save();c.translate(r*Math.cos(a),r*Math.sin(a));c.rotate(i?a:.25*u);
-          c.beginPath();
-          for(let k=0;k<8;k++){
-            const v=k%2?size*.19:size;
-            c.lineTo(Math.cos(k*Math.PI/4)*v,Math.sin(k*Math.PI/4)*v*1.3);
-          }
-          c.closePath();c.lineJoin='round';c.strokeStyle='#153964';c.lineWidth=3;c.stroke();
-          c.fillStyle=i%2?'#78faff':'#fff5a5';c.fill();c.restore();
+      if(jump)for(const star of jump.stars){
+        if(!star.health)continue;
+        const u=1-jump.wait/jump.duration,locked=star===jump.choice;
+        const size=locked?24:18+2*Math.sin(clock*.25);
+        c.save();c.translate(star.x,star.y);
+        ring(c,0,0,locked?29:23,'#07132c',4);
+        ring(c,0,0,locked?29:23,locked?'#ffb449':'#73edff',2);
+        c.rotate(u*1.57);
+        c.beginPath();
+        for(let k=0;k<16;k++){
+          const r=size*(k%2 ? .29 : k%4 ? .62 : 1);
+          c.lineTo(Math.cos(k*Math.PI/8)*r,Math.sin(k*Math.PI/8)*r);
         }
-        c.restore();
+        c.closePath();c.strokeStyle='#07132c';c.lineWidth=4;c.stroke();
+        c.fillStyle=locked?'#ffb840':'#92fbff';c.fill();
+        ring(c,0,0,4,'#fff',4);c.restore();
       }
       const wake=pilot.wake;
       if(wake&&wake.until>s.frameCount){

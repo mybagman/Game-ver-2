@@ -1,3 +1,4 @@
+import {strikeStar} from './king.js';
 import {hitWreck} from './graveyard.js';
 import {mirrorHit} from './chameleon.js';
 // railgun.js - Rail gun weapon system for Gold Star (replaces homing missiles)
@@ -70,6 +71,7 @@ export function updateRailGunShots() {
     shot.y += shot.vy;
     if(mirrorHit(shot,shot.damage))return false;
     const wreck=hitWreck(shot,shot.damage);
+    if(strikeStar(shot)&&--shot.pierceCount<=0)return false;
     if(wreck){shot.hitEnemies.push(wreck);shot.damage*=.75;
       if(--shot.pierceCount<=0)return false;
     }

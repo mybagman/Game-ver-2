@@ -10,42 +10,97 @@ function step(e,a,speed){
   e.y=bound(e.y+Math.sin(a)*v,s.canvas.height);
 }
 
+// Stars live only for this cast. Keeping them off the enemy roster prevents
+// salvage, wave-clear, contact damage and boss-death events for decoys.
+export function jumpStars(){
+  const pair=s.run.pair;
+  if(pair?.page?.id!==0||pair.pilot.health<=0)return;
+  return pair.pilot.jump?.stars;
+}
+export function strikeStar(b){
+  const stars=jumpStars();
+  if(!stars)return false;
+  const vx=b.dx??b.vx??0,vy=b.dy??b.vy??0;
+  for(const star of stars){
+    if(!star.health)continue;
+    const dx=b.x-star.x,dy=b.y-star.y;
+    const u=Math.min(1,Math.max(0,(dx*vx+dy*vy)/(vx*vx+vy*vy||1)));
+    if(Math.hypot(dx-u*vx,dy-u*vy)>19+(b.size||4)/2)continue;
+    star.health=0;
+    for(let i=0;i<8;i++)s.pushExplosion({x:star.x,y:star.y,
+      dx:3*Math.cos(i*Math.PI/4),dy:3*Math.sin(i*Math.PI/4),color:i%2?'#ffde6a':'#85fffa',life:15,radius:4});
+    sfx('switch');return true;
+  }
+  return false;
+}
+function openStars(e){
+  const {width:w,height:h}=s.canvas,top=Math.min(158,h*.32);
+  const damage=Math.max(0,1-e.health/e.maxHealth);
+  const reach=Math.min(w*.46,Math.max(220,w*.28)+damage*w*.18);
+  const candidates=[],stars=[];
+  for(let row=0;row<4;row++)for(let col=0;col<7;col++){
+    const star={x:56+(w-112)*col/6,y:top+(h-64-top)*row/3,health:1};
+    const d=distance(star,e);
+    if(d<reach*.8||distance(star,s.player)<105)continue;
+    star.cost=Math.abs(d-reach)+Math.random()*50;
+    candidates.push(star);
+  }
+  // Spread the beacons across different firing lanes.
+  while(stars.length<3&&candidates.length){
+    let index=0;
+    for(let i=1;i<candidates.length;i++)if(candidates[i].cost<candidates[index].cost)index=i;
+    const [pick]=candidates.splice(index,1);
+    stars.push(pick);
+    for(const q of candidates)q.cost+=Math.max(0,Math.min(w,h)*.44-distance(q,pick))*3;
+  }
+  if(!stars.length)return;
+  const duration=72-Math.round(18*damage);
+  e.jump={stars,wait:duration,duration};
+  e.rest=duration+58-Math.round(31*damage);
+  sfx('switch');
+}
+function resolveJump(e){
+  const j=e.jump;
+  if(!j.stars.some(q=>q.health)){
+    e.jump=null;e.rest=90;return;
+  }
+  j.wait--;
+  // Choose late, after the player has had time to remove destinations.
+  if(j.wait<=16&&!j.choice?.health){
+    let score=-Infinity;
+    for(const star of j.stars){
+      if(!star.health)continue;
+      let value=distance(star,s.player)+.35*distance(star,e);
+      for(const b of s.bullets){
+        const dx=b.x+16*b.dx-star.x,dy=b.y+16*b.dy-star.y;
+        if(dx*dx+dy*dy<85*85)value-=100;
+      }
+      if(value>score){score=value;j.choice=star;}
+    }
+  }
+  if(j.wait>0)return;
+  e.wake={x:e.x,y:e.y,until:s.frameCount+12};
+  e.x=j.choice.x;e.y=j.choice.y;e.jump=null;
+  sfx('switch');
+}
+
 // Commit to one lateral step when a shot is on an intercept course.
 // The recovery gives a second shot a chance to land.
 export function sidestep(e,king=false){
   if(e.rest>0)e.rest--;
-  if(king&&e.jump){
-    const j=e.jump;
-    if(--j.wait>0)return true;
-    e.wake={x:e.x,y:e.y,until:s.frameCount+9};
-    e.x=j.x;e.y=j.y;e.jump=null;
-    sfx('switch');
-    return true;
-  }
+  if(king&&e.jump){resolveJump(e);return true;}
   if(!e.rest){
     for(const b of s.bullets){
       const dx=e.x-b.x,dy=e.y-b.y,v=Math.hypot(b.dx,b.dy);
       if(b.owner!=='player'||!v)continue;
       const along=(dx*b.dx+dy*b.dy)/v,cross=(dy*b.dx-dx*b.dy)/v;
       if(along<=0||along>v*(king?24:13)||Math.abs(cross)>36)continue;
+      if(king){openStars(e);return !!e.jump;}
       const a=Math.atan2(b.dy,b.dx)+Math.PI/2;
-      const side=cross<0?-1:1;
-      // Only Julius accelerates. Pawn and the cadets retain their old step.
-      const damage=king?Math.max(0,1-e.health/e.maxHealth):0;
-      const reach=48+144*damage*damage;
+      const side=cross<0?-1:1,reach=48;
       const x=e.x+side*(reach+4)*Math.cos(a),y=e.y+side*(reach+4)*Math.sin(a);
-      const top=king?Math.min(158,s.canvas.height*.32):44;
-      const clear=x===bound(x,s.canvas.width)&&y===bound(y,s.canvas.height)&&y>=top;
+      const clear=x===bound(x,s.canvas.width)&&y===bound(y,s.canvas.height);
       e.dodge=a+(side*(clear?1:-1)<0?Math.PI:0);
-      if(king){
-        // Freeze the destination so the sparkles and arrival agree exactly.
-        const length=reach*(e.slowTimer>0?1-(e.slowedBy||0):1);
-        const wait=16-Math.round(5*damage);
-        e.jump={x:bound(e.x+length*Math.cos(e.dodge),s.canvas.width),
-          y:Math.max(top,bound(e.y+length*Math.sin(e.dodge),s.canvas.height)),wait,duration:wait};
-        e.rest=68-Math.round(46*damage);
-        return true;
-      }
       e.steps=8;
       e.stride=reach/e.steps;
       e.rest=68;
@@ -96,7 +151,7 @@ export function kingTurn(pair,hurt){
       }
     }else{
       pair.fury=Math.min(480,(pair.fury||0)+(k.rage?1.65:1)+Math.max(0,(pair.hp??k.health)-k.health)*.45);
-      if(pair.fury>=480){
+      if(pair.fury>=480&&!k.jump){
         const a=k.heading;
         pair.beam={x:k.x,y:k.y,angle:a,ux:Math.cos(a),uy:Math.sin(a),width:28};
         pair.check=60;k.steps=0;
@@ -105,7 +160,7 @@ export function kingTurn(pair,hurt){
     pair.hp=k.health;
     if(k.shift||meet||pair.breakTime||pair.check||pair.flash)k.jump=null;
     if(!k.shift&&!meet&&!pair.breakTime&&!pair.check&&!pair.flash){
-      if((!k.jump&&!solo&&wave>=188&&wave<204)||!sidestep(k,true)){
+      if((!k.jump&&!solo&&wave>=132&&wave<204)||!sidestep(k,true)){
         const banking=pair.chase>85;
         const orbit=t*.014+Math.max(0,pair.chase-85)*.003;
         const goal={x:s.canvas.width*(.5+.31*Math.sin(orbit)),

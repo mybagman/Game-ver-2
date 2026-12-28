@@ -8,7 +8,7 @@ const kits=[
   ['Energy','Reactor',0,'Boost-powered fire. EMP drains extra charge.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Blink and slow bullets. −15 hull, half shields.','Time freeze and blink strikes'],
-  ['Drone Commander','Commander',2,'Start with 3 drones. −35% ship firepower.','Fleet swarm']
+  ['Drone Commander','Commander',2,'Glitch leads 3 one-hit drones. −35% ship firepower.','Fleet swarm']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
@@ -400,7 +400,7 @@ export function specialtyTick(){
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
   k.sync=online&&(p.voltronMode||distance(p,g)<=Math.max(90,s.goldStarAura.radius));
-  if(k.id===2||k.id===4)k.target=target(p,true);
+  if(k.id===2)k.target=target(p,true);
   k.mode=online?k.sync?kits[k.id][1]:'Scout':'Offline';
   if(online&&!k.sync){
     recharge(.12*r.regen);

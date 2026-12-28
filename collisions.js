@@ -1,3 +1,4 @@
+import {strikeStar} from './king.js';
 import {field as specialField,defend,impact} from './specialty.js';
 import {intercept} from './progression.js';
 import {hitWreck,splashWreck} from './graveyard.js';
@@ -274,7 +275,7 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
-    if(hitWreck(b,damage)){
+    if(strikeStar(b)||hitWreck(b,damage)){
       applyPlasmaAOE(b);
       state.bullets.splice(bi,1);continue;
     }

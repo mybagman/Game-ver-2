@@ -3,7 +3,7 @@ import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {fusionLane} from './voltron.js';
 import {servoField} from './graveyard.js';
 import {drift,denial} from './lunar.js';
-import {royalField} from './king.js';
+import {royalField,jumpStars} from './king.js';
 import {touch,aim} from './touch.js';
 import { sfx } from './sound.js';
 import * as state from './state.js';
@@ -427,6 +427,8 @@ export function updateBullets() {
       // Share one snapshot across the volley. Keep missed lists lazy.
       if(!targets){
         targets=[];
+        const stars=jumpStars();
+        if(stars)for(const star of stars)if(star.health)targets.push(star);
         for(const group of [state.enemies,state.diamonds,state.tanks,state.walkers,state.mechs,state.dropships])
           for(const e of group)if(e?.health>0&&(e.type!=='diamond'||e.vulnerable))targets.push(e);
       }

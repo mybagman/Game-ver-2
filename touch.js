@@ -1,3 +1,4 @@
+import {jumpStars} from './king.js';
 import {active} from './progression.js';
 import * as s from './state.js';
 import {soundButton,testSound,unlock, nextTrack, toggleSound, engine} from './sound.js';
@@ -111,6 +112,13 @@ export function aim(){
       }
       if(d<dist){best={x,y};dist=d;}
     }
+  }
+  // Steering near a beacon lets auto-fire cut off that route.
+  const stars=jumpStars();
+  if(stars)for(const star of stars){
+    if(!star.health)continue;
+    const x=star.x-s.player.x,y=star.y-s.player.y,d=x*x+y*y;
+    if(d<dist){best={x,y};dist=d;}
   }
   // Keep the enemy lock unless debris is about to cross the pilot's path.
   const yard=s.run.yard;
