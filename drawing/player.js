@@ -222,14 +222,29 @@ export function drawPlayer(zoom=1) {
   c.restore();
   const clone=r.kit?.decoy,hidden=state.aimTarget()!==p;
   if(clone?.end>t&&r.kit.mods[4]){
-    c.save();c.globalAlpha=.65;c.globalCompositeOperation='lighter';
+    c.save();
+    c.strokeStyle='#81ffff';c.lineWidth=3;
+    for(const hit of clone.catches){
+      const u=(t-hit.t)/10;
+      if(u>=1)continue;
+      c.globalAlpha=1-u;c.beginPath();
+      c.moveTo(hit.x+(clone.x-hit.x)*u,hit.y+(clone.y-hit.y)*u);
+      c.lineTo(clone.x,clone.y);c.stroke();
+    }
+    c.globalAlpha=.78;c.globalCompositeOperation='lighter';
     drawPlayer8Bit(c,clone,zoom);
     c.fillStyle='#98f9ff';
     for(let i=-2;i<=2;i++)c.fillRect(clone.x-12*zoom,clone.y+(i*5+t%4)*zoom,24*zoom,zoom);
+    c.globalAlpha=1;c.globalCompositeOperation='source-over';
+    const x=Math.max(36,Math.min(state.canvas.width-36,clone.x)),y=clone.y<50?clone.y+32:clone.y-32;
+    c.fillStyle='#051532ef';c.fillRect(x-33,y-10,66,19);
+    c.fillStyle='#89ffff';c.font='bold 13px monospace';c.textAlign='center';c.textBaseline='middle';
+    c.fillText('ECHO ×'+clone.shots,x,y);
+    c.fillRect(x-33,y+9,66*(clone.end-t)/clone.life,2);
     c.restore();
   }
   if(!hidden&&!state.phased())drawThrusterParticles(c,p);
-  c.save();c.globalAlpha=hidden?.28:state.phased()?.5:1;
+  c.save();c.globalAlpha=hidden?.64:state.phased()?.5:1;
 
   // draw 8-bit sprite centered on player.x, player.y
   if(state.player.voltronMode){

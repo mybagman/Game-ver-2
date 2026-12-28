@@ -55,7 +55,7 @@ const modules=[
   ],[
     ['Temporal aura','Stronger shot slowdown and 10% more beam resistance per rank.'],['Second chance','Shorter lethal dodge cooldown.'],
     ['Blink','Increase dash teleport distance.'],['Phase shift','Extend invulnerability after blinking.'],
-    ['Afterimage','Blink to cloak and leave a moving hologram that draws enemy aim.'],['Reflex drive','Auto-dodge shots and cut beam cooldown by 0.75s per rank.'],
+    ['Afterimage','Blink or incoming fire deploys a decoy that draws aim and catches shots.'],['Reflex drive','Auto-dodge shots and cut beam cooldown by 0.75s per rank.'],
     ['Graze','Near misses restore boost.'],['Time fracture','Slow all shots after blinking.'],
     ['Chain teleport','Consecutive blinks before cooldown.',2],['Emergency recall','Return to Glitch on low hull.'],
     ['Pursuit','Refresh blink on a kill or six hits on one foe. 2s recovery, shorter per rank.'],
@@ -159,7 +159,9 @@ export function specialtyItems(){
   });
   modules[id].forEach(([title,desc,max=3],i)=>{
     const rank=level(i);
-    list.push(row(title,desc,name+' • '+ai,lane,rank,max,rank<max?[20,35,55][rank]:undefined,()=>upgrade(id,i)));
+    const next=Math.min(rank+1,max);
+    const hint=id===3&&i===4?(2+next)+' shots • '+(1.5+(next-1)*.5)+'s lure • auto every '+(6-next)+'s':name+' • '+ai;
+    list.push(row(title,desc,hint,lane,rank,max,rank<max?[20,35,55][rank]:undefined,()=>upgrade(id,i)));
   });
   return list;
 }
@@ -317,19 +319,57 @@ export function mobility(){
   const thrust=s.frameCount<k?.recoil&&!s.player.dashing?.65:1;
   return thrust*([0.85,1,0.7,1.4,1][k?.id]??1);
 }
+function positionEcho(d,p){
+  const {width,height}=s.canvas;
+  d.x=Math.max(24,Math.min(width-24,p.x+d.offsetX));
+  d.y=Math.max(24,Math.min(height-24,p.y+d.offsetY));
+  // Keep the two ships distinct even if a blink ends against a wall.
+  if(distance(d,p)<55){
+    d.offsetX=p.x<width/2?90:-90;
+    d.offsetY=0;
+    d.x=p.x+d.offsetX;d.y=p.y;
+  }
+  d.rotation=p.rotation;
+}
+function afterimage(k,p,t,offsetX,offsetY){
+  const rank=level(4),life=60+30*rank;
+  const d=k.decoy={offsetX,offsetY,size:p.size,end:t+life,life,shots:2+rank,catches:[]};
+  positionEcho(d,p);
+  k.cloak=d.end;
+  pulse(d,64,'#69fff2');
+}
+function interceptEcho(k,p,t,l,range){
+  if(l.destination||l.wait>0)return false;
+  const speed=Math.hypot(l.dx,l.dy);
+  if(!speed)return false;
+  const x=p.x-l.x,y=p.y-l.y;
+  const threat=range<160&&x*l.dx+y*l.dy>0&&
+    Math.abs(x*l.dy-y*l.dx)<speed*(p.size/2+(l.water||0)+3);
+  if(threat&&!(k.decoy?.end>t)&&!(t<k.autoEchoAt)&&!p.invulnerable&&!p.boosting&&!s.phased()&&!p.voltronMode){
+    const side=((s.canvas.width/2-p.x)*l.dy-(s.canvas.height/2-p.y)*l.dx>=0?100:-100)/speed;
+    afterimage(k,p,t,l.dy*side,-l.dx*side);
+    k.autoEchoAt=t+60*(6-level(4));
+  }
+  const d=k.decoy;
+  if(!d||d.end<=t||!d.shots||(!threat&&distance(l,d)>24+speed))return false;
+  // Take the shot out of collision handling immediately. Only its trail travels
+  // to the hologram, so crossing that trail cannot hurt the player or Glitch.
+  d.shots--;
+  d.catches.push({x:l.x,y:l.y,t});
+  pulse(d,37,'#98f9ff');
+  return true;
+}
 function blink(x,y){
   const k=kit(),p=s.player,t=s.frameCount;
   pulse(p,50,'#a68aff');
   const a=Math.atan2(y-p.y,x-p.x);
-  if(level(4)||k.sync){
-    k.decoy={x:p.x,y:p.y,rotation:p.rotation,size:p.size,end:t+20+30*level(4)};
-    if(level(4))k.cloak=t+20+10*level(4);
-  }
+  const oldX=p.x,oldY=p.y;
   if(level(12))k.blade={a,end:t+12};
   p.x=Math.max(24,Math.min(s.canvas.width-24,x));
   p.y=Math.max(24,Math.min(s.canvas.height-24,y));
   s.run.glideX=s.run.glideY=0;
-  if(k.decoy){k.decoy.lastX=p.x;k.decoy.lastY=p.y;}
+  if(level(4))afterimage(k,p,t,oldX-p.x,oldY-p.y);
+  else if(k.sync)k.decoy={x:oldX,y:oldY,end:t+20};
   // Phasing sheds soft control effects. Hard captures still lock manual input.
   p.slowTimer=0;
   if(s.run.yard)s.run.yard.mistSlow=0;
@@ -464,7 +504,9 @@ export function field(l){
   if(k.blade?.end>t&&d<=84&&Math.cos(bearing(p,l)-k.blade.a)>.5-.18*(level(12)-1)){
     pulse(l,19,'#bafcff');sfx('parry');return 0;
   }
-  if(k.decoy?.end>t&&!l.lured&&distance(k.decoy,l)<100){
+  if(level(4)){
+    if(interceptEcho(k,p,t,l,d))return 0;
+  }else if(k.decoy?.end>t&&!l.lured&&distance(k.decoy,l)<100){
     const a=bearing(l,k.decoy),v=Math.hypot(l.dx,l.dy);
     l.dx=v*Math.cos(a);l.dy=v*Math.sin(a);l.lured=true;
   }
@@ -523,11 +565,7 @@ export function specialtyTick(){
   else if(k.id===3){
     const d=k.decoy;
     if(d&&t>=d.end)k.decoy=null;
-    else if(d&&level(4)){
-      d.x=Math.max(20,Math.min(s.canvas.width-20,d.x+p.x-d.lastX));
-      d.y=Math.max(20,Math.min(s.canvas.height-20,d.y+p.y-d.lastY));
-      d.rotation=p.rotation;d.lastX=p.x;d.lastY=p.y;
-    }
+    else if(d&&level(4))positionEcho(d,p);
     if(p.voltronMode&&t%48===0){
       escape();for(let i=0;i<8;i++)shot(p,i*Math.PI/4,12,{homing:true});
     }else if(k.sync&&level(9)&&p.health<p.maxHealth*.3&&t>=k.recallAt){
@@ -581,8 +619,9 @@ export function drawSpecialty(c){
     const dash=p.dashCooldown>9?'Blink '+(p.dashCooldown/60).toFixed(1)+'s':'Blink ×'+left;
     const pursuit=!level(10)?'':t<k.refreshFlash?' • RESET':t<k.refreshAt?
       ' • Reset '+((k.refreshAt-t)/60).toFixed(1)+'s':' • Hits '+(t<k.streakEnd?Math.min(6,k.streak):0)+'/6';
-    c.fillStyle='#040d20dc';c.fillRect(x-88,159,176,17);
-    c.fillStyle=t<k.refreshFlash?'#80ffb9':'#c5c6ff';c.fillText(dash+pursuit,x,172,168);
+    const echo=!level(4)?'':' • Auto echo '+(t<k.autoEchoAt?Math.ceil((k.autoEchoAt-t)/60)+'s':'ready');
+    c.fillStyle='#040d20dc';c.fillRect(x-w/2,159,w,17);
+    c.fillStyle=t<k.refreshFlash?'#80ffb9':'#c5c6ff';c.fillText(dash+pursuit+echo,x,172,w-8);
   }
   c.fillStyle=color;c.fillText((k.mode||'Scout')+'  /  '+detail,x,153,w-8);
   c.restore();
