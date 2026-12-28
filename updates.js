@@ -339,7 +339,7 @@ export function handleShooting() {
     
     if(p.voltronMode){
       const special=primary(baseAngle,1,true);
-      if(special){state.setShootCooldown(special);return;}
+      if(special){state.setShootCooldown(Math.abs(special));return;}
       const lane=fusionLane(),count=[7,3,5][lane];
       for(let i=0;i<count;i++){
         const angle=baseAngle+(i-(count-1)/2)*.105,orbit=state.frameCount*.045+i*Math.PI/2;
@@ -369,7 +369,13 @@ export function handleShooting() {
     }
     const speed=10+2*r.velocity;
     const cycle=primary(baseAngle,patternBoost);
-    if(cycle<0){state.setShootCooldown(cycle===-2?12:1);return;}
+    if(cycle===-1||cycle===-2){state.setShootCooldown(cycle===-2?12:1);return;}
+    // Carry fractional frames so each fire-rate rank matters.
+    const period=Math.max(cycle?2:3,(Math.abs(cycle)||10)/(state.player.fireRateBoost*state.run.rate*fireRate()*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
+    state.run.shotFraction=period%1;
+    state.setShootCooldown(Math.floor(period));
+
+    if(cycle<0)return;
     // A faster mount must not also multiply rear, wing and payload fire.
     r.payloadClock=(r.payloadClock??10)+(cycle||10);
     const trigger=r.payloadClock>=10;
@@ -413,11 +419,6 @@ export function handleShooting() {
         }
       }
     }
-    // Carry fractional frames so each fire-rate rank matters.
-    const period=Math.max(cycle?2:3,(cycle||10)/(state.player.fireRateBoost*state.run.rate*fireRate()*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
-    state.run.shotFraction=period%1;
-    state.setShootCooldown(Math.floor(period));
-
     state.setFireIndicatorAngle(state.firingIndicatorAngle + Math.PI / 2);
   }
 }

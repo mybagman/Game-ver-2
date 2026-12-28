@@ -365,7 +365,7 @@ export function checkBulletCollisions() {
       const mech = state.mechs[mi];
       if (hits(b,mech,45)) {
         if (mech.shieldActive && mech.shieldHealth > 0) {
-          mech.shieldHealth -= getBulletDamage(b);
+          mech.shieldHealth -= getBulletDamage(b)*trackedDamage(b,mech);
           if (mech.shieldHealth <= 0) {
             mech.shieldActive = false;
           }
@@ -431,7 +431,7 @@ export function checkBulletCollisions() {
         for (let ci = e.cores.length - 1; ci >= 0; ci--) {
           const core = e.cores[ci];
           if (hits(b,core,25)) {
-            core.health -= getBulletDamage(b);
+            core.health -= getBulletDamage(b)*trackedDamage(b,core);
             state.bullets.splice(bi, 1);
             createExplosion(core.x, core.y, "cyan");
             if (core.health <= 0) {
@@ -444,7 +444,7 @@ export function checkBulletCollisions() {
 
         if(state.bullets[bi]!==b)break;
         if (e.cores.length === 0 && hits(b,e,e.size / 2)) {
-          state.damageEnemy(e,getBulletDamage(b)*1.5); // Mother core takes 1.5x damage
+          state.damageEnemy(e,getBulletDamage(b)*1.5*trackedDamage(b,e),weaponType(b),b); // Mother core takes 1.5x damage
           state.bullets.splice(bi, 1);
           createExplosion(e.x, e.y, "red");
           if (e.health <= 0) {
@@ -460,7 +460,7 @@ export function checkBulletCollisions() {
       if (e.type === "reflector") {
         if (hits(b,e,Math.max(e.width,e.height)*.6)) {
           state.bullets.splice(bi,1);
-          e.health -= getBulletDamage(b);
+          e.health -= getBulletDamage(b)*trackedDamage(b,e);
           applyPlasmaAOE(b,e);
           if (e.health <= 0) { 
             createExplosion(e.x, e.y, "purple"); 
@@ -476,7 +476,7 @@ export function checkBulletCollisions() {
           const bulletDamage = getBulletDamage(b);
           const armour=e.ace?.item==='gauntlet'&&!e.braking ? .16:1;
           const before=e.health;
-          state.damageEnemy(e,(b.owner === "player" ? bulletDamage*trackedDamage(b,e) : 6)*armour,weaponType(b));
+          state.damageEnemy(e,(b.owner === "player" ? bulletDamage*trackedDamage(b,e) : 6)*armour,weaponType(b),b);
           landed(b,e,before);
           applyPlasmaAOE(b,e);
           
@@ -541,7 +541,7 @@ export function checkBulletCollisions() {
         }
         
         const before=d.health;
-        state.damageEnemy(d,totalDamage*trackedDamage(b,d));
+        state.damageEnemy(d,totalDamage*trackedDamage(b,d),weaponType(b),b);
         landed(b,d,before);
         applyPlasmaAOE(b,d);
         applyKnockback(d,b,3);

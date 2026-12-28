@@ -84,6 +84,15 @@ export function landed(b,e,oldHP){
 }
 export function trackedDamage(b,e){
   const k=s.run.kit;
+  if(k?.id===3&&b.pilotShot){
+    // Measure from the hull so large bosses offer the same attack window.
+    const gap=Math.hypot(e.x-s.player.x,e.y-s.player.y)-(e.size||32)/2;
+    const bonus=Math.max(0,Math.min(.60,(240-gap)/350));
+    if(bonus>0){
+      k.closeBonus=Math.round(100*bonus);k.closeUntil=s.frameCount+20;
+    }
+    return 1+bonus;
+  }
   if(!b.tracker||k?.lock!==e||s.frameCount>=k.lockUntil)return 1;
   const d=Math.hypot(e.x-s.player.x,e.y-s.player.y);
   return d>=100&&d<=360?1+.055*k.focus:1;

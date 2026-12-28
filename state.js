@@ -659,7 +659,7 @@ export function coreDrag(shot){
   const approaching=x*(shot.dx??shot.vx)+y*(shot.dy??shot.vy)<0;
   return approaching&&x*x+y*y<p.slowRadius**2 ? .5 : 1;
 }
-export function damageEnemy(e,amount,weapon){
+export function damageEnemy(e,amount,weapon,shot){
   if(weapon&&e.resist===weapon&&e.team?.health>0){
     amount*=.6;e.resistFlash=frameCount+7;
   }
@@ -668,7 +668,7 @@ export function damageEnemy(e,amount,weapon){
     e.resistUntil=frameCount+7;
   }
   const before=e.health;
-  resolveDamage(e,amount);
+  resolveDamage(e,amount,shot);
   // Drain only real HP loss. Ignore absorbed damage, flybys and overkill.
   const k=run.kit;
   if(k?.tank==='Sustain'&&!e.flyby&&before>0&&e.health<before&&player.health>0&&player.health<player.maxHealth){
@@ -702,12 +702,14 @@ export function damageEnemy(e,amount,weapon){
     sfx('rupture');
   }
 }
-function resolveDamage(e,amount){
+function resolveDamage(e,amount,shot){
   // The coastal encounter strips his escort armour and forces an early exit.
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
   if(e.health<=0||e.shift||e.cores?.length||e.type==='diamond'&&!e.vulnerable)return;
-  if(closeRange(e))amount*=.12;
+  // Evasion rewards direct pilot hits inside the usual standoff radius.
+  // Collision damage, splash and drone fire retain their existing rules.
+  if(closeRange(e)&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
   if(e.coreShip||e.turret){
     const pair=run.pair;
     if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;
