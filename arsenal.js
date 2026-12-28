@@ -1,3 +1,4 @@
+import {finishReload} from './ballistics.js';
 import {drawSpring} from './drawing/bullets.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -28,7 +29,7 @@ export function quickLoad(){
   (m||k).tried=true;
   if(!cue.ready){sfx(m?'magazine':'switch');return;}
   if(m){
-    m.reload=0;m.wait=0;m.ammo=m.capacity;
+    finishReload(m);
   }else{
     s.player.boostMeter=Math.max(s.player.boostMeter,s.player.maxBoostMeter*.65);
     k.empty=s.run.burnout=false;
@@ -164,6 +165,8 @@ export function drawArsenal(c,k,p,t,arc){
   }
   const cue=timing();
   if(!cue&&!(k.critical>t))return;
+  c.save();
+  if(k.id===0&&!p.voltronMode)c.translate(0,10);
   c.fillStyle='#050c20eb';c.fillRect(x-76,167,152,26);
   c.font='bold 12px monospace';c.textAlign='center';
   if(cue){
@@ -175,6 +178,7 @@ export function drawArsenal(c,k,p,t,arc){
   }else{
     c.fillStyle='#ffd36e';c.fillText('CRITICAL  '+((k.critical-t)/60).toFixed(1)+'s',x,184);
   }
+  c.restore();
 }
 
 // Use the actual lock origins during existing wind-ups, without drawing

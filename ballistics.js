@@ -1,0 +1,49 @@
+// Stock is measured in full magazines, so a siege box holds one shell.
+export function arm(i,capacity){
+  return {i,capacity,ammo:capacity,spares:2,reload:0,wait:0,heat:0,vent:0};
+}
+export function supply(k){
+  let added=0;
+  for(const m of k.mounts){
+    if(m.spares>=2)continue;
+    m.spares++;added++;
+    if(!m.ammo&&!m.reload){m.reload=m.duration;m.tried=false;}
+  }
+  k.dry=0;
+  return added;
+}
+export function finishReload(m){
+  m.reload=m.wait=0;
+  if(m.spares>0){m.spares--;m.ammo=m.capacity;}
+}
+export function cool(m){
+  if(m.vent>0)m.vent--;
+  m.heat=Math.max(0,m.heat-(m.vent||m.reload?2:.34));
+}
+export function recoil(m){
+  m.heat=Math.min(100,m.heat+[3.3,2.4,10,8,24,36][m.i]);
+  if(m.heat>=100)m.vent=45;
+  return Math.max(0,m.heat-65)*.001*Math.sin(m.ammo*2.4);
+}
+
+// Use distance travelled rather than elapsed time so slow fields don't
+// consume range. Only the first two stages have atmospheric drift.
+const ranges=[1.03,.98,.72,1.12,1.16,1.35];
+export function flight(b,speed,wave,span,frame){
+  const step=Math.sqrt(b.dx*b.dx+b.dy*b.dy)*speed;
+  const range=span*ranges[b.gun];
+  b.travel=(b.travel||0)+step;
+  if(b.travel>range)return false;
+  if(wave<2){
+    const drag=1-.0025*speed;
+    b.dx=b.dx*drag+.006*speed*Math.sin(frame/140);
+    b.dy=b.dy*drag+.008*speed;
+    b.damage*=drag;
+  }
+  if(!b.spent&&b.travel>.72*range){
+    b.spent=true;b.damage*=.86;
+    if(b.pierces>0)b.pierces--;
+  }
+  return true;
+}
+export const bypass=b=>b?.gun==null?0:b.spent ? .1 : .25;

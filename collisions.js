@@ -1,3 +1,4 @@
+import {bypass} from './ballistics.js';
 import {landed,trackedDamage,breakStreak} from './arsenal.js';
 import {strikeStar} from './king.js';
 import {field as specialField,defend,impact,absorb} from './specialty.js';
@@ -366,7 +367,14 @@ export function checkBulletCollisions() {
       const mech = state.mechs[mi];
       if (hits(b,mech,45)) {
         if (mech.shieldActive && mech.shieldHealth > 0) {
-          mech.shieldHealth -= getBulletDamage(b)*trackedDamage(b,mech);
+          const damage=getBulletDamage(b)*trackedDamage(b,mech);
+          const hull=damage*bypass(b);
+          mech.shieldHealth-=damage-hull;
+          if(hull){
+            const before=mech.health;
+            mech.health-=hull;
+            landed(b,mech,before);
+          }
           if (mech.shieldHealth <= 0) {
             mech.shieldActive = false;
           }

@@ -1,3 +1,4 @@
+import {arm,supply} from './ballistics.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
@@ -20,7 +21,8 @@ export const boosts=[
   {name:'ROCKET',detail:'Rocket launcher',color:'#ffd862'},
   {name:'REPAIR',detail:'Repair 5 hull',color:'#44ffde'},
   {name:'BOOST',detail:'Restore 25 charge',color:'#bf97ff'},
-  {name:'STORM',detail:'Firestorm',color:'#ff6889'}
+  {name:'STORM',detail:'Firestorm',color:'#ff6889'},
+  {name:'AMMO',detail:'One spare per gun',color:'#ffb649'}
 ];
 export const goals=[12,30,54,84];
 export const rank=id=>s.run.boosts?.[id]||0;
@@ -53,7 +55,13 @@ export function dropOnLoss(){
       type:'combat',size:26,active:true,recovery:true});
   });
 }
+const standard=[0,1,2,3,4],ballistic=[5,5,2,5,4];
 export function startFlight(){
+  const k=s.run.kit;
+  if(k?.id===0){
+    k.dry=0;
+    for(const m of k.mounts)Object.assign(m,arm(m.i,m.capacity),{readyAt:0});
+  }
   clearPickups();
   Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,weaponVolley:0,payloadClock:10,crossfireCount:0,
     blockAt:0,pulse:null,repulseAt:null});
@@ -63,9 +71,10 @@ export function dropBoost(e,x,y){
   if(!r.chapter||e.fromBoss||e.woven||e.sawDrone||e.servo)return;
   const count=r.dropCount=(r.dropCount||0)+1;
   if(count%3===0)return;
-  for(let i=0;i<boosts.length;i++){
-    const id=r.nextDrop||0;
-    r.nextDrop=(id+1)%boosts.length;
+  const rotation=r.kit?.id===0?ballistic:standard;
+  for(let i=0;i<rotation.length;i++){
+    const index=r.nextDrop||0,id=rotation[index];
+    r.nextDrop=(index+1)%rotation.length;
     if(id===4&&count<r.stormDropAt)continue;
     const pending=s.powerUps.filter(p=>p.type==='combat'&&p.boost===id).length;
     if(rank(id)+pending>=(id===4?1:5))continue;
@@ -76,11 +85,16 @@ export function dropBoost(e,x,y){
   }
 }
 export function collectBoost(id){
+  if(s.run.kit?.id===0)id=ballistic[id]??id;
+  else if(id===5)return;
   const r=s.run,b=boosts[id],n=rank(id)+1;
   if(!b||n>(id===4?1:5))return;
   const p=s.player;
   r.flashAt=s.frameCount+30;r.flashColor=b.color;
-  if(id===2){
+  if(id===5){
+    const added=supply(r.kit);
+    r.boostText=added?'AMMO  +'+added+(added===1?' MAG':' MAGS'):'AMMO FULL';
+  }else if(id===2){
     const gain=s.repairHull(5);
     r.boostText=gain?'REPAIR  +'+Math.ceil(gain)+' HP':'HULL FULL';
   }else if(id===3){
