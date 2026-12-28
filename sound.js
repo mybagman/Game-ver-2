@@ -64,6 +64,13 @@ function playStep(i,t) {
 const ascent={file:'ascent.mp3',name:'ASCENT',offset:0};
 const clipFor=name=>({name,file:name.toLowerCase().replace(/ /g,'-')+'.mp3',offset:0});
 const bossThemes=['CROWN OF IRON','BREAK THE LIMIT','THREADBARE SKY','SALVAGE HEART'].map(clipFor);
+// The four arcade mixes share an eight-second lead-in. Each loop spans
+// whole bars, so a long fight stays in the fast section after the reveal.
+bossThemes.forEach((theme,i)=>{
+  const beats=[256,256,248,240][i],bpm=[170,172,166,162][i];
+  theme.loopStart=8;
+  theme.loopEnd=8+60*beats/bpm;
+});
 let bossTheme=ascent;
 const tracks=[
   'AFTERBURN','REDLINE ORBIT','PACIFIC AFTERGLOW','BLACKOUT SIGNAL',
@@ -383,7 +390,9 @@ function stopRecording(seconds=0){
   clearTail();
   if(!recording)return;
   const {source,gain,started,clip}=recording;
-  clip.offset=(clip.offset+Math.max(0,ac.currentTime-started))%clip.buffer.duration;
+  const elapsed=clip.offset+Math.max(0,ac.currentTime-started);
+  const start=source.loopStart||0,end=source.loopEnd||clip.buffer.duration;
+  clip.offset=elapsed<end?elapsed:start+(elapsed-start)%(end-start);
   if(seconds){
     outgoing=recording;
     fade(gain.gain,gain.gain.value,false,seconds);
@@ -431,6 +440,10 @@ function mixScore(){
   }
   const source=ac.createBufferSource(),gain=ac.createGain();
   source.buffer=clip.buffer;source.loop=clip===theme;
+  if(source.loop&&clip.loopStart&&clip.buffer.duration>clip.loopStart){
+    source.loopStart=clip.loopStart;
+    source.loopEnd=Math.min(clip.loopEnd,clip.buffer.duration);
+  }
   if(blend)fade(gain.gain,volume,true,blend);
   else gain.gain.value=volume;
   source.connect(gain).connect(master);
