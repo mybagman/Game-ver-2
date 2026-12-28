@@ -68,7 +68,7 @@ export function updateVoltron(){
   if(!s.goldStar.alive||p.health<=0||--p.voltronTimer<=0){deactivateVoltron();return;}
   s.goldStar.x=p.x;s.goldStar.y=p.y;
   if(fusionLane()===2&&p.voltronTimer%30===0){
-    p.health=Math.min(p.maxHealth,p.health+2+s.run.fusion);
+    s.repairHull(2+s.run.fusion);
     s.goldStar.health=Math.min(s.goldStar.maxHealth,s.goldStar.health+4);
   }
 }

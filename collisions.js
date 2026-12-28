@@ -1,6 +1,6 @@
 import {landed,trackedDamage,breakStreak} from './arsenal.js';
 import {strikeStar} from './king.js';
-import {field as specialField,defend,impact} from './specialty.js';
+import {field as specialField,defend,impact,absorb} from './specialty.js';
 import {intercept} from './progression.js';
 import {coverAt,hitWreck,splashWreck,leech} from './graveyard.js';
 import {deflect} from './ranks.js';
@@ -27,6 +27,7 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
   
   if (state.player.shieldActive && state.player.shieldHealth > 0) {
     const absorbed=Math.min(damage,state.player.shieldHealth);
+    absorb(absorbed);
     state.player.shieldHealth-=absorbed;
     state.player.health-=damage-absorbed;
     if (state.player.shieldHealth <= 0) {
@@ -661,7 +662,9 @@ export function checkRamModeCollisions() {
   const ramLevel = state.player.ramLevel || 1;
   const baseDamage = 40;
   const damagePerLevel = 20; // 40, 60, 80 damage for levels 1-3
-  const ramDamage = (baseDamage + (ramLevel - 1) * damagePerLevel)*(state.run.kit?.id===2?2+(state.run.kit.mods[8]||0)*.5:1);
+  const soak=state.run.kit?.tank==='Soak';
+  const hullBonus=soak?Math.round(state.player.maxHealth*.2):0;
+  const ramDamage = hullBonus+(baseDamage + (ramLevel - 1) * damagePerLevel)*(state.run.kit?.id===2?2+(state.run.kit.mods[8]||0)*.5:1);
   
   // Base shockwave radius scales with level
   const baseShockwaveRadius = 40;
@@ -703,6 +706,12 @@ export function checkRamModeCollisions() {
     }
   }
   
+  if(soak)for(const d of state.diamonds){
+    if(struck?.has(d)||d.health<=0||d.type==='diamond'&&!d.vulnerable)continue;
+    if(Math.hypot(d.x-state.player.x,d.y-state.player.y)<state.player.size+d.size/2){
+      state.damageEnemy(d,ramDamage);hitEnemies.push(d);
+    }
+  }
   // Check collision with tanks
   for (let ti = state.tanks.length - 1; ti >= 0; ti--) {
     const tank = state.tanks[ti];
@@ -770,6 +779,9 @@ export function checkRamModeCollisions() {
   // If we hit anything, create shockwave effect with level-based radius
   if (hitEnemies.length > 0 && (struck || state.frameCount % 3 === 0)) {
     for(const target of hitEnemies)struck?.add(target);
+    if(soak)for(const target of hitEnemies){
+      if(target.health>0&&!target.shift&&!target.releasing)target.breachEnd=state.frameCount+120;
+    }
     // Visual shockwave ring
     state.pushRedPunchEffect({
       x: state.player.x,

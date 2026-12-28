@@ -41,11 +41,13 @@ export function breakStreak(){
 }
 export function fireRate(){
   const k=s.run.kit;
+  if(k?.id===4)return 1+s.droneOverclock();
   return k?.id===1&&k.mods[8]?1+(k.heat||0)*.008:1;
 }
 export function landed(b,e,oldHP){
   const k=s.run.kit,t=s.frameCount;
   if(!k||e.health>=oldHP||oldHP<=0||e.flyby)return;
+  if(b.siege){e.siegeMark=t+90;k.marked=e;}
   if(k.id===3&&k.mods[10]&&b.pilotShot){
     // Count one precision hit per frame so a whole spread cannot reset a dash.
     const kill=e.health<=0;
@@ -84,6 +86,8 @@ export function landed(b,e,oldHP){
 }
 export function trackedDamage(b,e){
   const k=s.run.kit;
+  if(b.attackBit&&s.frameCount<e.siegeMark)return 1.30;
+  if(k?.tank==='Soak'&&s.frameCount<e.breachEnd&&b.owner==='player')return 1.25;
   if(k?.id===3&&b.pilotShot){
     // Measure from the hull so large bosses offer the same attack window.
     const gap=Math.hypot(e.x-s.player.x,e.y-s.player.y)-(e.size||32)/2;

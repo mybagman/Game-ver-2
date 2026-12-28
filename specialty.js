@@ -9,7 +9,7 @@ const kits=[
   ['Energy','Reactor',0,'Laser costs 4.5 boost. Vent for critical fire. Weak to EMP.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Auto-blink. Up to +60% up close. −40 hull, half shields.','Time freeze and blink strikes'],
-  ['Drone Commander','Commander',2,'Glitch leads 3 one-hit drones. −35% ship firepower.','Fleet swarm']
+  ['Drone Commander','Commander',2,'Glitch leads 3 one-hit drones. Attack fleets cost 35% gun damage.','Fleet swarm']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
@@ -68,15 +68,15 @@ const modules=[
 const tanks=[
   {name:'Barrier',title:'Barrier / Mitigation',color:'#58dcff',
     desc:'+30 shield and block 1 damage per hit, up to half.',
-    hint:'Strengthen shields, armour plates and projectile defences.',
+    hint:'Shields and plates charge a piercing kinetic cannon.',
     skills:[1,10,9,3,2,5,4,7]},
   {name:'Sustain',title:'Sustain / Drain',color:'#68ffbc',
     desc:'Heal 4% of damage dealt, up to 3 hull per second.',
-    hint:'Develop life drain, automatic repairs and damage refunds.',
+    hint:'Repairs fuel a damaging pulse. Excess healing counts twice.',
     skills:[11,12,13,14,0,6]},
   {name:'Soak',title:'Soak / Engage',color:'#ffb35e',
     desc:'+60 hull, dash and automatic close-range ram.',
-    hint:'Build a bigger hull and break formations with shockwaves.',
+    hint:'Ram for +20% max hull damage. Guns hit 25% harder for 2s.',
     skills:[0,8,17,15,16,6,5]}
 ];
 function tankChoices(k,row){
@@ -84,8 +84,8 @@ function tankChoices(k,row){
     ...row(build.title,build.desc,build.hint,1,0,1,0,()=>{
       if(k.tank)return;
       k.tank=build.name;k.tint=build.color;
-      if(k.tank==='Barrier')shield(30);
-      if(k.tank==='Sustain'){k.drain=0;k.refund=0;k.hullHit=0;k.patchReady=0;}
+      if(k.tank==='Barrier'){k.kinetic=0;shield(30);}
+      if(k.tank==='Sustain'){k.reactor=0;k.drain=0;k.refund=0;k.hullHit=0;k.patchReady=0;}
       if(k.tank==='Soak'){hull(60);s.player.dashLevel=Math.max(1,s.player.dashLevel);}
     }),tint:build.color,build:true
   }));
@@ -421,6 +421,10 @@ export function blinkDash(dx,dy){
   p.dashCooldown=++k.chain>=2+level(8)?60:9;
   return true;
 }
+export function absorb(amount){
+  const k=kit();
+  if(k?.tank==='Barrier'&&amount>0)k.kinetic=Math.min(24,(k.kinetic||0)+amount);
+}
 export function defend(damage,contact){
   const k=kit(),t=s.frameCount,p=s.player;
   if(k?.id===2){
@@ -439,8 +443,7 @@ export function defend(damage,contact){
   return damage;
 }
 function mendHull(k,p,t){
-  // Pay out once per second. Never bank repairs at full health.
-  if(p.health>=p.maxHealth){k.drain=0;k.refund=0;return;}
+  // Pay out once per second, including excess healing at full hull.
   let heal=0;
   if(t%60===0){
     heal=k.drain;k.drain=0;
@@ -450,10 +453,30 @@ function mendHull(k,p,t){
   if(level(14)&&p.health<p.maxHealth*.35&&t>=k.patchReady){
     heal+=10*level(14);k.patchReady=t+900;
   }
-  if(heal>0){p.health=Math.min(p.maxHealth,p.health+heal);pulse(p,49,k.tint);}
+  if(heal>0&&s.repairHull(heal)>0)pulse(p,49,k.tint);
+  if((k.reactor||0)<12||s.enteringBattle()||t<(k.pulseAt||0))return;
+  // A reactor pulse cannot leech from its own damage.
+  const radius=255;
+  let fired=false;
+  for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
+    for(const e of group){
+      if(e.health<=0||e.flyby||e.entry||e.shift||e.releasing||e.type==='diamond'&&!e.vulnerable)continue;
+      if(distance(p,e)>radius+(e.size||0)/2)continue;
+      s.damageEnemy(e,32*s.run.damage,'reactor');
+      fired=true;
+    }
+  }
+  if(fired){
+    k.reactor=0;k.pulseAt=t+90;
+    pulse(p,radius,k.tint);sfx('repulseGun');
+  }
 }
 function armour(k,p,t){
   if(k.tank==='Sustain')mendHull(k,p,t);
+  if(k.tank==='Barrier'&&k.kinetic>=24&&k.target&&!s.enteringBattle()&&t>=(k.cannonAt||0)){
+    shot(p,bearing(p,k.target),42,{heavy:true,size:14,pierces:2,ballistic:'siegeGun'},19);
+    k.kinetic=0;k.cannonAt=t+105;pulse(p,65,k.tint);sfx('siegeGun');
+  }
   const count=(1+level(4)+(p.voltronMode?2:0))*4;
   k.plates.length=Math.min(count,k.plates.length);
   for(let i=0;i<count;i++){
@@ -494,6 +517,7 @@ export function field(l){
     if(level(7)&&d<108&&t>=k.interceptAt){k.interceptAt=t+34-9*level(7);pulse(l,28,'#88ffff');return 0;}
     const plate=k.plates.find(o=>o.hp>0&&distance(l,o)<19);
     if(plate||k.wall&&distance(k.wall,l)<32&&t>=(k.wallAt||0)){
+      absorb(l.damage??8);
       if(p.voltronMode)shot(l,bearing(l,p)+Math.PI,17,{homing:true});
       else if(plate){if(--plate.hp<=0)plate.ready=t+420;}
       else k.wallAt=t+45;
@@ -614,6 +638,9 @@ export function drawSpecialty(c){
     if(t<k.strideEnd)arc(p,22,'#befaff',.8,p.rotation+2.2,p.rotation+4.08,3);
   }
   if(k.id===4)drawFleet(c,k,t,arc);
+  if(k.tank==='Soak')for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs])
+    for(const e of group)if(t<e.breachEnd&&e.health>0)
+      arc(e,(e.size||48)/2+8,k.tint,.95,-Math.PI/2,Math.PI*2*(e.breachEnd-t)/120-Math.PI/2,3);
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
     k.id===1?(k.empty?'BACKUP':level(8)?'Heat '+k.heat+'%':k.mounts.length+' emitters')+'  '+Math.floor(p.boostMeter):
     k.id===2?(k.tank==='Soak'?'Soak • Ram '+(p.ramModeCooldown?Math.ceil(p.ramModeCooldown/60)+'s':'ready'):
@@ -625,6 +652,21 @@ export function drawSpecialty(c){
   c.font='bold 13px monospace';c.textAlign='center';
   const w=Math.min(290,s.canvas.width-12),x=s.canvas.width/2;
   c.fillStyle='#040d20dc';c.fillRect(x-w/2,139,w,20);
+  let status='';
+  if(k.tank==='Sustain')status='Blood reactor '+Math.floor((k.reactor||0)*100/12)+'%';
+  if(k.tank==='Barrier')status='Kinetic cannon '+Math.floor((k.kinetic||0)*100/24)+'%';
+  if(k.tank==='Soak'&&t<k.target?.breachEnd)status='Armour breached  +25%';
+  if(k.id===4&&s.goldStar.alive&&s.goldStar.health>0&&!(s.run.empUntil>t)){
+    const clock=s.droneOverclock();
+    status=[clock?'Overclock +'+Math.round(clock*100)+'%':'',
+      k.types.includes(1)?'Counter '+(k.counter||0)+'/3':'',
+      k.types.includes(1)&&k.types.includes(2)?'Link '+(k.network||0)+'/4':'',
+      t<k.marked?.siegeMark&&k.marked.health>0?'Siege lock +30%':''].filter(Boolean).join(' • ');
+  }
+  if(status){
+    c.fillStyle='#040d20dc';c.fillRect(x-w/2,159,w,17);
+    c.fillStyle=color;c.fillText(status,x,172,w-8);
+  }
   if(k.id===3){
     const chain=t<k.blinkAt?k.chain:0;
     const left=Math.max(0,2+level(8)-chain);
