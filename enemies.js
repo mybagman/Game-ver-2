@@ -4,7 +4,7 @@ function hullContact(e){
   if(state.phased()||e.servo||p.ramMode||p.voltronMode||p.dashing||p.invulnerable||r.pair?.grab?.held||
      state.frameCount<(r.impactReady||0))return;
   // Scripted rams already deliver their own impact.
-  if(e===r.pair?.ai&&(r.pair.grab||r.pair.freeze))return;
+  if(e===r.pair?.ai&&(r.pair.grab||r.pair.freeze||state.frameCount<e.retractUntil))return;
   if(e===r.pair?.pilot&&r.pair.ray?.kind==='rush'&&r.pair.ray.active)return;
   if(e.ace?.item==='gauntlet'&&e.hit)return;
   const d=Math.hypot(p.x-e.x,p.y-e.y),reach=(e.size||e.width||32)/2+p.size/2;
