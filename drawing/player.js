@@ -251,7 +251,7 @@ export function drawPlayer(zoom=1) {
     state.ctx.save();
     state.ctx.translate(state.player.x,state.player.y);
     state.ctx.rotate(state.player.rotation+Math.PI/2);
-    apex(state.ctx,0,0,.9,state.frameCount);
+    apex(state.ctx,0,0,.9*(r.ingress?1+(zoom-1)*.45:1),state.frameCount);
     state.ctx.restore();
   } else drawPlayer8Bit(state.ctx, state.player,zoom);
   c.restore();
