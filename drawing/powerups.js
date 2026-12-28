@@ -19,7 +19,11 @@ export function drawPowerUps(){
         c.beginPath();c.arc(0,0,24+2*Math.sin(t*.12),0,Math.PI*2);c.stroke();
       }
       c.font='bold 18px monospace';c.textAlign='center';c.fillStyle=b.color;
-      c.fillText(['»','↑','+','ϟ','✦'][p.boost],0,6);
+      if(p.boost===5){
+        for(const x of [-6,0,6]){
+          c.fillRect(x-2,-4,4,10);c.fillRect(x-1,-7,2,3);c.fillRect(x-2,7,4,1);
+        }
+      }else c.fillText(['»','↑','+','ϟ','✦'][p.boost],0,6);
       c.fillStyle='#061121';c.fillRect(-27,21,54,15);
       c.fillStyle=b.color;c.font='bold 12px monospace';c.fillText(b.name,0,33);
       c.restore();continue;

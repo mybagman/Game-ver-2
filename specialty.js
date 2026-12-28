@@ -1,3 +1,4 @@
+import {arm,cool,recoil,finishReload,supply} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
@@ -5,7 +6,7 @@ import {sfx} from './sound.js';
 
 // Each row is a workshop choice, followed by the kit's exclusive modules.
 const kits=[
-  ['Ballistics','Gunner',0,'72 rounds. Timed reloads grant critical fire. Move 15% slower.','Explosive barrage'],
+  ['Ballistics','Gunner',0,'72 rounds + 2 spare mags. Collect AMMO. Timed reloads grant crits. −15% speed.','Explosive barrage'],
   ['Energy','Reactor',0,'Laser costs 4.5 boost. Vent for critical fire. Weak to EMP.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Auto-blink. Up to +60% up close. −40 hull, half shields.','Time freeze and blink strikes'],
@@ -112,7 +113,7 @@ function shield(n){
 }
 function choose(id){
   const p=s.player;
-  s.run.kit={id,mods:[],mounts:id<2?[{i:0,ammo:id?0:guns[0][1],reload:0,wait:0}]:[],plates:[],fleet:[],effects:[],
+  s.run.kit={id,mods:[],mounts:id<2?[id?{i:0,ammo:0,reload:0,wait:0}:arm(0,guns[0][1])]:[],plates:[],fleet:[],effects:[],
     blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
   if(id===2){hull(80);shield(40);}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
@@ -123,7 +124,7 @@ function upgrade(id,i){
   k.mods[i]=level(i)+1;
   if(id===0&&i===0)for(const m of k.mounts){
     m.capacity=capacity(m.i);
-    if(!m.reload)m.ammo=m.capacity;
+    if(m.ammo)m.ammo=m.capacity;
   }
   if(id===0&&i===7)p.dashLevel=Math.max(1,p.dashLevel);
   if(id===1&&i===8)k.heat=0;
@@ -154,7 +155,7 @@ export function specialtyItems(){
     if(k.mounts.some(m=>m.i===i))return;
     list.push(row(title,id?['','Slow piercing orb. Shreds debris but slows thrust.','Arc to a second nearby enemy.','Sweep a wide arc ahead.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Single shot • Pierces 3 foes • '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
       id?a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
-        k.mounts.push({i,ammo:id?0:capacity(i),reload:0,wait:0});
+        k.mounts.push(id?{i,ammo:0,reload:0,wait:0}:arm(i,capacity(i)));
       }));
   });
   modules[id].forEach(([title,desc,max=3],i)=>{
@@ -214,7 +215,7 @@ export function primary(a,boost,fused=false){
   let fired=false;
   for(const mount of k.mounts){
     const i=mount.i;
-    if(!fused&&mount.reload>0)continue;
+    if(!fused&&!k.id&&(mount.reload||!mount.ammo||mount.vent))continue;
     if(mount.readyAt>s.frameCount)continue;
     if(mount.wait>0){mount.wait-=cycle;continue;}
     const period=k.id?beams[i][2]:hose&&!i?3:guns[i][3];
@@ -242,10 +243,12 @@ export function primary(a,boost,fused=false){
 
   function fireMount(mount,i,power){
     const t=s.frameCount;
+    const aim=k.id||fused?a:a+recoil(mount);
     const heavy=k.id?i===1:i===5;
     if(!k.id&&i>=4&&!fused)k.recoil=t+(i===4?10:16);
     function fan(count,spread,dmg,props,v){
       props.mountShot=true;
+      if(!k.id)props.gun=i;
       props.heavy=heavy;
       if(t<k.critical)props.color='#fff69b';
       // Keep most damage in the original pattern when the two wings open.
@@ -254,26 +257,27 @@ export function primary(a,boost,fused=false){
         count+=2;spread=spread||.105;
       }
       for(let j=0;j<count;j++){
-        const offset=j-(count-1)/2,angle=a+offset*spread;
+        const offset=j-(count-1)/2,angle=aim+offset*spread;
         const o=count===2?{x:p.x-14*offset*Math.sin(a),y:p.y+14*offset*Math.cos(a)}:p;
         if(props.sonic)props.segment=offset;
         const outer=j===0||j===count-1;
         const share=split?(outer ? .14 : .72/(count-2)):1/count;
-        shot(o,angle,dmg*power*share,props,v+2*r.velocity);
+        shot(o,angle,dmg*power*share,props,k.id?v+2*r.velocity:Math.min(v+3,v*.85+2*r.velocity));
       }
     }
     if(!k.id){
       fired=true;
       const [,,seconds,,dmg]=guns[i],blast=fused||i===4||level(3)>0;
       if(!fused&&--mount.ammo<=0){
-        mount.duration=mount.reload=Math.round(seconds*60*(1-.15*level(1)));
+        mount.duration=Math.round(seconds*60*(1-.15*level(1)));
+        mount.reload=mount.spares?mount.duration:0;
         mount.wait=0;mount.capacity=capacity(i);mount.tried=false;sfx('magazine');
       }
       const sticky=!i&&level(8)&&(mount.sequence=(mount.sequence||0)+1)%9===1;
       const igniter=!i&&level(8)&&mount.sequence%9===2;
       if(sticky||igniter){
-        shot(p,a,(sticky?.18:1)*dmg*power,{mountShot:true,sticky,igniter,size:sticky?11:8,
-          color:sticky?'#ff5637':'#fffaa5'},16+2*r.velocity);
+        shot(p,aim,(sticky?.18:1)*dmg*power,{mountShot:true,gun:i,sticky,igniter,size:sticky?11:8,
+          color:sticky?'#ff5637':'#fffaa5'},Math.min(17,13+2*r.velocity));
         return;
       }
       fan(i===2?5+n:n,i===2?.13:n===2?0:.115,dmg,{
@@ -570,10 +574,16 @@ export function specialtyTick(){
     if(k.charges)for(const [e,end] of k.charges)
       if(t>=end||e.health<=0)k.charges.delete(e);
     let loading=false;
-    for(const m of k.mounts)if(m.reload>0&&!p.voltronMode){
+    for(const m of k.mounts){
+      cool(m);
+      if(!m.reload||p.voltronMode)continue;
       m.reload=Math.max(0,m.reload-(k.sync?1.35:1));
-      if(!m.reload){m.ammo=capacity(m.i);sfx('magazine');}
+      if(!m.reload){finishReload(m);sfx('magazine');}
       else loading=true;
+    }
+    if(!p.voltronMode&&k.mounts.every(m=>!m.ammo&&!m.spares)){
+      k.dry=(k.dry||0)+1;
+      if(k.dry>=120)supply(k);
     }
     if(k.sync&&!p.voltronMode&&t%(loading?15:48)===0){
       const e=target(g,false,true);
@@ -641,7 +651,7 @@ export function drawSpecialty(c){
   if(k.tank==='Soak')for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs])
     for(const e of group)if(t<e.breachEnd&&e.health>0)
       arc(e,(e.size||48)/2+8,k.tint,.95,-Math.PI/2,Math.PI*2*(e.breachEnd-t)/120-Math.PI/2,3);
-  const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
+  const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
     k.id===1?(k.empty?'BACKUP':level(8)?'Heat '+k.heat+'%':k.mounts.length+' emitters')+'  '+Math.floor(p.boostMeter):
     k.id===2?(k.tank==='Soak'?'Soak • Ram '+(p.ramModeCooldown?Math.ceil(p.ramModeCooldown/60)+'s':'ready'):
       k.tank==='Sustain'?'Sustain • Drain '+(4+level(11))+'%':
@@ -653,6 +663,11 @@ export function drawSpecialty(c){
   const w=Math.min(290,s.canvas.width-12),x=s.canvas.width/2;
   c.fillStyle='#040d20dc';c.fillRect(x-w/2,139,w,20);
   let status='';
+  if(!k.id&&!p.voltronMode){
+    const heat=Math.ceil(Math.max(...k.mounts.map(m=>m.heat)));
+    status=k.dry?'Resupply '+Math.ceil((120-k.dry)/60)+'s':
+      'Mags '+k.mounts.map(m=>m.spares).join('/')+' • Heat '+heat+'%';
+  }
   if(k.tank==='Sustain')status='Blood reactor '+Math.floor((k.reactor||0)*100/12)+'%';
   if(k.tank==='Barrier')status='Kinetic cannon '+Math.floor((k.kinetic||0)*100/24)+'%';
   if(k.tank==='Soak'&&t<k.target?.breachEnd)status='Armour breached  +25%';

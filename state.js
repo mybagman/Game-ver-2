@@ -1,3 +1,4 @@
+import {bypass} from './ballistics.js';
 import { sfx } from './sound.js';
 // == Globals and initial state ==
 export let canvas, ctx;
@@ -734,7 +735,7 @@ function resolveDamage(e,amount,shot){
   if(e.coreShip||e.turret){
     const pair=run.pair;
     if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;
-    const blocked=Math.min(e.coreShield,amount);
+    const blocked=Math.min(e.coreShield,amount*(1-bypass(shot)));
     e.coreShield-=blocked;amount-=blocked;
     if(blocked&&!e.coreShield)sfx('rupture');
     e.health=Math.max(0,e.health-amount);
@@ -753,7 +754,7 @@ function resolveDamage(e,amount,shot){
   }
   if(e.plates?.length&&!e.exposed){
     const i=e.plates.length-1;
-    e.plates[i]-=amount;
+    e.plates[i]-=shot?.gun<3?amount*.8:amount;
     if(e.plates[i]<=0){e.plates.pop();e.exposed=105;sfx('overdrive');}
     return;
   }
