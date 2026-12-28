@@ -119,11 +119,62 @@ function drawMiniBossBullet(ctx, b) {
 }
 
 // NEW: drawBullets — support boss and mini-boss bullets with special effects/trails
+const frontPoints=[]; // Reuse geometry across the glow and ripple passes.
+// Adjacent rounds share one pressure front. An intercepted round leaves a
+// break in the crest, and local slow fields bend it with the surviving shots.
+function drawSonicFront(c,shots,first,last){
+  const wave=shots[first].sonic;
+  const age=state.frameCount-wave.born;
+  const span=(last-first+1)*2;
+  const width=Math.min(1,(age+1)/6);
+  c.save();
+  c.lineJoin='round';
+  for(let i=0;i<=span;i++){
+    const j=first+Math.min(last-first,i>>1);
+    const b=shots[j];
+    const a=wave.angle+(b.segment+(i-(j-first)*2-1)*.5)*wave.spread;
+    const point=frontPoints[i]??={};
+    point.x=Math.cos(a);point.y=Math.sin(a);
+    point.r=Math.hypot(b.x-wave.x,b.y-wave.y);
+    point.taper=Math.sin(Math.PI*i/span);
+  }
+  c.translate(wave.x,wave.y);
+  function edge(reverse,offset,depth){
+    for(let n=0;n<=span;n++){
+      const p=frontPoints[reverse?span-n:n];
+      const r=Math.max(0,p.r+width*(offset-depth*p.taper));
+      if(!reverse&&!n)c.moveTo(p.x*r,p.y*r);else c.lineTo(p.x*r,p.y*r);
+    }
+  }
+  function crest(offset,depth,ink){
+    c.beginPath();edge(false,offset,0);edge(true,offset,depth);
+    c.closePath();c.fillStyle=ink;c.fill();
+  }
+  function line(offset,size,ink){
+    c.beginPath();edge(false,offset,0);c.lineWidth=size;c.strokeStyle=ink;c.stroke();
+  }
+  const ripple=2*Math.sin(age*.33);
+  crest(2,28+ripple,'#16d5ff38');
+  crest(2,13,'#20eacb99');
+  line(1,10,'#46ecff35');
+  line(1,5,'#47ffea');
+  line(2,2,'#f3ffff');
+  crest(-13-ripple,4,'#9afff5c0');
+  crest(-24-ripple,2,'#5dcfff88');
+  c.restore();
+}
+
 export function drawBullets() {
   for (let i = 0; i < state.bullets.length; i++) {
     const b = state.bullets[i];
     if (!b) continue;
 
+    if(b.sonic){
+      const first=i;
+      while(state.bullets[i+1]?.sonic===b.sonic&&state.bullets[i+1].segment===state.bullets[i].segment+1)i++;
+      drawSonicFront(state.ctx,state.bullets,first,i);
+      continue;
+    }
     if(b.beam){
       const c=state.ctx;c.save();c.strokeStyle=b.color;c.lineWidth=5;
       c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-b.dx*2,b.y-b.dy*2);c.stroke();c.restore();continue;

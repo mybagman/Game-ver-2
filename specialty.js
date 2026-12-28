@@ -220,6 +220,7 @@ export function primary(a,boost,fused=false){
       for(let j=0;j<count;j++){
         const offset=j-(count-1)/2,angle=a+offset*spread;
         const o=count===2?{x:p.x-14*offset*Math.sin(a),y:p.y+14*offset*Math.cos(a)}:p;
+        if(props.sonic)props.segment=offset;
         shot(o,angle,dmg*power/count,props,v+2*r.velocity);
       }
     }
@@ -246,8 +247,9 @@ export function primary(a,boost,fused=false){
       pulse(p,135+35*level(5),'#53fff3',d*power*r.damage);
       if(k.sync)pulse(s.goldStar,95+35*level(5),'#e988ff',d*.45*power*r.damage);
     }else{
-      const wave=i===3;
-      fan(wave?5+n+level(4):n,wave?.14+.016*level(4):n===2?0:.105,d,{
+      const wave=i===3,spread=wave ? .14+.016*level(4) : n===2?0:.105;
+      fan(wave?5+n+level(4):n,spread,d,{
+        sonic:wave?{x:p.x,y:p.y,angle:a,spread,born:s.frameCount}:null,
         size:wave?11:i===1?14:7,color:wave?'#88ffed':'#73caff',plasma:i===1,aoeRadius:i===1?85:0,
         pierces:level(3)+(i===5?2:0),beam:i===0||i===5},wave?10:i===1?11:18);
       if(i===2)s.triggerArc(3);
