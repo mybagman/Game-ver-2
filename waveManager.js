@@ -93,7 +93,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   r.pair=null;
   r.deployed=false;
   r.panel=0;r.ingress=r.landingPulse=null;r.breakups=[];r.clearAt=0;r.rewindAt=r.fusionAt=undefined;
-  scene('battle');
+  scene('battle',waveIndex);
   if (r.hard) {
     spawns.spawnTriangles(1);
     const elite=state.enemies.at(-1);
