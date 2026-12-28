@@ -156,7 +156,9 @@ function sendFormations(){
     const start=before[0];
     spawnHandlers[group.type](group);
     forces.forEach((units,j)=>{
-      for(let i=before[j];i<units.length;i++)units[i].mentor=r.chapter;
+      for(let i=before[j];i<units.length;i++){
+        units[i].mentor=r.chapter;units[i].formation=group.flight;
+      }
     });
     for(let i=start,end=state.enemies.length;i<end;i++){
       const unit=state.enemies[i];

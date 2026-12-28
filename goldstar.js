@@ -233,6 +233,7 @@ export function updateGoldStar() {
   gs.x = Math.max(20, Math.min((state.canvas && state.canvas.width) ? state.canvas.width - 20 : (gs.x || 50), gs.x));
   gs.y = Math.max(20, Math.min((state.canvas && state.canvas.height) ? state.canvas.height - 20 : (gs.y || 50), gs.y));
 
+  if(state.enteringBattle())return;
   // red punch auto-fire with charging animation
   if ((gs.redPunchLevel || 0) > 0) {
     gs.punchCooldown = (gs.punchCooldown || 0) + 1;

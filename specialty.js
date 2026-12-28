@@ -557,7 +557,7 @@ export function specialtyTick(){
       r.empUntil=k.empEnd=t+Math.ceil((r.empUntil-t)*scale);
       k.tried=false;k.empty=true;
     }
-    if(level(9))tether(k,p,t);
+    if(level(9)&&!s.enteringBattle())tether(k,p,t);
     if(k.empty)r.burnout=true;
     if(k.sync)recharge(.12*r.regen);
     if(k.empty&&p.boostMeter>=p.maxBoostMeter*.65){k.empty=false;r.burnout=false;}
@@ -566,12 +566,12 @@ export function specialtyTick(){
     const d=k.decoy;
     if(d&&t>=d.end)k.decoy=null;
     else if(d&&level(4))positionEcho(d,p);
-    if(p.voltronMode&&t%48===0){
+    if(p.voltronMode&&!s.enteringBattle()&&t%48===0){
       escape();for(let i=0;i<8;i++)shot(p,i*Math.PI/4,12,{homing:true});
     }else if(k.sync&&level(9)&&p.health<p.maxHealth*.3&&t>=k.recallAt){
       escape(true);k.recallAt=t+720-120*level(9);
     }
-  }else fleet(k,p,t,shot,target,pulse);
+  }else fleet(k,p,t,shot,s.enteringBattle()?()=>null:target,pulse);
 }
 export function drawSpecialty(c){
   const k=kit(),p=s.player,t=s.frameCount;
@@ -584,7 +584,14 @@ export function drawSpecialty(c){
   chargeGlows(arc);
   if(k.id<2)drawArsenal(c,k,p,t,arc);
   k.effects=k.effects.filter(f=>t-f.t<18);
-  for(const f of k.effects){const u=(t-f.t)/18;arc(f,f.r*u,f.color,1-u);}
+  for(const f of k.effects){
+    const u=(t-f.t)/18;
+    arc(f,f.r*u,f.color,1-u);
+    if(k.id===1)for(let i=1;i<=4;i++){
+      const radius=f.r*u-i*(7+4*Math.sin(u*8-i*.7));
+      if(radius>0)arc(f,radius,f.color,(1-u)*.62);
+    }
+  }
   if(k.id===2||k.id===3){
     const u=t%70/70;
     arc(p,(k.id===2?96+24*level(5):94+24*level(0))*u,color,.55*(1-u));
