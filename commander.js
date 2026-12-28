@@ -6,7 +6,7 @@ import {sfx} from './sound.js';
 const roles=[
   ['Attack','Fire staggered bursts at nearby enemies.','#ffb449',
     ['Burst power','+2 damage per round.'],['Rapid cycling','Fire more frequently.']],
-  ['Shield','Project a barrier that intercepts incoming fire.','#5ae2ff',
+  ['Shield','HOLD protects you and nearby Glitch. ROAM splits cover.','#5ae2ff',
     ['Wide screen','Extend each shield by 6 pixels.'],['Quick charge','Recharge shields 10 frames faster.']],
   ['Repair','Repair your ship or Glitch, prioritising lower HP.','#66ffc0',
     ['Repair tools','Restore 2 more HP per pulse.'],['Fast service','Shorten time between repairs.']],
@@ -52,15 +52,23 @@ export function commanderItems(k,row){
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mod=(k,i)=>k.mods[i]||0;
-function incoming(d,lookahead){
+function incoming(d,lookahead,claimed){
   let best=lookahead,shot;
   for(const l of s.lightning){
     const v=l.dx*l.dx+l.dy*l.dy;
-    if(!v||l.wait>0)continue;
+    if(!v||l.wait>0||claimed?.has(l))continue;
     const x=d.x-l.x,y=d.y-l.y,t=(x*l.dx+y*l.dy)/v;
     if(t>0&&t<best&&Math.abs(x*l.dy-y*l.dx)<26*Math.sqrt(v)){best=t;shot=l;}
   }
   return shot;
+}
+function evade(k,d,t,speed){
+  const threat=incoming(d,22+mod(k,13)*4);
+  if(threat&&t>=(d.readyDodge||0)){
+    d.readyDodge=t+78-speed*10;d.bankUntil=t+22;
+    d.bank=Math.atan2(threat.dy,threat.dx)+(d.index%2?1:-1)*Math.PI/2;
+  }
+  if(t<d.bankUntil){d.goalX+=65*Math.cos(d.bank);d.goalY+=65*Math.sin(d.bank);}
 }
 function service(d,p,units,n,all,t){
   const hurt=q=>q.health>0&&q.health<q.maxHealth;
@@ -71,18 +79,48 @@ function service(d,p,units,n,all,t){
   for(const q of d.links)q.health=Math.min(q.maxHealth,q.health+n);
   return true;
 }
+// Keep shields on station even during the attack wing's regroup. Assign
+// by surviving shield count so mixed fleets never leave one escort empty.
+function escort(k,active,p,g,t,enemy,speed){
+  const split=!s.run.guard&&!p.voltronMode&&!g.voltronMerged;
+  const claimed=k.claimed??=new Set();
+  claimed.clear();
+  let total=0;
+  for(const d of active)if(d.role%3===1)total++;
+  let pilots=0,scouts=0,index=0;
+  for(const d of active){
+    if(d.role%3!==1)continue;
+    // Reverse every other pair to distribute multi-hit Bulwarks too.
+    const scout=split&&(index%4===0||index%4===3||index===total-1&&total%2===1);
+    index++;
+    const ward=d.ward=scout?g:p;
+    const slot=scout?scouts++:pilots++;
+    const n=split?(scout?Math.ceil(total/2):Math.floor(total/2)):total;
+    d.team=scout?2:1;
+    const threat=d.charge&&incoming(ward,32+4*mod(k,13),claimed);
+    let a=enemy?Math.atan2(enemy.y-ward.y,enemy.x-ward.x):-Math.PI/2;
+    if(threat){
+      claimed.add(threat);
+      a=Math.atan2(threat.y-ward.y,threat.x-ward.x);
+    }else a+=slot*2*Math.PI/n;
+    const r=threat?45:56;
+    steer(d,ward.x+r*Math.cos(a),ward.y+r*Math.sin(a),speed+(threat?11:8),ward);
+    if(!d.charge)evade(k,d,t,speed);
+  }
+}
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
   if(!g.alive||g.health<=0||s.run.empUntil>t||!k.types.length)return;
   const count=(k.types.length===1?3:4)+mod(k,12);
   const rebuild=mod(k,14),speed=mod(k,15);
   const active=k.drones??=[];
-  active.length=0;
+  const wing=k.wing??={drones:[],fleet:true};
+  active.length=wing.drones.length=0;
   for(let i=0;i<count;i++){
     const role=k.types[i%k.types.length];
     const d=k.fleet[i]??={index:i,slot:i,x:g.x+44*Math.cos(i*2),y:g.y+44*Math.sin(i*2),
       health:1,maxHealth:1,next:t+i*9,charge:0,block:0,ready:0};
-    d.role=role;d.team=0;
+    d.role=role;d.team=0;d.ward=null;
     if(d.health<=0){
       if(!d.ready)d.ready=t+330-60*rebuild;
       const cost=14-3*rebuild;
@@ -92,37 +130,34 @@ export function fleet(k,p,t,shot,target,pulse){
       pulse(d,32,roles[role][2]);
     }
     active.push(d);
+    if(role%3===1){
+      d.radius=role===1?26+mod(k,2)*6:44;
+      if(t>=d.block&&!d.charge)d.charge=role===1?1:3+mod(k,8);
+    }else wing.drones.push(d);
   }
   // Glitch leads the flock, including on collection runs. HOLD keeps
   // Glitch close to the pilot and recalls the attacking wing.
   const f=t%420,guard=s.run.guard||p.health<p.maxHealth*.35||g.health<g.maxHealth*.25;
   const enemy=target(g,true),angle=enemy?Math.atan2(enemy.y-g.y,enemy.x-g.x):-Math.PI/2;
   const dx=Math.cos(angle),dy=Math.sin(angle);
-  k.formation=f>=218&&f<310?'Regroup':guard?'Guard':g.collecting?'Escort':enemy?'Deploy':'Orbit';
-  for(const d of active){
+  k.formation=wing.drones.length&&f>=218&&f<310?'Regroup':guard?'Guard':g.collecting?'Escort':enemy?'Deploy':'Orbit';
+  escort(k,active,p,g,t,enemy,speed);
+  for(const d of wing.drones){
     const role=d.role,a=t*.025+d.index*2*Math.PI/count;
-    const attack=role%3===0,shield=role%3===1;
+    const attack=role%3===0;
     // Nearby wingmates align and separate around a shared moving goal.
-    // Attack bits lead, barriers screen the nose and medics cover the rear.
-    const reach=!enemy?0:attack&&!guard?Math.min(148,dist(g,enemy)*.48):shield?54:attack?24:-38;
-    let x=g.x+reach*dx+58*Math.cos(a),y=g.y+reach*dy+58*Math.sin(a);
-    const threat=incoming(d,22+mod(k,13)*4);
-    if(threat&&(!shield||!d.charge)&&t>=(d.readyDodge||0)){
-      d.readyDodge=t+78-speed*10;d.bankUntil=t+22;
-      d.bank=Math.atan2(threat.dy,threat.dx)+(d.index%2?1:-1)*Math.PI/2;
-    }
-    if(t<d.bankUntil){x+=65*Math.cos(d.bank);y+=65*Math.sin(d.bank);}
+    // Attack bits lead and medics cover the rear.
+    const reach=!enemy?0:attack&&!guard?Math.min(148,dist(g,enemy)*.48):attack?24:-38;
+    const x=g.x+reach*dx+58*Math.cos(a),y=g.y+reach*dy+58*Math.sin(a);
     steer(d,x,y,7.5+speed,g);
+    evade(k,d,t,speed);
   }
-  recall(k,g,f-292,s.canvas);
-  if(f===218&&active.length)sfx('dronePass',1);
+  recall(wing,g,f-292,s.canvas);
+  if(f===218&&wing.drones.length)sfx('dronePass',1);
   flock(active,s.canvas,47);
-  for(const d of active){
+  for(const d of wing.drones){
     const i=d.role,power=mod(k,i*2),rate=mod(k,i*2+1),boost=p.voltronMode ? .55 : 1;
-    if(i%3===1){
-      d.radius=i===1?26+power*6:44;
-      if(t>=d.block&&!d.charge)d.charge=i===1?1:3+power;
-    }else if(t>=d.next){
+    if(t>=d.next){
       if(i%3===2){
         const all=i===5;
         if(service(d,p,[g],all?2+power:4+2*power,all,t)){
@@ -141,9 +176,19 @@ export function fleet(k,p,t,shot,target,pulse){
     }
   }
 }
+// A close escort projects a small last line of defence onto its ward.
+// Both the physical barrier and this projection spend the same charge.
+function covers(d,l){
+  if(dist(l,d)<d.radius)return true;
+  const q=d.ward;
+  if(!q||dist(d,q)>96)return false;
+  if(dist(l,q)<q.size/2+12)return true;
+  const g=s.goldStar;
+  return s.run.guard&&!s.player.voltronMode&&dist(q,g)<=64&&dist(l,g)<g.size/2+12;
+}
 export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
-  for(const d of k.fleet)if(d.health>0&&d.role%3===1&&d.charge&&dist(l,d)<d.radius){
+  for(const d of k.fleet)if(d.health>0&&d.role%3===1&&d.charge&&covers(d,l)){
     if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .55 : 1);
     pulse(l,22,roles[d.role][2]);return 0;
   }
@@ -155,17 +200,23 @@ export function blockShot(k,l,t,pulse){
 }
 export function drawFleet(c,k,t,arc){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return;
-  drawRecall(c,k);
+  if(k.wing)drawRecall(c,k.wing);
   const g=s.goldStar;
   if(k.drones?.length){
     const u=(t%90)/90;
     if(u<.5)for(const d of k.drones)if(d.health>0){
       const w=u*2;
-      arc({x:g.x+(d.x-g.x)*w,y:g.y+(d.y-g.y)*w},2,roles[d.role][2],.85*(1-w));
+      const q=d.ward||g;
+      arc({x:q.x+(d.x-q.x)*w,y:q.y+(d.y-q.y)*w},2,roles[d.role][2],.85*(1-w));
     }
   }
+  let pilotCover=false,glitchCover=false;
   for(const d of k.fleet){
     if(d.health<=0)continue;
+    if(d.ward&&d.charge&&dist(d,d.ward)<=96){
+      if(d.ward===s.player)pilotCover=true;
+      else glitchCover=true;
+    }
     const i=d.role,col=roles[i][2],role=i%3;
     if(role===1&&d.charge)arc(d,d.radius,col,.65,0,Math.PI*2,2+d.charge*.5);
     if(t<d.linkEnd)for(const q of d.links||[])if(q.health>0){
@@ -174,6 +225,9 @@ export function drawFleet(c,k,t,arc){
     }
     drawUnit(c,d,i,col,role);
   }
+  if(pilotCover)arc(s.player,s.player.size/2+12,roles[1][2],.47);
+  if(!s.player.voltronMode&&(glitchCover||pilotCover&&s.run.guard&&dist(s.player,g)<=64))
+    arc(g,g.size/2+12,roles[1][2],.47);
 }
 export function previewSquad(c,type){
   for(const [x,y] of [[294,232],[706,232],[500,177]]){
