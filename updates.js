@@ -1,3 +1,4 @@
+import {fireRate,breakStreak} from './arsenal.js';
 import {primary,mobility} from './specialty.js';
 import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {fusionLane} from './voltron.js';
@@ -182,6 +183,7 @@ export function updatePlayerMovement() {
       
       // Apply damage unless invulnerable
       if (!state.player.invulnerable && !state.player.boosting) {
+        breakStreak();
         state.player.health -= damagePerFrame * (1 - state.run.armour) * (state.player.voltronMode ? .25 : 1);
         
         // Trigger visual damage effect every 10 frames
@@ -412,7 +414,7 @@ export function handleShooting() {
       }
     }
     // Carry fractional frames so each fire-rate rank matters.
-    const period=Math.max(cycle?2:3,(cycle||10)/(state.player.fireRateBoost*state.run.rate*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
+    const period=Math.max(cycle?2:3,(cycle||10)/(state.player.fireRateBoost*state.run.rate*fireRate()*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
     state.run.shotFraction=period%1;
     state.setShootCooldown(Math.floor(period));
 
@@ -457,7 +459,10 @@ export function updateBullets() {
     if(b.bounces>0&&(b.x<0||b.x>state.canvas.width||b.y<0||b.y>state.canvas.height)){
       if(b.x<0||b.x>state.canvas.width)b.dx*=-1;
       if(b.y<0||b.y>state.canvas.height)b.dy*=-1;
+      b.x=Math.max(0,Math.min(state.canvas.width,b.x));
+      b.y=Math.max(0,Math.min(state.canvas.height,b.y));
       b.bounces--;
+      if(b.mountShot){b.damage*=1.2;b.color='#dd9bff';}
     }
     // Track distance traveled for range-limited bullets
     if (b.repulsor && b.range) {

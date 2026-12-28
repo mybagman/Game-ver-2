@@ -33,7 +33,7 @@ function ship(){
     ['Crossfire',[30,50,75],r,'crossfire',n=>'Two diagonal shots every '+(8-n)+' volleys.'],
     ['Last stand',[30,50,75],r,'lastStand',n=>'Below 35% hull, take '+10*n+'% less damage.'],
     ['Tractor field',[25,40,65],r,'tractor',n=>'Collect drops from '+24*n+'px farther away.'],
-    ['Overcharge',[30,50,75],r,'overcharge',n=>'Above half charge, ship shots deal +'+8*n+'%.'],
+    ['Reserve power',[30,50,75],r,'overcharge',n=>'Above half charge, ship shots deal +'+8*n+'%.'],
     ['Pulse guard',[25,45,70],r,'pulseGuard',n=>'Salvage pulses clear bullets within '+(145+50*n)+'px.'],
     ['Patch kit',[30,50,75],r,'patchKit',n=>'Each salvage pulse restores '+5*n+' hull.'],
     ['Hull plating',[30,55,85],r,'hull',()=>'+25 maximum HP and repair 25.',null,()=>{p.maxHealth+=25;p.health+=25;}],
@@ -66,17 +66,19 @@ const starters=['gun','gun','hull','hull'];
 // can bring its follow-up forward, without permanently discarding the others.
 const lessons=[
   [
-    ['Scatter cannon','Side cannons','Fast reload'],
+    ['Bullet hose','Siege railgun','Arc caster'],
     ['Gatling cannon','Piercing rounds','Extended magazine'],
     ['Heavy autocannon','Accelerator','Crossfire'],
     ['Explosive cannon','Fragmentation','Rapid fire'],
-    ['Railgun','Explosive ammo','Rear guns']
+    ['Scatter cannon','Explosive ammo','Rear guns'],
+    ['Side cannons','Fast reload','Siege railgun']
   ],[
-    ['Crescent waves','Plasma cannon','Efficiency'],
-    ['Chain lightning','Absorption','Boost capacity'],
+    ['Plasma cannon','Tether beam','Overcharger'],
+    ['Bank shots','Chain lightning','Boost capacity'],
     ['Expanding aura','Penetration','Regeneration'],
-    ['Particle beam','EMP resistance','Overcharge'],
-    ['Plasma cannon','Crescent waves','Firepower aura']
+    ['Particle beam','EMP resistance','Reserve power'],
+    ['Efficiency','Crescent waves','Firepower aura'],
+    ['Absorption','Overcharger','Tether beam']
   ],[],[
     ['Afterimage','Temporal aura','Blink'],
     ['Phase shift','Reflex drive','Graze'],
@@ -86,6 +88,8 @@ const lessons=[
   ]
 ];
 const followUps=new Map([
+  ['Bullet hose','Extended magazine'],['Siege railgun','Fast reload'],['Arc caster','Blast radius'],
+  ['Tether beam','Regeneration'],['Overcharger','Efficiency'],['Bank shots','Particle beam'],
   ['Scatter cannon','Fragmentation'],['Side cannons','Crossfire'],['Fast reload','Gatling cannon'],
   ['Gatling cannon','Extended magazine'],['Heavy autocannon','Piercing rounds'],
   ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],
@@ -163,7 +167,7 @@ export function workshopChoices(){
   const items=[...specialtyItems(),...weapons(),...equipment()].filter(item=>{
     if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
     if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
-    if(item.name==='Blast radius'&&!k.mods[3]&&!k.mounts.some(m=>m.i===4))return false;
+    if(item.name==='Blast radius'&&!k.mods[8]&&!k.mods[3]&&!k.mounts.some(m=>m.i===4))return false;
     if(item.key==='relayGun'&&!r.escorts)return false;
     if(item.lock||item.cost==null)return false;
     return true;
@@ -194,7 +198,12 @@ export function workshopChoices(){
   for(const a of available)if(!a.rank)add(a);
   for(const a of available)add(a);
   for(const a of items)add(a);
-  if(r.preflight&&step===0)return choices.map(a=>({...a,cost:0}));
+  if(r.preflight&&step===0)return choices.map(a=>{
+    const action=touch.enabled?'Tap':'Press R';
+    const hint=k.id===0?action+' on green to reload and fire critical rounds.':
+      k.id===1?action+' on green during burnout to vent and fire critical rounds.':a.hint;
+    return {...a,cost:0,hint};
+  });
   return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
 }
 function options(){

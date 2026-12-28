@@ -219,11 +219,14 @@ function fracture(b,damage){
       radius:b.hp?2:3+j%7,color:j%2?'#ff8633':'#fff8b4',life:12+j%6});
   }
 }
-export function hitWreck(shot,damage){
+export function coverAt(shot){
   const y=s.run.yard;
   if(!y)return false;
-  const target=y.scrap.find(b=>b.hp>0&&distance(b,shot)<b.r+(shot.size||4)/2)||
+  return y.scrap.find(b=>b.hp>0&&distance(b,shot)<b.r+(shot.size||4)/2)||
     y.gate?.plates.find(b=>b.hp>0&&Math.abs(b.x-shot.x)<=b.width/2&&Math.abs(b.y-shot.y)<20);
+}
+export function hitWreck(shot,damage){
+  const target=coverAt(shot);
   if(!target||shot.hitEnemies?.includes(target))return false;
   fracture(target,damage);return target;
 }

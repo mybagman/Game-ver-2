@@ -1,0 +1,167 @@
+import * as s from './state.js';
+import {sfx} from './sound.js';
+
+// Each magazine has one timing attempt. With multiple empty guns, show
+// the earliest available window, then move on to the next magazine.
+export function timing(){
+  const k=s.run.kit,p=s.player;
+  if(!k||p.voltronMode||s.waveTransition||s.run.empUntil>s.frameCount)return;
+  let progress=0,mount;
+  if(k.id===0){
+    for(const m of k.mounts){
+      if(!m.reload||m.tried||!m.duration)continue;
+      const u=1-m.reload/m.duration;
+      if(u<=.8&&(!mount||u>progress)){progress=u;mount=m;}
+    }
+    if(!mount)return;
+  }else if(k.id===1&&k.empty&&!k.tried){
+    progress=p.boostMeter/(p.maxBoostMeter*.65);
+    if(progress>.8)return;
+  }else return;
+  return {mount,progress,ready:progress>=.48};
+}
+export function quickLoad(){
+  const cue=timing();
+  if(!cue)return;
+  const k=s.run.kit,m=cue.mount;
+  (m||k).tried=true;
+  if(!cue.ready){sfx('switch');return;}
+  if(m){
+    m.reload=0;m.wait=0;m.ammo=m.capacity;
+  }else{
+    s.player.boostMeter=Math.max(s.player.boostMeter,s.player.maxBoostMeter*.65);
+    k.empty=s.run.burnout=false;
+  }
+  k.critical=s.frameCount+90;sfx('overdrive');
+}
+export function breakStreak(){
+  const k=s.run.kit;
+  if(k?.id===1)k.heat=0;
+}
+export function fireRate(){
+  const k=s.run.kit;
+  return k?.id===1&&k.mods[8]?1+(k.heat||0)*.008:1;
+}
+export function landed(b,e,oldHP){
+  const k=s.run.kit,t=s.frameCount;
+  if(!k||!b.mountShot||e.health>=oldHP||oldHP<=0||e.flyby)return;
+  if(k.id===1&&k.mods[8]&&k.heatTick!==t){
+    k.heatTick=t;k.heat=Math.min(100,(k.heat||0)+5);
+  }
+  if(k.id!==0)return;
+  if(b.tracker){
+    k.focus=k.lock===e&&t<k.lockUntil?Math.min(10,k.focus+1):1;
+    k.lock=e;k.lockUntil=t+30;
+  }
+  if(!k.mods[8])return;
+  if(b.sticky&&e.health>0){
+    k.charges??=new Map();
+    k.charges.set(e,t+150);
+  }else if(b.igniter&&k.charges?.get(e)>t){
+    k.charges.delete(e);
+    const radius=88+18*(k.mods[5]||0);
+    k.effects.push({x:e.x,y:e.y,r:radius,color:'#ffac46',t});
+    for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
+      for(const q of group)if(q.health>0&&!q.flyby&&Math.hypot(e.x-q.x,e.y-q.y)<radius)
+        s.damageEnemy(q,(q===e?12:26)*s.run.damage);
+    }
+    sfx('airburst');
+  }
+}
+export function trackedDamage(b,e){
+  const k=s.run.kit;
+  if(!b.tracker||k?.lock!==e||s.frameCount>=k.lockUntil)return 1;
+  const d=Math.hypot(e.x-s.player.x,e.y-s.player.y);
+  return d>=100&&d<=360?1+.055*k.focus:1;
+}
+
+// Only solid wrecks and intact sections block a tether. Clip the segment
+// against each rectangle, so a breached gate really opens a firing lane.
+function obstructed(p,q){
+  const dx=q.x-p.x,dy=q.y-p.y,den=dx*dx+dy*dy||1;
+  const y=s.run.yard;
+  for(const b of y?.scrap||[]){
+    if(b.hp<=0)continue;
+    const u=Math.max(0,Math.min(1,((b.x-p.x)*dx+(b.y-p.y)*dy)/den));
+    if(Math.hypot(p.x+u*dx-b.x,p.y+u*dy-b.y)<b.r)return true;
+  }
+  function crosses(x,z,w,h){
+    const ax=(x-p.x)/(dx||1e-8),bx=(x+w-p.x)/(dx||1e-8);
+    const ay=(z-p.y)/(dy||1e-8),by=(z+h-p.y)/(dy||1e-8);
+    return Math.max(0,Math.min(ax,bx),Math.min(ay,by))<=Math.min(1,Math.max(ax,bx),Math.max(ay,by));
+  }
+  for(const b of y?.gate?.plates||[])if(b.hp>0&&crosses(b.x-b.width/2,b.y-20,b.width,40))return true;
+  return s.tunnels.some(b=>b.active&&crosses(b.x,b.y,b.width,b.height));
+}
+export function tether(k,p,t){
+  const cost=.24*(1-.15*(k.mods[2]||0));
+  const previous=k.link;
+  k.link=null;
+  if(k.empty||s.run.empUntil>t||(!p.voltronMode&&p.boostMeter<cost))return;
+  let best=Infinity;
+  for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
+    for(const e of group){
+      if(e.health<=0||e.entry||e.shift||e.flyby||e.type==='reflector'||e.type==='diamond'&&!e.vulnerable)continue;
+      const d=Math.hypot(e.x-p.x,e.y-p.y);
+      if(d<=215&&d<best&&!obstructed(p,e)){
+        k.link=e;best=e===previous?-1:d;
+      }
+    }
+  }
+  if(!k.link)return;
+  if(!p.voltronMode)p.boostMeter-=cost;
+  if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage);
+}
+export function drawArsenal(c,k,p,t,arc){
+  if(k.link?.health>0){
+    const q=k.link;
+    c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);
+    c.lineWidth=7;c.strokeStyle='#66eaff66';c.stroke();
+    c.lineWidth=2;c.strokeStyle='#d4ffff';c.stroke();
+    arc(q,9+3*Math.sin(t*.35),'#86faff',.9);
+  }
+  if(k.lock?.health>0&&t<k.lockUntil)arc(k.lock,(k.lock.size||24)/2+7,'#ffcf70',.9,-Math.PI/2,Math.PI*(k.focus/5-.5),3);
+  if(k.charges)for(const [e,end] of k.charges)if(e.health>0&&t<end){
+    arc(e,13+3*Math.sin(t*.4),'#ff6d3a',1,0,Math.PI*2,3);
+    arc(e,4,'#fff5ae',1,0,Math.PI*2,4);
+  }
+  const x=s.canvas.width/2;
+  if(k.id===1&&k.mods[8]){
+    c.fillStyle='#11162b';c.fillRect(x-75,159,150,5);
+    c.fillStyle=k.heat>=60?'#ff8375':'#69dfff';c.fillRect(x-75,159,1.5*(k.heat||0),5);
+  }
+  const cue=timing();
+  if(!cue&&!(k.critical>t))return;
+  c.fillStyle='#050c20eb';c.fillRect(x-76,167,152,26);
+  c.font='bold 12px monospace';c.textAlign='center';
+  if(cue){
+    c.fillStyle=cue.ready?'#78ffcd':'#fff';
+    c.fillText((cue.mount?'R  RELOAD':'R  VENT')+(cue.ready?' NOW':''),x,179);
+    c.fillStyle='#465371';c.fillRect(x-70,183,140,5);
+    c.fillStyle='#33cc96';c.fillRect(x-3,183,45,5);
+    c.fillStyle='#fff';c.fillRect(x-71+140*cue.progress,181,3,9);
+  }else{
+    c.fillStyle='#ffd36e';c.fillText('CRITICAL  '+((k.critical-t)/60).toFixed(1)+'s',x,184);
+  }
+}
+
+// Use the actual lock origins during existing wind-ups, without drawing
+// forecast lines over the playfield or changing the enemies' timing.
+export function chargeGlows(arc){
+  const r=s.run,a=r.pair,t=s.frameCount;
+  function glow(q,u){
+    if(!q||!Number.isFinite(q.x+q.y))return;
+    const size=6+12*u+2*Math.sin(t*.45);
+    arc(q,size,'#ff783c',.45,0,Math.PI*2,9);
+    arc(q,size*.55,'#fff5ac',.95,0,Math.PI*2,4);
+  }
+  if(a?.check)glow(a.beam,1-a.check/60);
+  for(const b of [a?.ray,a?.focus,r.visitor?.ray,...(a?.twin?.rays||[])])
+    if(b&&!b.active&&b.kind!=='rush')glow(b,.7);
+  if(a?.cosmic?.age<55)glow({x:a.cosmic.x,y:15},a.cosmic.age/55);
+  const ray=a?.reactor?.ray;
+  if(ray?.age<82){
+    glow(a.pilot,ray.age/82);
+    for(const fork of ray.forks||[])glow(fork.root,.85);
+  }
+}

@@ -25,7 +25,16 @@ export function drawTunnels() {
 
 export function drawLightning() { 
   state.lightning.forEach(l => {
-    if(l.wait>0)return;
+    if(l.wait>0){
+      // A short muzzle glow for delayed volleys, with no extra sight lines.
+      if(l.wait<=24&&l.bondColor){
+        const c=state.ctx,u=1-l.wait/24;
+        c.save();c.fillStyle=l.bondColor;c.globalAlpha=.18+.42*u;
+        c.beginPath();c.arc(l.x,l.y,5+8*u,0,Math.PI*2);c.fill();
+        c.fillStyle='#fff8bd';c.fillRect(l.x-3,l.y-3,6,6);c.restore();
+      }
+      return;
+    }
     if(l.bondColor){
       const c=state.ctx;
       if(l.destination){

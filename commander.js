@@ -17,6 +17,15 @@ const roles=[
   ['Restoration','Repair specialist • Repair your ship and Glitch together.','#f3acff',
     ['Healing wave','+1 HP to every unit per pulse.'],['Pulse rate','Shorten time between healing waves.']]
 ];
+// Tactical refits change the existing drone's behaviour, never its type.
+const tactics=[
+  ['Crossfire pods','ROAM anchors one flanking gun up to 3s. +40% rate, no dodge.',1],
+  ['Relay screen','Each interception restores 3 boost.',1],
+  ['Field service','Repair pulses also restore 5 boost.',1],
+  ['Bunker buster','Siege missiles pierce twice and shred debris.',1],
+  ['Shock barrier','Last block sends a damaging pulse into nearby foes.',1],
+  ['Rapid response','Heal twice as often when either ship is below 35% hull.',1]
+];
 const shared=[
   ['Fleet capacity','Add a drone, up to six.',2],
   ['Threat sensors','Dodge incoming fire 4 frames earlier per rank.'],
@@ -45,6 +54,7 @@ export function commanderItems(k,row){
     items.push({...a,type});
   }
   for(const i of types){
+    add(tactics[i],16+i,i);
     add(roles[i][3],i*2,i);add(roles[i][4],i*2+1,i);
   }
   shared.forEach((a,i)=>add(a,12+i,'fleet'));
@@ -127,6 +137,7 @@ export function fleet(k,p,t,shot,target,pulse){
       if(t<d.ready||p.boostMeter<cost||p.voltronMode)continue;
       p.boostMeter-=cost;
       Object.assign(d,{x:g.x,y:g.y,health:1,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0});
+      d.anchored=false;d.launchAt=0;
       pulse(d,32,roles[role][2]);
     }
     active.push(d);
@@ -154,6 +165,26 @@ export function fleet(k,p,t,shot,target,pulse){
   }
   recall(wing,g,f-292,s.canvas);
   if(f===218&&wing.drones.length)sfx('dronePass',1);
+  // Keep the original flight and regroup behaviour between deployments.
+  // The first living attack bit anchors. Others remain mobile for crossfire.
+  const pod=mod(k,16)&&enemy&&!guard&&f<218?wing.drones.find(d=>d.role===0):null;
+  for(const d of wing.drones){
+    if(d===pod&&t>=(d.launchAt||0)){
+      if(!d.anchored){
+        const side=g.x<s.canvas.width/2?1:-1;
+        const x=Math.max(45,Math.min(s.canvas.width-45,g.x+side*126));
+        const y=Math.max(45,Math.min(s.canvas.height-45,g.y-42));
+        steer(d,x,y,10+speed,g);
+        if(Math.hypot(x-d.x,y-d.y)<22){
+          d.anchored=true;d.release=t+180;pulse(d,35,'#ffcf64');
+        }
+      }
+    }
+    if(d.anchored&&(d!==pod||t>=d.release)){
+      d.anchored=false;d.launchAt=t+90;
+    }
+    if(d.anchored)steer(d,d.x,d.y,0,null);
+  }
   flock(active,s.canvas,47);
   for(const d of wing.drones){
     const i=d.role,power=mod(k,i*2),rate=mod(k,i*2+1),boost=p.voltronMode ? .55 : 1;
@@ -161,7 +192,9 @@ export function fleet(k,p,t,shot,target,pulse){
       if(i%3===2){
         const all=i===5;
         if(service(d,p,[g],all?2+power:4+2*power,all,t)){
-          d.next=t+Math.round(((all?215:138)-24*rate)*boost);
+          const urgent=all&&mod(k,21)&&(p.health<p.maxHealth*.35||g.health<g.maxHealth*.35);
+          if(!all&&mod(k,18))restore(5);
+          d.next=t+Math.round(((all?215:138)-24*rate)*boost*(urgent?.5:1));
           pulse(d,all?96:32,roles[i][2]);
         }else d.next=t+12;
       }else{
@@ -169,9 +202,10 @@ export function fleet(k,p,t,shot,target,pulse){
         if(!victim||t<(k.volleyAt||0))continue;
         const a=Math.atan2(victim.y-d.y,victim.x-d.x),siege=i===3;
         d.heading=a;k.volleyAt=t+3;
+        const bunker=siege&&mod(k,19);
         shot(d,a,siege?19+5*power:7+2*power,{drone:true,color:roles[i][2],
-          missile:siege,homing:siege,plasma:siege,aoeRadius:siege?64:0},siege?9:13);
-        d.next=t+Math.round((siege?108-18*rate:34-5*rate)*boost);
+          missile:siege,homing:siege,heavy:!!bunker,pierces:bunker?2:0,plasma:siege,aoeRadius:siege?64:0},siege?9:13);
+        d.next=t+Math.round((siege?108-18*rate:34-5*rate)*boost/(d.anchored?1.4:1));
       }
     }
   }
@@ -186,10 +220,16 @@ function covers(d,l){
   const g=s.goldStar;
   return s.run.guard&&!s.player.voltronMode&&dist(q,g)<=64&&dist(l,g)<g.size/2+12;
 }
+function restore(n){
+  const p=s.player;
+  if(!p.voltronMode&&p.boostMeter<p.maxBoostMeter)p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+n);
+}
 export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
   for(const d of k.fleet)if(d.health>0&&d.role%3===1&&d.charge&&covers(d,l)){
     if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .55 : 1);
+    if(d.role===1&&mod(k,17))restore(3);
+    if(d.role===4&&!d.charge&&mod(k,20))pulse(d,108,roles[4][2],14);
     pulse(l,22,roles[d.role][2]);return 0;
   }
   for(const d of k.fleet)if(d.health>0&&dist(l,d)<14){
@@ -223,6 +263,10 @@ export function drawFleet(c,k,t,arc){
       c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(d.x,d.y);c.lineTo(q.x,q.y);c.stroke();
       arc(q,15+(d.linkEnd-t)*.7,col,.7);
     }
+    if(d.anchored){
+      arc(d,23,col,.9,0,Math.PI*2,2);
+      arc(d,27,'#fff',.85,-Math.PI/2,-Math.PI/2+Math.PI*2*(d.release-t)/180,3);
+    }
     drawUnit(c,d,i,col,role);
   }
   if(pilotCover)arc(s.player,s.player.size/2+12,roles[1][2],.47);
@@ -249,8 +293,8 @@ function drawUnit(c,d,i,col,role){
   const dark='#07152c',length=role===0?21:role===1?12:16;
   const wing=role===1?14:role===2?10:8;
   const thrust=4+Math.min(10,speed)+2*Math.sin(s.frameCount*.37+d.x);
-  shell(col,-3,8,0,10+thrust,3,8);
-  shell('#fff',-1.5,8,0,11+thrust*.5,1.5,8);
+  if(!d.anchored)shell(col,-3,8,0,10+thrust,3,8);
+  if(!d.anchored)shell('#fff',-1.5,8,0,11+thrust*.5,1.5,8);
   shell(dark,0,-length-2,5,-5,4,10,-4,10,-5,-5);
   shell(col,0,-length,1.5,-5,0,3,-1.5,-5);
   for(const side of [-1,1]){

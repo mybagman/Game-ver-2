@@ -1,7 +1,8 @@
+import {landed,trackedDamage,breakStreak} from './arsenal.js';
 import {strikeStar} from './king.js';
 import {field as specialField,defend,impact} from './specialty.js';
 import {intercept} from './progression.js';
-import {hitWreck,splashWreck,leech} from './graveyard.js';
+import {coverAt,hitWreck,splashWreck,leech} from './graveyard.js';
 import {deflect} from './ranks.js';
 import {interceptDroneShield,advanceShell} from './goody.js';
 import {interceptLight,mirrorHit} from './chameleon.js';
@@ -20,6 +21,7 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
   const before=state.player.health;
   damage=defend(damage,guaranteed);
   if(!damage)return;
+  breakStreak();
   const absorbedShield=state.player.shieldActive?state.player.shieldHealth:0;
   sfx('hit');
   
@@ -62,6 +64,7 @@ export function updateLightning() {
     if(!factor)return false;
     if(l.destination)return advanceShell(l,factor);
     l.x += l.dx*factor; l.y += l.dy*factor;
+    if(state.run.yard&&coverAt(l))return false;
     if(mirrorHit(l,l.damage||15))return false;
 
     if (!l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
@@ -257,6 +260,8 @@ function pawnMirror(b,damage){
 
 // Test the fuse after interceptors so a reflected missile cannot hit through a shield.
 function hits(b,e,r){
+  if(b.struck?.has(e))return false;
+  if(b.heavy)r+=b.size*.45;
   const x=e.x-b.x,y=e.y-b.y,d=x*x+y*y;
   if(!b.missile||b.proximity===false)return d<r*r;
   const direct=d<r*r;
@@ -277,7 +282,7 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     const damage = getBulletDamage(b);
-    if(strikeStar(b)||hitWreck(b,damage)){
+    if(strikeStar(b)||hitWreck(b,b.heavy?damage*3:damage)){
       applyPlasmaAOE(b);
       state.bullets.splice(bi,1);continue;
     }
@@ -289,7 +294,9 @@ export function checkBulletCollisions() {
     for (let ti = state.tanks.length - 1; ti >= 0; ti--) {
       const tank = state.tanks[ti];
       if (hits(b,tank,30)) {
-        tank.health -= getBulletDamage(b);
+        const before=tank.health;
+        tank.health -= getBulletDamage(b)*trackedDamage(b,tank);
+        landed(b,tank,before);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
         for (let i = 0; i < 3; i++) {
@@ -305,7 +312,7 @@ export function checkBulletCollisions() {
         }
         applyKnockback(tank, b, 5);
         applyPlasmaAOE(b); // Apply AOE before removing bullet
-        state.bullets.splice(bi, 1);
+        if(!impact(b,tank))state.bullets.splice(bi, 1);
         createExplosion(tank.x, tank.y, "orange");
         break;
       }
@@ -315,7 +322,9 @@ export function checkBulletCollisions() {
     for (let wi = state.walkers.length - 1; wi >= 0; wi--) {
       const walker = state.walkers[wi];
       if (hits(b,walker,25)) {
-        walker.health -= getBulletDamage(b);
+        const before=walker.health;
+        walker.health -= getBulletDamage(b)*trackedDamage(b,walker);
+        landed(b,walker,before);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
         for (let i = 0; i < 3; i++) {
@@ -331,7 +340,7 @@ export function checkBulletCollisions() {
         }
         applyKnockback(walker, b, 6);
         applyPlasmaAOE(b); // Apply AOE before removing bullet
-        state.bullets.splice(bi, 1);
+        if(!impact(b,walker))state.bullets.splice(bi, 1);
         createExplosion(walker.x, walker.y, "cyan");
         break;
       }
@@ -347,7 +356,9 @@ export function checkBulletCollisions() {
             mech.shieldActive = false;
           }
         } else {
-          mech.health -= getBulletDamage(b);
+          const before=mech.health;
+          mech.health -= getBulletDamage(b)*trackedDamage(b,mech);
+          landed(b,mech,before);
         }
         createSparkEffect(b.x, b.y, 10); // Add spark effects on impact
         // Add smoke particles on damage
@@ -364,7 +375,7 @@ export function checkBulletCollisions() {
         }
         applyKnockback(mech, b, 4);
         applyPlasmaAOE(b); // Apply AOE before removing bullet
-        state.bullets.splice(bi, 1);
+        if(!impact(b,mech))state.bullets.splice(bi, 1);
         createExplosion(mech.x, mech.y, "yellow");
         break;
       }
@@ -374,7 +385,9 @@ export function checkBulletCollisions() {
     for (let di = state.dropships.length - 1; di >= 0; di--) {
       const dropship = state.dropships[di];
       if (hits(b,dropship,35)) {
-        dropship.health -= getBulletDamage(b);
+        const before=dropship.health;
+        dropship.health -= getBulletDamage(b)*trackedDamage(b,dropship);
+        landed(b,dropship,before);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
         for (let i = 0; i < 3; i++) {
@@ -390,7 +403,7 @@ export function checkBulletCollisions() {
         }
         applyKnockback(dropship, b, 3);
         applyPlasmaAOE(b); // Apply AOE before removing bullet
-        state.bullets.splice(bi, 1);
+        if(!impact(b,dropship))state.bullets.splice(bi, 1);
         createExplosion(dropship.x, dropship.y, "orange");
         break;
       }
@@ -448,7 +461,9 @@ export function checkBulletCollisions() {
         if (hits(b,e,(e.size||20)/2)) {
           const bulletDamage = getBulletDamage(b);
           const armour=e.ace?.item==='gauntlet'&&!e.braking ? .16:1;
-          state.damageEnemy(e,(b.owner === "player" ? bulletDamage : 6)*armour);
+          const before=e.health;
+          state.damageEnemy(e,(b.owner === "player" ? bulletDamage*trackedDamage(b,e) : 6)*armour);
+          landed(b,e,before);
           applyPlasmaAOE(b,e);
           
           createSparkEffect(b.x, b.y, 6); // Add spark effects on impact
@@ -510,10 +525,12 @@ export function checkBulletCollisions() {
           totalDamage *= (1 - d.damageReduction);
         }
         
-        state.damageEnemy(d,totalDamage);
+        const before=d.health;
+        state.damageEnemy(d,totalDamage*trackedDamage(b,d));
+        landed(b,d,before);
         applyPlasmaAOE(b,d);
-        applyKnockback(d, state.bullets[bi], 3);
-        state.bullets.splice(bi,1);
+        applyKnockback(d,b,3);
+        if(!impact(b,d))state.bullets.splice(bi,1);
         if (d.health <= 0) { 
           createExplosion(d.x, d.y, "white"); 
           for (const a of d.attachments) {
