@@ -1,3 +1,4 @@
+import {beamHit,temporalSpeed} from './specialty.js';
 import * as s from './state.js';
 import {dialogue,sfx} from './sound.js';
 import {drawLeader} from './pilots.js';
@@ -30,7 +31,7 @@ function beam(unit,hurt,damage){
   r.active=true;
   const x=s.player.x-r.x,y=s.player.y-r.y,dx=Math.cos(r.a),dy=Math.sin(r.a);
   if(!r.hit&&x*dx+y*dy>=0&&Math.abs(x*dy-y*dx)<(r.kind==='focus'?12:28)){
-    hurt(damage);r.hit=true;
+    beamHit(hurt,damage,r.a);r.hit=true;
   }
 }
 export function openStage(page){
@@ -125,7 +126,10 @@ function twinBeam(pair,hurt){
     twin.rays=[0,sign*.32].map(offset=>({x:ai.x,y:ai.y,a:a+offset,kind:'focus'}));
   }
   if(phase>=26)for(const ray of twin.rays){
-    beam({ray},n=>{if(!twin.hit){hurt(n);twin.hit=true;}},p.superMode?16:12);
+    // Both rays animate, but a dodge consumes the wave just like a hit.
+    if(twin.hit)ray.hit=true;
+    beam({ray},hurt,p.superMode?16:12);
+    if(ray.hit)twin.hit=true;
   }
   if(++twin.age>=70)pair.twin=null;
 }
@@ -235,14 +239,14 @@ function ricochets(pair,hurt){
     if(l.wait){l.wait--;l.x=m.x;l.y=m.y;continue;}
     if(!l.target)route(pair,l);
     const x=l.x,y=l.y,dx=l.target.x-x,dy=l.target.y-y;
-    const k=Math.min(1,15/(Math.hypot(dx,dy)||1));
+    const k=Math.min(1,15*temporalSpeed(l)/(Math.hypot(dx,dy)||1));
     const vx=k*dx,vy=k*dy;
     l.trail.push({x,y});
     if(l.trail.length>12)l.trail.shift();
     l.x+=vx;l.y+=vy;
     const u=Math.max(0,Math.min(1,((p.x-x)*vx+(p.y-y)*vy)/(vx*vx+vy*vy||1)));
     if(!p.invulnerable&&!p.boosting&&!p.ramMode&&Math.hypot(x+u*vx-p.x,y+u*vy-p.y)<p.size/2+3){
-      m.laser=null;hurt(l.damage);continue;
+      m.laser=null;beamHit(hurt,l.damage,Math.atan2(vy,vx));continue;
     }
     if(k===1){
       if(l.target.slot!=null){

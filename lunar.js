@@ -1,3 +1,4 @@
+import {beamHit} from './specialty.js';
 import {flock,steer,recall} from './boids.js';
 import {launch as scatterShell} from './goody.js';
 import {deactivateVoltron} from './voltron.js';
@@ -403,8 +404,10 @@ function weave(net,ai){
 function ensnare(pair,net,hurt){
   const q=s.player;
   if(net.age<48||net.age>=71||net.hit||q.invulnerable||q.boosting||q.dashing||q.ramMode)return;
-  if(net.lines.some(([a,b])=>segmentDistance(q,a,b)<12)){
-    net.hit=true;hurt(20);pair.snare=96;sfx('switch');
+  const strand=net.lines.find(([a,b])=>segmentDistance(q,a,b)<12);
+  if(strand){
+    net.hit=true;
+    if(beamHit(hurt,20,aim(...strand))){pair.snare=96;sfx('switch');}
   }
 }
 function unfold(wall,origin){
@@ -529,7 +532,8 @@ function spiralTurn(pair,hurt){
   if(fan&&++fan.age>=34&&fan.age<=42&&!fan.hit){
     const tip=fan.tips.find(v=>segmentDistance(q,u,v)<10);
     if(tip&&!q.dashing&&!q.ramMode&&!q.invulnerable&&!q.boosting){
-      fan.hit=true;hurt(14);if(tip===fan.tips[2])pair.pull=240;
+      fan.hit=true;
+      if(beamHit(hurt,14,aim(u,tip))&&tip===fan.tips[2])pair.pull=240;
     }
   }
   if(t>=112&&t<=192&&(t-112)%40===0){
@@ -577,8 +581,9 @@ export function pinTurn(pair,hurt){
     const net=pair.threads;
     if(net){
       net.active=++net.age>42;
-      if(net.active&&net.hp>0&&!net.hit&&net.tips.some(tip=>segmentDistance(s.player,ai,tip)<10)){
-        hurt(12);net.hit=true;
+      if(net.active&&net.hp>0&&!net.hit){
+        const tip=net.tips.find(v=>segmentDistance(s.player,ai,v)<10);
+        if(tip){beamHit(hurt,12,aim(ai,tip));net.hit=true;}
       }
       if(net.age>=69||!net.hp)pair.threads=null;
     }
@@ -594,7 +599,7 @@ export function pinTurn(pair,hurt){
   if(ray){
     const age=++ray.age;
     if(age===55)sfx('cannon');
-    if(age>=55&&!ray.hit&&Math.abs(s.player.x-ray.x-ray.k*s.player.y)<19){hurt(16);ray.hit=true;}
+    if(age>=55&&!ray.hit&&Math.abs(s.player.x-ray.x-ray.k*s.player.y)<19){beamHit(hurt,16,Math.atan2(1,ray.k));ray.hit=true;}
     if(age>=74)pair.cosmic=null;
   }
 }

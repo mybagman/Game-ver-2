@@ -7,7 +7,7 @@ const kits=[
   ['Ballistics','Gunner',0,'Heavy guns and reloads. Move 15% slower.','Explosive barrage'],
   ['Energy','Reactor',0,'Boost-powered fire. EMP drains extra charge.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
-  ['Evasion','Phantom',1,'Blink and slow bullets. −15 hull, half shields.','Time freeze and blink strikes'],
+  ['Evasion','Phantom',1,'Auto-blink through beams. −40 hull, half shields.','Time freeze and blink strikes'],
   ['Drone Commander','Commander',2,'Glitch leads 3 one-hit drones. −35% ship firepower.','Fleet swarm']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
@@ -47,9 +47,9 @@ const modules=[
     ['Breach wave','Extend the ram shockwave by 20px per rank.'],
     ['Brace','Take 15% less collision damage per rank.']
   ],[
-    ['Temporal aura','Wider, stronger bullet slowdown.'],['Second chance','Shorter lethal dodge cooldown.'],
+    ['Temporal aura','Stronger shot slowdown and 10% more beam resistance per rank.'],['Second chance','Shorter lethal dodge cooldown.'],
     ['Blink','Increase dash teleport distance.'],['Phase shift','Extend invulnerability after blinking.'],
-    ['Afterimage','Leave a decoy to attract incoming rounds.'],['Reflex drive','Automatically blink away from threats.'],
+    ['Afterimage','Leave a decoy to attract incoming rounds.'],['Reflex drive','Auto-dodge shots and cut beam cooldown by 0.75s per rank.'],
     ['Graze','Near misses restore boost.'],['Time fracture','Slow all shots after blinking.'],
     ['Chain teleport','Consecutive blinks before cooldown.',2],['Emergency recall','Return to Glitch on low hull.']
   ]
@@ -104,7 +104,7 @@ function shield(n){
 function choose(id){
   const p=s.player;
   s.run.kit={id,mods:[],mounts:id<2?[{i:0,ammo:120,reload:0,wait:0}]:[],plates:[],fleet:[],effects:[],
-    blinkAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
+    blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
   if(id===2){hull(80);shield(40);}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
   if(id===4){s.miniDrones.length=0;s.run.kit.types=[];}
@@ -279,7 +279,7 @@ function blink(x,y){
   k.phase=t+14+7*level(3);k.fracture=t+15*level(7);
   pulse(p,70,'#74faff');sfx('switch');
 }
-function escape(anchor=false){
+function escape(anchor=false,beamAngle=null){
   const p=s.player,g=s.goldStar;
   let x=g.x,y=g.y,best=-1;
   if(!anchor)for(let i=0;i<8;i++){
@@ -287,9 +287,26 @@ function escape(anchor=false){
     if(b.x<24||b.y<24||b.x>s.canvas.width-24||b.y>s.canvas.height-24)continue;
     let clear=170;
     for(const group of [s.lightning,s.enemies])for(const e of group)clear=Math.min(clear,distance(e,b)-(e.size||10)/2);
+    // Prefer open space perpendicular to the beam, including at screen edges.
+    if(beamAngle!==null)clear+=150*Math.abs(Math.sin(a-beamAngle));
     if(clear>best){best=clear;x=b.x;y=b.y;}
   }
   blink(x,y);
+}
+// A locked ray has no moving projectile for field() to intercept. Resolve
+// only an actual overlap, leaving the attack's normal single-hit rules intact.
+export function beamHit(hurt,damage,angle){
+  const k=kit(),p=s.player,t=s.frameCount;
+  if(k?.id!==3){hurt(damage);return true;}
+  if(p.invulnerable||p.boosting||p.ramMode||p.dashing||p.health<=0||t<k.phase)return false;
+  if(t>=(k.beamAt??0)){
+    k.beamAt=t+300-45*level(5);
+    escape(false,angle);
+    return false;
+  }
+  // Keep shield absorption and Second Chance in the normal damage path.
+  hurt(damage*(.75-.1*level(0)));
+  return t>=k.phase;
 }
 export function blinkDash(dx,dy){
   const k=kit(),p=s.player;
@@ -393,8 +410,13 @@ export function field(l){
   if((level(5)||k.sync)&&d<36&&t>=k.reflexAt&&t>=k.phase){
     k.reflexAt=t+330-65*level(5);escape();
   }
+  return temporalSpeed(l,d);
+}
+export function temporalSpeed(l,d=distance(l,s.player)){
+  const k=kit(),p=s.player;
+  if(k?.id!==3)return 1;
   if(p.voltronMode)return .12;
-  if(t<k.fracture)return .24;
+  if(s.frameCount<k.fracture)return .24;
   return d<94+24*level(0)||k.sync&&distance(s.goldStar,l)<95?.58-.10*level(0):1;
 }
 export function specialtyTick(){
@@ -466,7 +488,8 @@ export function drawSpecialty(c){
     k.id===2?(k.tank==='Soak'?'Soak • Ram '+(p.ramModeCooldown?Math.ceil(p.ramModeCooldown/60)+'s':'ready'):
       k.tank==='Sustain'?'Sustain • Drain '+(4+level(11))+'%':
       'Barrier • Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length):
-    k.id===3?(t<k.saveAt?'Dodge '+Math.ceil((k.saveAt-t)/60)+'s':'Dodge ready'):
+    k.id===3?'Beam '+(t<k.beamAt?Math.ceil((k.beamAt-t)/60)+'s':'ready')+
+      ' • Save '+(t<k.saveAt?Math.ceil((k.saveAt-t)/60)+'s':'ready'):
     (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.health>0).length+'/'+k.fleet.length;
   c.font='bold 13px monospace';c.textAlign='center';
   const w=Math.min(290,s.canvas.width-12),x=s.canvas.width/2;

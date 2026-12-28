@@ -1,3 +1,4 @@
+import {beamHit} from './specialty.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
@@ -146,7 +147,7 @@ export function kingTurn(pair,hurt){
         const b=pair.beam,dx=p.x-b.x,dy=p.y-b.y;
         const forward=dx*b.ux+dy*b.uy,side=dx*b.uy-dy*b.ux;
         // Hit only once, on discharge, inside the locked ray.
-        if(forward>=0&&Math.abs(side)<=b.width/2+p.size/2&&!p.dashing)hurt(12);
+        if(forward>=0&&Math.abs(side)<=b.width/2+p.size/2&&!p.dashing)beamHit(hurt,12,b.angle);
         pair.flash=12;pair.fury=0;sfx('cannon');
       }
     }else{

@@ -1,3 +1,4 @@
+import {beamHit} from './specialty.js';
 import {deactivateVoltron} from './voltron.js';
 import * as s from './state.js';
 import {sfx,dialogue} from './sound.js';
@@ -547,7 +548,7 @@ function reactorTurn(pair,y,hurt){
       const along=dx*Math.cos(dir)+dy*Math.sin(dir);
       if(f>=82&&!ray.hit&&!ray.forkHit&&canHit(q)&&along>=0&&along<=420&&
           Math.abs(dx*Math.sin(dir)-dy*Math.cos(dir))<17){
-        hurt(16);ray.forkHit=true;
+        beamHit(hurt,16,dir);ray.forkHit=true;
       }
       return {root,end};
     });
@@ -556,7 +557,7 @@ function reactorTurn(pair,y,hurt){
     const q=s.player,dx=q.x-core.x,dy=q.y-core.y;
     const a=Math.cos(ray.angle),b=Math.sin(ray.angle);
     if(!ray.hit&&!ray.forkHit&&canHit(q)&&dx*a+dy*b>=0&&Math.abs(dx*b-dy*a)<ray.width+6){
-      hurt(46);ray.hit=true;
+      beamHit(hurt,46,ray.angle);ray.hit=true;
     }
   }
   if(f>=124)core.ray=null;
