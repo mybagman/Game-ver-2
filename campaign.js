@@ -68,7 +68,7 @@ const lessons=[
   [
     ['Scatter cannon','Side cannons','Fast reload'],
     ['Gatling cannon','Piercing rounds','Extended magazine'],
-    ['Heavy autocannon','Ricochet','Crossfire'],
+    ['Heavy autocannon','Accelerator','Crossfire'],
     ['Explosive cannon','Fragmentation','Rapid fire'],
     ['Railgun','Explosive ammo','Rear guns']
   ],[

@@ -25,7 +25,7 @@ const modules=[
   [
     ['Extended magazine','+25% rounds per rank.'],['Fast reload','−15% reload time per rank.'],
     ['Piercing rounds','Pass through one more enemy per rank.'],['Explosive ammo','Adds blast damage to direct hits.'],
-    ['Ricochet','Bounce off a screen edge per rank.'],['Fragmentation','Two extra fragments per impact per rank.'],
+    ['Fragmentation','Two extra fragments per impact per rank.'],
     ['Blast radius','+18px to explosions per rank.'],['Side cannons','Fire a lateral pair every few volleys.']
   ],[
     ['Boost capacity','+30 maximum charge per rank.'],['Regeneration','+30% charge recovery per rank.'],
@@ -206,7 +206,7 @@ export function primary(a,boost,fused=false){
   }
   if(!fired)return -1;
   k.salvos=(k.salvos||0)+1;
-  if(!k.id&&level(7)&&k.salvos%(6-level(7))===0)
+  if(!k.id&&level(6)&&k.salvos%(6-level(6))===0)
     for(const side of [-1,1])shot(p,a+side*Math.PI/2,4);
   if(k.id){
     if(fused||k.sync&&k.salvos%5===0)
@@ -229,8 +229,8 @@ export function primary(a,boost,fused=false){
       if(!fused&&--mount.ammo<=0){mount.reload=Math.round(seconds*60*(1-.15*level(1)));sfx('switch');}
       fan(i===2?5+n:n,i===2?.13:n===2?0:.115,dmg,{
         size:[5,4,5,9,12,8][i],color:i===5?'#fff6bc':'#ff943e',plasma:blast,
-        aoeRadius:blast?38+12*level(3)+18*level(6)+(i===4?38:0):0,
-        pierces:level(2)+(i===5?3:0),bounces:level(4),frags:level(5)},[14,15,12,13,10,21][i]);
+        aoeRadius:blast?38+12*level(3)+18*level(5)+(i===4?38:0):0,
+        pierces:level(2)+(i===5?3:0),frags:level(4)},[14,15,12,13,10,21][i]);
       return;
     }
     const [,cost,interval,dmg]=beams[i];
