@@ -158,7 +158,7 @@ export function workshopChoices(){
     const pool=specialtyItems().filter(a=>a.cost!=null);
     if(k.types.length<2)return pool;
     const fusion=weapons().find(a=>a.ultimate&&!a.lock&&a.cost!=null);
-    if(fusion)pool.push({...fusion,name:'Fleet fusion',desc:'Overdrive all active drones for '+(6+2*r.fusion)+' seconds.'});
+    if(fusion)pool.push({...fusion,name:'Fleet fusion',desc:'Three homing shots per volley. Faster attacks for '+(6+2*r.fusion)+'s at full charge.'});
     // Give each selected type a slot, then rotate fleet-wide upgrades.
     const age=a=>k.shown?.[a.name]??-1;
     pool.sort((a,b)=>age(a)-age(b)||a.rank-b.rank);

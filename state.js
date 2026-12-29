@@ -280,6 +280,14 @@ export function pushEnemy(e) {
   assignPilot(e);
   enemies.push(e);
 }
+// Break the resistance source first, then keep pressure on the engineer.
+// This only guides auto-fire during the original solar vortex encounter.
+export function lunarFocus(){
+  const g=run.trio;
+  if(!g||g.done||g.returned)return null;
+  const [,a,m]=g.ships;
+  return [a,m].find(e=>e?.health>0&&!e.shift&&enemies.includes(e));
+}
 // Only acquisition uses the hologram. Collisions still use the real ship.
 export function phased(){
   return run.kit?.id===3&&frameCount<run.kit.phase;
@@ -350,7 +358,7 @@ export function pushLightning(l) { lightning.push(l); }
 export function pushExplosion(e) { if(explosions.length<280||e.radius>=12)explosions.push(e); }
 // Only live simulation ticks count toward the five-second collection window.
 export const pickupLifetime=5*60;
-export function pushPowerUp(p) { p.lifetime=pickupLifetime;powerUps.push(p); }
+export function pushPowerUp(p) { p.lifetime=p.type==='salvage'?8*60:pickupLifetime;powerUps.push(p); }
 export function pushTunnel(t) { tunnels.push(t); }
 export function pushDiamond(d) { diamonds.push(d); }
 export function pushTank(t) { tanks.push(t); }
@@ -478,6 +486,7 @@ export function resetGame() {
   player.weapons.goldStar.lastFired = 0;
   gameState.ui.weaponStatus.goldStar.cooldown = 0;
   gameState.game.paused = false;
+  player.serviceAt=goldStar.serviceAt=0;
   player.health = player.maxHealth = 100;
   player.lives = 3;
   player.invulnerable = false;
@@ -721,7 +730,7 @@ export function damageEnemy(e,amount,weapon,shot){
   const k=run.kit;
   if(k?.tank==='Sustain'&&weapon!=='reactor'&&!e.flyby&&before>0&&e.health<before&&player.health>0){
     const rank=k.mods[11]||0;
-    k.drain=Math.min(3+rank,k.drain+(before-Math.max(0,e.health))*(4+rank)/100);
+    k.drain=Math.min(2+.5*rank,k.drain+(before-Math.max(0,e.health))*(4+rank)/100);
   }
   // Keep the same target for the wave and scoring systems. Resolve the
   // lethal hit before exposing the new health pool to any other projectile.

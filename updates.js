@@ -65,7 +65,7 @@ export function updatePlayerMovement() {
   if (!pilot.boosting && !pilot.ramMode && !pilot.voltronMode) {
     // Regenerate boost meter when not boosting or in ram mode
     if (!(state.run.empUntil>state.frameCount) && !state.run.drawingCharge && !laserDrawing() && state.player.boostMeter < state.player.maxBoostMeter) {
-      state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * state.run.regen);
+      state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * state.run.regen * (state.run.kit?.id===1&&state.run.kit.empty?1.5:1));
     }
   }
 
@@ -347,14 +347,14 @@ export function handleShooting() {
     if(p.voltronMode){
       const special=primary(baseAngle,1,true);
       if(special){state.setShootCooldown(Math.abs(special));return;}
-      const lane=fusionLane(),count=[7,3,5][lane];
+      const lane=fusionLane(),fleet=r.kit?.id===4,count=fleet?3:[7,3,5][lane];
       for(let i=0;i<count;i++){
         const angle=baseAngle+(i-(count-1)/2)*.105,orbit=state.frameCount*.045+i*Math.PI/2;
         const radius=lane===2&&i<4?42:0;
         state.pushBullet({x:p.x+radius*Math.cos(orbit),y:p.y+radius*Math.sin(orbit),dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
-          size:8,owner:'player',color:['#ff9255','#78faff','#e6abff'][lane],damage:[11,14,10][lane],homing:true,homingStrength:.065});
+          size:8,owner:'player',color:['#ff9255','#78faff','#e6abff'][lane],damage:fleet?7:[11,14,10][lane],homing:true,homingStrength:.065});
       }
-      state.setShootCooldown(assisted?7:6);
+      state.setShootCooldown(fleet?10:assisted?7:6);
       return;
     }
     if(p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim())){

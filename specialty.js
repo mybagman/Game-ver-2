@@ -21,7 +21,7 @@ const guns=[
 ];
 // Charge per volley, frames, base damage. Cost is shared across installed emitters.
 const beams=[
-  ['Laser beam',4.5,5,10],['Plasma cannon',50,108,92],['Lightning beam',4,5,9],
+  ['Laser beam',4.5,5,12],['Plasma cannon',50,108,92],['Lightning beam',4,5,9],
   ['Microwave',17,16,46],['Expanding aura',28,28,44],['Particle beam',3.3,3,6]
 ];
 const modules=[
@@ -45,9 +45,9 @@ const modules=[
     ['Chaff','Deflect incoming shells and aimed rounds.'],['Orbital armour','More hits per armour plate.'],
     ['Layered armour','One extra ring per rank.',2],['Suppression field','Stronger and wider slow zones.'],
     ['Reactive armour','Burst on damage. Higher ranks hit harder.'],['Interceptor guns','Shoot down nearby rounds more often.'],
-    ['Kinetic ram','+20 direct ram damage per rank.'],['Shield recharge','Recover 2 shield per second per rank.'],
+    ['Kinetic ram','+20 direct ram damage per rank.'],['Shield recharge','Recover 1 shield/s per rank after 3s without damage.'],
     ['Ablative lining','Block 1 more damage per hit, up to half.'],
-    ['Life siphon','+1% drain and +1 hull per second to the cap.'],
+    ['Life siphon','+1% drain and +0.5 hull per second to the cap.'],
     ['Nanite repair','Heal 1 hull per second after 3s without hull damage.'],
     ['Damage refund','Recover 10% of hull lost after 2 seconds.'],
     ['Emergency patch','Below 35% hull, repair 10 HP. 15s cooldown.'],
@@ -73,7 +73,7 @@ const tanks=[
     hint:'Shields and plates charge a piercing kinetic cannon.',
     skills:[1,10,9,3,2,5,4,7]},
   {name:'Sustain',title:'Sustain / Drain',color:'#68ffbc',
-    desc:'Heal 4% of damage dealt, up to 3 hull per second.',
+    desc:'Heal 4% of damage dealt, up to 2 hull per second.',
     hint:'Repairs fuel a damaging pulse. Excess healing counts twice.',
     skills:[11,12,13,14,0,6]},
   {name:'Soak',title:'Soak / Engage',color:'#ffb35e',
@@ -175,6 +175,8 @@ function shot(o,a,damage,props={},v=13){
 }
 const bearing=(o,e)=>Math.atan2(e.y-o.y,e.x-o.x);
 function target(o,priority=false,side=false){
+  const focus=priority&&!side&&s.lunarFocus();
+  if(focus)return focus;
   let best,score=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
@@ -464,7 +466,7 @@ export function defend(damage,contact){
   const k=kit(),t=s.frameCount,p=s.player;
   if(k?.id===2){
     if(level(6)&&t>=k.reactAt){pulse(p,105,'#ffb544',15*level(6));k.reactAt=t+60;}
-    const reduced=damage*.6;
+    const reduced=damage*.78;
     if(k.tank==='Barrier')return Math.max(reduced*.5,reduced-1-level(10));
     if(k.tank==='Soak'&&contact)return reduced*(1-.15*level(17));
     return reduced;
@@ -516,12 +518,12 @@ function armour(k,p,t){
   k.plates.length=Math.min(count,k.plates.length);
   for(let i=0;i<count;i++){
     const ring=i>>2,a=t*.028*(ring%2?-1:1)+i*Math.PI/2+ring*.51;
-    const plate=k.plates[i]??={hp:2+level(3),ready:0};
+    const plate=k.plates[i]??={hp:1+level(3),ready:0};
     plate.a=a;plate.x=p.x+(52+ring*24)*Math.cos(a);plate.y=p.y+(52+ring*24)*Math.sin(a);
-    if(plate.hp<=0&&t>=plate.ready)plate.hp=2+level(3);
-    if(k.sync&&plate.hp<=0)plate.ready--;
+    if(plate.hp<=0&&t>=plate.ready)plate.hp=1+level(3);
+    if(k.sync&&plate.hp<=0&&t%4===0)plate.ready--;
   }
-  if(level(9)&&t%30===0)restoreShield(level(9));
+  if(level(9)&&t%60===0&&t>=(k.shieldAt||0))restoreShield(level(9));
   if(k.sync&&k.target){
     const a=bearing(p,k.target);
     k.wall={x:p.x+70*Math.cos(a),y:p.y+70*Math.sin(a),a};
@@ -544,18 +546,22 @@ export function field(l){
   if(k.id===4)return blockShot(k,l,t,pulse);
   if(k.id===2){
     if(d>200&&(!k.sync||distance(l,s.goldStar)>=90))return 1;
-    if((k.sync||level(2))&&t>=k.chaffAt&&(l.destination||d<95)){
-      k.chaffAt=t+150-30*level(2);pulse(p,110,'#fff5b7');
+    let ready=p.voltronMode||t>=(k.gridAt||0);
+    if(ready&&(k.sync||level(2))&&t>=k.chaffAt&&(l.destination||d<95)){
+      ready=p.voltronMode;
+      k.gridAt=t+36;k.chaffAt=t+150-30*level(2);pulse(p,110,'#fff5b7');
       if(l.destination)l.destination={x:p.x+(p.x<150?150:-150),y:p.y};
       else {l.dx=(l.x-p.x)*.1;l.dy=(l.y-p.y)*.1;}
     }
-    if(level(7)&&d<108&&t>=k.interceptAt){k.interceptAt=t+34-9*level(7);pulse(l,28,'#88ffff');return 0;}
+    if(ready&&level(7)&&d<108&&t>=k.interceptAt){k.gridAt=t+36;k.interceptAt=t+74-10*level(7);pulse(l,28,'#88ffff');return 0;}
     const plate=k.plates.find(o=>o.hp>0&&distance(l,o)<19);
-    if(plate||k.wall&&distance(k.wall,l)<32&&t>=(k.wallAt||0)){
+    // One impact at a time. Bursts can pass through while the grid resets.
+    if(ready&&(plate||k.wall&&distance(k.wall,l)<32&&t>=(k.wallAt||0))){
+      k.gridAt=t+36;
       absorb(l.damage??8);
       if(p.voltronMode)shot(l,bearing(l,p)+Math.PI,17,{homing:true});
-      else if(plate){if(--plate.hp<=0)plate.ready=t+420;}
-      else k.wallAt=t+45;
+      else if(plate){if(--plate.hp<=0)plate.ready=t+480;}
+      else k.wallAt=t+100;
       pulse(l,26,'#5cf9ff');return 0;
     }
     return d<96+24*level(5)||k.sync&&distance(l,s.goldStar)<90?.78-.13*level(5):1;
@@ -718,7 +724,7 @@ export function drawSpecialty(c){
   if(k.id===4&&s.goldStar.alive&&s.goldStar.health>0&&!(s.run.empUntil>t)){
     const clock=s.droneOverclock();
     status=[clock?'Overclock +'+Math.round(clock*100)+'%':'',
-      k.types.includes(1)?'Counter '+(k.counter||0)+'/3':'',
+      k.types.includes(1)?'Counter '+Math.min(k.counter||0,k.types.length===1?2:3)+'/'+(k.types.length===1?2:3):'',
       k.types.includes(1)&&k.types.includes(2)?'Link '+(k.network||0)+'/4':'',
       t<k.marked?.siegeMark&&k.marked.health>0?'Siege lock +30%':''].filter(Boolean).join(' • ');
   }

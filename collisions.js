@@ -22,6 +22,7 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
   const before=state.player.health;
   damage=defend(damage,guaranteed);
   if(!damage)return;
+  if(state.run.kit?.id===2)state.run.kit.shieldAt=state.frameCount+180;
   breakStreak();
   const absorbedShield=state.player.shieldActive?state.player.shieldHealth:0;
   sfx('hit');

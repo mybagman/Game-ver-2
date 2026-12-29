@@ -21,8 +21,8 @@ export function drift(p,x,y){
   const space=Math.min(1,(r.progress||0)*1.5);
   const thrust=p.boosting||p.dashing||p.ramMode;
   const braking=p.vx*r.glideX+p.vy*r.glideY<0;
-  const response=thrust ? .7 : braking ? .22 : storm ? .088 : .16-.045*space;
-  const coast=storm ? .984 : .955+.022*space;
+  const response=thrust ? .7 : braking ? .22 : storm ? .125 : .16-.045*space;
+  const coast=storm ? .971 : .955+.022*space;
   const input=p.vx||p.vy;
   // Retain flight momentum on release, but disengage the high-speed thrusters.
   const axis=(v,u)=>input?v+(u-v)*response:Math.max(-p.speed,Math.min(p.speed,v))*coast;
@@ -54,7 +54,7 @@ export function drift(p,x,y){
   if(p.y<p.size/2||p.y>s.canvas.height-p.size/2)r.glideY=0;
 }
 export function wind(t){
-  return smooth(t/150)*(.0036+.00065*Math.sin(t*.009));
+  return smooth(t/150)*(.0024+.0005*Math.sin(t*.009));
 }
 const friends=[
   ['L',218,'#58e4ff','There’s no way you’re defeating us!','Naaargghh!'],
@@ -134,8 +134,8 @@ function engineer(g,m,alive){
     g.rebuild=g.repair=null;
     s.filterEnemies(e=>!g.drones.includes(e));g.drones=[];return;
   }
-  if(g.tick>=(g.nextDeploy||115)){
-    addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?85:g.boost?125:170);
+  if(!g.rebuild&&g.tick>=(g.nextDeploy||180)){
+    addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?160:g.boost?210:250);
   }
   const pair=g.returned?s.run.pair:null;
   const allies=pair?formation(pair,g):alive;
@@ -149,7 +149,7 @@ function engineer(g,m,alive){
         if(f===65)d.lock={x:s.player.x,y:s.player.y};
         if(f===96&&d.lock){scatterShell(d,d.lock);d.lock=null;}
       }else{
-        if(g.tick%98===19){
+        if(!g.rebuild&&g.tick%98===19){
           d.healing=[...allies,...g.drones].filter(e=>e!==d&&live(e)&&e.health<e.maxHealth)
             .sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
           if(d.healing)d.healing.health=Math.min(d.healing.maxHealth,d.healing.health+(g.link?12:7));
@@ -165,10 +165,11 @@ function engineer(g,m,alive){
   recall(g,m,g.tick%330-286,s.canvas);
   flock(g.drones,s.canvas,59);
   if(g.returned)return;
-  const wreck=g.ships.find(e=>e!==m&&e.health<=0&&(e.rebuilds||0)<3);
+  const wreck=g.ships.find(e=>e!==m&&e.health<=0&&(e.rebuilds||0)<1);
   if(!wreck)return;
   if(!g.rebuild&&g.tick>=(g.retry||0)){
-    g.rebuild={wreck,life:m.health,time:0,duration:240};
+    m.orbitX=m.orbitY=0;
+    g.rebuild={wreck,life:m.health,time:0,duration:420};
     if(g.tick>=g.nextVoice&&g.tick>=(g.nextRepairCall||0)&&(!g.army||g.tick-g.army.called>=195)){
       comms(g,'M','Cover me. I can rebuild '+wreck.pilot+'!');
       g.nextRepairCall=g.tick+600;
@@ -176,10 +177,10 @@ function engineer(g,m,alive){
   }
   const job=g.rebuild;
   if(!job)return;
-  if(job.life-m.health>=24){g.retry=g.tick+60;g.rebuild=null;return;}
+  if(job.life-m.health>=15){g.retry=g.tick+180;g.rebuild=null;return;}
   if(++job.time>=job.duration){
     const e={...job.wreck,rebuilds:(job.wreck.rebuilds||0)+1,rebuilt:true,paid:true,shownDefeat:false,health:Math.ceil(job.wreck.maxHealth*.45)};
-    g.ships[g.ships.indexOf(job.wreck)]=e;s.pushEnemy(e);g.rebuild=null;sfx('launch');
+    g.ships[g.ships.indexOf(job.wreck)]=e;s.pushEnemy(e);g.rebuild=null;g.retry=g.tick+240;sfx('launch');
   }
 }
 function squad(returned){
@@ -284,8 +285,10 @@ export function friendsTurn(){
       goalX+=(w*(.5+.303*Math.cos(a))-goalX)*blend;
       goalY+=(h*(.5+.245*Math.sin(a))-goalY)*blend;
     }
-    const pace=g.boost&&e!==a ? .102 : .068;
-    e.x+=(goalX-e.x)*pace;e.y+=(goalY-e.y)*pace;
+    // M has to hold position to reassemble a wingmate.
+    const pace=e===m&&g.rebuild?0:g.boost&&e!==a ? .102 : .068;
+    e.orbitX=(goalX-e.x)*pace;e.orbitY=(goalY-e.y)*pace;
+    e.x+=e.orbitX;e.y+=e.orbitY;
     if(e===a)evade(a,g,w);
     e.heading=aim(e,s.player);
   }
@@ -315,7 +318,7 @@ export function friendsTurn(){
   if(g.boost&&alive.includes(l)&&f===108)bolt(l,l.heading,5,14,l.color,{water:16});
   if(alive.includes(a)&&!g.boost&&f===116)bolt(a,a.heading,6.4,10,a.color);
   if(alive.includes(m)){
-    if(f===95){
+    if(f===95&&!g.rebuild){
       const q=alive.filter(e=>e!==m&&e.health<e.maxHealth).sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
       if(q){q.health=Math.min(q.maxHealth,q.health+(g.link?28:12));g.repair=q;}
     }
