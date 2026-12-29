@@ -132,6 +132,10 @@ export function transit(c,w,h,portraitMode=false){
   box(c,20,76,362,69,'#060d20ed');
   text(c,loadout()+'    /    '+(r.marks||0)+'/4 PULSES',34,102,18,spec()?.color||'#ffdf91',330);
   text(c,'GLITCH  '+(s.goldStar.alive?Math.ceil(s.goldStar.health)+' / '+s.goldStar.maxHealth:'OFFLINE'),34,130,17,'#93f8eb',330);
+  if(r.mastery&&!portraitMode){
+    box(c,20,151,362,39,'#060d20ed');
+    text(c,r.mastery,34,177,18,'#ffcf76',334);
+  }
   if(portraitMode){
     box(c,0,380,960,160,'#070d20f7');
     text(c,'HULL  '+Math.ceil(s.player.health)+' / '+s.player.maxHealth+'     LIVES  '+s.player.lives,30,455,33,'#94edfa',810);

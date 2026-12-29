@@ -1,3 +1,4 @@
+import {appearance} from '../mastery.js';
 import {colors,active,depth} from '../progression.js';
 import { apex } from '../voltron.js';
 import { shape,armament } from './ronin.js';
@@ -8,11 +9,27 @@ import * as state from '../state.js';
 export function drawPlayer8Bit(ctx,player,zoom=1){
   const k=(player.size||state.player.size)*zoom/28;
   const path=player.preview||state.run.path;
-  const ink='#090e23',red='#ee2439',white='#fff7da',cyan='#69fff2';
+  const scheme=appearance(player.classId??state.run.kit?.id);
+  const livery=scheme?.count>=5?scheme:null;
+  const ink='#090e23',red=livery?.paint||'#ee2439',white='#fff7da',cyan='#69fff2';
   const boost=player.dashing||player.boosting||player.ramMode;
   ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.rotation+Math.PI/2);
   ctx.scale(k,k);ctx.lineJoin='round';
   const panel=(colour,...points)=>shape(ctx,colour,...points);
+  if(scheme&&(player.preview||boost||player.vx||player.vy)){
+    // Mirrored exhaust ribbons in ship coordinates. Keep preview jets inside the card.
+    const t=player.preview?performance.now()*.006:state.frameCount*.12;
+    const end=(player.preview?29:boost?49:37)+2*Math.sin(t);
+    for(const side of [-1,1]){
+      ctx.save();ctx.scale(side,1);
+      panel(scheme.trail+'55',2,16,9,16,11,end,6,end-6);
+      panel(scheme.trail,3,16,8,16,8,end-2,5,end-9);
+      panel(scheme.trim,4,16,7,16,6,end-9);
+      const y=19+(end-19)*(t%3)/3;
+      panel(scheme.trim,10,y-2,11,y,10,y+2,9,y);
+      ctx.restore();
+    }
+  }
   if(path.length){
     const {lane:id,rank:n}=path[0],color=colors[id];
     const tick=player.preview?performance.now()*.004:state.frameCount*.07;
@@ -57,34 +74,41 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
   if(zoom>1){ctx.strokeStyle=cyan;ctx.lineWidth=2.4;ctx.stroke();}
   panel(red,-8,-13,-6,-17,6,-17,8,-13,7,14,-7,14);
   panel(ink,-5,-17,5,-17,3,-15,-3,-15);
-  panel('#ff6148',-4,-13,4,-13,6,-4,-6,-4);
+  panel(livery?.trail||'#ff6148',-4,-13,4,-13,6,-4,-6,-4);
   panel(ink,-8,-1,-5,-4,5,-4,8,-1,6,10,-6,10);
   panel('#147797',-7,-1,-5,-3,5,-3,7,-1,5,4,-5,4);
   panel('#8efbff',-7,-1,-5,-3,5,-3,7,-1,5,0,-5,1);
   for(const side of [-1,1]){
     ctx.save();ctx.scale(side,1);
-    panel('#ba122f',6,-16,9,-11,8,9,5,8,7,-3);
+    panel(livery?.shade||'#ba122f',6,-16,9,-11,8,9,5,8,7,-3);
     panel(ink,2,-15,8,-14,9,-8,5,-10);
     panel(white,3,-14,7,-14,8,-10,5,-11);
     panel('#ffc044',7,-14,9,-12,8,-10);
     panel(white,6,-9,7,-7,6,-4,3,-3);
-    panel('#84152f',2,-11,4,-9,4,-6,3,-7);
-    panel('#ffbc36',9,0,15,9,14,12,9,9);
+    panel(livery?.shade||'#84152f',2,-11,4,-9,4,-6,3,-7);
+    panel(livery?.trim||'#ffbc36',9,0,15,9,14,12,9,9);
     panel('#fff6dc',10,4,14,9,10,8);
     panel(red,8,3,9,12,7,15,2,14,4,11);
-    panel('#e7423b',1,8,1,6,3,5,5,6,5,8);
+    panel(livery?.trail||'#e7423b',1,8,1,6,3,5,5,6,5,8);
     panel(ink,1,14,8,13,8,17,2,17);
     ctx.fillStyle='#ff6035';ctx.fillRect(3,12,5,1.5);
     ctx.fillStyle='#ffe6ab';ctx.fillRect(4,15,3,1);
     if(zoom>1||player.vx||player.vy){
       const y=18+(boost?15:player.vx||player.vy?8:3)+1.4*Math.sin(state.frameCount*.46);
-      panel(boost?'#ff7325':'#00dccc',2,17,9,17,5.5,y+3);
+      panel(scheme?.trail||(boost?'#ff7325':'#00dccc'),2,17,9,17,5.5,y+3);
       panel('#fff',4,17,7,17,5.5,y);
     }
     ctx.restore();
   }
   panel('#ffdf67',-8,10,8,10,7,11,-7,11);
   if(path.length)shipTrim(ctx,path);
+  if(livery)for(const side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    panel(livery.trim,4,-14,6,-13,4,-5,2,-5);
+    panel(livery.paint,11,3,17,-4,17,7,13,9);
+    panel(livery.trim,11,3,17,-4,17,-1,12,5);
+    ctx.restore();
+  }
   ctx.save();ctx.translate(0,11);ctx.scale(.9,.73);armament(ctx,player.gear,player.aura);ctx.restore();
   if(zoom>1){
     ctx.fillStyle=ink;ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();

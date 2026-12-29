@@ -259,6 +259,7 @@ export function gameLoop(now) {
         state.ctx.textAlign = "center";
         state.ctx.fillText(victory ? "VICTORY" : "GAME OVER", state.canvas.width / 2, state.canvas.height / 2 - 20);
         state.ctx.font = "20px Arial";
+        if(victory&&state.run.mastery)state.ctx.fillText(state.run.mastery,state.canvas.width/2,state.canvas.height/2+68,state.canvas.width*.9);
         if (victory) state.ctx.fillText("Kestrel stands down. The Hollow fleet is pulling back.", state.canvas.width / 2, state.canvas.height / 2 - 85, state.canvas.width * .9);
         state.ctx.fillText(touch.enabled?'Tap to restart':"Press R to restart" , state.canvas.width / 2, state.canvas.height / 2 + 30);
         state.ctx.restore();

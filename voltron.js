@@ -1,3 +1,4 @@
+import {appearance} from './mastery.js';
 // Gold Star ultimate. Player and mask become one original winged strike craft.
 import * as s from './state.js';
 import {sfx,engine} from './sound.js';
@@ -84,7 +85,9 @@ export function drawVoltronUI(c){
 
 export function apex(c,x,y,size,t,spread=1){
   c.save();c.translate(x,y);c.scale(size,size);
-  const lane=fusionLane(),color=forms[lane].color;
+  const lane=fusionLane(),scheme=appearance(s.run.kit?.id);
+  const wings=scheme?.count>=10?scheme:null;
+  const color=wings?.trail||forms[lane].color;
   const p=(color,...args)=>shape(c,color,...args);
   if(lane===1){
     c.lineWidth=3;c.strokeStyle=color;
@@ -103,17 +106,28 @@ export function apex(c,x,y,size,t,spread=1){
     c.save();c.translate(6,1);c.rotate((1-spread)*1.34);
     for(let j=2;j>=0;j--){
       const d=[44,33,37][lane]-j*7,h=[-32,-20,-24][lane]+j*23;
+      if(wings){
+        // Feather tips sweep in sequence, inside the existing wing silhouette.
+        const glow=(1+Math.sin(t*.11-j*1.4))/2;
+        p('#ffcf5a',d-18,h+6,d+6,h-7,d-4,h+10);
+        p(wings.trim,d-12,h+5,d+4,h-5,d-5,h+5+4*glow);
+      }
       p('#170d23',0,-10,d+4,h-5,d-6,h+14,1,18);
       p(color,0,-7,d,h,d-7,h+10,0,16);
       p('#fff3a0',2,-6,d,h,d-9,h+5);
-      p(['#d62945','#186ab2','#783aa9'][lane],5,1,d-8,h+8,3,14);
+      p(wings?.shade||['#d62945','#186ab2','#783aa9'][lane],5,1,d-8,h+8,3,14);
+      if(wings){
+        const z=.24+.68*((t/48+j/3)%1);
+        const x=3+(d-3)*z,y=-6+(h+6)*z;
+        p('#ffffff',x,y-5,x+1,y-1,x+5,y,x+1,y+1,x,y+5,x-1,y+1,x-5,y,x-1,y-1);
+      }
     }
     c.restore();
-    p('#28dffc',5,12,16,9,9,39+Math.sin(t*.4)*5);
+    p(wings?.trail||'#28dffc',5,12,16,9,9,39+Math.sin(t*.4)*5);
     p('#fff',8,12,13,11,9,31);
     p('#170d23',0,-34,15,-7,12,20,0,14);
     p('#fff6d3',0,-31,11,-7,8,15,0,10);
-    p('#f44c21',1,-18,5,-5,4,11,0,13);
+    p(wings?.paint||'#f44c21',1,-18,5,-5,4,11,0,13);
     c.restore();
   }
   mask(c,0,0,27);c.restore();

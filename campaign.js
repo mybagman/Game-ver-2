@@ -1,3 +1,4 @@
+import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
 import {specialtyItems,fusionEffect,shieldGain} from './specialty.js';
 import {spec,colors,linked,hasPickups,boosts,goals,rank,loadout,clearPickups} from './progression.js';
@@ -272,6 +273,7 @@ export function cleared(){
   clearPickups();
   s.filterPowerUps(p=>p.type!=='combat');
   r.cleared=n;r.cash+=15+(r.hard?20:0);
+  r.mastery=reward(r.kit?.id);
   sfx('clear');
   if(!r.chapter&&n%3===0)openDock();
 }
@@ -437,7 +439,7 @@ function phoneDock(item,route,shop){
   if(pad.dataset.key===key)return;
   pad.dataset.key=key;
   const el=id=>pad.querySelector('#'+id);
-  el('itemTitle').textContent=item.name+(shop?' • '+caption(item):'');
+  el('itemTitle').textContent=item.name+(shop?' • '+(item.starter?masteryProgress(item.classId):caption(item)):'');
   el('itemInfo').textContent=description(item)+(shop?' '+item.hint:'');
   if(item.starter)el('itemInfo').textContent+=' '+axes.map((axis,i)=>axis+' '+profiles[item.classId][i]).join(' · ');
   const choices=el('skillChoices'),show=shop&&!!r.kit;
@@ -532,7 +534,7 @@ function choiceCard(c,item,count){
   else{
     const gear=item.weapon&&!item.special&&item.key!=='level'?{...r,[item.key]:item.rank+1}:r;
     const aura=item.key==='level'?item.rank+1:s.goldStarAura.level;
-    drawPlayer8Bit(c,{x:423,y:211,rotation:-Math.PI/2,size:80,preview:path,gear,aura});
+    drawPlayer8Bit(c,{x:423,y:211,rotation:-Math.PI/2,size:80,preview:path,gear,aura,classId:item.classId});
     mask(c,578,211,101,true,1,path,gear,aura);
     if(item.droneType)previewSquad(c,item.type);
   }
@@ -542,7 +544,7 @@ function choiceCard(c,item,count){
   label(description(item),500,399,23,white);
   label(item.hint,500,435,19,muted);
   const progress=!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
-  label(r.message||progress,500,472,18,'#7af2d9');
+  label(r.message||(item.starter?'MASTERY • '+masteryProgress(item.classId):progress),500,472,18,'#7af2d9');
   const disabled=item.complete||item.cost>r.cash;
   const buttonX=r.preflight?500:398;
   box(164,505,r.preflight?672:468,94,disabled?'#324663':gold);
@@ -568,7 +570,7 @@ export function dock(c,w,h){
       if(pad.dataset.view!==key){
         pad.dataset.view=key;
         document.getElementById('destination').textContent='MISSION '+(r.travel.next.id+1)+'   /   '+r.travel.next.title.toUpperCase();
-        document.getElementById('debrief').textContent=r.chapter.end+'   •   '+loadout()+'   •   '+(r.marks||0)+'/4 pulses';
+        document.getElementById('debrief').textContent=(r.mastery?r.mastery+'   •   ':'')+r.chapter.end+'   •   '+loadout()+'   •   '+(r.marks||0)+'/4 pulses';
         document.getElementById('playing').textContent='♫  '+song+'   •   '+r.cash+' salvage';
       }
     }

@@ -1,3 +1,4 @@
+import {cosmeticsOn,toggleCosmetics} from './mastery.js';
 import {preflight} from './campaign.js';
 import {player as fighter} from './state.js';
 import {waves} from './waves.js';
@@ -38,7 +39,7 @@ function choices(){
   if(seq.menu==='stages')return ['START STAGE '+(seq.startStage+1),'BACK','‹ PREVIOUS','NEXT ›'];
   if(seq.menu==='manual')return ['BACK'];
   const opt=audioSettings();
-  return ['MUSIC     '+(opt.music?'ON':'OFF'),'EFFECTS   '+(opt.effects?'ON':'OFF'),'VOICES    '+(opt.voices?'ON':'OFF'),'INTRO     '+(showStory?'ON':'OFF'),'BACK'];
+  return ['MUSIC     '+(opt.music?'ON':'OFF'),'EFFECTS   '+(opt.effects?'ON':'OFF'),'VOICES    '+(opt.voices?'ON':'OFF'),'INTRO     '+(showStory?'ON':'OFF'),'COSMETICS '+(cosmeticsOn?'ON':'OFF'),'BACK'];
 }
 function openPage(page){if(page==='main')seq.startStage=0;seq.menu=page;seq.cursor=0;}
 export function titleKey(key){
@@ -76,12 +77,13 @@ export function titleKey(key){
       }
     }else if(seq.cursor===count-1)openPage('main');
     else if(seq.cursor===3)showStory=!showStory;
+    else if(seq.cursor===4)toggleCosmetics();
     else toggleChannel(['music','effects','voices'][seq.cursor]);
   }
   return true;
 }
 function rowHeight(){return seq.menu==='main'?41:48;}
-function rowTop(){return ({stages:229,main:313,options:207,manual:415})[seq.menu];}
+function rowTop(){return ({stages:229,main:313,options:194,manual:415})[seq.menu];}
 export function titlePointer(event,click){
   if(!seq.menu)return false;
   if(seq.demo>=0){if(click)dismiss();return true;}
@@ -711,7 +713,7 @@ function menu(c,t){
       const lines=touch.enabled?['CENTRE   Drag gently for fine dodges','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','WEAPONS   All guns fire automatically','GLITCH   Tap to keep Glitch close','BOOST    Tap while moving • costs 12','Tap Firestorm to clear the screen.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','AUTO FIRE    Arrows override aim','AUTO     Ram, cannon, EMP and Fusion','Q        Scout or guard','U        Upgrades between missions','B   Boost    F   Firestorm','UPGRADES   Pick a skill','Stay close to Glitch for auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
     }else if(seq.menu==='stages')label(c,'Stage '+(seq.startStage+1)+' of '+waves.length+'   /   Choose loadout',40,170,17,'#9feaff');
-    else label(c,'Applies to this session',40,170,16,'#94c2cf');
+    else label(c,'Cosmetics unlock as you clear missions',40,170,16,'#94c2cf');
   }
   if(!native)choices().forEach((word,i)=>{
     const y=rowTop()+rowHeight()*i,active=i===seq.cursor;
