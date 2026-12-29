@@ -47,12 +47,20 @@ export function disperse(b,speed){
   }
   return true;
 }
+// Bridge the gaps between manual and automatic shots. Pickups and
+// graze rewards still work, and shutdown starts recovery immediately.
+export function laserDrawing(){
+  const k=s.run.kit;
+  return k?.id===1&&!k.empty&&s.frameCount<k.laserUntil;
+}
 // Heat can be vented. An exhausted reactor needs a full recharge.
 export function powerOffline(force=false){
   const {run:r,player:p}=s,k=r.kit;
   if(k?.id!==1||p.voltronMode)return false;
   if(k.empty&&p.boostMeter>=p.maxBoostMeter&&!(r.empUntil>s.frameCount)){
     k.empty=r.burnout=false;
+    k.laserShots=k.laserUntil=0;
+    if(k.mounts.length===1)k.temp=k.ventTime=0;
     sfx('overdrive');
   }
   if(!k.empty&&(force||p.boostMeter<1e-8)){
