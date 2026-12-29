@@ -14,6 +14,7 @@ function blocked(){
   const {run:r,player:p,goldStar:g}=s;
   if(r.empUntil>s.frameCount)return 'Mask offline';
   if(!r.fusion)return 'Unlock Fusion in Upgrades';
+  if(r.kit?.id===1&&r.kit.empty)return 'Weapons offline • Recharge to full';
   if(r.cooldown)return 'Fusion recharge   '+Math.ceil(r.cooldown/60)+'s';
   if(!g.alive||g.health<=0||p.health<=0)return 'Waiting for mask reboot';
   if(p.boostMeter<50)return 'Need 50 charge';

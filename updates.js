@@ -1,5 +1,5 @@
 import {flight} from './ballistics.js';
-import {fireRate,breakStreak,beamStep} from './arsenal.js';
+import {fireRate,breakStreak,beamStep,disperse,powerOffline} from './arsenal.js';
 import {primary,mobility} from './specialty.js';
 import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {fusionLane} from './voltron.js';
@@ -61,6 +61,7 @@ export function updatePlayerMovement() {
     if(pilot.boostTimer>0)pilot.boostTimer--;
     else pilot.boosting=false;
   }
+  powerOffline(); // Catch an empty battery before passive regeneration.
   if (!pilot.boosting && !pilot.ramMode && !pilot.voltronMode) {
     // Regenerate boost meter when not boosting or in ram mode
     if (!(state.run.empUntil>state.frameCount) && !state.run.drawingCharge && state.player.boostMeter < state.player.maxBoostMeter) {
@@ -214,10 +215,12 @@ function launchNext(p,r){
 
 export function handleShooting() {
   if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
-  if(state.run.fireStorm)firestorm();
+  const offline=powerOffline();
+  if(offline)state.run.fireStorm=false;
+  else if(state.run.fireStorm)firestorm();
   const p=state.player,r=state.run;
   if(p.health<=0||state.waveTransition||r.page||r.transform)return;
-  if(r.salvo)launchNext(p,r);
+  if(!offline&&r.salvo)launchNext(p,r);
   // A contact guard never changes steering speed or drains movement charge.
   if((p.ramLevel||r.kit?.tank==='Soak')&&!p.ramMode&&!p.ramModeCooldown&&!p.invulnerable&&!p.voltronMode&&!p.boosting&&
     (state.enemies.some(e=>e.health>0&&!e.flyby&&!e.ramming&&Math.hypot(e.x-p.x,e.y-p.y)<(e.size||30)/2+26)||
@@ -238,6 +241,7 @@ export function handleShooting() {
     state.player.empCooldown--;
   }
   
+  if(offline)return;
   // A depleted shield battery releases its stored blast.
   if (state.player.fireMegatonneBomb && state.player.megatonneBombCooldown === 0) {
     // Calculate direction to screen center
@@ -429,6 +433,7 @@ export function handleShooting() {
 export function updateBullets() {
   let targets;
   state.filterBullets(b => {
+    if(b.arc)return true; // Resolved along its entire length in the collision pass.
     if(b.homing && b.owner==='player'){
       // Share one snapshot across the volley. Keep missed lists lazy.
       if(!targets){
@@ -458,6 +463,7 @@ export function updateBullets() {
 
     const speed=state.wave===3?servoField(b)*state.coreDrag(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
+    if((b.sonic||b.emitter==='fluxOrb')&&!disperse(b,speed))return false;
     if(b.mountShot&&b.beam&&!beamStep(b,speed))return false;
     if(b.gun!=null&&!flight(b,speed,state.wave,Math.max(state.canvas.width,state.canvas.height),state.frameCount))return false;
     b.x += b.dx*speed; b.y += b.dy*speed;

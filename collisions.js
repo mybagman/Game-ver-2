@@ -1,5 +1,6 @@
 import {bypass} from './ballistics.js';
-import {landed,trackedDamage,breakStreak} from './arsenal.js';
+import {denial} from './lunar.js';
+import {landed,trackedDamage,breakStreak,beamStep} from './arsenal.js';
 import {strikeStar} from './king.js';
 import {field as specialField,defend,impact,absorb} from './specialty.js';
 import {intercept} from './progression.js';
@@ -296,14 +297,29 @@ function hits(b,e,r){
 export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
+    if(!b.arc){checkStep(b,bi);continue;}
+    // Trace short segments in one simulation tick. Each segment uses the
+    // ordinary hit order, including mirrors, cover, wards and pierced targets.
+    const {width,height}=state.canvas;
+    const steps=Math.ceil(Math.hypot(width,height)/9)+1;
+    for(let j=0;j<steps&&state.bullets[bi]===b;j++){
+      if(!beamStep(b,1))break;
+      b.x+=b.dx;b.y+=b.dy;
+      if(b.x<0||b.x>width||b.y<0||b.y>height||!denial(b))break;
+      checkStep(b,bi);
+    }
+    b.arc.x=b.x;b.arc.y=b.y;
+    if(state.bullets[bi]===b)state.bullets.splice(bi,1);
+  }
+  function checkStep(b,bi){
     const damage = getBulletDamage(b);
     if(strikeStar(b)||hitWreck(b,b.heavy?damage*3:damage)){
       applyPlasmaAOE(b);
-      state.bullets.splice(bi,1);continue;
+      state.bullets.splice(bi,1);return;
     }
     if(mirrorHit(b,damage)||interceptDroneShield(b,damage)||interceptLight(b,damage,weaponType(b))||pawnMirror(b,damage)||deflect(b,damage)){
       state.bullets.splice(bi,1);
-      continue;
+      return;
     }
 
     for (let ti = state.tanks.length - 1; ti >= 0; ti--) {
@@ -333,7 +349,7 @@ export function checkBulletCollisions() {
       }
     }
 
-    if(state.bullets[bi]!==b)continue;
+    if(state.bullets[bi]!==b)return;
     for (let wi = state.walkers.length - 1; wi >= 0; wi--) {
       const walker = state.walkers[wi];
       if (hits(b,walker,25)) {
@@ -361,7 +377,7 @@ export function checkBulletCollisions() {
       }
     }
 
-    if(state.bullets[bi]!==b)continue;
+    if(state.bullets[bi]!==b)return;
     for (let mi = state.mechs.length - 1; mi >= 0; mi--) {
       const mech = state.mechs[mi];
       if (hits(b,mech,45)) {
@@ -403,7 +419,7 @@ export function checkBulletCollisions() {
       }
     }
 
-    if(state.bullets[bi]!==b)continue;
+    if(state.bullets[bi]!==b)return;
     for (let di = state.dropships.length - 1; di >= 0; di--) {
       const dropship = state.dropships[di];
       if (hits(b,dropship,35)) {
@@ -431,7 +447,7 @@ export function checkBulletCollisions() {
       }
     }
 
-    if(state.bullets[bi]!==b)continue;
+    if(state.bullets[bi]!==b)return;
     for (let ei = state.enemies.length-1; ei >= 0; ei--) {
       const e = state.enemies[ei]; if (!e||b.struck?.has(e)) continue;
 

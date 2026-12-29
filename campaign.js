@@ -74,10 +74,10 @@ const lessons=[
     ['Side cannons','Fast reload','Siege railgun']
   ],[
     ['Plasma cannon','Tether beam','Overcharger'],
-    ['Bank shots','Chain lightning','Boost capacity'],
+    ['Bank shots','Lightning beam','Boost capacity'],
     ['Expanding aura','Penetration','Regeneration'],
     ['Particle beam','EMP resistance','Reserve power'],
-    ['Efficiency','Crescent waves','Firepower aura'],
+    ['Efficiency','Microwave','Firepower aura'],
     ['Absorption','Overcharger','Tether beam']
   ],[],[
     ['Pursuit','Phase blade','Afterimage'],
@@ -94,7 +94,7 @@ const followUps=new Map([
   ['Scatter cannon','Fragmentation'],['Side cannons','Crossfire'],['Fast reload','Gatling cannon'],
   ['Gatling cannon','Extended magazine'],['Heavy autocannon','Piercing rounds'],
   ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],
-  ['Crescent waves','Wave width'],['Expanding aura','Aura radius'],['Efficiency','Particle beam'],
+  ['Microwave','Wave width'],['Expanding aura','Aura radius'],['Efficiency','Particle beam'],
   ['Plasma cannon','Penetration'],['Absorption','Boost capacity'],
   ['Pursuit','Strafe drive'],['Phase blade','Phase shift'],['Strafe drive','Chain teleport'],
   ['Blink','Chain teleport'],['Afterimage','Time fracture'],

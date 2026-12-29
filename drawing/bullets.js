@@ -187,9 +187,14 @@ function coil(c,b){
   const orb=b.plasma||b.megaCannon,arc=b.emitter==='arcPulse';
   const color=b.color==='#fff69b'?b.color:arc?'#d392ff':orb?'#59adff':
     b.emitter==='particleGun'?'#86ffbc':b.color==='#ed99ff'?b.color:'#59f6ff';
-  const radius=orb?13:arc?7:5;
+  const radius=b.dispersion!=null?b.size/2:orb?13:arc?7:5;
   const length=Math.min(age*Math.hypot(b.dx,b.dy), (orb?68:53)*(1+.22*Math.sin(phase)));
   c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.dy,b.dx));
+  if(b.dispersion!=null){
+    c.globalAlpha*=1-.8*b.dispersion;
+    c.strokeStyle=color;c.lineWidth=2.5;
+    c.beginPath();c.ellipse(0,0,radius*.68,radius*1.35,0,0,Math.PI*2);c.stroke();
+  }
   drawSpring(c,length,radius,phase,color);
   c.fillStyle=color;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
   c.fillStyle='#efffff';c.beginPath();c.arc(1,0,radius*.61,0,Math.PI*2);c.fill();

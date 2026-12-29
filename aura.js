@@ -151,7 +151,8 @@ export function updateGoldStarAura() {
   const {run:r,player:p,goldStarAura:a}=state;
   // Recover fully after burnout. Permanent auras and pickups share the link.
   if(p.boostMeter<1e-8)r.burnout=true;
-  if(p.boostMeter>=p.maxBoostMeter)r.burnout=false;
+  // Let the reactor see a full battery before the aura spends another tick.
+  if(p.boostMeter>=p.maxBoostMeter&&!r.kit?.empty)r.burnout=false;
   a.active=a.active && !(r.empUntil>state.frameCount) && (!r.burnout || p.voltronMode);
   r.drawingCharge=!!(a.active && (a.level||r.slow||r.heal||hasPickups()) && !p.voltronMode && !state.waveTransition);
   if(r.drawingCharge){
