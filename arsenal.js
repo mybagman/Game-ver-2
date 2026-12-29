@@ -29,6 +29,42 @@ export function beamStep(b,speed){
   b.damage*=transmission(b.pathLength)/transmission(from);
   return true;
 }
+// Accumulate actual travel, including slow fields. Ratios preserve any
+// penetration losses already applied to the shot.
+export function disperse(b,speed){
+  const wave=!!b.sonic,air=s.wave<2;
+  const range=wave?320:air?510:340;
+  if(!wave&&air)b.dy-=.029*speed;
+  const from=b.pathLength||0;
+  b.pathLength=from+Math.hypot(b.dx,b.dy)*speed;
+  if(b.pathLength>=range)return false;
+  const u=b.pathLength/range;
+  b.damage*=(1-u)/(1-from/range);
+  if(!wave){
+    b.dispersion=u;
+    b.size=23+(air?10:34)*u;
+    b.aoeRadius=85+(air?12:38)*u;
+  }
+  return true;
+}
+// Heat can be vented. An exhausted reactor needs a full recharge.
+export function powerOffline(force=false){
+  const {run:r,player:p}=s,k=r.kit;
+  if(k?.id!==1||p.voltronMode)return false;
+  if(k.empty&&p.boostMeter>=p.maxBoostMeter&&!(r.empUntil>s.frameCount)){
+    k.empty=r.burnout=false;
+    sfx('overdrive');
+  }
+  if(!k.empty&&(force||p.boostMeter<1e-8)){
+    k.empty=r.burnout=true;
+    k.link=k.trace=k.arcBeam=r.salvo=null;
+    k.critical=k.heat=k.burn=0;
+    r.fireStorm=false;
+    p.megaCannonCharging=p.fireMegatonneBomb=false;
+    sfx('switch');
+  }
+  return !!k.empty;
+}
 export function wasteHeat(k,cost){
   k.temp=Math.min(100,(k.temp||0)+1.5*cost);
   if(k.temp>=100&&!k.ventTime){
@@ -63,11 +99,8 @@ export function timing(){
       if(u<=.8&&(!mount||u>progress)){progress=u;mount=m;}
     }
     if(!mount)return;
-  }else if(k.id===1&&k.ventTime&&!k.tried){
+  }else if(k.id===1&&!k.empty&&k.ventTime&&!k.tried){
     progress=1-k.ventTime/72;
-    if(progress>.8)return;
-  }else if(k.id===1&&k.empty&&!k.tried){
-    progress=p.boostMeter/(p.maxBoostMeter*.65);
     if(progress>.8)return;
   }else return;
   return {mount,progress,ready:progress>=.48};
@@ -80,12 +113,7 @@ export function quickLoad(){
   if(!cue.ready){sfx(m?'magazine':'switch');return;}
   if(m){
     finishReload(m);
-  }else if(k.ventTime){
-    k.ventTime=k.temp=0;
-  }else{
-    s.player.boostMeter=Math.max(s.player.boostMeter,s.player.maxBoostMeter*.65);
-    k.empty=s.run.burnout=false;
-  }
+  }else k.ventTime=k.temp=0;
   k.critical=s.frameCount+90;sfx(m?'magazine':'overdrive');
 }
 export function breakStreak(){
@@ -114,7 +142,7 @@ export function landed(b,e,oldHP){
     return;
   }
   if(!b.mountShot)return;
-  if(k.id===1&&k.mods[8]&&k.heatTick!==t){
+  if(k.id===1&&!k.empty&&k.mods[8]&&k.heatTick!==t){
     k.heatTick=t;k.heat=Math.min(100,(k.heat||0)+5);
   }
   if(k.id!==0)return;
@@ -194,7 +222,26 @@ export function tether(k,p,t){
   if(!p.voltronMode){p.boostMeter-=cost;wasteHeat(k,cost);}
   if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage*transmission(Math.hypot(k.link.x-p.x,k.link.y-p.y))*dwell(k,k.link),'energy');
 }
+function lightning(c,p,tip,t){
+  const dx=tip.x-p.x,dy=tip.y-p.y,length=Math.hypot(dx,dy);
+  if(length<1)return;
+  const strength=tip.charge/72;
+  const n=Math.ceil(length/13);
+  c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(dy,dx));
+  c.lineJoin='round';c.lineCap='round';c.beginPath();c.moveTo(0,0);
+  for(let j=1;j<n;j++){
+    const y=(Math.sin(j*8.2+t*1.7)+Math.sin(j*11.3-t*.8))*(2+3*strength);
+    c.lineTo(length*j/n,y);
+  }
+  c.lineTo(length,0);
+  for(const [width,color] of [[13+14*strength,'#993aff44'],[5+6*strength,'#bc74ff'],[1.7+2*strength,'#f8faff']]){
+    c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  }
+  c.fillStyle='#e3caff';c.beginPath();c.arc(length,0,3+5*strength,0,Math.PI*2);c.fill();
+  c.restore();
+}
 export function drawArsenal(c,k,p,t,arc){
+  if(k.arcBeam&&t-k.arcBeam.at<=9)lightning(c,p,k.arcBeam,t);
   if(k.link?.health>0){
     const q=k.link;
     c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);

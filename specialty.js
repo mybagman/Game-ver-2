@@ -1,5 +1,5 @@
 import {arm,cool,recoil,finishReload,supply} from './ballistics.js';
-import {tether,drawArsenal,chargeGlows,atmosphere,wasteHeat,coolEmitter} from './arsenal.js';
+import {tether,drawArsenal,chargeGlows,atmosphere,wasteHeat,coolEmitter,powerOffline} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -7,7 +7,7 @@ import {sfx} from './sound.js';
 // Each row is a workshop choice, followed by the kit's exclusive modules.
 const kits=[
   ['Ballistics','Gunner',0,'30 rounds + 2 spare mags. Collect AMMO. Timed reloads grant crits. −15% speed.','Explosive barrage'],
-  ['Energy','Reactor',0,'Track targets to burn through. Vent heat. Storms and EMP weaken beams.','Unlimited beam waves'],
+  ['Energy','Reactor',0,'Track targets for damage. Empty boost shuts guns down until full.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Auto-blink. Up to +60% up close. −40 hull, half shields.','Time freeze and blink strikes'],
   ['Drone Commander','Commander',2,'Glitch leads 3 one-hit drones. Attack fleets cost 35% gun damage.','Fleet swarm']
@@ -20,8 +20,8 @@ const guns=[
 ];
 // Charge per volley, frames, base damage. Cost is shared across installed emitters.
 const beams=[
-  ['Laser beam',4.5,5,10],['Plasma cannon',36,42,60],['Chain lightning',15,14,28],
-  ['Crescent waves',17,16,32],['Expanding aura',28,28,44],['Particle beam',3.3,3,6]
+  ['Laser beam',4.5,5,10],['Plasma cannon',50,108,92],['Lightning beam',4,5,9],
+  ['Microwave',17,16,46],['Expanding aura',28,28,44],['Particle beam',3.3,3,6]
 ];
 const modules=[
   [
@@ -153,8 +153,8 @@ export function specialtyItems(){
   if(id===4)return commanderItems(k,row);
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
-    list.push(row(title,id?['','Slow piercing orb. Shreds debris but slows thrust.','Arc to a second nearby enemy.','Sweep a wide arc ahead.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Single shot • Pierces 3 foes • '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
-      id?a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
+    list.push(row(title,id?['','50 boost. Curves up in air and disperses faster in space.','Continuous fire builds to 3× damage in 1.2s. Breaks reset it.','Strongest up close. Fades to zero at 320px.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Single shot • Pierces 3 foes • '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
+      id?i===1?'1.8s cooldown • Heavy recoil and heat':a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
         k.mounts.push(id?{i,ammo:0,reload:0,wait:0}:arm(i,capacity(i)));
       }));
   });
@@ -209,7 +209,8 @@ export function primary(a,boost,fused=false){
   const n=1+(r.twin?1:0)+(r.triple?2:0)+(r.quad?3:0);
   const pattern=boost*(1+.06*(r.twin+r.triple+r.quad))*(fused?2:1);
   k.angle=a;
-  if(k.id&&!fused&&(r.empUntil>s.frameCount||k.empty||k.ventTime)){
+  if(k.id&&!fused&&powerOffline())return -1;
+  if(k.id&&!fused&&(r.empUntil>s.frameCount||k.ventTime)){
     shot(p,a,4,{color:'#adb7c9',emitter:'backupPulse'});return -2;
   }
   let fired=false;
@@ -220,17 +221,20 @@ export function primary(a,boost,fused=false){
     if(mount.wait>0){mount.wait-=cycle;continue;}
     const period=k.id?beams[i][2]:hose&&!i?3:guns[i][3];
     const artillery=!k.id&&i>=4;
+    const plasma=k.id===1&&i===1;
     const critical=s.frameCount<k.critical?1.5:1;
     const power=pattern*scale*critical*(hot?.75+.0035*(k.heat||0):1)*(hose&&!i ? .6 : 1);
     // Artillery cycles on the simulation clock even if all other guns
     // are reloading. Rapid fire cannot turn a broadside into a stream.
     if(artillery)mount.readyAt=s.frameCount+period;
-    else mount.wait+=period-cycle;
+    else if(!plasma)mount.wait+=period-cycle;
     fireMount(mount,i,power);
+    if(k.id&&!fused&&powerOffline())break;
   }
   // Waiting mounts still consume one trigger interval. Polling them every
   // frame would speed up other guns whenever the main magazine runs dry.
-  if(!fired)return k.empty?-1:-cycle;
+  if(k.empty&&!fused)return -1;
+  if(!fired)return -cycle;
   k.salvos=(k.salvos||0)+1;
   if(!k.id&&level(6)&&k.salvos%(6-level(6))===0)
     for(const side of [-1,1])shot(p,a+side*Math.PI/2,4);
@@ -288,27 +292,41 @@ export function primary(a,boost,fused=false){
       return;
     }
     const [,cost,,dmg]=beams[i];
-    const drain=cost*(1-.15*level(2))*(1+.035*(count-1))/count;
+    const share=i===1?1:(1+.035*(count-1))/count;
+    const drain=cost*(1-.15*level(2))*share;
     if(!fused&&(k.empty||k.ventTime))return;
     if(!fused&&p.boostMeter<drain){
-      k.tried=false;k.empty=true;return;
+      // An undercharged cannon must not shut down the rest of the ship.
+      if(i!==1)powerOffline(true);
+      return;
     }
     fired=true;
     if(!fused){p.boostMeter-=drain;wasteHeat(k,drain);}
-    if(heavy&&!fused)k.recoil=t+12;
+    if(heavy){
+      mount.readyAt=t+beams[i][2];
+      if(!fused)k.recoil=t+12;
+    }
     const d=dmg*(k.sync?1.25:1);
     const emitter=['ionLaser','fluxOrb','arcPulse','sonicPulse','auraPulse','particleGun'][i];
-    if(i===4){
+    if(i===2){
+      // Sustain one arc along the firing direction. Its charge depends on
+      // uninterrupted firing, independently of the laser's target lock.
+      const last=k.arcBeam;
+      const elapsed=last?t-last.at:Infinity;
+      const charge=elapsed<=9?Math.min(72,last.charge+elapsed):0;
+      const arc=k.arcBeam={at:t,charge,x:p.x,y:p.y};
+      shot(p,a,d*power*(1+2*charge/72),{arc,emitter,mountShot:true,
+        pierces:level(3),color:'#cb9fff',size:6},9);
+    }else if(i===4){
       sfx(emitter);
       pulse(p,135+35*level(5),'#53fff3',d*power*r.damage);
       if(k.sync)pulse(s.goldStar,95+35*level(5),'#e988ff',d*.45*power*r.damage);
     }else{
       const wave=i===3,spread=wave ? .14+.016*level(4) : n===2?0:.105;
-      fan(wave?5+n+level(4):n,spread,d,{
+      fan(wave?5+n+level(4):n,spread,wave?d*2:d,{
         emitter,sonic:wave?{x:p.x,y:p.y,angle:a,spread,born:s.frameCount}:null,
         bounces:i===0||i===5?level(10):0,size:wave?11:i===1?23:7,color:wave?'#88ffed':'#73caff',plasma:i===1,aoeRadius:i===1?85:0,
         pierces:level(3)+(i===5||i===1?2:0),beam:i===0||i===5},wave?10:i===1?6:18);
-      if(i===2)s.triggerArc(3);
     }
   }
 }
@@ -592,16 +610,19 @@ export function specialtyTick(){
     }
   }else if(k.id===1){
     coolEmitter(k);
+    if(k.arcBeam&&(t-k.arcBeam.at>9||k.ventTime||k.empty||r.empUntil>t||s.enteringBattle()))k.arcBeam=null;
     if(r.empUntil>t&&r.empUntil!==k.empEnd){
       const scale=1-.24*level(7);
       p.boostMeter=Math.max(0,p.boostMeter-65*scale);
       r.empUntil=k.empEnd=t+Math.ceil((r.empUntil-t)*scale);
-      k.tried=false;k.empty=true;
+      powerOffline(true);
     }
-    if(level(9)&&!s.enteringBattle())tether(k,p,t);
-    if(k.empty)r.burnout=true;
+    if(!powerOffline()&&level(9)&&!s.enteringBattle()){
+      tether(k,p,t);
+      powerOffline();
+    }
     if(k.sync)recharge(.12*r.regen);
-    if(k.empty&&p.boostMeter>=p.maxBoostMeter*.65){k.empty=false;r.burnout=false;}
+    if(k.empty)powerOffline();
   }else if(k.id===2)armour(k,p,t);
   else if(k.id===3){
     const d=k.decoy;
@@ -654,7 +675,8 @@ export function drawSpecialty(c){
     for(const e of group)if(t<e.breachEnd&&e.health>0)
       arc(e,(e.size||48)/2+8,k.tint,.95,-Math.PI/2,Math.PI*2*(e.breachEnd-t)/120-Math.PI/2,3);
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
-    k.id===1?(k.ventTime?'VENT':k.empty?'BACKUP':level(8)?'Momentum '+k.heat+'%':k.mounts.length+' emitters')+'  '+Math.floor(p.boostMeter):
+    k.id===1&&k.empty?'WEAPONS OFFLINE':
+    k.id===1?(k.ventTime?'VENT':level(8)?'Momentum '+k.heat+'%':k.mounts.length+' emitters')+'  '+Math.floor(p.boostMeter):
     k.id===2?(k.tank==='Soak'?'Soak • Ram '+(p.ramModeCooldown?Math.ceil(p.ramModeCooldown/60)+'s':'ready'):
       k.tank==='Sustain'?'Sustain • Drain '+(4+level(11))+'%':
       'Barrier • Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length):
@@ -672,7 +694,11 @@ export function drawSpecialty(c){
   }
   if(k.id===1&&!p.voltronMode){
     const lock=k.trace?.health>0&&t-k.traceAt<=14;
-    status=['Heat '+Math.ceil(k.temp||0)+'%',lock?'Burn '+Math.round(k.burn/36*100)+'%':'',atmosphere()].filter(Boolean).join(' • ');
+    const arc=k.arcBeam;
+    const capacitor=k.mounts.find(m=>m.i===1);
+    const cooldown=(capacitor?.readyAt||0)-t;
+    const plasma=capacitor?(cooldown>0?'Orb '+(cooldown/60).toFixed(1)+'s':p.boostMeter<beams[1][1]*(1-.15*level(2))?'Orb low':'Orb ready'):'';
+    status=k.empty?'Recharging '+Math.floor(p.boostMeter)+' / '+p.maxBoostMeter:['Heat '+Math.ceil(k.temp||0)+'%',arc?'Arc '+Math.round(100*arc.charge/72)+'%':lock?'Burn '+Math.round(k.burn/36*100)+'%':'',plasma,atmosphere()].filter(Boolean).join(' • ');
   }
   if(k.tank==='Sustain')status='Blood reactor '+Math.floor((k.reactor||0)*100/12)+'%';
   if(k.tank==='Barrier')status='Kinetic cannon '+Math.floor((k.kinetic||0)*100/24)+'%';

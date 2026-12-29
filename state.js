@@ -758,7 +758,8 @@ function resolveDamage(e,amount,shot){
   // Evasion rewards direct pilot hits inside the usual standoff radius.
   // Collision damage, splash and drone fire retain their existing rules.
   const breached=run.kit?.tank==='Soak'&&shot?.owner==='player'&&frameCount<e.breachEnd;
-  if(closeRange(e)&&!breached&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
+  // The microwave already trades range for power at the source.
+  if(!shot?.sonic&&closeRange(e)&&!breached&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
   if(e.coreShip||e.turret){
     const pair=run.pair;
     if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;
