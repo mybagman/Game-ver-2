@@ -1,3 +1,4 @@
+import {switchOrder} from './glitch.js';
 import {quickLoad} from './arsenal.js';
 import {blinkDash} from './specialty.js';
 import {active} from './progression.js';
@@ -97,10 +98,7 @@ export function setupInputHandlers() {
     if (e.key === "ArrowRight") state.keys["arrowright"] = true;
     
     if(key==='q'){
-      const r=state.run;
-      r.guard=!r.guard;
-      r.notice=r.guard?'HOLD   /   Stay close · collection paused':'ROAM   /   Collect salvage';
-      r.until=state.frameCount+110;
+      switchOrder();
       return;
     }
     if(key==='f'&&active(4))state.run.fireStorm=true;

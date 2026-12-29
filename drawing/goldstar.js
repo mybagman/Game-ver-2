@@ -1,3 +1,4 @@
+import {drawOrder} from '../glitch.js';
 import {hasPickups,depth} from '../progression.js';
 import { mask } from './ronin.js';
 import * as state from '../state.js';
@@ -8,6 +9,7 @@ export function drawGoldStar() {
   const gs = state.goldStar;
   const ctx = state.ctx;
   
+  drawOrder(ctx);
   // Draw collecting indicator
   if (gs.collecting) {
     const progress = 1 - (gs.collectTimer / state.GOLD_STAR_PICKUP_FRAMES);

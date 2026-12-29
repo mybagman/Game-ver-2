@@ -1,3 +1,4 @@
+import {resetStation} from './glitch.js';
 // goldstar.js
 import {collectBoost,bank} from './progression.js';
 import * as state from './state.js';
@@ -127,6 +128,8 @@ export function updateGoldStar() {
 
   // respawn handling
   if (!gs.alive) {
+    if(state.run.kit)state.run.guard=true;
+    resetStation();
     gs.respawnTimer = (gs.respawnTimer || 0) + 1;
     if ((gs.respawnTimer || 0) >= 300) safeCall(respawnGoldStar);
     return;
@@ -144,6 +147,15 @@ export function updateGoldStar() {
         item.y+=(gs.y-item.y)/d;
       }
     }
+  }
+
+  // Class orders steer and fire in specialtyTick. Tractor nearby drops into
+  // the formation without interrupting an anchored gun or chasing a pickup.
+  if(state.run.kit&&!state.run.guard&&!gs.voltronMerged){
+    gs.collecting=false;gs.collectTimer=0;gs.targetPowerUp=null;
+    const picked=state.powerUps.filter(item=>Math.hypot(gs.x-item.x,gs.y-item.y)<40);
+    if(picked.length){collect(picked);state.filterPowerUps(item=>!picked.includes(item));}
+    return fireWeapons(gs);
   }
 
   // collecting power-up handling
@@ -233,6 +245,10 @@ export function updateGoldStar() {
   gs.x = Math.max(20, Math.min((state.canvas && state.canvas.width) ? state.canvas.width - 20 : (gs.x || 50), gs.x));
   gs.y = Math.max(20, Math.min((state.canvas && state.canvas.height) ? state.canvas.height - 20 : (gs.y || 50), gs.y));
 
+  fireWeapons(gs);
+}
+
+function fireWeapons(gs){
   if(state.enteringBattle())return;
   // red punch auto-fire with charging animation
   if ((gs.redPunchLevel || 0) > 0) {

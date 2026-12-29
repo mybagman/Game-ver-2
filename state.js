@@ -290,10 +290,14 @@ export function lunarFocus(){
 }
 // Only acquisition uses the hologram. Collisions still use the real ship.
 export function phased(){
-  return run.kit?.id===3&&frameCount<run.kit.phase;
+  const k=run.kit;
+  if(k?.id===2)return !!k.wingman?.tow&&frameCount<k.wingman.tow.until&&!(run.empUntil>frameCount);
+  return k?.id===3&&frameCount<k.phase;
 }
 export function aimTarget(){
   const k=run.kit;
+  if(k?.id===3&&!run.guard&&goldStar.alive&&goldStar.health>0&&frameCount<k.wingman?.baitUntil&&
+    !(run.empUntil>frameCount)&&!player.voltronMode&&!enteringBattle())return goldStar;
   return k?.id===3&&k.decoy?.end>frameCount&&frameCount<k.cloak?k.decoy:player;
 }
 export function aimPoint(){
@@ -768,7 +772,7 @@ function resolveDamage(e,amount,shot){
   // Collision damage, splash and drone fire retain their existing rules.
   const breached=run.kit?.tank==='Soak'&&shot?.owner==='player'&&frameCount<e.breachEnd;
   // The microwave already trades range for power at the source.
-  if(!shot?.sonic&&closeRange(e)&&!breached&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
+  if(!shot?.tow&&!shot?.sonic&&closeRange(e)&&!breached&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
   if(e.coreShip||e.turret){
     const pair=run.pair;
     if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;

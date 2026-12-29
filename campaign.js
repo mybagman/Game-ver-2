@@ -1,3 +1,4 @@
+import {orderName,orders,resetStation,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
 import {specialtyItems,fusionEffect,shieldGain} from './specialty.js';
@@ -215,6 +216,7 @@ export function workshopChoices(){
 }
 function options(){
   const r=s.run;
+  if(r.page==='dock'&&r.support)return supportChoices();
   if(r.page==='dock'&&!r.supplies)return r.offers??=workshopChoices();
   return (r.page==='route'?routes:consumables).map(([name,cost,desc])=>({name,cost,desc}));
 }
@@ -258,7 +260,7 @@ export function preflight(start){
 }
 function openDock(supplies=false){
   const r=s.run;
-  Object.assign(r,{page:'dock',supplies,cursor:0,message:'',offers:null});
+  Object.assign(r,{page:'dock',supplies,support:false,cursor:0,message:'',offers:null});
   if(!supplies&&r.kit){
     const next=options().findIndex(item=>(item.cost>0||!item.owned)&&item.cost<=r.cash);
     if(next>=0)r.cursor=next;
@@ -280,7 +282,8 @@ export function cleared(){
 export function launch(){
   const r=s.run,p=s.player,g=s.goldStar;
   if(r.launched===s.wave)return;
-  r.launched=s.wave;
+  r.launched=s.wave;resetStation();
+  if(r.kit)r.guard=true;
   if(r.shield||p.maxShieldHealth){
     p.shieldHealth=p.maxShieldHealth;p.shieldActive=true;
   }
@@ -324,6 +327,10 @@ function leave(){
     advance();
   }
 }
+function canSwitchTree(){
+  const r=s.run;
+  return r.page==='dock'&&r.kit&&!r.supplies&&!r.preflight;
+}
 function purchase(){
   const r=s.run,p=s.player,g=s.goldStar,i=r.cursor;
   const item=options()[i];
@@ -335,8 +342,13 @@ function purchase(){
     if(!r.hard)p.health=Math.min(p.maxHealth,p.health+25);
     leave();return;
   }
+  if(item.locked)return deny(item.hint);
   if(cost===undefined)return deny('Maximum rank reached');
   if(cost>r.cash)return deny('Need '+(cost-r.cash)+' more salvage');
+  if(item.support){
+    wingman().ranks[i]++;
+    r.cash-=cost;r.message=name+' installed';sfx('clear');return;
+  }
   if(install){installUpgrade(item);sfx('clear');return;}
   if(i===0){
     if(p.health>=p.maxHealth)return deny('Hull already full');
@@ -366,6 +378,9 @@ export function select(key){
     if(key==='enter'||key===' ')travelAction(r.cursor);
     return true;
   }
+  if(key==='g'&&canSwitchTree()){
+    r.support=!r.support;r.cursor=0;r.message='';sfx('switch');return true;
+  }
   const n=options().length;
   if(['arrowdown','s','tab'].includes(key))focus((r.cursor+1)%n);
   if(['arrowup','w'].includes(key))focus((r.cursor+n-1)%n);
@@ -394,6 +409,7 @@ export function dockPointer(event,click){
   const x=(event.clientX-box.left-box.width/2)/k+500,y=(event.clientY-box.top-box.height/2)/k+310;
   if(!click)return;
   if(r.page==='dock'&&!r.supplies){
+    if(canSwitchTree()&&y>=10&&y<=76&&x>=26&&x<=304){select('g');return;}
     if(r.kit&&y>=86&&y<169){
       const idx=Math.floor((x-32)/312);
       if(idx>=0&&idx<options().length)focus(idx);
@@ -413,6 +429,7 @@ export function dockPointer(event,click){
   }
 }
 function action(item){
+  if(item.locked)return 'Locked';
   if(item.starter)return 'Choose '+item.name;
   if(item.complete)return 'Complete';
   if(!item.cost)return s.run.preflight?'Equip & start':'Equip free';
@@ -420,7 +437,8 @@ function action(item){
   return (item.rank?'Upgrade':'Unlock')+'  •  '+item.cost;
 }
 function caption(item){
-  if(item.starter)return 'Free • Keep this class for the run';
+  if(item.support)return (item.locked?'Locked':'Rank '+item.rank+' / '+item.max)+' • '+orders[s.run.kit.id].name;
+  if(item.starter)return 'Free for this run • '+item.hint;
   if(item.complete)return 'Ready';
   if(item.build)return 'Free • Keep this build for the run';
   if(s.run.preflight)return item.droneType?'Starting squad • 3 drones':'Choose one free starting skill';
@@ -434,14 +452,20 @@ function description(item){
 function phoneDock(item,route,shop){
   const pad=document.getElementById('dockPad');
   if(!pad?.querySelector)return;
-  const r=s.run,key=[r.page,r.supplies,r.cursor,r.cash,r.message,item.rank,item.name,!!r.travel].join('|');
+  const r=s.run,key=[r.page,r.supplies,r.support,r.cursor,r.cash,r.message,item.rank,item.name,!!r.travel].join('|');
   pad.hidden=false;
   if(pad.dataset.key===key)return;
   pad.dataset.key=key;
   const el=id=>pad.querySelector('#'+id);
   el('itemTitle').textContent=item.name+(shop?' • '+(item.starter?masteryProgress(item.classId):caption(item)):'');
-  el('itemInfo').textContent=description(item)+(shop?' '+item.hint:'');
-  if(item.starter)el('itemInfo').textContent+=' '+axes.map((axis,i)=>axis+' '+profiles[item.classId][i]).join(' · ');
+  el('itemInfo').textContent=description(item)+(shop&&!item.starter?' '+item.hint:'');
+  if(item.starter)el('itemInfo').textContent+=' Glitch • '+orders[item.classId].name+'. '+orders[item.classId].desc+' '+axes.map((axis,i)=>axis+' '+profiles[item.classId][i]).join(' · ');
+  const swap=el('switchTree');
+  if(swap){
+    swap.hidden=!canSwitchTree();
+    swap.textContent=r.support?'Ship upgrades':'Glitch • '+(r.kit?orders[r.kit.id].name:'');
+    swap.onclick=()=>select('g');
+  }
   const choices=el('skillChoices'),show=shop&&!!r.kit;
   choices.hidden=!show;
   el('prevItem').parentElement.hidden=show;
@@ -452,14 +476,14 @@ function phoneDock(item,route,shop){
       button.hidden=!a;
       if(!a)return;
       button.classList.toggle('active',i===r.cursor);
-      button.textContent=a.name+(a.cost!=null?' · '+a.cost:'');
+      button.textContent=a.name+(a.locked?' · Locked':a.cost!=null?' · '+a.cost:a.complete?' · Max':'');
       button.onclick=()=>focus(i);
     });
   }
   el('prevItem').onclick=()=>select('arrowup');
   el('nextItem').onclick=()=>select('arrowdown');
   el('buyItem').textContent=shop?action(item):route?'Confirm':'Buy  '+item.cost;
-  el('buyItem').disabled=!!item.complete||item.cost>r.cash;
+  el('buyItem').disabled=!!item.locked||!!item.complete||item.cost>r.cash;
   el('buyItem').onclick=()=>select('enter');
   el('leaveDock').hidden=route||!!r.preflight;
   el('leaveDock').textContent=r.travel?'Back':'Launch';
@@ -507,7 +531,11 @@ function choiceCard(c,item,count){
   function label(str,x,y,size,color,width=630){
     c.textAlign='center';c.fillStyle=color;c.font='bold '+size+'px monospace';c.fillText(str,x,y,width);
   }
-  label(item.starter?'CHOOSE YOUR CLASS':item.build?'CHOOSE YOUR ARMOUR BUILD':(r.preflight?'FREE SKILL':'UPGRADES')+'   /   '+(r.kit.tank||r.kit.name).toUpperCase(),330,54,29,white,590);
+  if(canSwitchTree()){
+    box(26,10,278,66,'#234567');
+    label((touch.enabled?'':'G  ')+(r.support?'SHIP UPGRADES':'GLITCH UPGRADES'),165,51,22,'#a0f5ff',260);
+    label(r.support?'GLITCH / '+orders[r.kit.id].name.toUpperCase():(r.kit.tank||r.kit.name).toUpperCase(),510,54,26,white,375);
+  }else label(item.starter?'CHOOSE YOUR CLASS':item.build?'CHOOSE YOUR ARMOUR BUILD':(r.preflight?'FREE SKILL':'UPGRADES')+'   /   '+(r.kit.tank||r.kit.name).toUpperCase(),330,54,29,white,590);
   label(r.preflight?(item.starter?'1 / 2   SHIP':item.build?'2 / 2   FREE BUILD':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);
   if(count>1)for(const side of [-1,1]){
@@ -524,13 +552,25 @@ function choiceCard(c,item,count){
     const x=32+312*i,on=i===r.cursor;
     box(x,86,304,81,on?ink:'#203453');
     label(a.name,x+152,121,22,on?'#07132a':white,285);
-    label(a.cost==null?'COMPLETE':a.cost===0?'FREE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
+    label(a.locked?'LOCKED':a.cost==null?'COMPLETE':a.cost===0?'FREE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
   });
   c.save();
   if(item.starter){c.translate(341,208);c.scale(.9,.9);c.translate(-500,-211);}
   else{c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);}
   const path=item.starter?[{id:0,lane,rank:1}]:r.path;
-  if(item.ultimate)apex(c,500,211,1.35,performance.now()/17);
+  if(item.support){
+    const scheme=orders[r.kit.id];
+    mask(c,500,241,80,true,1,path,r,s.goldStarAura.level);
+    for(let i=0;i<3;i++){
+      const x=[500,302,698][i],y=i?239:168;
+      if(i){
+        c.strokeStyle=wingman().ranks[0]?scheme.color:'#526783';
+        c.lineWidth=3;c.beginPath();c.moveTo(500+(i===1?-90:90),163);c.lineTo(x,163);c.lineTo(x,y-28);c.stroke();
+      }
+      label(scheme.nodes[i][0],x,y,19,i===r.cursor?gold:scheme.color,165);
+      for(let j=0;j<(i?3:2);j++)box(x-(i?25:16)+j*18,y+7,14,6,j<wingman().ranks[i]?gold:'#43546b');
+    }
+  }else if(item.ultimate)apex(c,500,211,1.35,performance.now()/17);
   else{
     const gear=item.weapon&&!item.special&&item.key!=='level'?{...r,[item.key]:item.rank+1}:r;
     const aura=item.key==='level'?item.rank+1:s.goldStarAura.level;
@@ -542,10 +582,10 @@ function choiceCard(c,item,count){
   label(item.name,item.starter?341:500,318,36,ink,item.starter?320:630);
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
-  label(item.hint,500,435,19,muted);
-  const progress=!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
+  label(item.starter?'Glitch • '+orders[item.classId].name+' • '+orders[item.classId].desc:item.hint,500,435,19,muted);
+  const progress=item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
   label(r.message||(item.starter?'MASTERY • '+masteryProgress(item.classId):progress),500,472,18,'#7af2d9');
-  const disabled=item.complete||item.cost>r.cash;
+  const disabled=item.locked||item.complete||item.cost>r.cash;
   const buttonX=r.preflight?500:398;
   box(164,505,r.preflight?672:468,94,disabled?'#324663':gold);
   label(action(item),buttonX,561,26,disabled?white:'#07132a',438);
@@ -555,7 +595,7 @@ function choiceCard(c,item,count){
   }
   if(!touch.enabled){
     label('←   →',90,562,18,muted,116);if(!r.preflight)label('L  Back',910,562,17,muted,115);
-    label('Enter to confirm',buttonX,590,15,disabled?muted:'#263858');
+    label(disabled?'':'Enter to confirm',buttonX,590,15,disabled?muted:'#263858');
   }
 }
 export function dock(c,w,h){
@@ -638,7 +678,7 @@ export function status(ctx,w,h) {
     for(let i=1;i<=4;i++)ctx.fillRect(w/2-155+77.5*i-3,82,3,6);
   }
   ctx.fillStyle='#ffd374';
-  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'UPGRADES':(touch.enabled?'':'Q ')+(r.kit?(r.guard?'HOLD':'ROAM'):(r.guard?'GUARD':'SCOUT')))+'  /  '+(r.hard?'HARD':'STANDARD'),w/2,78,306);
+  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'UPGRADES':(touch.enabled?'':'Q ')+orderName())+'  /  '+(r.hard?'HARD':'STANDARD'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pair?.page.id===0&&r.pair.pilot.health>0){
     const {fury,zen}=r.pair;

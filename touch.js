@@ -1,3 +1,4 @@
+import {orderName,orders,recallReady} from './glitch.js';
 import {timing} from './arsenal.js';
 import {jumpStars} from './king.js';
 import {active} from './progression.js';
@@ -299,7 +300,10 @@ export function touchFrame(){
   const storm=el('firestorm'),disabled=!active(4);
   if(storm.disabled!==disabled)storm.disabled=disabled;
   storm.classList.toggle('cool',disabled);
-  const guard=el('guard'),label=s.run.kit?(s.run.guard?'HOLD':'ROAM'):(s.run.guard?'GUARD':'SCOUT');
+  const guard=el('guard'),w=r.kit?.wingman;
+  const label=!r.kit?orderName():r.guard?(w?.cooldown>s.frameCount?
+    Math.ceil((w.cooldown-s.frameCount)/60)+'s':orders[r.kit.id].name.toUpperCase()):'RECALL';
+  el('mask').classList.toggle('ready',recallReady());
   if(guard.textContent!==label)guard.textContent=label;
   return false;
 }
