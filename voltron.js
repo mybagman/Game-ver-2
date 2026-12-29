@@ -37,7 +37,8 @@ function ignite(){
   const p=s.player,r=s.run;
   r.transform=0;
   p.voltronMode=true;p.voltronTimer=Math.round((4+2*r.fusion)*60*p.boostMeter/100);
-  p.voltronPowerMultiplier=1.45+.2*r.fusion;
+  // Fleet guns fire alongside the fused ship.
+  p.voltronPowerMultiplier=r.kit?.id===4?1.1+.1*r.fusion:1.45+.2*r.fusion;
   p.boostMeter=0;
   Object.assign(s.goldStar,{voltronMerged:true,x:p.x,y:p.y});
   s.clearLightning();sfx('cannon');
@@ -69,7 +70,7 @@ export function updateVoltron(){
   if(!s.goldStar.alive||p.health<=0||--p.voltronTimer<=0){deactivateVoltron();return;}
   s.goldStar.x=p.x;s.goldStar.y=p.y;
   if(fusionLane()===2&&p.voltronTimer%30===0){
-    s.repairHull(2+s.run.fusion);
+    s.repairHull(s.run.kit?.id===4?1:2+s.run.fusion);
     s.goldStar.health=Math.min(s.goldStar.maxHealth,s.goldStar.health+4);
   }
 }

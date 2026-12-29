@@ -9,7 +9,7 @@ const roles=[
   ['Shield','Guard you and Glitch. Every 3 blocks charge a laser.','#5ae2ff',
     ['Wide screen','Extend each shield by 6 pixels.'],['Quick charge','Recharge shields 10 frames faster.']],
   ['Repair','Heal the weaker ship. Full hull boosts guns by 12%.','#66ffc0',
-    ['Repair tools','Restore 2 more HP per pulse.'],['Fast service','Shorten time between repairs.']],
+    ['Repair tools','Restore 1 more HP per pulse.'],['Fast service','Shorten time between repairs.']],
   ['Siege','Missiles mark targets for +30% Attack drone damage.','#ff715c',
     ['Warheads','+5 damage per missile.'],['Missile racks','Reduce missile reload time.']],
   ['Bulwark','Multi-hit shield. Last block primes a piercing shot.','#9fafff',
@@ -134,7 +134,7 @@ function counterfire(k,active,enemy,t,shot,pulse){
   if(gun&&t>=(k.counterAt||0)){
     if(bulwark)gun.charged=false;else k.counter=0;
     k.counterAt=t+48;
-    shot(gun,Math.atan2(enemy.y-gun.y,enemy.x-gun.x),bulwark?28:20,{
+    shot(gun,Math.atan2(enemy.y-gun.y,enemy.x-gun.x),bulwark?28:26,{
       drone:true,beam:true,pierces:bulwark?2:0,color:roles[gun.role][2],size:9},18);
     pulse(gun,34,roles[gun.role][2]);
   }
@@ -144,7 +144,7 @@ function counterfire(k,active,enemy,t,shot,pulse){
     k.network=0;k.linkAt=t+150;
     for(const unit of [shield,s.goldStar,repair]){
       const color=unit===s.goldStar?'#ffe77d':roles[unit.role][2];
-      shot(unit,Math.atan2(enemy.y-unit.y,enemy.x-unit.x),10,
+      shot(unit,Math.atan2(enemy.y-unit.y,enemy.x-unit.x),14,
         {drone:true,beam:true,homing:true,color,size:8},15);
       pulse(unit,38,color);
     }
@@ -230,15 +230,18 @@ export function fleet(k,p,t,shot,target,pulse){
     }
   }
   for(const d of wing.drones){
-    const i=d.role,power=mod(k,i*2),rate=mod(k,i*2+1),boost=p.voltronMode ? .55 : 1;
+    const i=d.role,power=mod(k,i*2),rate=mod(k,i*2+1),boost=p.voltronMode ? .8 : 1;
     if(t>=d.next){
       if(i%3===2){
         const all=i===5;
-        if(service(d,p,[g],all?2+power:4+2*power,all,t)){
+        // Share a service window so extra medics cannot stack instant heals.
+        if(t<(k.serviceAt||0))continue;
+        if(service(d,p,[g],all?2+power:3+power,all,t)){
+          k.serviceAt=t+54;
           const urgent=all&&mod(k,21)&&(p.health<p.maxHealth*.35||g.health<g.maxHealth*.35);
           link(k);
           if(!all&&mod(k,18))restore(5);
-          d.next=t+Math.round(((all?215:138)-24*rate)*boost*(urgent?.5:1));
+          d.next=t+Math.round(((all?240:180)-20*rate)*(urgent?.5:1));
           pulse(d,all?96:32,roles[i][2]);
         }else d.next=t+12;
       }else{
@@ -274,7 +277,7 @@ function restore(n){
 export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
   for(const d of k.fleet)if(d.health>0&&d.role%3===1&&d.charge&&covers(d,l)){
-    if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .55 : 1);
+    if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .8 : 1);
     if(d.role===1){
       k.counter=Math.min(3,(k.counter||0)+1);link(k);
       if(mod(k,17))restore(3);

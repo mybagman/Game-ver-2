@@ -10,7 +10,7 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 #controls button,.bank{position:absolute}
 #controls .play button{opacity:var(--alpha);font-size:clamp(10px,calc(2.8 * var(--unit)),15px)}
 #controls .play .cool{opacity:.37}
-#controls .play button.over-ship{opacity:.16}
+#controls .play button.over-ship{opacity:.42}
 #pause,.intro,#config,#expand{top:max(5px,env(safe-area-inset-top));right:var(--edge);min-width:44px}
 #config{top:auto;bottom:var(--base)}
 #shop,.end{top:29%;left:50%;transform:translateX(-50%);color:#ffdb66;padding:0 20px}
@@ -23,7 +23,7 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 .stick.dragging{transform:translate(calc(-50% + var(--dx)),var(--dy))}
 .stick.dragging span{opacity:0}
 .stick.dragging::before{display:none}
-.bank{bottom:var(--base);display:flex;flex-direction:column-reverse;gap:4px}
+.bank{bottom:calc(var(--base) + clamp(24px, 8vh, 72px));display:flex;flex-direction:column-reverse;gap:4px}
 .bank.left{left:var(--edge)}
 .bank.right{right:var(--edge)}
 #controls .bank button{position:static;min-width:clamp(60px,calc(16 * var(--unit)),90px);min-height:clamp(40px,calc(11 * var(--unit)),58px);padding:0 4px}

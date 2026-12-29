@@ -28,7 +28,7 @@ export function drift(p,x,y){
   const axis=(v,u)=>input?v+(u-v)*response:Math.max(-p.speed,Math.min(p.speed,v))*coast;
   r.glideX=axis(r.glideX||0,p.vx);r.glideY=axis(r.glideY||0,p.vy);
   const {width:w,height:h}=s.canvas;
-  const omega=storm&&!thrust?wind(g.tick):0;
+  const omega=storm&&!thrust?wind(g.tick)*(g.rebuild?.wreck ? .4 : .8):0;
   // Rotate about the eye in screen-relative coordinates. Ease out the
   // component pointing into a wall so a pilot can always fly back out.
   const gustX=-(y/h-.5)*w*omega,gustY=(x/w-.5)*h*omega;
@@ -129,13 +129,15 @@ function formation(pair,group){
   return pilots.filter(live);
 }
 function engineer(g,m,alive){
+  const previousCount=g.drones?.length||0;
   g.drones=(g.drones||[]).filter(live);
+  if(g.drones.length<previousCount)g.nextDeploy=Math.max(g.nextDeploy||0,g.tick+180);
   if(!live(m)){
     g.rebuild=g.repair=null;
     s.filterEnemies(e=>!g.drones.includes(e));g.drones=[];return;
   }
   if(g.tick>=(g.nextDeploy||115)){
-    addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?85:g.boost?125:170);
+    addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?140:g.boost?165:200);
   }
   const pair=g.returned?s.run.pair:null;
   const allies=pair?formation(pair,g):alive;
@@ -165,10 +167,10 @@ function engineer(g,m,alive){
   recall(g,m,g.tick%330-286,s.canvas);
   flock(g.drones,s.canvas,59);
   if(g.returned)return;
-  const wreck=g.ships.find(e=>e!==m&&e.health<=0&&(e.rebuilds||0)<3);
+  const wreck=g.ships.find(e=>e!==m&&e.health<=0&&!e.rebuilds);
   if(!wreck)return;
   if(!g.rebuild&&g.tick>=(g.retry||0)){
-    g.rebuild={wreck,life:m.health,time:0,duration:240};
+    g.rebuild={wreck,life:m.health,time:0,duration:360};
     if(g.tick>=g.nextVoice&&g.tick>=(g.nextRepairCall||0)&&(!g.army||g.tick-g.army.called>=195)){
       comms(g,'M','Cover me. I can rebuild '+wreck.pilot+'!');
       g.nextRepairCall=g.tick+600;
@@ -176,9 +178,9 @@ function engineer(g,m,alive){
   }
   const job=g.rebuild;
   if(!job)return;
-  if(job.life-m.health>=24){g.retry=g.tick+60;g.rebuild=null;return;}
+  if(job.life-m.health>=16){g.retry=g.tick+120;g.rebuild=null;return;}
   if(++job.time>=job.duration){
-    const e={...job.wreck,rebuilds:(job.wreck.rebuilds||0)+1,rebuilt:true,paid:true,shownDefeat:false,health:Math.ceil(job.wreck.maxHealth*.45)};
+    const e={...job.wreck,rebuilds:(job.wreck.rebuilds||0)+1,rebuilt:true,paid:true,shownDefeat:false,health:Math.ceil(job.wreck.maxHealth*.35)};
     g.ships[g.ships.indexOf(job.wreck)]=e;s.pushEnemy(e);g.rebuild=null;sfx('launch');
   }
 }

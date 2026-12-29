@@ -120,13 +120,10 @@ assert.equal(s.lightning.filter(b=>b.scatter).length,54);
 assert(s.lightning.some(b=>b.water===20&&b.damage===18));
 moonSignals(c);
 leader.health=0;fly(1);assert(!squad.link&&squad.rebuild);
-mechanic.health-=24;fly(1);assert(!squad.rebuild);
-fly(297);assert(!squad.ships[0].health);fly(3);const rebuilt=squad.ships[0];
+mechanic.health-=16;fly(1);assert(!squad.rebuild);
+fly(477);assert(!squad.ships[0].health);fly(3);const rebuilt=squad.ships[0];
 assert(rebuilt!==leader&&rebuilt.rebuilt&&rebuilt.paid&&rebuilt.health>0);
-for(let i=2;i<=3;i++){
-  squad.ships[0].health=0;fly(239);assert(squad.rebuild);
-  fly(1);assert.equal(squad.ships[0].rebuilds,i);
-}
+assert.equal(rebuilt.rebuilds,1);
 squad.ships[0].health=0;fly(150);assert(!squad.rebuild);
 alan.health=mechanic.health=0;fly(1);assert(squad.done&&!s.enemies.some(e=>e.woven||e===squad.army));
 s.enemies.length=0;s.run.pending=[];tryAdvanceWave();

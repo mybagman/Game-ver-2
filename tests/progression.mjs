@@ -77,10 +77,13 @@ salvage([{x:200,y:100,health:0,type:'triangle'}]);
 (await import('../utils.js')).spawnPowerUp(200,100,'salvage');
 assert(s.powerUps.some(d=>!d.recovery&&d.type==='combat'));
 assert.equal(s.powerUps.filter(d=>d.type==='salvage').length,2);
-assert(s.powerUps.every(d=>d.lifetime===300));
+assert(s.powerUps.every(d=>d.lifetime===(d.type==='salvage'?480:300)));
 for(let i=0;i<299;i++)updatePowerUps();
-assert(s.powerUps.length>=5&&s.powerUps.every(d=>d.lifetime===1));
-updatePowerUps();assert.equal(s.powerUps.length,0);
+assert(s.powerUps.length>=5&&s.powerUps.every(d=>d.lifetime===(d.type==='salvage'?181:1)));
+updatePowerUps();assert.equal(s.powerUps.length,2);
+assert(s.powerUps.every(d=>d.type==='salvage'));
+for(let i=0;i<180;i++)updatePowerUps();
+assert.equal(s.powerUps.length,0);
 s.keys.arrowup=true;
 for(let n=1;n<=5;n++){
   s.clearBullets();s.setShootCooldown(0);collectBoost(1);collectBoost(0);handleShooting();

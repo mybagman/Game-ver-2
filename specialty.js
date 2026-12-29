@@ -45,8 +45,8 @@ const modules=[
     ['Chaff','Deflect incoming shells and aimed rounds.'],['Orbital armour','More hits per armour plate.'],
     ['Layered armour','One extra ring per rank.',2],['Suppression field','Stronger and wider slow zones.'],
     ['Reactive armour','Burst on damage. Higher ranks hit harder.'],['Interceptor guns','Shoot down nearby rounds more often.'],
-    ['Kinetic ram','+20 direct ram damage per rank.'],['Shield recharge','Recover 2 shield per second per rank.'],
-    ['Ablative lining','Block 1 more damage per hit, up to half.'],
+    ['Kinetic ram','+20 direct ram damage per rank.'],['Shield recharge','Recover 1 shield/sec per rank after 2s without hits.'],
+    ['Ablative lining','Block 1 more damage per hit, up to 35%.'],
     ['Life siphon','+1% drain and +1 hull per second to the cap.'],
     ['Nanite repair','Heal 1 hull per second after 3s without hull damage.'],
     ['Damage refund','Recover 10% of hull lost after 2 seconds.'],
@@ -69,11 +69,11 @@ const modules=[
 // Module IDs refer to the Heavy Armour rows above, in offer order.
 const tanks=[
   {name:'Barrier',title:'Barrier / Mitigation',color:'#58dcff',
-    desc:'+30 shield and block 1 damage per hit, up to half.',
+    desc:'+30 shield and block 1 damage per hit, up to 35%.',
     hint:'Shields and plates charge a piercing kinetic cannon.',
     skills:[1,10,9,3,2,5,4,7]},
   {name:'Sustain',title:'Sustain / Drain',color:'#68ffbc',
-    desc:'Heal 4% of damage dealt, up to 3 hull per second.',
+    desc:'Heal 3% of damage dealt, up to 2 hull per second.',
     hint:'Repairs fuel a damaging pulse. Excess healing counts twice.',
     skills:[11,12,13,14,0,6]},
   {name:'Soak',title:'Soak / Engage',color:'#ffb35e',
@@ -318,7 +318,7 @@ export function primary(a,boost,fused=false){
       mount.readyAt=t+beams[i][2];
       if(!fused)k.recoil=t+12;
     }
-    const d=dmg*(k.sync?1.25:1);
+    const d=dmg*1.2*(k.sync?1.25:1);
     const emitter=['ionLaser','fluxOrb','arcPulse','sonicPulse','auraPulse','particleGun'][i];
     if(i===2){
       // Sustain one arc along the firing direction. Its charge depends on
@@ -464,8 +464,9 @@ export function defend(damage,contact){
   const k=kit(),t=s.frameCount,p=s.player;
   if(k?.id===2){
     if(level(6)&&t>=k.reactAt){pulse(p,105,'#ffb544',15*level(6));k.reactAt=t+60;}
-    const reduced=damage*.6;
-    if(k.tank==='Barrier')return Math.max(reduced*.5,reduced-1-level(10));
+    if(damage>0)k.rechargeAt=t+120;
+    const reduced=damage*.78;
+    if(k.tank==='Barrier')return Math.max(reduced*.65,reduced-1-level(10));
     if(k.tank==='Soak'&&contact)return reduced*(1-.15*level(17));
     return reduced;
   }
@@ -521,7 +522,7 @@ function armour(k,p,t){
     if(plate.hp<=0&&t>=plate.ready)plate.hp=2+level(3);
     if(k.sync&&plate.hp<=0)plate.ready--;
   }
-  if(level(9)&&t%30===0)restoreShield(level(9));
+  if(level(9)&&t%60===0&&t>=(k.rechargeAt||0))restoreShield(level(9));
   if(k.sync&&k.target){
     const a=bearing(p,k.target);
     k.wall={x:p.x+70*Math.cos(a),y:p.y+70*Math.sin(a),a};
@@ -549,12 +550,12 @@ export function field(l){
       if(l.destination)l.destination={x:p.x+(p.x<150?150:-150),y:p.y};
       else {l.dx=(l.x-p.x)*.1;l.dy=(l.y-p.y)*.1;}
     }
-    if(level(7)&&d<108&&t>=k.interceptAt){k.interceptAt=t+34-9*level(7);pulse(l,28,'#88ffff');return 0;}
+    if(level(7)&&d<108&&t>=k.interceptAt){k.interceptAt=t+48-8*level(7);pulse(l,28,'#88ffff');return 0;}
     const plate=k.plates.find(o=>o.hp>0&&distance(l,o)<19);
     if(plate||k.wall&&distance(k.wall,l)<32&&t>=(k.wallAt||0)){
       absorb(l.damage??8);
       if(p.voltronMode)shot(l,bearing(l,p)+Math.PI,17,{homing:true});
-      else if(plate){if(--plate.hp<=0)plate.ready=t+420;}
+      else if(plate){if(--plate.hp<=0)plate.ready=t+540;}
       else k.wallAt=t+45;
       pulse(l,26,'#5cf9ff');return 0;
     }
