@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as s from '../state.js';
-import {switchOrder,wingman,orderName,orders,orderStatus,capture,recallReady} from '../glitch.js';
+import {switchOrder,wingman,orderName,orders,orderStatus,capture,recallReady,gunRank} from '../glitch.js';
 import {primary,specialtyItems,specialtyTick} from '../specialty.js';
 import {updateGoldStar} from '../goldstar.js';
 import {updatePlayerMovement} from '../updates.js';
@@ -283,6 +283,29 @@ step(90);assert(!linkedFleet.homeFleet&&p.health>25);
 assert(s.bullets.some(b=>b.attackBit&&b.glitchShot));
 console.log('PASS Tethered Uplink and Master Drone at all ranks, both slots, six roles and docking gates');
 
+// Only a completed recall protects the pilot. Neither mode uses the auto gun.
+const escort=supportFleet([2],0,0);
+g.blueCannonLevel=1;g.cannonCooldown=50;
+step(90);assert(escort.docked);assert.equal(gunRank(),0);
+assert(!s.bullets.some(b=>b.owner==='gold'));
+switchOrder();step(90);
+assert(escort.homeFleet);assert.equal(gunRank(),0);
+assert(!s.bullets.some(b=>b.owner==='gold'));
+switchOrder();
+const threat=()=>s.pushLightning({x:p.x,y:p.y-80,dx:0,dy:4});
+threat();threat();step(1);
+assert(!escort.docked);assert.equal(s.lightning.length,2);
+for(let i=0;i<120&&s.lightning.length===2;i++)step(1);
+assert(escort.docked&&!escort.homeFleet);assert.equal(s.lightning.length,1);
+step(71);assert.equal(s.lightning.length,1);
+step(1);assert.equal(s.lightning.length,0);
+for(const [x,y] of [[700,430],[970,40],[230,310],[25,595]]){
+  Object.assign(p,{x,y});step(1);
+  assert(escort.docked&&Math.hypot(g.x-x,g.y-y)<=60.00001);
+}
+assert(!s.bullets.some(b=>b.owner==='gold'));
+console.log('PASS Commander escort range, docking, defence cooldown and gun removal');
+
 // Both squads benefit from Flight Control. Glitch still moves at seven.
 for(const hunting of [false,true])for(let rank=0;rank<=3;rank++){
   const k=start(4);k.types=[0];k.mods[15]=rank;
@@ -320,7 +343,7 @@ switchOrder();step(20);assert(squad.docked);assert.equal(orderStatus(),'Docking'
 assert.equal(squad.fleet,hunters);assert.equal(regular[0].remaining,99);
 switchOrder();assert(s.run.guard);
 for(let i=0;i<140&&squad.homeFleet;i++){p.x--;step(1);}
-assert.equal(squad.fleet,regular);assert.equal(orderStatus(),'Docked');
+assert.equal(squad.fleet,regular);assert.equal(orderStatus(),'Escort');
 assert(regular.slice(1).every(d=>!d.stowed));
 assert.equal(regular[0].ready-s.frameCount,99);
 step(98);assert.equal(regular[0].health,0);step(1);

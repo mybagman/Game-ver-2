@@ -1,5 +1,5 @@
 import {batteryCapacity} from '../tesla.js';
-import {deployed,gunRank,gunName,wingman,reloadBonus,blockDelay} from '../glitch.js';
+import {deployed,gunRank,gunName,wingman,reloadBonus,blockDelay,escortDelay} from '../glitch.js';
 import {touch} from '../touch.js';
 import * as state from '../state.js';
 
@@ -543,7 +543,14 @@ export function drawUI() {
   const active=deployed();
   const ballistic=state.run.kit?.id===0;
   const docked=ballistic&&state.run.guard&&state.run.kit.docked;
-  const gear=energy?[]:ballistic&&!active?[
+  const kit=state.run.kit;
+  const escort=kit?.id===4&&state.run.guard&&kit.docked&&!kit.homeFleet;
+  const gear=energy?[]:kit?.id===4?[
+    ['Escort',escort&&(escortDelay/60).toFixed(1)+'s'],
+    ['Uplink',escort&&wingman().ranks[3]],
+    ['Master Drone',escort&&wingman().ranks[4]],
+    ['Command',active&&wingman().ranks[1]]
+  ]:ballistic&&!active?[
     ['Point defence',docked&&(blockDelay(wingman().ranks[4]||0)/60).toFixed(1)+'s'],
     ['Reload assist',docked&&'+'+reloadBonus(wingman().ranks[3]||0)+'%']
   ]:[ballistic?[gunName(),1+wingman().ranks[0]]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],

@@ -636,7 +636,10 @@ export function specialtyTick(){
     }else if(k.sync&&level(9)&&p.health<p.maxHealth*.3&&t>=k.recallAt){
       escape(true);k.recallAt=t+720-120*level(9);
     }
-  }else fleet(k,p,t,shot,s.enteringBattle()?()=>null:target,pulse);
+  }else{
+    fleet(k,p,t,shot,s.enteringBattle()?()=>null:target,pulse);
+    if(online&&r.guard&&k.docked&&!k.homeFleet)coverFire();
+  }
 }
 export function drawSpecialty(c,hud=true){
   const k=kit(),p=s.player,t=s.frameCount;

@@ -35,6 +35,8 @@ export function wingman(){
 }
 export const reloadBonus=rank=>35+15*rank;
 export const blockDelay=rank=>36-6*rank;
+export const escortDelay=72;
+const escortRadius=60;
 export function reloadRate(k){
   return k.docked&&k.sync?1+reloadBonus(k.wingman?.ranks[3]||0)/100:1;
 }
@@ -83,8 +85,17 @@ function move(goal,speed){
 // The docking point moves with the hull. Only attach once Glitch reaches it.
 export function dockWingman(){
   const {player:p,goldStar:g,run:r}=s,k=r.kit;
+  // First make physical contact. Once linked, escort the carrier through
+  // turns and dashes without making it wait for another docking pass.
+  if(k.id===4&&k.docked&&!k.homeFleet){
+    const right=point(p,p.rotation+2,46);
+    move(distance(p,right)<32?point(p,p.rotation-2,46):right,8);
+    const excess=distance(p,g)-escortRadius;
+    if(excess>0)move(p,excess);
+    return;
+  }
   const socket=point(p,p.rotation+Math.PI,22);
-  if(k.docked&&distance(p,g)>42)k.docked=false;
+  if(k.id!==4&&k.docked&&distance(p,g)>42)k.docked=false;
   const arrived=k.docked||distance(g,socket)<=8;
   if(arrived){
     g.x=socket.x;g.y=socket.y;
@@ -100,7 +111,7 @@ export function deployed(){
   return !!s.run.kit&&!s.run.guard&&available();
 }
 export function gunRank(){
-  if(s.run.kit?.id===1)return 0;
+  if(s.run.kit?.id===1||s.run.kit?.id===4)return 0;
   const rank=s.goldStar.blueCannonLevel||0;
   return deployed()?rank:Math.min(1,rank);
 }
@@ -140,7 +151,7 @@ export function orderStatus(){
   }
   if(k.id===1)return 'ENERGY / TESLA';
   if(k.id===4){
-    if(guard)return k.docked&&!k.homeFleet?(w?.ranks[4]?'Master Drone':w?.ranks[3]?'Uplink':'Docked'):'Docking';
+    if(guard)return k.docked&&!k.homeFleet?(w?.ranks[4]?'Master Drone':w?.ranks[3]?'Uplink':'Escort'):'Docking';
     if(!k.homeFleet)return 'Docking';
     return !w.pods&&!k.fleet.some(d=>d.health>0)?'Recall':'Pods '+w.pods;
   }
@@ -228,7 +239,8 @@ function burst(w,e){
 export function coverFire(){
   const w=wingman(),{kit:k,guard}=s.run,t=s.frameCount;
   const command=k.id===4&&!guard&&k.homeFleet?w.ranks[1]:0;
-  if(!(command||k.id===0&&guard&&k.docked)||!available()||t<w.coverAt)return;
+  const escort=k.id===4&&guard&&k.docked&&!k.homeFleet;
+  if(!(command||escort||k.id===0&&guard&&k.docked)||!available()||t<w.coverAt)return;
   const wards=command?[s.goldStar,...k.fleet]:[s.player];
   // Intercept one approaching round whose current path crosses the hull.
   let hit,nearest=145;
@@ -245,7 +257,7 @@ export function coverFire(){
   }
   if(!hit)return;
   s.filterLightning(l=>l!==hit);
-  w.coverAt=t+blockDelay(command?command-1:w.ranks[4]||0);
+  w.coverAt=t+(escort?escortDelay:blockDelay(command?command-1:w.ranks[4]||0));
   w.intercept={x:hit.x,y:hit.y,t};
   s.run.kit.effects.push({...w.intercept,r:19,color:orders[k.id].color});
 }
@@ -333,7 +345,7 @@ export function drawOrder(c){
     if(w&&(s.run.guard?k.docked:w.sun>0))drawCoil(c,k,w);
     return;
   }
-  if((k.id===0&&s.run.guard&&k.docked)||(k.id===4&&!s.run.guard)){
+  if((k.id===0&&s.run.guard&&k.docked)||k.id===4){
     const hit=w?.intercept;
     if(hit&&s.frameCount-hit.t<5){
       c.save();c.strokeStyle=orders[k.id].color;c.lineWidth=2;

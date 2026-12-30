@@ -16,7 +16,7 @@ const lessons=[
   ['Each living drone swaps for one hunter.',
    'Only survivors fly back. Lost drones need time and boost.']
 ];
-export const tips=id=>id===4?'Pods unlock Hunt skills. Hold skills work when docked.':id===1?'Range unlocks both coil upgrades. Hold upgrades are always open.':id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
+export const tips=id=>id===4?'After docking, Glitch stays close and blocks shots.':id===1?'Range unlocks both coil upgrades. Hold upgrades are always open.':id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
 export const tabs=['How to play','Upgrades','Stats'];
 export function notes(item,tab){
   const id=item.classId,order=orders[id];

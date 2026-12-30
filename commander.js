@@ -65,7 +65,7 @@ export function commanderItems(k,row){
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mod=(k,i)=>k.mods[i]||0;
-// Docked Glitch works from the carrier socket. Its role timers live outside
+// Linked Glitch supports the carrier from close formation. Its role timers live outside
 // the flight roster so they survive recall without adding targets or ships.
 function linked(k){
   return s.run.guard&&k.docked&&!k.homeFleet&&!s.player.voltronMode&&!s.goldStar.voltronMerged;
