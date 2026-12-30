@@ -191,6 +191,22 @@ function counterfire(k,active,enemy,t,shot,pulse){
     sfx('overdrive');
   }
 }
+// Both forms of a drone pay the same reconstruction cost. A mode switch
+// pauses unfinished work, including a completed build waiting for boost.
+function pauseBuild(d,t){
+  if(d.ready){d.remaining=Math.max(0,d.ready-t);d.ready=0;}
+}
+function rebuild(k,d,t){
+  const rank=mod(k,14),cost=14-3*rank;
+  if(!d.ready){
+    d.ready=t+(d.remaining??(330-60*rank));
+    d.remaining=null;
+  }
+  if(t<d.ready||s.player.boostMeter<cost||s.player.voltronMode)return false;
+  s.player.boostMeter-=cost;
+  d.ready=0;
+  return true;
+}
 // Only the airborne squad participates in collisions, targeting and formation AI.
 // Dock against the moving carrier, ignoring flock separation on final approach.
 function recover(k,p,speed,t){
@@ -199,7 +215,7 @@ function recover(k,p,speed,t){
   if(k.wing){k.wing.drones.length=0;k.wing.recallLeader=null;}
   for(const d of k.fleet){
     if(d.health<=0){
-      if(d.ready){d.remaining=Math.max(0,d.ready-t);d.ready=0;}
+      pauseBuild(d,t);
       continue;
     }
     if(d.stowed)continue;
@@ -213,8 +229,8 @@ function recover(k,p,speed,t){
   }
   return !k.drones.length;
 }
-function launchHunter(index,origin,t){
-  return {index,slot:index,hunter:true,role:6,team:0,health:1,maxHealth:1,
+function launchHunter(source,index,origin,t){
+  return {index,slot:source.slot,source,hunter:true,role:6,team:0,health:1,maxHealth:1,
     x:origin.x,y:origin.y,strikeAt:t+index*5};
 }
 function huntWing(k,g,t,speed,shot,pulse){
@@ -222,14 +238,19 @@ function huntWing(k,g,t,speed,shot,pulse){
   const enemy=w.lock?.health>0&&!s.enteringBattle()?w.lock:null;
   const active=k.drones;
   active.length=0;
+  // Reserve each pod for one loss. Other slots cannot bank build time in Hunt.
+  let free=w.pods;
+  for(const d of k.fleet)if(d.ready)free--;
   for(const d of k.fleet){
     if(d.health<=0){
-      if(!w.pods)continue;
-      // A pod is spent when the new unit launches, never on a target change.
-      d.rebuildAt??=t+90;
-      if(t<d.rebuildAt)continue;
+      if(!d.ready){
+        if(!free)continue;
+        free--;
+      }
+      if(!rebuild(k,d,t))continue;
+      // Spending a pod replaces this slot, never a second carrier drone.
       w.pods--;
-      Object.assign(d,launchHunter(d.index,g,t),{rebuildAt:null,flockX:0,flockY:0,readyDodge:0,bankUntil:0});
+      Object.assign(d,launchHunter(d.source,d.index,g,t),{flockX:0,flockY:0,readyDodge:0,bankUntil:0});
       pulse(g,30,huntColor);
     }
     active.push(d);
@@ -247,22 +268,37 @@ function huntWing(k,g,t,speed,shot,pulse){
   k.formation=enemy?'Hunt':'Seeking';
   flock(active,s.canvas,47);
 }
+function carrierDrone(k,i,g,t){
+  return {index:i,slot:i,role:k.types[i%k.types.length],x:g.x+44*Math.cos(i*2),y:g.y+44*Math.sin(i*2),
+    health:1,maxHealth:1,next:t+i*9,charge:0,block:0,ready:0};
+}
 const huntColor='#ff72cb';
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
   if(!g.alive||g.health<=0||s.run.empUntil>t||!k.types.length)return;
   const speed=mod(k,15),cruise=7.5+speed;
-  const hunting=!s.run.guard&&!p.voltronMode;
-  if(hunting&&!k.homeFleet){
+  const count=(k.types.length===1?3:4)+mod(k,12);
+  if(!s.run.guard&&!p.voltronMode&&!k.homeFleet){
     if(!recover(k,p,cruise,t))return;
+    // Orders can arrive before the first simulation tick creates the fleet.
+    if(!k.fleet.length){
+      for(let i=0;i<count;i++)k.fleet.push({...carrierDrone(k,i,p,t),stowed:true});
+    }
+    const survivors=k.fleet.filter(d=>d.health>0);
+    if(!survivors.length){s.run.guard=true;return;}
     k.homeFleet=k.fleet;
-    k.fleet=Array.from({length:3},(_,i)=>launchHunter(i,p,t));
+    k.fleet=survivors.map((d,i)=>launchHunter(d,i,p,t));
     k.wingman.pods=k.wingman.ranks[0];
     pulse(p,42,huntColor);
   }
-  if(hunting)return huntWing(k,g,t,speed,shot,pulse);
+  if(!s.run.guard&&!p.voltronMode)return huntWing(k,g,t,speed,shot,pulse);
   if(k.homeFleet){
     if(!recover(k,p,cruise,t)||!k.docked)return;
+    // Only surviving hunters bring their matching role back online.
+    // Include losses on the flight home, even after Glitch has docked.
+    for(const d of k.fleet)if(d.health<=0){
+      Object.assign(d.source,{health:0,charge:0,charged:false,ready:0,remaining:d.remaining});
+    }
     k.fleet=k.homeFleet;k.homeFleet=null;
     k.wingman.pods=0;
     pulse(p,42,'#69f5ff');
@@ -271,29 +307,19 @@ export function fleet(k,p,t,shot,target,pulse){
   for(const d of k.fleet)if(d.stowed){
     Object.assign(d,{stowed:false,x:p.x,y:p.y,flockX:0,flockY:0,bankUntil:0});
   }
-  const count=(k.types.length===1?3:4)+mod(k,12);
   const canBuild=s.run.guard&&k.docked&&!p.voltronMode&&!g.voltronMerged;
   const initial=!k.fleet.length;
-  const rebuild=mod(k,14);
   const active=k.drones??=[];
   const wing=k.wing??={drones:[],fleet:true};
   active.length=wing.drones.length=0;
   for(let i=0;i<count;i++){
     if(!initial&&!k.fleet[i]&&!canBuild)continue;
     const role=k.types[i%k.types.length];
-    const d=k.fleet[i]??={index:i,slot:i,x:g.x+44*Math.cos(i*2),y:g.y+44*Math.sin(i*2),
-      health:1,maxHealth:1,next:t+i*9,charge:0,block:0,ready:0};
+    const d=k.fleet[i]??=carrierDrone(k,i,g,t);
     d.role=role;d.team=0;d.ward=null;
     if(d.health<=0){
-      if(!canBuild){
-        // Preserve progress on a repair already underway without banking time in Hunt.
-        if(d.ready){d.remaining=Math.max(0,d.ready-t);d.ready=0;}
-        continue;
-      }
-      if(!d.ready){d.ready=t+(d.remaining??(330-60*rebuild));d.remaining=null;}
-      const cost=14-3*rebuild;
-      if(t<d.ready||p.boostMeter<cost||p.voltronMode)continue;
-      p.boostMeter-=cost;
+      if(!canBuild){pauseBuild(d,t);continue;}
+      if(!rebuild(k,d,t))continue;
       Object.assign(d,{x:p.x,y:p.y,health:1,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0,charged:false});
       d.anchored=false;d.launchAt=0;
       pulse(d,32,roles[role][2]);

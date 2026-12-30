@@ -17,7 +17,7 @@ export const orders=[
    nodes:[['Cable','Fly 50 px farther'],['Plough','Deal 10 more damage per hit'],['Winch','Use Tow 0.5s sooner']]},
   {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
    nodes:[['Hologram','Distract foes for 0.5s longer'],['Catch field','Catch shots 8 px farther away'],['Reversal','+3 damage per missile']]},
-  {name:'Hunt',color:'#ff91d9',desc:'Dock your fleet. Launch three hunters.',
+  {name:'Hunt',color:'#ff91d9',desc:'One hunter per living drone.',
    nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','Hit harder and farther. Max: blast on death'],
      ['Tethered Uplink','Fire, block and heal faster'],['Master Drone','Glitch does each job better']]}
 ];
@@ -45,7 +45,7 @@ export function supportChoices(){
     const rank=ranks[i]||0,hold=i>=3,locked=i>0&&!hold&&!ranks[0],max=maxRank(s.run.kit.id,i);
     if(s.run.kit.id===4){
       const next=Math.min(rank+1,max);
-      desc=['Replace up to '+next+' lost hunter'+(next===1?'':'s')+' per Hunt.',
+      desc=['Rebuild '+next+' hunter'+(next===1?'':'s')+' per Hunt. Uses time and boost.',
         'Dodge sooner. Block a shot every '+(blockDelay(next-1)/60).toFixed(1)+'s.',
         (9+3*next)+' damage, +'+30*next+' range.'+(next===3?' Explode on death.':''),
         'Fire, recharge shields and heal '+15*next+'% faster.',
@@ -154,6 +154,7 @@ export function switchOrder(){
   if(r.guard){
     if(!available()||w.tow)return notice('Glitch unavailable');
     if(k.id===4&&k.homeFleet)return notice('Wait for the squad to dock');
+    if(k.id===4&&k.fleet.length&&!k.fleet.some(d=>d.health>0))return notice('Wait for a drone to rebuild');
     if(k.id===1&&w.phase==='return')return notice('Wait for Glitch to dock');
     if(t<w.cooldown)return notice(orderStatus()+' · recharging');
     if(k.id===0&&k.docked)rearm(w);

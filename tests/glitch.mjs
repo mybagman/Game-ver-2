@@ -316,15 +316,51 @@ for(let rank=0;rank<=3;rank++){
   bullet(d.x,d.y);assert.equal(d.health,0);
   assert.deepEqual(s.enemies.map(e=>e.health),rank===3?[270,270,300]:[300,300,300]);
   for(const q of k.fleet)q.health=0;
-  step(90);assert(k.fleet.every(q=>q.health===0));step(1);
+  step(330);assert(k.fleet.every(q=>q.health===0));
+  assert.equal(k.fleet.filter(q=>q.ready).length,rank);
+  assert.equal(p.boostMeter,100);step(1);
+  assert.equal(p.boostMeter,100-14*rank);
   assert.equal(k.drones.length,rank);assert.equal(w.pods,0);
   enemy.health=0;step(1);assert.equal(w.pods,0);
   for(const q of k.fleet)q.health=0;
   step(160);assert(!k.drones.length);assert(recallReady());
   switchOrder();step(90);assert(!k.homeFleet);
+  switchOrder();step(60);assert(s.run.guard);assert.equal(k.drones.length,0);
+  step(330);assert.equal(k.drones.length,3);
   switchOrder();step(60);assert.equal(w.pods,rank);assert.equal(k.drones.length,3);
 }
 console.log('PASS pod budgets, interception, dodge recovery and Hunt Protocol death blast');
+// A six-slot carrier with a missing slot must keep the correct drone roles
+// through both combat losses and casualties on the return flight.
+const carrier=start(4);carrier.types=[0,1];carrier.mods[12]=2;carrier.mods[14]=3;
+step(12);
+const home=carrier.fleet;
+home[1].health=0;step(1);
+switchOrder();step(60);
+assert.deepEqual(carrier.fleet.map(d=>d.slot),[0,2,3,4,5]);
+carrier.fleet[1].health=0;switchOrder();
+const straggler=carrier.fleet[4];Object.assign(straggler,{x:60,y:60});
+bullet(60,60);assert.equal(straggler.health,0);
+step(110);assert.equal(carrier.fleet,home);
+assert.deepEqual(home.map(d=>d.health),[1,0,0,1,1,0]);
+switchOrder();step(60);
+assert.deepEqual(carrier.fleet.map(d=>d.slot),[0,3,4]);
+s.run.regen=0;p.boostMeter=4;switchOrder();step(260);
+assert.equal(carrier.drones.length,3);assert.equal(p.boostMeter,4);
+p.boostMeter=5;step(1);assert.equal(carrier.drones.length,4);assert.equal(p.boostMeter,0);
+p.boostMeter=10;step(1);assert.equal(carrier.drones.length,6);assert.equal(p.boostMeter,0);
+switchOrder();step(55);assert.equal(carrier.drones.length,6);
+
+// Interrupting an in-flight pod transfers only its actual progress to Hold.
+const pod=start(4);pod.types=[0];pod.mods[14]=3;wingman().ranks[0]=1;
+switchOrder();step(60);assert.equal(pod.fleet.length,3);
+pod.fleet[0].health=pod.fleet[1].health=0;step(51);switchOrder();
+for(let n=0;n<120&&pod.homeFleet;n++)step(1);
+assert(!pod.homeFleet);
+assert.deepEqual(pod.fleet.slice(0,2).map(d=>d.ready-s.frameCount),[99,150]);
+step(98);assert.equal(pod.drones.length,1);step(1);assert.equal(pod.drones.length,2);
+assert.equal(p.boostMeter,95);step(51);assert.equal(pod.drones.length,3);assert.equal(p.boostMeter,90);
+console.log('PASS one-for-one Hunt swaps, interrupted pods, no free rebuilds and boost costs');
 // Exercise the real touch button dispatch and label update for all five classes.
 const {setupInputHandlers}=await import('../input.js');
 const {touchFrame}=await import('../touch.js');

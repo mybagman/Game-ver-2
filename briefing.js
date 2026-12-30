@@ -13,8 +13,8 @@ const lessons=[
    'Zip to Glitch. Smash ships in your way!'],
   ['Glitch catches shots. Fly out of danger!',
    'Send the shots back as missiles!'],
-  ['Your drones dock. Three hunters fly out and attack one ship.',
-   'Hunters dock. Your own drones fly out again.']
+  ['Each living drone swaps for one hunter.',
+   'Only survivors fly back. Lost drones need time and boost.']
 ];
 export const tips=id=>id===4?'Pods unlock Hunt skills. Hold skills work when docked.':id===1?'Range unlocks both coil upgrades. Hold upgrades are always open.':id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
 export const tabs=['How to play','Upgrades','Stats'];
@@ -34,7 +34,7 @@ function film(c,id,x,y,w){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?97:id===1?98:id===0?93:91),import.meta.url).href;
+        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?99:id===1?98:id===0?93:91),import.meta.url).href;
         v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }
