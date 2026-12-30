@@ -1,4 +1,4 @@
-import {orders} from './glitch.js';
+import {orders,maxRank} from './glitch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import {caption} from './drawing/sortie.js';
 import {progress} from './mastery.js';
@@ -13,14 +13,14 @@ const lessons=[
    'Zip to Glitch. Smash ships in your way!'],
   ['Glitch catches shots. Fly out of danger!',
    'Send the shots back as missiles!'],
-  ['All drones attack one ship. No new drones until Glitch docks.',
-   'Call back after a kill to clear nearby shots.']
+  ['Your drones dock. Three hunters fly out and attack one ship.',
+   'Hunters dock. Your own drones fly out again.']
 ];
 export const tips=id=>id===1?'Range unlocks both coil upgrades. Hold upgrades are always open.':id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
 export const tabs=['How to play','Upgrades','Stats'];
 export function notes(item,tab){
   const id=item.classId,order=orders[id];
-  if(tab===1)return order.nodes.map(([name,desc],i)=>[name+'  ×'+(i?3:2),desc+'.']);
+  if(tab===1)return order.nodes.map(([name,desc],i)=>[name+'  ×'+maxRank(id,i),desc+'.']);
   return [['Send out',lessons[id][0]],['Call back',lessons[id][1]]];
 }
 let player,selected=-1;
@@ -34,7 +34,7 @@ function film(c,id,x,y,w){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4?v='+(id===1?95:id===0?93:91),import.meta.url).href;
+        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?96:id===1?95:id===0?93:91),import.meta.url).href;
         v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }

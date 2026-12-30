@@ -17,8 +17,8 @@ export const orders=[
    nodes:[['Cable','Fly 50 px farther'],['Plough','Deal 10 more damage per hit'],['Winch','Use Tow 0.5s sooner']]},
   {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
    nodes:[['Hologram','Distract foes for 0.5s longer'],['Catch field','Catch shots 8 px farther away'],['Reversal','+3 damage per missile']]},
-  {name:'Hunt',color:'#ff91d9',desc:'Attack one ship. Dock to rebuild drones.',
-   nodes:[['Squadron','+2 damage per drone shot'],['Intercept','Drones shoot 12 px farther'],['Extraction','Clear shots 20 px farther away']]}
+  {name:'Hunt',color:'#ff91d9',desc:'Dock your fleet. Launch three hunters.',
+   nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','More damage and range. Max: explode on death']]}
 ];
 export function orderName(){
   const r=s.run;
@@ -37,11 +37,17 @@ export const blockDelay=rank=>36-6*rank;
 export function reloadRate(k){
   return k.docked&&k.sync?1+reloadBonus(k.wingman?.ranks[3]||0)/100:1;
 }
+export function maxRank(id,i){return i===0&&id!==4?2:3;}
 export function supportChoices(){
   const order=orders[s.run.kit.id],{ranks}=wingman();
   return order.nodes.map(([name,desc],i)=>{
-    const rank=ranks[i]||0,hold=i>=3,locked=i>0&&!hold&&!ranks[0],max=i?3:2;
-    if(hold&&s.run.kit.id===1){
+    const rank=ranks[i]||0,hold=i>=3,locked=i>0&&!hold&&!ranks[0],max=maxRank(s.run.kit.id,i);
+    if(s.run.kit.id===4){
+      const next=Math.min(rank+1,max);
+      desc=['Replace up to '+next+' lost hunter'+(next===1?'':'s')+' per Hunt.',
+        'Dodge sooner. Block a shot every '+(blockDelay(next-1)/60).toFixed(1)+'s.',
+        (9+3*next)+' damage, +'+30*next+' range.'+(next===3?' Explode on death.':'')][i];
+    }else if(hold&&s.run.kit.id===1){
       const next=Math.min(rank+1,max);
       desc=i===3?'Get '+(20+10*next)+' boost from a full solar charge.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
     }else if(hold){
@@ -53,14 +59,14 @@ export function supportChoices(){
       desc=(i?['Fire one rocket at a time','Fire two rockets together','Both rockets chase enemies']:
         ['Fire two bullets together','Fire faster with stronger shots'])[Math.min(rank,max-1)];
     }
-    return {name,hold,desc:hold?desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
+    return {name,hold,desc:hold||s.run.kit.id===4?desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
       cost:locked||rank>=max?undefined:[15,30,45][rank],
       hint:hold?'Works only when Glitch is docked.':locked?'Unlock '+order.nodes[0][0]+' first':order.desc};
   });
 }
 export function resetStation(){
   const w=s.run.kit?.wingman;
-  if(w)Object.assign(w,{phase:null,remaining:0,charge:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,kill:false,tow:null});
+  if(w)Object.assign(w,{phase:null,remaining:0,charge:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null});
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const limit=(x,max)=>Math.max(20,Math.min(max-20,x));
@@ -110,7 +116,8 @@ export function recallReady(){
   if(k.id===1)return w.phase==='coil'&&!w.remaining;
   if(k.id===0)return !w.ammo&&!w.rockets;
   if(k.id===2)return distance(s.player,s.goldStar)>35;
-  return w.kill||w.stored>0;
+  if(k.id===4)return !!k.homeFleet&&!w.pods&&!k.fleet.some(d=>d.health>0);
+  return w.stored>0;
 }
 export function orderStatus(){
   const {kit:k,guard}=s.run;
@@ -125,20 +132,24 @@ export function orderStatus(){
     return 'Glitch '+w.ammo+(w.ranks[1]?' • '+w.rockets+' rockets':'');
   }
   if(k.id===1)return coilStatus(k,w||wingman());
-  if(guard&&k.id===4)return k.docked?'Docked':'Docking';
+  if(k.id===4){
+    if(guard)return k.docked&&!k.homeFleet?'Docked':'Docking';
+    if(!k.homeFleet)return 'Docking';
+    return !w.pods&&!k.fleet.some(d=>d.health>0)?'Recall':'Pods '+w.pods;
+  }
   if(guard)return w?.cooldown>t?name+' '+Math.ceil((w.cooldown-t)/60)+'s':'Hold · '+name;
   if(!w)return name;
   if(k.id===2)return recallReady()?'Recall to tow':'Launching';
-  if(k.id===4)return w.kill?'Target down':w.lock?'Hunting':'Seeking';
   if(k.id===3&&t>=w.baitUntil)return 'Recall · '+w.stored;
   return name+' '+w.stored+'/'+baitCapacity;
 }
 export function switchOrder(){
   const {run:r,player:p,goldStar:g,frameCount:t}=s,k=r.kit;
   if(!k){r.guard=!r.guard;return;}
-  const w=wingman(),[core,left,right]=w.ranks,order=orders[k.id];
+  const w=wingman(),[core,,right]=w.ranks,order=orders[k.id];
   if(r.guard){
     if(!available()||w.tow)return notice('Glitch unavailable');
+    if(k.id===4&&k.homeFleet)return notice('Wait for the squad to dock');
     if(k.id===1&&w.phase==='return')return notice('Wait for Glitch to dock');
     if(t<w.cooldown)return notice(orderStatus()+' · recharging');
     if(k.id===0&&k.docked)rearm(w);
@@ -164,11 +175,6 @@ export function switchOrder(){
     const angle=w.lock?Math.atan2(w.lock.y-g.y,w.lock.x-g.x):p.rotation;
     for(let i=0;i<n;i++)fire(g,angle+(i-(n-1)/2)*.25,12+3*right,order.color,{homing:true,homingStrength:.18});
     result='Reversal · '+n+' seekers';
-  }else if(live&&k.id===4&&(w.kill||w.lock?.health<=0)){
-    const radius=100+20*right;
-    s.filterLightning(l=>l.destination||distance(l,p)>radius);
-    k.effects.push({x:p.x,y:p.y,r:radius,color:order.color,t});
-    result='Extraction · local fire cleared';
   }
   if(k.id===3)w.cooldown=t+180;
   resetStation();w.tow=tow;
@@ -211,22 +217,28 @@ function burst(w,e){
   }
 }
 export function coverFire(){
-  const w=wingman(),p=s.player,t=s.frameCount;
-  if(!s.run.guard||!s.run.kit.docked||!available()||t<w.coverAt)return;
+  const w=wingman(),{kit:k,guard}=s.run,t=s.frameCount;
+  const command=k.id===4&&!guard&&k.homeFleet?w.ranks[1]:0;
+  if(!(command||k.id===0&&guard&&k.docked)||!available()||t<w.coverAt)return;
+  const wards=command?[s.goldStar,...k.fleet]:[s.player];
   // Intercept one approaching round whose current path crosses the hull.
   let hit,nearest=145;
   for(const l of s.lightning){
     if(l.destination||l.wait>0)continue;
-    const x=p.x-l.x,y=p.y-l.y,vx=l.dx||0,vy=l.dy||0;
-    if(x*vx+y*vy<=0||Math.abs(x*vy-y*vx)>30*Math.hypot(vx,vy))continue;
-    const d=Math.hypot(x,y);
-    if(d<nearest){nearest=d;hit=l;}
+    const vx=l.dx||0,vy=l.dy||0;
+    for(const p of wards){
+      if(p.health<=0)continue;
+      const x=p.x-l.x,y=p.y-l.y;
+      if(x*vx+y*vy<=0||Math.abs(x*vy-y*vx)>(p.hunter?14:30)*Math.hypot(vx,vy))continue;
+      const d=Math.hypot(x,y);
+      if(d<nearest){nearest=d;hit=l;}
+    }
   }
   if(!hit)return;
   s.filterLightning(l=>l!==hit);
-  w.coverAt=t+blockDelay(w.ranks[4]||0);
+  w.coverAt=t+blockDelay(command?command-1:w.ranks[4]||0);
   w.intercept={x:hit.x,y:hit.y,t};
-  s.run.kit.effects.push({...w.intercept,r:19,color:orders[0].color});
+  s.run.kit.effects.push({...w.intercept,r:19,color:orders[k.id].color});
 }
 function flank(w,target){
   const p=s.player,g=s.goldStar;
@@ -265,7 +277,8 @@ export function deploy(e){
   if(k.id===0){
     flank(w,e);
   }else if(k.id===4){
-    if(w.lock?.health<=0)w.kill=true;
+    if(!k.homeFleet)return;
+    if(w.ranks[1])coverFire();
     if(!w.lock||w.lock.health<=0||w.lock.shift||w.lock.releasing||
       ![s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships].some(group=>group.includes(w.lock)))w.lock=e;
     if(w.lock)move(point(w.lock,Math.atan2(p.y-w.lock.y,p.x-w.lock.x),125),7);
@@ -311,15 +324,14 @@ export function drawOrder(c){
     if(w&&(s.run.guard?k.docked:w.sun>0))drawCoil(c,k,w);
     return;
   }
-  if(s.run.guard){
+  if((k.id===0&&s.run.guard&&k.docked)||(k.id===4&&!s.run.guard)){
     const hit=w?.intercept;
-    if(k.id===0&&k.docked&&hit&&s.frameCount-hit.t<5){
-      c.save();c.strokeStyle='#ffdb85';c.lineWidth=2;
+    if(hit&&s.frameCount-hit.t<5){
+      c.save();c.strokeStyle=orders[k.id].color;c.lineWidth=2;
       c.beginPath();c.moveTo(g.x,g.y);c.lineTo(hit.x,hit.y);c.stroke();c.restore();
     }
-    return;
   }
-  if(!w)return;
+  if(s.run.guard||!w)return;
   c.save();c.strokeStyle=c.fillStyle=orders[k.id].color;c.lineWidth=2;
   function ring(o,r){c.beginPath();c.arc(o.x,o.y,r,0,Math.PI*2);c.stroke();}
   if(k.id===2){

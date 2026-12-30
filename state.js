@@ -309,7 +309,7 @@ export function enteringBattle(){
 }
 export function droneOverclock(){
   const k=run.kit;
-  return k?.id===4&&frameCount<k.clockEnd&&goldStar.alive&&goldStar.health>0&&
+  return k?.id===4&&run.guard&&!k.homeFleet&&frameCount<k.clockEnd&&goldStar.alive&&goldStar.health>0&&
     !(run.empUntil>frameCount)&&k.fleet.some(d=>d.health>0&&d.role===k.clockRole)
     ? (k.clockRole===5 ? .18 : .12) : 0;
 }

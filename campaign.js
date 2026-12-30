@@ -1,5 +1,5 @@
 import {briefing,stopFilm,notes,tabs,tips} from './briefing.js';
-import {orderName,orders,resetStation,supportChoices,wingman} from './glitch.js';
+import {orderName,orders,maxRank,resetStation,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
 import {specialtyItems,fusionEffect,shieldGain} from './specialty.js';
@@ -598,7 +598,8 @@ function choiceCard(c,item,count){
         c.lineWidth=3;c.beginPath();c.moveTo(500+(i===1?-90:90),163);c.lineTo(x,163);c.lineTo(x,y-28);c.stroke();
       }
       label(scheme.nodes[i][0],x,y,19,i===r.cursor?gold:scheme.color,165);
-      for(let j=0;j<(i?3:2);j++)box(x-(i?25:16)+j*18,y+7,14,6,j<wingman().ranks[i]?gold:'#43546b');
+      const limit=maxRank(r.kit.id,i);
+      for(let j=0;j<limit;j++)box(x-(limit===3?25:16)+j*18,y+7,14,6,j<wingman().ranks[i]?gold:'#43546b');
     }
   }else if(item.ultimate)apex(c,500,211,1.35,performance.now()/17);
   else{

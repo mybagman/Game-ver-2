@@ -19,7 +19,7 @@ const roles=[
 ];
 // Tactical refits change the existing drone's behaviour, never its type.
 const tactics=[
-  ['Crossfire pods','Hunt anchors a flanking gun. +40% rate, no dodge.',1],
+  ['Crossfire pods','One Attack drone holds a side position. +40% fire rate.',1],
   ['Relay screen','Each interception restores 3 boost.',1],
   ['Field service','Repair pulses also restore 5 boost.',1],
   ['Bunker buster','Siege missiles pierce twice and shred debris.',1],
@@ -75,10 +75,10 @@ function incoming(d,lookahead,claimed){
   }
   return shot;
 }
-function evade(k,d,t,speed){
-  const threat=incoming(d,22+mod(k,13)*4);
+function evade(k,d,t,speed,command=0){
+  const threat=incoming(d,22+mod(k,13)*4+command*5);
   if(threat&&t>=(d.readyDodge||0)){
-    d.readyDodge=t+78-speed*10;d.bankUntil=t+22;
+    d.readyDodge=t+78-speed*10-command*8;d.bankUntil=t+22;
     d.bank=Math.atan2(threat.dy,threat.dx)+(d.index%2?1:-1)*Math.PI/2;
   }
   if(t<d.bankUntil){d.goalX+=65*Math.cos(d.bank);d.goalY+=65*Math.sin(d.bank);}
@@ -156,16 +156,90 @@ function counterfire(k,active,enemy,t,shot,pulse){
     sfx('overdrive');
   }
 }
+// Only the airborne squad participates in collisions, targeting and formation AI.
+// Dock against the moving carrier, ignoring flock separation on final approach.
+function recover(k,p,speed,t){
+  k.formation='Docking';
+  k.drones??=[];k.drones.length=0;
+  if(k.wing){k.wing.drones.length=0;k.wing.recallLeader=null;}
+  for(const d of k.fleet){
+    if(d.health<=0){
+      if(d.ready){d.remaining=Math.max(0,d.ready-t);d.ready=0;}
+      continue;
+    }
+    if(d.stowed)continue;
+    d.links=d.ward=null;d.anchored=false;
+    const r=dist(d,p);
+    if(r<=speed+5){d.stowed=true;continue;}
+    d.flockX=(p.x-d.x)*speed/r;d.flockY=(p.y-d.y)*speed/r;
+    d.x+=d.flockX;d.y+=d.flockY;
+    d.heading=Math.atan2(d.flockY,d.flockX);
+    k.drones.push(d);
+  }
+  return !k.drones.length;
+}
+function launchHunter(index,origin,t){
+  return {index,slot:index,hunter:true,role:6,team:0,health:1,maxHealth:1,
+    x:origin.x,y:origin.y,strikeAt:t+index*5};
+}
+function huntWing(k,g,t,speed,shot,pulse){
+  const w=k.wingman,[,command,protocol]=w.ranks;
+  const enemy=w.lock?.health>0&&!s.enteringBattle()?w.lock:null;
+  const active=k.drones;
+  active.length=0;
+  for(const d of k.fleet){
+    if(d.health<=0){
+      if(!w.pods)continue;
+      // A pod is spent when the new unit launches, never on a target change.
+      d.rebuildAt??=t+90;
+      if(t<d.rebuildAt)continue;
+      w.pods--;
+      Object.assign(d,launchHunter(d.index,g,t),{rebuildAt:null,flockX:0,flockY:0,readyDodge:0,bankUntil:0});
+      pulse(g,30,huntColor);
+    }
+    active.push(d);
+    const a=d.index*2*Math.PI/k.fleet.length+t*.027;
+    const radius=enemy?(enemy.size||30)/2+77:58;
+    const leader=enemy||g;
+    steer(d,leader.x+radius*Math.cos(a),leader.y+radius*Math.sin(a),7.5+speed,leader);
+    evade(k,d,t,speed,command);
+    if(enemy&&t>=d.strikeAt&&dist(d,enemy)<=radius+72+30*protocol){
+      d.heading=Math.atan2(enemy.y-d.y,enemy.x-d.x);
+      shot(d,d.heading,9+3*protocol,{drone:true,glitchShot:true,size:7,color:huntColor},15);
+      d.strikeAt=t+30;
+    }
+  }
+  k.formation=enemy?'Hunt':'Seeking';
+  flock(active,s.canvas,47);
+}
+const huntColor='#ff72cb';
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
   if(!g.alive||g.health<=0||s.run.empUntil>t||!k.types.length)return;
-  const count=(k.types.length===1?3:4)+mod(k,12);
-  // Hunt lasts from deployment to recall, including gaps between targets.
+  const speed=mod(k,15),cruise=7.5+speed;
   const hunting=!s.run.guard&&!p.voltronMode;
+  if(hunting&&!k.homeFleet){
+    if(!recover(k,p,cruise,t))return;
+    k.homeFleet=k.fleet;
+    k.fleet=Array.from({length:3},(_,i)=>launchHunter(i,p,t));
+    k.wingman.pods=k.wingman.ranks[0];
+    pulse(p,42,huntColor);
+  }
+  if(hunting)return huntWing(k,g,t,speed,shot,pulse);
+  if(k.homeFleet){
+    if(!recover(k,p,cruise,t)||!k.docked)return;
+    k.fleet=k.homeFleet;k.homeFleet=null;
+    k.wingman.pods=0;
+    pulse(p,42,'#69f5ff');
+  }
+  // Also resume any drones already inside if the player cancelled mid-swap.
+  for(const d of k.fleet)if(d.stowed){
+    Object.assign(d,{stowed:false,x:p.x,y:p.y,flockX:0,flockY:0,bankUntil:0});
+  }
+  const count=(k.types.length===1?3:4)+mod(k,12);
   const canBuild=s.run.guard&&k.docked&&!p.voltronMode&&!g.voltronMerged;
   const initial=!k.fleet.length;
-  const rebuild=mod(k,14),speed=mod(k,15);
-  const cruise=7.5+speed;
+  const rebuild=mod(k,14);
   const active=k.drones??=[];
   const wing=k.wing??={drones:[],fleet:true};
   active.length=wing.drones.length=0;
@@ -195,59 +269,27 @@ export function fleet(k,p,t,shot,target,pulse){
       if(t>=d.block&&!d.charge)d.charge=role===1?1:3+mod(k,8);
     }else wing.drones.push(d);
   }
-  const hunt=hunting&&k.wingman?.lock;
-  if(hunt&&hunt.health>0&&!s.enteringBattle()){
-    // Support drones trade their normal service for a coordinated attack.
-    // Keep normal repair and shield timers intact to avoid free services on recall.
-    k.formation='Hunt';wing.recallLeader=null;
-    const [core,intercept]=k.wingman.ranks;
-    const podDrone=mod(k,16)?active.find(q=>q.role===0):null;
-    for(const d of active){
-      const a=d.index*2*Math.PI/count+t*.027;
-      const pod=d===podDrone;
-      d.anchored=!!pod;d.links=null;d.charged=false;
-      const radius=(hunt.size||30)/2+77;
-      if(!pod||!d.podAt||t-d.podAt>=180||dist(d,hunt)>radius+72){
-        steer(d,hunt.x+radius*Math.cos(a),hunt.y+radius*Math.sin(a),cruise,hunt);
-        if(pod&&dist(d,hunt)<radius+18)d.podAt=t;
-      }else steer(d,d.x,d.y,0,null);
-      if(!pod)evade(k,d,t,speed);
-      d.strikeAt??=t+d.index*5;
-      if(t>=d.strikeAt&&dist(d,hunt)<=radius+72+12*intercept){
-        d.heading=Math.atan2(hunt.y-d.y,hunt.x-d.x);
-        const attack=d.role%3===0;
-        shot(d,d.heading,(attack?9+2*mod(k,d.role*2):6)+2*core,
-          {drone:true,glitchShot:true,size:7,color:'#ff91d9'},15);
-        d.strikeAt=t+Math.round((attack?30-3*mod(k,d.role*2+1):42)/(pod?1.4:1));
-      }
-    }
-    flock(active,s.canvas,47);
-    return;
-  }
-  // Glitch leads the flock, including on collection runs. HOLD keeps
-  // Glitch close to the pilot and recalls the attacking wing.
-  const f=t%420,guard=s.run.guard||p.health<p.maxHealth*.35||g.health<g.maxHealth*.25;
+  // The carrier squad only flies in Hold.
+  const f=t%420;
   const enemy=target(g,true),angle=enemy?Math.atan2(enemy.y-g.y,enemy.x-g.x):-Math.PI/2;
   const dx=Math.cos(angle),dy=Math.sin(angle);
-  k.formation=hunting?'Seeking':wing.drones.length&&f>=218&&f<310?'Regroup':guard?'Guard':g.collecting?'Escort':enemy?'Deploy':'Orbit';
+  k.formation=wing.drones.length&&f>=218&&f<310?'Regroup':'Guard';
   escort(k,active,p,g,t,enemy,speed);
   for(const d of wing.drones){
     const role=d.role,a=t*.025+d.index*2*Math.PI/count;
     const attack=role%3===0;
     // Nearby wingmates align and separate around a shared moving goal.
     // Attack bits lead and medics cover the rear.
-    const reach=!enemy?0:attack&&!guard?Math.min(148,dist(g,enemy)*.48):attack?24:-38;
+    const reach=!enemy?0:attack?24:-38;
     const x=g.x+reach*dx+58*Math.cos(a),y=g.y+reach*dy+58*Math.sin(a);
     steer(d,x,y,cruise,g);
     evade(k,d,t,speed);
   }
-  if(!hunting){
-    recall(wing,g,f-292,s.canvas);
-    if(f===218&&wing.drones.length)sfx('dronePass',1);
-  }else wing.recallLeader=null;
+  recall(wing,g,f-292,s.canvas);
+  if(f===218&&wing.drones.length)sfx('dronePass',1);
   // Keep the original flight and regroup behaviour between deployments.
   // The first living attack bit anchors. Others remain mobile for crossfire.
-  const pod=mod(k,16)&&enemy&&!guard&&f<218?wing.drones.find(d=>d.role===0):null;
+  const pod=mod(k,16)&&enemy&&f<218?wing.drones.find(d=>d.role===0):null;
   for(const d of wing.drones){
     if(d===pod&&t>=(d.launchAt||0)){
       if(!d.anchored){
@@ -265,7 +307,6 @@ export function fleet(k,p,t,shot,target,pulse){
     }
     if(d.anchored)steer(d,d.x,d.y,0,null);
   }
-  if(hunting)for(const d of active)d.flockSpeed=Math.min(cruise,d.flockSpeed);
   flock(active,s.canvas,47);
   counterfire(k,active,enemy,t,shot,pulse);
   // One shared burst per window. Healing remains available while boosted.
@@ -323,7 +364,7 @@ export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
   // Linked shields share a recharge window. Let the drones evade while
   // down, keeping the normal one-hit collision rule for their hulls.
-  for(const d of k.fleet)if((s.run.guard||!k.wingman?.lock)&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
+  for(const d of k.fleet)if(!d.stowed&&s.run.guard&&!k.homeFleet&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
     if(k.types.includes(2))k.screenAt=t+36-2*mod(k,3);
     if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .85 : 1);
     if(d.role===1){
@@ -333,9 +374,18 @@ export function blockShot(k,l,t,pulse){
     if(d.role===4&&!d.charge&&mod(k,20))pulse(d,108,roles[4][2],14);
     pulse(l,22,roles[d.role][2]);return 0;
   }
-  for(const d of k.fleet)if(d.health>0&&dist(l,d)<14){
+  for(const d of k.fleet)if(!d.stowed&&d.health>0&&dist(l,d)<14){
     d.health=0;d.links=null;d.charge=0;
-    pulse(d,43,roles[d.role][2]);sfx('blast');return 0;
+    if(d.hunter){
+      const blast=k.wingman.ranks[2]===3;
+      pulse(d,blast?105:43,huntColor);
+      if(blast){
+        const targets=new Set([...s.enemies,...s.diamonds,...s.tanks,...s.walkers,...s.mechs,...s.dropships]);
+        for(const e of targets)if(e.health>0&&!e.flyby&&!e.entry&&!e.shift&&dist(d,e)<=105+(e.size||0)/2)
+          s.damageEnemy(e,30,'ballistic',{drone:true,glitchShot:true});
+      }
+    }else pulse(d,43,roles[d.role][2]);
+    sfx('blast');return 0;
   }
   return 1;
 }
@@ -348,21 +398,21 @@ export function drawFleet(c,k,t,arc){
   const g=s.goldStar;
   if(k.drones?.length){
     const u=(t%90)/90;
-    if(u<.5)for(const d of k.drones)if(d.health>0){
+    if(u<.5)for(const d of k.drones)if(!d.stowed&&d.health>0){
       const w=u*2;
       const q=d.ward||g;
-      arc({x:q.x+(d.x-q.x)*w,y:q.y+(d.y-q.y)*w},2,roles[d.role][2],.85*(1-w));
+      arc({x:q.x+(d.x-q.x)*w,y:q.y+(d.y-q.y)*w},2,d.hunter?huntColor:roles[d.role][2],.85*(1-w));
     }
   }
   let pilotCover=false,glitchCover=false;
   for(const d of k.fleet){
-    if(d.health<=0)continue;
+    if(d.health<=0||d.stowed)continue;
     if(d.ward&&d.charge&&t>=(k.screenAt||0)&&dist(d,d.ward)<=96){
       if(d.ward===s.player)pilotCover=true;
       else glitchCover=true;
     }
-    const i=d.role,col=roles[i][2],role=i%3;
-    if(role===1&&(s.run.guard||!k.wingman?.lock)&&d.charge&&t>=(k.screenAt||0))arc(d,d.radius,col,.65,0,Math.PI*2,2+d.charge*.5);
+    const i=d.role,col=d.hunter?huntColor:roles[i][2],role=i%3;
+    if(role===1&&s.run.guard&&d.charge&&t>=(k.screenAt||0))arc(d,d.radius,col,.65,0,Math.PI*2,2+d.charge*.5);
     if(t<d.linkEnd)for(const q of d.links||[])if(q.health>0){
       c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(d.x,d.y);c.lineTo(q.x,q.y);c.stroke();
       arc(q,15+(d.linkEnd-t)*.7,col,.7);
@@ -409,7 +459,7 @@ function drawUnit(c,d,i,col,role){
     shell(col,3,0,wing,-3,wing,0,3,3);
     if(i>=3){
       shell(dark,wing,0,wing+5,-6,wing+3,12,wing,8);
-      shell('#ffd574',wing+1,1,wing+4,-3,wing+2,8);
+      shell(d.hunter?huntColor:'#ffd574',wing+1,1,wing+4,-3,wing+2,8);
     }
     c.restore();
   }

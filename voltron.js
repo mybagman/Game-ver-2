@@ -15,7 +15,7 @@ const sequence=132;
 function blocked(){
   const {run:r,player:p,goldStar:g}=s;
   if(r.empUntil>s.frameCount)return 'Mask offline';
-  if(r.kit&&(!r.guard||r.kit.wingman?.tow))return 'Hold Glitch for fusion';
+  if(r.kit&&(!r.guard||r.kit.homeFleet||r.kit.wingman?.tow))return 'Hold Glitch for fusion';
   if(!r.fusion)return 'Unlock Fusion in Upgrades';
   if(r.kit?.id===1&&r.kit.empty)return 'Weapons offline • Recharge to full';
   if(r.cooldown)return 'Fusion recharge   '+Math.ceil(r.cooldown/60)+'s';

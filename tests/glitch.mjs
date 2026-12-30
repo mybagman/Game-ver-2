@@ -163,11 +163,11 @@ switchOrder();assert.equal(s.aimTarget(),p);
 assert(s.bullets.some(b=>b.glitchShot&&b.homing));
 switchOrder();assert(s.run.guard);
 
-// Flight Control improves the drones in either mode without speeding up Glitch.
+// Both squads benefit from Flight Control. Glitch still moves at seven.
 for(const hunting of [false,true])for(let rank=0;rank<=3;rank++){
   const k=start(4);k.types=[0];k.mods[15]=rank;
   step(10);
-  if(hunting)switchOrder();
+  if(hunting){switchOrder();step(20);assert(k.homeFleet);}
   const d=k.fleet[0],x=g.x,y=g.y;
   s.pushLightning({x:d.x-50,y:d.y,dx:5,dy:0,size:4,damage:8});
   step(1);
@@ -177,53 +177,73 @@ for(const hunting of [false,true])for(let rank=0;rank<=3;rank++){
 }
 console.log('PASS Flight Control at all ranks in Hold and Hunt');
 
-// Lost drones stay down through a kill and the gap before the next lock.
-// Pause an existing rebuild, then lose a second drone during the hunt.
-const squad=start(4);squad.types=[0,1];squad.mods[14]=3;squad.mods[15]=3;
-wingman().ranks=[2,3,3];step(10);assert(squad.docked);
-const [first,second]=squad.fleet;
-first.health=0;step(51);
-assert.equal(first.ready-s.frameCount,100);
-switchOrder();
-const x=g.x,y=g.y;
-step(1);
-assert(Math.abs(Math.hypot(g.x-x,g.y-y)-7)<1e-6);
-assert(squad.drones.every(d=>d.flockSpeed===10.5));
-second.health=0;step(360);
-assert.equal(first.health+second.health,0);
-assert.equal(p.boostMeter,100);
-s.enemies[0].health=0;step(360);
-assert.equal(squad.formation,'Seeking');
-assert(squad.drones.every(d=>d.flockSpeed<=10.5));
-assert.equal(first.health+second.health,0);
-// Recall is a flight back to the carrier. Interrupting it must not
-// start a rebuild, even if the player moves and the old timer expires.
-Object.assign(g,{x:60,y:70});
-switchOrder();step(15);assert(!squad.docked);assert.equal(orderStatus(),'Docking');
-assert.equal(first.remaining,99);assert.equal(second.ready,0);
-switchOrder();step(150);assert(!squad.docked);
-p.x=740;switchOrder();
-for(let i=0;i<130&&!squad.docked;i++){
-  p.x-=1;step(1);
-  assert.equal(first.health+second.health,0);
-  if(!squad.docked){assert.equal(first.remaining,99);assert.equal(second.ready,0);}
-}
-assert(squad.docked);assert(Math.hypot(p.x-g.x,p.y-g.y)<=23);
-assert.equal(p.boostMeter,100);assert.equal(orderStatus(),'Docked');
-step(98);
-assert.equal(first.health+second.health,0);
-step(1);assert.equal(first.health,1);assert.equal(second.health,0);
-step(51);assert.equal(second.health,1);
-assert(squad.drones.some(d=>d.flockSpeed>=10.5));
-console.log('PASS Hunt movement caps, docking and interrupted reconstruction');
-
-const fleet=start(4);fleet.types=[1,2];p.health=50;
-switchOrder();step(100);assert.equal(p.health,50);
+const squad=start(4);squad.types=[1,2];squad.mods[14]=3;
+step(10);const regular=squad.fleet;
+regular[0].health=0;step(51);
+assert.equal(regular[0].ready-s.frameCount,100);
+Object.assign(regular[1],{x:50,y:70});
+switchOrder();step(20);
+assert.equal(squad.fleet,regular);assert(regular.some(d=>d.stowed));
+assert.equal(orderStatus(),'Docking');
+p.health=40;
+step(80);assert.equal(p.health,40);assert.equal(regular[0].remaining,99);
+assert.equal(squad.homeFleet,regular);assert(regular.slice(1).every(d=>d.stowed));
+const hunters=squad.fleet;
+assert.equal(hunters.length,3);assert(hunters.every(d=>d.hunter&&!regular.includes(d)));
 assert(s.bullets.some(b=>b.glitchShot));
-s.enemies[0].health=0;step(1);assert.equal(orderStatus(),'Target down');
-s.pushLightning({x:p.x+10,y:p.y,dx:0,dy:1});
-switchOrder();assert.equal(s.lightning.length,0);step(65);assert(p.health>50);
-console.log('PASS five starting hulls, separate shop, mode payoffs, EMP, salvage and fusion');
+hunters[0].health=0;step(300);assert.equal(hunters[0].health,0);
+s.enemies[0].health=0;step(50);assert.equal(squad.formation,'Seeking');
+assert.equal(p.health,40);
+Object.assign(hunters[1],{x:30,y:30});
+Object.assign(g,{x:p.x,y:p.y+22});
+switchOrder();step(20);assert(squad.docked);assert.equal(orderStatus(),'Docking');
+assert.equal(squad.fleet,hunters);assert.equal(regular[0].remaining,99);
+switchOrder();assert(s.run.guard);
+for(let i=0;i<140&&squad.homeFleet;i++){p.x--;step(1);}
+assert.equal(squad.fleet,regular);assert.equal(orderStatus(),'Docked');
+assert(regular.slice(1).every(d=>!d.stowed));
+assert.equal(regular[0].ready-s.frameCount,99);
+step(98);assert.equal(regular[0].health,0);step(1);
+assert.equal(regular[0].health,1);assert(p.health>40);
+console.log('PASS two-way docking gates, independent fleets, repair pause and moving carrier');
+
+for(let rank=0;rank<=3;rank++){
+  const k=start(4);k.types=[2];const w=wingman();w.ranks=[rank,rank,rank];
+  step(10);switchOrder();step(70);
+  const enemy=s.enemies[0],d=k.fleet[0];
+  assert.equal(w.pods,rank);
+  assert(s.bullets.some(b=>b.glitchShot&&b.damage===9+rank*3));
+  // Check the exact firing boundary, including hull size, with only one gun ready.
+  const reach=enemy.size/2+149+30*rank;
+  for(const q of k.fleet)q.strikeAt=s.frameCount+200;
+  d.strikeAt=0;s.clearBullets();
+  Object.assign(d,{x:enemy.x,y:enemy.y+reach+1});step(1);assert.equal(s.bullets.length,0);
+  Object.assign(d,{x:enemy.x,y:enemy.y+reach});step(1);assert.equal(s.bullets.length,1);
+  // Disable the intercept briefly to measure dodge detection independently.
+  Object.assign(d,{x:140,y:200,readyDodge:0});
+  s.pushLightning({x:140-30,y:200,dx:1,dy:0});
+  w.coverAt=s.frameCount+2;step(1);
+  assert.equal(!!d.readyDodge,rank>=2);
+  if(rank>=2)assert.equal(d.readyDodge-s.frameCount,78-rank*8);
+  s.clearLightning();
+  s.pushLightning({x:g.x,y:g.y-60,dx:0,dy:3});step(1);
+  assert.equal(s.lightning.length,rank?0:1);
+  if(rank)assert.equal(w.coverAt-s.frameCount,42-rank*6);
+  s.clearLightning();
+  Object.assign(d,{x:enemy.x,y:enemy.y+70});
+  s.pushEnemy({...enemy,x:enemy.x+45});s.pushEnemy({...enemy,x:enemy.x+250});
+  bullet(d.x,d.y);assert.equal(d.health,0);
+  assert.deepEqual(s.enemies.map(e=>e.health),rank===3?[270,270,300]:[300,300,300]);
+  for(const q of k.fleet)q.health=0;
+  step(90);assert(k.fleet.every(q=>q.health===0));step(1);
+  assert.equal(k.drones.length,rank);assert.equal(w.pods,0);
+  enemy.health=0;step(1);assert.equal(w.pods,0);
+  for(const q of k.fleet)q.health=0;
+  step(160);assert(!k.drones.length);assert(recallReady());
+  switchOrder();step(90);assert(!k.homeFleet);
+  switchOrder();step(60);assert.equal(w.pods,rank);assert.equal(k.drones.length,3);
+}
+console.log('PASS pod budgets, interception, dodge recovery and Hunt Protocol death blast');
 // Exercise the real touch button dispatch and label update for all five classes.
 const {setupInputHandlers}=await import('../input.js');
 const {touchFrame}=await import('../touch.js');

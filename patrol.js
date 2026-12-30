@@ -48,7 +48,7 @@ function fire(e,linked){
   let target=s.aimTarget();
   if(linked&&e.type==='shrike'&&k?.id===4&&s.goldStar.alive&&s.run.empUntil<=s.frameCount){
     let best=Infinity;
-    for(const d of k.fleet)if(d.health>0){
+    for(const d of k.fleet)if(d.health>0&&!d.stowed){
       const dist=Math.hypot(e.x-d.x,e.y-d.y);
       if(dist<best){best=dist;target=d;}
     }

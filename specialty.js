@@ -680,7 +680,7 @@ export function drawSpecialty(c,hud=true){
       'Barrier • Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length):
     k.id===3?'Beam '+(t<k.beamAt?Math.ceil((k.beamAt-t)/60)+'s':'ready')+
       ' • Save '+(t<k.saveAt?Math.ceil((k.saveAt-t)/60)+'s':'ready'):
-    (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.health>0).length+'/'+k.fleet.length;
+    (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.health>0&&!d.stowed).length+'/'+k.fleet.length;
   c.font='bold 13px monospace';c.textAlign='center';
   const w=Math.min(290,s.canvas.width-12),x=s.canvas.width/2;
   c.fillStyle='#040d20dc';c.fillRect(x-w/2,139,w,20);
@@ -700,7 +700,7 @@ export function drawSpecialty(c,hud=true){
   if(k.tank==='Sustain')status='Blood reactor '+Math.floor((k.reactor||0)*100/12)+'%';
   if(k.tank==='Barrier')status='Kinetic cannon '+Math.floor((k.kinetic||0)*100/24)+'%';
   if(k.tank==='Soak'&&t<k.target?.breachEnd)status='Armour breached  +25%';
-  if(k.id===4&&s.goldStar.alive&&s.goldStar.health>0&&!(s.run.empUntil>t)){
+  if(k.id===4&&s.run.guard&&!k.homeFleet&&s.goldStar.alive&&s.goldStar.health>0&&!(s.run.empUntil>t)){
     const clock=s.droneOverclock();
     status=[clock?'Overclock +'+Math.round(clock*100)+'%':'',
       k.types.includes(1)?'Counter '+Math.min(k.counter||0,k.types.length===1?2:3)+'/'+(k.types.length===1?2:3):'',
