@@ -1,3 +1,4 @@
+import {attached} from '../subterfuge.js';
 import {heavyDocked} from '../heavyGlitch.js';
 import {hullDocked} from '../tesla.js';
 import {deployed,gunRank} from '../glitch.js';
@@ -14,7 +15,7 @@ export function drawGoldStar() {
   const ctx = state.ctx;
   
   drawOrder(ctx);
-  if(hullDocked()||heavyDocked())return;
+  if(attached()||hullDocked()||heavyDocked())return;
   // Draw collecting indicator
   if (gs.collecting) {
     const progress = 1 - (gs.collectTimer / state.GOLD_STAR_PICKUP_FRAMES);

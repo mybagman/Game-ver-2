@@ -1,3 +1,4 @@
+import {attached} from '../subterfuge.js';
 import {heavyDocked} from '../heavyGlitch.js';
 import {hullDocked} from '../tesla.js';
 import {hull} from './hulls.js';
@@ -170,6 +171,24 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
     }
   }
   ctx.save();ctx.translate(0,11);ctx.scale(.9,.73);armament(ctx,player.gear,player.aura);ctx.restore();
+  // Dorsal mount. The two swept clamps frame a gold mask and violet lens.
+  if(id===3&&(player.preview||player===state.player&&attached())){
+    const glow=state.frameCount<state.run.kit?.retaliateUntil?'#ff7854':'#ca8aff';
+    for(const side of [-1,1]){
+      ctx.save();ctx.scale(side,1);
+      if(!player.preview&&state.run.kit.wingman?.ranks[4]){
+        panel('#bbfaff',8,-5,12,-2,17,6,13,4);
+        panel('#584098',15,0,19,3,25,8,21,7);
+      }
+      panel(ink,0,-14,11,-5,7,1,0,-1);
+      panel(glow,4,-10,10,-5,7,-2,6,-6);
+      panel('#ffd260',0,-13,6,-8,4,-3,0,-1);
+      panel(ink,0,-10,5,-8,3,-5,0,-4);
+      panel('#95ffff',0,-8,4,-7,0,-6);
+      ctx.restore();
+    }
+    panel(white,0,-15,2,-11,0,-9,-2,-11);
+  }
   if(player===state.player&&heavyDocked())drawRam(ctx);
   if(player===state.player&&hullDocked()){
     if(id===0)drawBallisticDock(ctx,state.frameCount);
@@ -330,6 +349,14 @@ export function drawPlayer(zoom=1) {
     c.fillStyle='#89ffff';c.font='bold 13px monospace';c.textAlign='center';c.textBaseline='middle';
     c.fillText('ECHO ×'+clone.shots,x,y);
     c.fillRect(x-33,y+9,66*(clone.end-t)/clone.life,2);
+    c.restore();
+  }
+  const echo=r.kit?.spoof;
+  if(echo?.end>t&&attached()){
+    c.save();c.globalAlpha=.58;c.globalCompositeOperation='lighter';
+    drawPlayer8Bit(c,echo,zoom);
+    c.fillStyle='#cb8aff';
+    for(let i=-3;i<=3;i++)c.fillRect(echo.x-16*zoom,echo.y+(i*4+t%4)*zoom,32*zoom,zoom);
     c.restore();
   }
   if(!hidden&&!state.phased())drawThrusterParticles(c,p);

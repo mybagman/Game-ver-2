@@ -1,3 +1,4 @@
+import {jammed,lost,lockTarget} from './subterfuge.js';
 import {updatePatrols} from './patrol.js';
 import {yardTurn} from './graveyard.js';
 function hullContact(e){
@@ -135,6 +136,7 @@ export function updateTanks() {
   const groundY = state.canvas.height - 30;
   for (let i = state.tanks.length - 1; i >= 0; i--) {
     const tank = state.tanks[i];
+    if(jammed(tank)&&tank.health>0)continue;
 
     // Handle slow effect from EMP
     let slowMultiplier = 1.0;
@@ -143,7 +145,7 @@ export function updateTanks() {
       slowMultiplier = 1.0 - (tank.slowedBy || 0);
     }
 
-    const targetX = state.player.x;
+    const targetX = lockTarget(tank).x;
     const dx = targetX - tank.x;
     const distX = Math.abs(dx) || 1;
     const moveX = Math.sign(dx) * Math.min(tank.speed * 1.2 * slowMultiplier, distX);
@@ -156,10 +158,10 @@ export function updateTanks() {
     const desiredY = groundY - tank.height/2;
     tank.y += (desiredY - tank.y) * 0.2;
 
-    tank.turretAngle = Math.atan2(state.aimTarget().y - tank.y, state.aimTarget().x - tank.x);
+    tank.turretAngle = Math.atan2(lockTarget(tank).y - tank.y, lockTarget(tank).x - tank.x);
 
     tank.shootTimer = (tank.shootTimer || 0) + 1;
-    if (tank.shootTimer > 120) {
+    if (tank.shootTimer > 120 && !lost(tank)) {
       tank.shootTimer = 0;
       state.pushLightning({
         kinetic:true, x: tank.x,
@@ -213,6 +215,7 @@ export function updateWalkers() {
   const groundY = state.canvas.height - 40;
   for (let i = state.walkers.length - 1; i >= 0; i--) {
     const walker = state.walkers[i];
+    if(jammed(walker)&&walker.health>0)continue;
 
     // Handle slow effect from EMP
     let slowMultiplier = 1.0;
@@ -221,7 +224,7 @@ export function updateWalkers() {
       slowMultiplier = 1.0 - (walker.slowedBy || 0);
     }
 
-    const dx = state.player.x - walker.x;
+    const dx = lockTarget(walker).x - walker.x;
     const distX = Math.abs(dx) || 1;
 
     walker.x += Math.sign(dx) * Math.min(walker.speed * 1.0 * slowMultiplier, distX);
@@ -236,10 +239,10 @@ export function updateWalkers() {
     walker.y += (desiredY - walker.y) * 0.2;
 
     walker.shootTimer = (walker.shootTimer || 0) + 1;
-    if (walker.shootTimer > 90) {
+    if (walker.shootTimer > 90 && !lost(walker)) {
       walker.shootTimer = 0;
       for (let j = -1; j <= 1; j++) {
-        const angle = Math.atan2(state.aimTarget().y - walker.y, state.aimTarget().x - walker.x) + j * 0.2;
+        const angle = Math.atan2(lockTarget(walker).y - walker.y, lockTarget(walker).x - walker.x) + j * 0.2;
         state.pushLightning({
           kinetic:true, x: walker.x,
           y: walker.y,
@@ -294,6 +297,7 @@ export function updateMechs() {
 
   for (let i = state.mechs.length - 1; i >= 0; i--) {
     const mech = state.mechs[i];
+    if(jammed(mech)&&mech.health>0)continue;
 
     // Handle slow effect from EMP
     let slowMultiplier = 1.0;
@@ -355,7 +359,7 @@ export function updateMechs() {
       // Determine a fly height (above ground)
       const flyHeight = Math.max(80, groundY - 180); // don't go too low
       // Move horizontally to patrol or follow player, with some randomness
-      const targetX = (mech.patrolX !== undefined) ? mech.patrolX : state.player.x + (mech.patrolOffset || 0);
+      const targetX = (mech.patrolX !== undefined) ? mech.patrolX : lockTarget(mech).x + (mech.patrolOffset || 0);
       // periodically pick new patrolX to make mechs move across the screen
       if (!mech.patrolX || Math.random() < 0.005) {
         mech.patrolX = Math.random() * state.canvas.width;
@@ -412,11 +416,11 @@ export function updateMechs() {
 
       // Flying mechs still shoot but maybe less frequently
       mech.shootTimer = (mech.shootTimer || 0) + 1;
-      if (mech.shootTimer > 90) {
+      if (mech.shootTimer > 90 && !lost(mech)) {
         mech.shootTimer = 0;
         const angles = [ -0.2, 0, 0.2 ];
         angles.forEach(angleOffset => {
-          const angle = Math.atan2(state.aimTarget().y - mech.y, state.aimTarget().x - mech.x) + angleOffset;
+          const angle = Math.atan2(lockTarget(mech).y - mech.y, lockTarget(mech).x - mech.x) + angleOffset;
           state.pushLightning({
             kinetic:true, x: mech.x,
             y: mech.y,
@@ -455,7 +459,7 @@ export function updateMechs() {
       }
     } else {
       // Grounded mech (spider bot behavior)
-      const dx = state.player.x - mech.x;
+      const dx = lockTarget(mech).x - mech.x;
       const distX = Math.abs(dx) || 1;
       mech.x += Math.sign(dx) * Math.min(mech.speed * slowMultiplier, distX);
 
@@ -465,7 +469,7 @@ export function updateMechs() {
       mech.legPhase = (mech.legPhase || 0) + 0.15;
 
       mech.shootTimer = (mech.shootTimer || 0) + 1;
-      if (mech.shootTimer > 60) {
+      if (mech.shootTimer > 60 && !lost(mech)) {
         mech.shootTimer = 0;
         const angles = [0, Math.PI/4, Math.PI/2, 3*Math.PI/4, Math.PI, -3*Math.PI/4, -Math.PI/2, -Math.PI/4];
         angles.forEach(angle => {
@@ -785,15 +789,15 @@ export function updateWorm(worm) {
     // Resurface near player
     const angle = Math.random() * Math.PI * 2;
     const dist = 150 + Math.random() * 100;
-    worm.x = state.player.x + Math.cos(angle) * dist;
-    worm.y = state.player.y + Math.sin(angle) * dist;
+    worm.x = lockTarget(worm).x + Math.cos(angle) * dist;
+    worm.y = lockTarget(worm).y + Math.sin(angle) * dist;
     worm.underground = false;
   }
   
   if (!worm.underground) {
     // Serpentine movement toward player
-    const dx = state.player.x - worm.x;
-    const dy = state.player.y - worm.y;
+    const dx = lockTarget(worm).x - worm.x;
+    const dy = lockTarget(worm).y - worm.y;
     const dist = Math.hypot(dx, dy);
     
     if (dist > 0) {
@@ -833,8 +837,8 @@ export function updateDinosaur(dino) {
   
   if (!dino.isCharging) {
     // Normal movement - slow approach
-    const dx = state.player.x - dino.x;
-    const dy = state.player.y - dino.y;
+    const dx = lockTarget(dino).x - dino.x;
+    const dy = lockTarget(dino).y - dino.y;
     const dist = Math.hypot(dx, dy);
     
     if (dist > 0) {
@@ -874,11 +878,11 @@ export function updateDragon(dragon) {
   dragon.flyingHeight = Math.sin(Date.now() * 0.003) * 15;
   
   // Swooping attack behavior
-  if (!dragon.swooping && dragon.swoopTimer > 180) {
+  if (!dragon.swooping && dragon.swoopTimer > 180 && !lost(dragon)) {
     // Start swoop attack toward player
     dragon.swooping = true;
-    dragon.swoopTargetX = state.player.x;
-    dragon.swoopTargetY = state.player.y;
+    dragon.swoopTargetX = lockTarget(dragon).x;
+    dragon.swoopTargetY = lockTarget(dragon).y;
     dragon.swoopTimer = 0;
   }
   
@@ -898,19 +902,19 @@ export function updateDragon(dragon) {
     }
   } else {
     // Normal flying movement (circle around player)
-    const angleToPlayer = Math.atan2(state.aimTarget().y - dragon.y, state.aimTarget().x - dragon.x);
+    const angleToPlayer = Math.atan2(lockTarget(dragon).y - dragon.y, lockTarget(dragon).x - dragon.x);
     const orbitAngle = angleToPlayer + Math.PI / 2; // Perpendicular to player
     dragon.x += Math.cos(orbitAngle) * dragon.speed * 0.7;
     dragon.y += Math.sin(orbitAngle) * dragon.speed * 0.7;
   }
   
   // Fire breath attack
-  if (dragon.fireBreathTimer > 150 && dragon.fireBreathCooldown === 0) {
+  if (dragon.fireBreathTimer > 150 && !lost(dragon) && dragon.fireBreathCooldown === 0) {
     dragon.fireBreathTimer = 0;
     dragon.fireBreathCooldown = 200;
     
     // Spray fire projectiles in a cone toward player
-    const angleToPlayer = Math.atan2(state.aimTarget().y - dragon.y, state.aimTarget().x - dragon.x);
+    const angleToPlayer = Math.atan2(lockTarget(dragon).y - dragon.y, lockTarget(dragon).x - dragon.x);
     const fireCount = 5;
     for (let i = 0; i < fireCount; i++) {
       const spread = 0.4; // Cone spread
@@ -960,8 +964,8 @@ export function updateDrill(drill) {
     // Emerge near player
     const angle = Math.random() * Math.PI * 2;
     const dist = 100 + Math.random() * 80;
-    drill.x = state.player.x + Math.cos(angle) * dist;
-    drill.y = state.player.y + Math.sin(angle) * dist;
+    drill.x = lockTarget(drill).x + Math.cos(angle) * dist;
+    drill.y = lockTarget(drill).y + Math.sin(angle) * dist;
     drill.burrowed = false;
     drill.drilling = false;
     drill.burrowTimer = 0;
@@ -982,8 +986,8 @@ export function updateDrill(drill) {
   
   if (!drill.burrowed) {
     // Move toward player when above ground
-    const dx = state.player.x - drill.x;
-    const dy = state.player.y - drill.y;
+    const dx = lockTarget(drill).x - drill.x;
+    const dy = lockTarget(drill).y - drill.y;
     const dist = Math.hypot(dx, dy);
     
     if (dist > 0) {
@@ -1005,10 +1009,10 @@ export function updateDrill(drill) {
     }
     
     // Drill projectile attack
-    if (drill.drillTimer > 100) {
+    if (drill.drillTimer > 100 && !lost(drill)) {
       drill.drillTimer = 0;
       // Fire spinning drill projectile
-      const angleToPlayer = Math.atan2(state.aimTarget().y - drill.y, state.aimTarget().x - drill.x);
+      const angleToPlayer = Math.atan2(lockTarget(drill).y - drill.y, lockTarget(drill).x - drill.x);
       state.pushLightning({
         kinetic:true, x: drill.x,
         y: drill.y,
@@ -1056,6 +1060,7 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
+    if(jammed(e))return true;
     if(e.sawDrone||e.operator||e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
     if(e.entry){flyIn(e);return true;}
     if(e.escort||e.attachedTo||e.type==='battery')return true;
@@ -1170,7 +1175,7 @@ export function updateEnemies() {
   updatePair(applyPlayerDamage);
   if(state.wave===3)yardTurn(applyPlayerDamage);
   for(const e of state.enemies){
-    if(e.health>0&&!e.ramming&&!e.flyby&&!e.attachedTo&&!e.entry&&!e.gone)hullContact(e);
+    if(e.health>0&&!jammed(e)&&!e.ramming&&!e.flyby&&!e.attachedTo&&!e.entry&&!e.gone)hullContact(e);
   }
   updateTanks();
   updateWalkers();
@@ -1185,6 +1190,7 @@ export function updateDropships() {
   
   for (let i = state.dropships.length - 1; i >= 0; i--) {
     const dropship = state.dropships[i];
+    if(jammed(dropship)&&dropship.health>0)continue;
     
     // Handle slow effect from EMP
     let slowMultiplier = 1.0;
@@ -1222,12 +1228,12 @@ export function updateDropships() {
     // Handle burst firing
     if (dropship.burstCount !== undefined && dropship.burstCount < dropship.burstSize) {
       dropship.burstTimer = (dropship.burstTimer || 0) + 1;
-      if (dropship.burstTimer >= 10) { // 10 frames between each projectile in burst
+      if (dropship.burstTimer >= 10 && !lost(dropship)) { // 10 frames between each projectile in burst
         dropship.burstTimer = 0;
         dropship.burstCount++;
         
         // Fire at player with slight spread
-        const angle = Math.atan2(state.aimTarget().y - dropship.y, state.aimTarget().x - dropship.x);
+        const angle = Math.atan2(lockTarget(dropship).y - dropship.y, lockTarget(dropship).x - dropship.x);
         const spread = (Math.random() - 0.5) * 0.3;
         state.pushLightning({
           kinetic:true, x: dropship.x,

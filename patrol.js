@@ -1,3 +1,4 @@
+import {jammed,lost,lockTarget} from './subterfuge.js';
 // Patrols share the regular flight timeline, never the mid-boss squad state.
 import * as s from './state.js';
 import {steer,flock} from './boids.js';
@@ -45,7 +46,7 @@ export function deployPatrol(lead,group,stage){
 
 function fire(e,linked){
   const k=s.run.kit;
-  let target=s.aimTarget();
+  let target=lockTarget(e);
   if(linked&&e.type==='shrike'&&k?.id===4&&s.goldStar.alive&&s.run.empUntil<=s.frameCount){
     let best=Infinity;
     for(const d of k.fleet)if(d.health>0&&!d.stowed){
@@ -72,14 +73,14 @@ function fire(e,linked){
 export function updatePatrols(){
   const wing=[];
   for(const e of s.enemies){
-    if(!e.escort||e.health<=0||e.entry)continue;
+    if(!e.escort||e.health<=0||e.entry||jammed(e))continue;
     const lead=e.team,linked=lead.health>0&&s.enemies.includes(lead);
     const age=s.frameCount-lead.patrol.born;
     if(!linked&&!e.broken){
       e.broken=true;e.resist=null;e.next=78+e.index*11;
       e.flockX=4*Math.cos(e.angle);e.flockY=4*Math.sin(e.angle);
     }
-    const player=s.aimTarget();
+    const blind=lost(e),player=blind?{x:s.canvas.width/2,y:s.canvas.height/2}:lockTarget(e);
     const origin=linked?lead:player;
     const turn=lead.serial%2?1:-1;
     const angle=e.angle+turn*age*(linked?.018:.007);
@@ -98,7 +99,7 @@ export function updatePatrols(){
     steer(e,x,y,(linked?lead.rush?5.6:3.7:2.1)*slow,linked?lead:null);
     e.heading=bearing(e,player);
     wing.push(e);
-    if(--e.next<=0&&Math.hypot(e.x-player.x,e.y-player.y)>75){
+    if(!blind&&--e.next<=0&&Math.hypot(e.x-player.x,e.y-player.y)>75){
       fire(e,linked);
       e.next=linked?220+e.index*3:285;
     }

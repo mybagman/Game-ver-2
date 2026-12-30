@@ -38,7 +38,7 @@ for(let id=0;id<5;id++){
   dockPointer({clientX:120,clientY:48},true);assert(s.run.support);
   select('2');select('enter');assert.equal(s.run.cash,100);
   select('1');select('enter');select('3');select('enter');
-  assert.deepEqual(wingman().ranks,id!==3?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
+  assert.deepEqual(wingman().ranks,[1,0,1,0,0]);assert.equal(s.run.cash,70);
   assert.equal(k.purchases,0);assert.equal(s.run.path.length,1);
   select('enter');select('enter');
   assert.equal(wingman().ranks[2],2);assert.equal(s.run.cash,40);
@@ -240,10 +240,10 @@ switchOrder();assert(s.phased());step(13,updatePlayerMovement);
 assert.equal(p.y,185);assert.equal(target.health,275);assert(!s.phased());
 switchOrder();assert(s.run.guard);
 
-start(3);switchOrder();step(5);p.x+=165;
-assert.equal(s.aimTarget(),g);bullet(g.x,g.y-28);assert.equal(wingman().stored,1);
-switchOrder();assert.equal(s.aimTarget(),p);
-assert(s.bullets.some(b=>b.glitchShot&&b.homing));
+start(3);switchOrder();step(200);p.x+=165;
+assert.equal(s.aimTarget(),g);
+switchOrder('switch');assert.equal(s.aimTarget(),p);assert.equal(p.x,500);
+assert(s.run.guard&&s.run.kit.docked);
 switchOrder();assert(s.run.guard);
 
 // Hold talents are independent from Hunt and use the installed role refits.
@@ -471,10 +471,13 @@ function tap(){
   touchFrame();
 }
 for(let i=0;i<5;i++){
-  start(i);touchFrame();assert.equal(node('guard').textContent,orders[i].name.toUpperCase());
-  tap();assert.equal(node('guard').textContent,'RECALL');tap();assert(s.run.guard);
+  start(i);touchFrame();assert.equal(node('guard').textContent,i===3?'DECOY':orders[i].name.toUpperCase());
+  tap();assert.equal(node('guard').textContent,i===3?'RETURN':'RECALL');tap();assert(s.run.guard);
 }
-console.log('PASS mobile deploy and recall');
+start(3);
+listeners.windowkeydown({key:'q'});p.x+=160;
+listeners.windowkeydown({key:'x'});assert.equal(p.x,500);assert(s.run.guard);
+console.log('PASS mobile deploy and recall, keyboard Switch');
 
 start(1);
 const dummy=s.enemies[0];
@@ -499,7 +502,8 @@ const stick=Object.assign(node('stick'),{
   dataset:{action:'move'},getBoundingClientRect:()=>({left:100,top:0,width:100,height:100})
 });
 node('mask').dataset.action='q';
-document.elementFromPoint=x=>({closest:()=>x<100?node('mask'):stick});
+node('swapDecoy').dataset.action='x';
+document.elementFromPoint=x=>({closest:()=>x<100?node('mask'):x>230?node('swapDecoy'):stick});
 setupInputHandlers();
 const {touch}=await import('../touch.js');
 function fingers(type,...points){
@@ -515,7 +519,12 @@ for(let id=0;id<5;id++){
   fingers('touchmove',[9,30],[7,120]);
   fingers('touchend',[9,30]);
   assert(!s.run.guard&&touch.move.x<0);
-  fingers('touchstart',[12,25]);
+  if(id===3){
+    touchFrame();assert(!node('swapDecoy').hidden);
+    const home=g.x;p.x+=150;
+    fingers('touchstart',[12,250]);touchFrame();
+    assert.equal(p.x,home);assert(node('swapDecoy').hidden);
+  }else fingers('touchstart',[12,25]);
   assert(s.run.guard&&touch.move.x<0);
   fingers('touchcancel',[7,120]);
   assert.equal(touch.move,null);

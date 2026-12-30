@@ -1,3 +1,4 @@
+import {jammed,lost,lockTarget} from './subterfuge.js';
 import {dropBoost,bank} from './progression.js';
 import * as s from './state.js';
 
@@ -33,7 +34,7 @@ export function muster(){
 // target, fire crossing volleys, then add a delayed central shot.
 export function tactics(units){
   for(const e of units){
-    if(!(e.level>1)||e.health<=0||e.shift||e.entry||e.attachedTo||e.guard)continue;
+    if(jammed(e)||!(e.level>1)||e.health<=0||e.shift||e.entry||e.attachedTo||e.guard)continue;
     const n=e.level,period=308-n*21,f=++e.rankClock%period;
     if(n>=3&&f===period-78)e.plate=e.armourCap;
     // Veteran patrols sidestep an approaching shot, then commit to
@@ -52,9 +53,11 @@ export function tactics(units){
       }
     }
     if(e.goody||e.role==='repair'||e.role==='shield')continue;
+    if(lost(e)){e.lockAngle=null;continue;}
     if(f===period-34){
+      const target=lockTarget(e);
       const lead=n>=3?Math.min(23,Math.hypot(e.x-s.player.x,e.y-s.player.y)/9):0;
-      e.lockAngle=Math.atan2(s.player.y-e.y+s.player.vy*lead,s.player.x-e.x+s.player.vx*lead);
+      e.lockAngle=Math.atan2(target.y-e.y+(target.vy||0)*lead,target.x-e.x+(target.vx||0)*lead);
     }
     if(f===0&&e.lockAngle!=null){
       const offsets=n<4?[0]:n===4?[-.12,.12]:[-.24,0,.24];

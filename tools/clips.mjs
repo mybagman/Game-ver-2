@@ -40,7 +40,7 @@ function start(id){
   if(id===0){s.run.triple=1;wingman().ranks=[2,3,0];}
   if(id===1){p.health=p.maxHealth=175;wingman().ranks=[2,1,3,1,1];}
   if(id===2){specialtyItems()[0].install();s.run.twin=1;wingman().ranks=[1,2,3,2,2];}
-  if(id===3)s.run.triple=1;
+  if(id===3){s.run.triple=1;wingman().ranks=[2,3,2,2,2];}
   if(id===4){k.types=[1,2];k.mods[12]=1;wingman().ranks=[3,3,3,3,3];p.health=72;}
   if(id!==4)spawnAce([7,8,5,7][id]);
   squad(id===3?9:6);
@@ -49,8 +49,15 @@ function start(id){
 function pilot(id,t){
   if(t===deploy[id]||t===recall[id]){
     console.log('Order',id,t,orderStatus(),p.boostMeter,s.run.kit.mounts[0]?.ammo,p.x,p.y,g.x,g.y);
-    switchOrder();
+    switchOrder(id===3&&t===recall[id]?'switch':'return');
     console.log(s.run.notice);
+  }
+  if(id===3&&(t===292||t===338)){
+    switchOrder();console.log(t,s.run.notice);
+  }
+  if(id===3&&t===335){
+    spawnTriangles(3);
+    s.enemies.slice(-3).forEach((e,i)=>{e.x=g.x+76*(i-1);e.y=g.y-93;});
   }
   if(t===137||t===257)squad(5,t===257);
   if(id===2&&t===125)squad(4,true);
@@ -70,7 +77,7 @@ function pilot(id,t){
 for(const id of process.argv.slice(2).map(Number)){
   start(id);
   const encoder=debug?null:spawn('ffmpeg',['-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','640x360','-r','30','-i','-','-an','-vcodec','libx264','-threads','2','-pix_fmt','yuv420p','-vf','scale=480:270','-crf','26','-movflags','+faststart','clips/'+id+'.mp4'],{stdio:['pipe','ignore','inherit']});
-  for(let t=0;t<360;t++){
+  for(let t=0;t<(id===3?420:360);t++){
     pilot(id,t);simulate();
     if(s.run.kit.wingman?.tow?.hit.size)console.log('hit',t,s.run.kit.wingman.tow.hit.size);
     if(id===4&&t>recall[id]&&t%15===0)console.log("Dock",t,orderStatus());

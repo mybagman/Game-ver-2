@@ -1,3 +1,4 @@
+import {deceptionTick,drawDeception} from './subterfuge.js';
 import {fitArmour,ramTick,heavyDocked,bowBlock} from './heavyGlitch.js';
 import {syncBattery,recoveryRate,energyPower} from './tesla.js';
 import {deploy,orderStatus,dockWingman,wingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
@@ -600,13 +601,12 @@ export function specialtyTick(){
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
   if(k.id===2)fitArmour(k);
-  if(k.id!==3){
-    if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
-    else{
-      k.docked=false;
-      if(k.id===1)syncBattery(k);
-    }
+  if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
+  else{
+    k.docked=false;
+    if(k.id===1)syncBattery(k);
   }
+  if(k.id===3)deceptionTick(k,t);
   if(k.id===2)k.target=target(p,true);
   if(online&&!r.guard&&!p.voltronMode)deploy(k.id===2?k.target:target(g,true));
   k.sync=online&&(p.voltronMode||(k.id===0?k.docked:distance(p,g)<=Math.max(90,s.goldStarAura.radius)));
@@ -661,6 +661,7 @@ export function drawSpecialty(c,hud=true){
     c.strokeStyle=col;c.globalAlpha=alpha;c.lineWidth=width;c.beginPath();c.arc(o.x,o.y,r,start,end);c.stroke();c.globalAlpha=1;
   }
   chargeGlows(arc);
+  if(k.id===3)drawDeception(c,k,t);
   if(k.id<2)drawArsenal(c,k,p,t,arc,hud);
   k.effects=k.effects.filter(f=>t-f.t<18);
   for(const f of k.effects){

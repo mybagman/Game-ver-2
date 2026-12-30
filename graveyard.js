@@ -1,3 +1,4 @@
+import {jammed,lost,lockTarget} from './subterfuge.js';
 import {approachBoss} from './encounter.js';
 import {beamHit} from './specialty.js';
 import {deactivateVoltron} from './voltron.js';
@@ -69,8 +70,10 @@ function launchSaws(y,saw,t,w,h){
   }
   for(const blade of y.saws){
     if(!alive(blade))continue;
+    if(jammed(blade)){blade.born++;continue;}
     const f=(t-blade.born+(blade.side===1?58:0))%204;
-    if(f===108)blade.mark={x:s.player.x,y:s.player.y};
+    if(f===108)blade.mark=lost(blade)?null:{...lockTarget(blade)};
+    if(f>=141&&f<183&&!blade.mark){blade.rushing=false;continue;}
     if(f===141)blade.angle=aim(blade,blade.mark);
     if(f>=141&&f<183){
       const next=point(blade,blade.angle,y.power?12:9);

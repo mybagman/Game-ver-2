@@ -483,7 +483,7 @@ function phoneDock(item,route,shop){
     el('itemTitle').textContent=item.name+'  /  '+orders[id].name;
     const info=tab===2?[item.desc,item.hint,masteryProgress(id),axes.map((a,i)=>a+' '+profiles[id][i]).join(' · ')]:
       notes(item,tab).map(([label,line])=>label+' — '+line);
-    if(tab===0){info.unshift(item.desc);info.push('Tap Glitch once to send out. Tap again to call back.');}
+    if(tab===0){info.unshift(item.desc);info.push(id===3?'Tap Decoy, then Return or Switch.':'Tap Glitch once to send out. Tap again to call back.');}
     if(tab===1)info.push(tips(id));
     el('itemInfo').textContent=info.join('\n');
     guide?.querySelectorAll('button').forEach((b,i)=>{
@@ -615,7 +615,7 @@ function choiceCard(c,item,count){
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
   label(item.hint,500,435,19,muted);
-  const progress=item.both?'Extra HP stays active during Tow':item.hold?'Recall Glitch to use this upgrade':item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
+  const progress=item.both?'Extra HP stays active during Tow':item.hold?'Recall Glitch to use this upgrade':item.support&&r.kit.id===3?(touch.enabled?'Decoy • Return or Switch':'Q Decoy / Return • X Switch'):item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
   label(r.message||progress,500,472,18,'#7af2d9');
   const disabled=item.locked||item.complete||item.cost>r.cash;
   const buttonX=r.preflight?500:398;

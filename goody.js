@@ -1,3 +1,4 @@
+import {jammed,lost,lockTarget} from './subterfuge.js';
 import {approachBoss} from './encounter.js';
 import {flock,steer,recall,drawRecall} from './boids.js';
 import * as s from './state.js';
@@ -81,14 +82,15 @@ function mend(d,units,amount,b){
 function command(g,w,h,b){
   const p=g.chief,f=b%420,away=ease((f-10)/44)*(1-ease((f-227)/49));
   const deployed=f>=31&&f<253;
-  const guns=g.drones.filter(d=>d.role==='gun');
-  const repairs=g.drones.filter(d=>d.role==='repair');
-  const guards=g.drones.filter(d=>d.role==='shield');
+  const guns=g.drones.filter(d=>!jammed(d)&&d.role==='gun');
+  const repairs=g.drones.filter(d=>!jammed(d)&&d.role==='repair');
+  const guards=g.drones.filter(d=>!jammed(d)&&d.role==='shield');
   const threat=deployed?null:incoming(p,78);
   if(threat)g.focus=angleTo(p,threat);
   if(f===0&&!threat)g.focus=p.heading;
   const spacing=h>.66*w?80:71;
   for(const d of g.drones){
+    if(jammed(d))continue;
     // Launch from the fly-in positions, then follow a moving team centre.
     // The front gun leans toward the pilot, the repairer stays behind.
     const a=(d.team*3+Math.floor(d.slot/3))*tau/9+b*.022;
@@ -110,7 +112,7 @@ function command(g,w,h,b){
   }
   recall(g,p,f-292,s.canvas);
   if(f===218&&g.drones.length)sfx('dronePass',2);
-  flock(g.drones,s.canvas,spacing);
+  flock(g.drones.filter(d=>!jammed(d)),s.canvas,spacing);
   // A projector splits its charge between both wingmates in flight.
   // In orbit the surviving projectors concentrate around the incoming shot.
   for(const [i,d] of guards.entries()){
@@ -136,8 +138,9 @@ function command(g,w,h,b){
     sfx('switch');
   }
   for(const d of guns){
+    if(lost(d)){d.lock=null;continue;}
     const age=f-67-d.team*25;
-    if(age===0||age===92)d.lock=target();
+    if(age===0||age===92){const {x,y}=lockTarget(d);d.lock={x,y};}
     if((age===28||age===120)&&d.lock){launch(d,d.lock);d.lock=null;}
   }
   if(f===324&&guns.length){g.lock=target();}

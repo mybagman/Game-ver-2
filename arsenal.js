@@ -88,6 +88,7 @@ export function breakStreak(){
 }
 export function fireRate(){
   const k=s.run.kit;
+  if(k?.id===3)return s.retaliation();
   if(k?.id===4)return 1+s.droneOverclock();
   return k?.id===1&&k.mods[8]?1+(k.heat||0)*.008:1;
 }

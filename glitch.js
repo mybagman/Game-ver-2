@@ -1,3 +1,4 @@
+import {finishDecoy,upgradeText} from './subterfuge.js';
 import {launchCable,cableHP,winchDelay,pistonRadius,pistonDamage,drawWinch,bore,startTow,pull,bowDelay,tubeDelay,torpedoDamage,drawBow,heavyDocked} from './heavyGlitch.js';
 // One tactical order per ship. Ammo refills on docking, never on recall.
 import {returnBonus,startCoil,dockCoil,coilTick,syncBattery,harvestPercent,harvestDamage,absorb,drawCoil} from './tesla.js';
@@ -17,8 +18,10 @@ export const orders=[
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
    nodes:[['Cable and Winch','Reach farther, relaunch sooner and toughen the cable'],['Siege Bore','Drill through enemies on launch'],['Pneumatic Pistons','Blast enemies ahead and on both sides when you tow'],
      ['Heavy-duty Armour','More Glitch HP. Move forward to block shots'],['Torpedo Tubes','Fire explosive torpedoes from the nose']]},
-  {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
-   nodes:[['Hologram','Distract foes for 0.5s longer'],['Catch field','Catch shots 8 px farther away'],['Reversal','+3 damage per missile']]},
+  {name:'Subterfuge',color:'#c7a2ff',desc:'Leave a decoy. Return calls it back. Switch jumps to it.',
+   nodes:[['Cyber Attack','Return: stun nearby foes, except bosses'],['False Flag','Switch: shoot faster and hit harder'],
+     ['Retractable Weapons','Both choices fire short-range bombs'],['Spoofing','Docked: a fake ship draws fire'],
+     ['Dazzle Camo','Docked: normal foes lose sight and aim']]},
   {name:'Hunt',color:'#ff91d9',desc:'One hunter per living drone.',
    nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','Hit harder and farther. Max: blast on death'],
      ['Tethered Uplink','Fire, block and heal faster'],['Master Drone','Glitch does each job better']]}
@@ -30,7 +33,7 @@ export function orderName(){
 export function wingman(){
   const k=s.run.kit;
   if(!k.wingman){
-    k.wingman={ranks:orders[k.id].nodes.map(()=>0),side:1,next:0,cooldown:0,stored:0};
+    k.wingman={ranks:orders[k.id].nodes.map(()=>0),side:1,next:0,cooldown:0};
     if(k.id===0)rearm(k.wingman);
   }
   return k.wingman;
@@ -46,7 +49,7 @@ const escortRadius=60;
 export function reloadRate(k){
   return k.docked&&s.run.guard?1/(1-reloadBonus(k.wingman?.ranks[3]||0)/100):1;
 }
-export function maxRank(id,i){return i===0&&id!==4?2:3;}
+export function maxRank(id,i){return i===0&&id!==4&&id!==3?2:3;}
 export function supportChoices(){
   const order=orders[s.run.kit.id],{ranks}=wingman();
   return order.nodes.map(([name,desc],i)=>{
@@ -68,7 +71,7 @@ export function supportChoices(){
     }else if(hold&&s.run.kit.id===1){
       const next=Math.min(rank+1,max);
       desc=i===3?'Docked: +'+harvestPercent(next)+'% capacity and recharge. +'+harvestDamage(next)+'% weapon damage.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
-    }else if(hold){
+    }else if(hold&&s.run.kit.id===0){
       const next=Math.min(rank+1,max);
       desc=i===3?'Docked: −'+reloadBonus(next)+'% reload time. +'+speedBonus(next)+'% ship and bullet speed.':'Block a shot every '+(blockDelay(next)/60).toFixed(1)+' seconds.';
     }
@@ -77,14 +80,15 @@ export function supportChoices(){
       desc=(i?['Fire one rocket at a time','Fire two rockets together','Both rockets chase enemies']:
         ['Fire two bullets together','Fire faster with stronger shots'])[Math.min(rank,max-1)];
     }
-    return {name,hold,both:s.run.kit.id===2&&i===3,desc:hold||s.run.kit.id===2||s.run.kit.id===4?desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
+    if(s.run.kit.id===3)desc=upgradeText(i,Math.min(rank+1,max));
+    return {name,hold,both:s.run.kit.id===2&&i===3,desc:hold||s.run.kit.id>=2?desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
       cost:locked||rank>=max?undefined:[15,30,45][rank],
       hint:s.run.kit.id===2&&i===3?'Dock and fly forward to absorb or deflect shots.':hold?'Works only when Glitch is docked.':locked?'Unlock '+order.nodes[0][0]+' first':order.desc};
   });
 }
 export function resetStation(){
   const w=s.run.kit?.wingman;
-  if(w)Object.assign(w,{phase:null,remaining:0,returnBoost:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null,boreHits:null,cable:null});
+  if(w)Object.assign(w,{phase:null,remaining:0,returnBoost:0,arcs:[],anchor:null,lock:null,side:1,tow:null,boreHits:null,cable:null});
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const limit=(x,max)=>Math.max(20,Math.min(max-20,x));
@@ -109,7 +113,7 @@ export function dockWingman(){
     return;
   }
   if(k.id===2&&k.wingman?.tow)return;
-  const socket=k.id===2?point(p,p.rotation,26):point(p,p.rotation+Math.PI,22);
+  const socket=k.id===3?p:k.id===2?point(p,p.rotation,26):point(p,p.rotation+Math.PI,22);
   const arrived=k.docked||distance(g,socket)<=8;
   if(arrived){
     g.x=socket.x;g.y=socket.y;
@@ -142,7 +146,7 @@ function fire(o,a,damage,color,extra={}){
   s.pushBullet({x:o.x,y:o.y,dx:14*Math.cos(a),dy:14*Math.sin(a),
     owner:'player',drone:true,glitchShot:true,size:7,color,damage,...extra});
 }
-const baitCapacity=6;
+
 export function recallReady(){
   const k=s.run.kit,w=k?.wingman;
   if(!w||s.run.guard||!available())return false;
@@ -150,12 +154,12 @@ export function recallReady(){
   if(k.id===0)return !w.ammo&&!w.rockets;
   if(k.id===2)return distance(s.player,s.goldStar)>35;
   if(k.id===4)return !!k.homeFleet&&!w.pods&&!k.fleet.some(d=>d.health>0);
-  return w.stored>0;
+  return false;
 }
 export function orderStatus(){
   const {kit:k,guard}=s.run;
   if(!k)return orderName();
-  const w=k.wingman,t=s.frameCount,name=orders[k.id].name;
+  const w=k.wingman,t=s.frameCount;
   if(!s.goldStar.alive||s.run.empUntil>t)return 'Offline';
   if(s.player.voltronMode)return 'Fusion';
   if(w?.tow)return 'Towing';
@@ -171,16 +175,19 @@ export function orderStatus(){
     return !w.pods&&!k.fleet.some(d=>d.health>0)?'Recall':'Pods '+w.pods;
   }
   if(k.id===2&&guard)return !k.docked?'Docking':w?.cooldown>t?'Ram • '+Math.ceil((w.cooldown-t)/60)+'s':'Ram ready';
-  if(guard)return w?.cooldown>t?name+' '+Math.ceil((w.cooldown-t)/60)+'s':'Hold · '+name;
-  if(!w)return name;
-  if(k.id===2)return recallReady()?'Recall to tow':'Launching';
-  if(k.id===3&&t>=w.baitUntil)return 'Recall · '+w.stored;
-  return name+' '+w.stored+'/'+baitCapacity;
+  if(k.id===3){
+    if(!guard)return 'Return / Switch';
+    if(!k.docked)return 'Returning';
+    if(t<k.retaliateUntil)return 'Retaliation '+Math.ceil((k.retaliateUntil-t)/60)+'s';
+    return t<w?.cooldown?'Decoy '+Math.ceil((w.cooldown-t)/60)+'s':'Decoy ready';
+  }
+  return recallReady()?'Recall to tow':'Launching';
 }
-export function switchOrder(){
+export function switchOrder(action='return'){
   const {run:r,player:p,goldStar:g,frameCount:t}=s,k=r.kit;
+  if(action==='switch'&&(k?.id!==3||r.guard||!available()))return;
   if(!k){r.guard=!r.guard;return;}
-  const w=wingman(),[core,,right]=w.ranks,order=orders[k.id];
+  const w=wingman(),[core]=w.ranks,order=orders[k.id];
   if(r.guard){
     if(!available()||w.tow)return notice('Glitch unavailable');
     if(k.id===4&&k.homeFleet)return notice('Wait for the squad to dock');
@@ -189,29 +196,33 @@ export function switchOrder(){
     if(t<w.cooldown)return notice(orderStatus()+' · recharging');
     if(k.id===0&&k.docked)rearm(w);
     resetStation();r.guard=false;
-    if(k.id!==3)k.docked=false;
+    k.docked=false;
     if(k.id===1){
       syncBattery(k);
       w.anchor=point(p,p.rotation,100);
       startCoil(w);
     }
-    if(k.id===3)w.anchor=point(p,0,0);
+    if(k.id===3){
+      k.spoof=null;
+      w.anchor=point(p,0,0);
+      Object.assign(g,w.anchor);
+    }
     if(k.id===2){launchCable(w);w.anchor=point(p,p.rotation,235+50*core);w.boreHits=new Set();}
-    if(k.id===3)w.baitUntil=t+150+30*core;
+
     notice(order.name.toUpperCase()+'  /  '+order.desc);
     sfx('switch');return;
   }
-  const live=available(),n=w.stored,boost=k.id===1?returnBonus(w):0;
+  const live=available(),boost=k.id===1?returnBonus(w):0;
   r.guard=true;
   let result='HOLD · Glitch returning',tow;
   if(k.id===2&&w.cable)w.cooldown=t+winchDelay(core);
   if(live&&k.id===2&&w.cable&&distance(p,g)>35){
     tow=startTow(w);
     result='Tow · breach the line';
-  }else if(live&&k.id===3&&n){
-    const angle=w.lock?Math.atan2(w.lock.y-g.y,w.lock.x-g.x):p.rotation;
-    for(let i=0;i<n;i++)fire(g,angle+(i-(n-1)/2)*.25,12+3*right,order.color,{homing:true,homingStrength:.18});
-    result='Reversal · '+n+' seekers';
+  }else if(live&&k.id===3&&w.anchor){
+    const swap=action==='switch';
+    finishDecoy(k,w,swap);
+    result=swap?(w.ranks[1]?'Switch • Retaliation':'Switch'):(core?'Cyber Attack':'Returning');
   }
   if(k.id===3)w.cooldown=t+180;
   const cable=w.cable;
@@ -331,7 +342,6 @@ export function deploy(e){
       if(distance(g,w.anchor)<.01)w.boreHits=null;
     }else move(w.anchor,11);
     if(k.id===1)coilTick(w);
-    if(k.id===3)w.lock=e;
   }
 }
 // The tow uses the normal movement/collision pass, including solid tunnels.
@@ -345,13 +355,8 @@ export function towStep(){
 export function capture(l){
   const k=s.run.kit,w=k?.wingman;
   if(!w||l.destination||!available())return false;
-  const g=s.goldStar,t=s.frameCount;
-  if(k.id===1){
-    if(!absorb(k,w,l))return false;
-  }else{
-    if(k.id!==3||s.run.guard||!w.anchor||w.stored>=baitCapacity||t>=w.baitUntil||distance(l,g)>36+8*w.ranks[1])return false;
-    w.stored++;
-  }
+  const t=s.frameCount;
+  if(k.id!==1||!absorb(k,w,l))return false;
   k.effects.push({x:l.x,y:l.y,r:24,color:orders[k.id].color,t});
   return true;
 }
@@ -376,8 +381,8 @@ export function drawOrder(c){
   if(s.run.guard||!w)return;
   c.save();c.strokeStyle=c.fillStyle=orders[k.id].color;c.lineWidth=2;
   function ring(o,r){c.beginPath();c.arc(o.x,o.y,r,0,Math.PI*2);c.stroke();}
-  if(k.id===3&&s.frameCount<w.baitUntil){
-    ring(g,36+8*w.ranks[1]);
+  if(k.id===3){
+    ring(g,24+5*Math.sin(s.frameCount*.14));
   }else if(k.id===4&&w.lock){
     ring(w.lock,12+(w.lock.size||30)/2);
   }

@@ -306,8 +306,9 @@ export function phased(){
 }
 export function aimTarget(){
   const k=run.kit;
-  if(k?.id===3&&!run.guard&&goldStar.alive&&goldStar.health>0&&frameCount<k.wingman?.baitUntil&&
+  if(k?.id===3&&!run.guard&&goldStar.alive&&goldStar.health>0&&k.wingman?.anchor&&
     !(run.empUntil>frameCount)&&!player.voltronMode&&!enteringBattle())return goldStar;
+  if(k?.id===3&&run.guard&&k.docked&&goldStar.alive&&goldStar.health>0&&!player.voltronMode&&!(run.empUntil>frameCount)&&k.spoof?.end>frameCount)return k.spoof;
   return k?.id===3&&k.decoy?.end>frameCount&&frameCount<k.cloak?k.decoy:player;
 }
 export function aimPoint(){
@@ -316,6 +317,10 @@ export function aimPoint(){
 }
 export function enteringBattle(){
   return frameCount<run.ingress?.armedAt;
+}
+export function retaliation(){
+  const k=run.kit;
+  return k?.id===3&&frameCount<k.retaliateUntil?1+.15*k.wingman.ranks[1]:1;
 }
 export function droneOverclock(){
   const k=run.kit;
@@ -349,7 +354,7 @@ export function pushBullet(b) {
     // The gun tradeoff follows the loadout, even while attack bits rebuild.
     const attackWing=k?.id===4&&k.types.some(i=>i===0||i===3);
     const pilotPower=(attackWing ? .65 : 1)*(1+droneOverclock());
-    b.damage = (b.damage ?? 10) * run.damage * pilotPower * (player.voltronMode ? player.voltronPowerMultiplier : 1);
+    b.damage = (b.damage ?? 10) * run.damage * retaliation() * pilotPower * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
     const energy=k?.id===1&&!b.missile;
     if(energy&&b.emitter!=='backupPulse')b.coilStart=frameCount;

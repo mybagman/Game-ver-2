@@ -1,3 +1,4 @@
+import {jammed,lost,lockTarget} from './subterfuge.js';
 // Hollow flight doctrine. Timers advance in simulation frames.
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -8,7 +9,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const bearing=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const move=(e,a,v)=>{e.x+=Math.cos(a)*v;e.y+=Math.sin(a)*v;};
 function lock(e,frames){
-  e.aim=bearing(e,s.aimTarget());e.windup=frames;
+  e.aim=bearing(e,lockTarget(e));e.windup=frames;
 }
 // Castle moves along a rank, then locks its firing lanes until the volley ends.
 function flyRook(e,speed){
@@ -37,7 +38,15 @@ function flyRook(e,speed){
   lock(e,e.follow?28:35);
 }
 export function fly(e){
-  const red=e.type==='red-square',p=s.aimTarget(),d=distance(e,p);
+  if(jammed(e))return;
+  if(lost(e)&&!e.rush){
+    e.windup=0;
+    // Search the arena without tracking the pilot through camouflage.
+    const a=s.frameCount*.009+(e.serial||0);
+    const waypoint={x:s.canvas.width*(.5+.3*Math.cos(a)),y:s.canvas.height*(.5+.26*Math.sin(a))};
+    e.heading=bearing(e,waypoint);move(e,e.heading,e.speed||1);return;
+  }
+  const red=e.type==='red-square',p=lockTarget(e),d=distance(e,p);
   e.heading=bearing(e,p);
   const speed=e.slowTimer>0?1-(e.slowedBy||0):1;
   if(e.slowTimer>0)e.slowTimer--;
@@ -68,7 +77,8 @@ export function fly(e){
 }
 
 export function support(e){
-  e.heading=bearing(e,s.aimTarget());
+  if(jammed(e))return;
+  e.heading=bearing(e,lockTarget(e));
   e.angle=(e.angle||0)+.045;
   const allies=s.enemies.filter(a=>strike(a)&&a.health>0&&!a.entry&&!a.attachedTo&&!a.salvo);
   const score=a=>distance(e,a)-(a.windup||a.rush?170:0)-(a===e.ward?65:0);
@@ -93,6 +103,7 @@ export function support(e){
   }
   const linked=!!ward&&distance(e,ward)<164;
   e.shieldActive=linked;
+  if(lost(e)){e.mirrors=null;e.freeTime=0;return;}
   if(!linked){
     e.freeTime=(e.freeTime??(e.serial%4)*9)+1;
     if(e.freeTime===55){
@@ -100,7 +111,7 @@ export function support(e){
       e.mirrors=[-1,1].map(side=>{
         const x=Math.max(14,Math.min(s.canvas.width-14,e.x+side*dx));
         const y=Math.max(14,Math.min(s.canvas.height-14,e.y+side*dy));
-        return {x,y,aim:bearing({x,y},s.aimTarget())};
+        return {x,y,aim:bearing({x,y},lockTarget(e))};
       });
       sfx('switch');
     }

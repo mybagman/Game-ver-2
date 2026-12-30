@@ -95,6 +95,7 @@ export function setupInputHandlers() {
     if (e.key === "ArrowLeft") state.keys["arrowleft"] = true;
     if (e.key === "ArrowRight") state.keys["arrowright"] = true;
     
+    if(key==='x'&&state.run.kit?.id===3){switchOrder('switch');return;}
     if(key==='q'){
       switchOrder();
       return;

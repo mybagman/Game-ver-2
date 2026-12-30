@@ -1,3 +1,4 @@
+import {jammed,lost,lockTarget} from './subterfuge.js';
 import {approachBoss} from './encounter.js';
 import {beamHit} from './specialty.js';
 import {flock,steer,recall} from './boids.js';
@@ -141,13 +142,14 @@ function engineer(g,m,alive){
   const allies=pair?formation(pair,g):alive;
   const offset=pair?Math.floor(pair.clock/165)+(pair.drones?.length||0):Math.floor(g.tick/165);
   for(const d of g.drones){
+    if(jammed(d))continue;
     if(d.role!=='shield'){
       const gun=d.role==='gun',a=g.tick*.035+(gun?0:Math.PI);
       steer(d,m.x+81*Math.cos(a),m.y+74*Math.sin(a),6.2,m);
       if(gun){
         const f=g.tick%(g.boost?122:150);
-        if(f===65)d.lock={x:s.player.x,y:s.player.y};
-        if(f===96&&d.lock){scatterShell(d,d.lock);d.lock=null;}
+        if(f===65&&!lost(d)){const {x,y}=lockTarget(d);d.lock={x,y};}
+        if(f===96&&d.lock&&!lost(d)){scatterShell(d,d.lock);d.lock=null;}
       }else{
         if(!g.rebuild&&g.tick%98===19){
           d.healing=[...allies,...g.drones].filter(e=>e!==d&&live(e)&&e.health<e.maxHealth)
@@ -163,7 +165,7 @@ function engineer(g,m,alive){
     shield(d,q,q.x+74*Math.sin(g.tick*.04+d.index*Math.PI),q.y-60);
   }
   recall(g,m,g.tick%330-286,s.canvas);
-  flock(g.drones,s.canvas,59);
+  flock(g.drones.filter(d=>!jammed(d)),s.canvas,59);
   if(g.returned)return;
   const wreck=g.ships.find(e=>e!==m&&e.health<=0&&(e.rebuilds||0)<1);
   if(!wreck)return;
@@ -375,6 +377,7 @@ function orbitShields(pair){
 
   const allies=formation(pair,s.run.trio);
   for(const [i,d] of pair.drones.entries()){
+    if(jammed(d))continue;
     const a=t*.022+d.index*Math.PI;
     if(t%175===0)d.screen=18;
     if(ai.health>0&&t%260===188)d.screen=20;
@@ -388,7 +391,7 @@ function orbitShields(pair){
     }
   }
   recall(pair,p,t%260-188,s.canvas);
-  flock(pair.drones,s.canvas,66);
+  flock(pair.drones.filter(d=>!jammed(d)),s.canvas,66);
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 // Rendering and collisions share the same woven strands.
