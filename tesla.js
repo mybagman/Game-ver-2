@@ -36,6 +36,7 @@ export function syncBattery(k){
 }
 export function recoveryRate(){
   const r=s.run;
+  if(r.kit?.id===2)return s.shieldDelay()?0:r.regen*.5;
   return r.regen*(1+(r.kit?.harvestPercent||0)/100);
 }
 

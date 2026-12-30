@@ -484,7 +484,13 @@ export function drawUI() {
   }
   const meter=boostShield?'SHIELD / BOOST ':'CHARGE ';
   const charge=Math.ceil(state.player.boostMeter),cap=state.player.maxBoostMeter;
-  ctx.fillText(boostShield&&!charge?'SHIELD OFFLINE':meter+(extra?cap+' +'+Math.ceil(extra):charge+'/'+cap),boostX,boostY-4,boostW);
+  const delay=state.shieldDelay();
+  let label=boostShield&&!charge?'SHIELD OFFLINE':meter+(extra?cap+' +'+Math.ceil(extra):charge+'/'+cap);
+  if(delay&&charge<cap){
+    ctx.fillStyle='#ffbe72';
+    label=(charge?'SHIELD '+charge+'/'+cap:'SHIELD OFFLINE')+' · '+Math.ceil(delay/60)+'s';
+  }
+  ctx.fillText(label,boostX,boostY-4,boostW);
 
   // Lives indicator - Made smaller
   ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * leftPanelTransparency})`;

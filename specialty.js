@@ -12,7 +12,7 @@ const laserCost=100/30;
 const kits=[
   ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Explosive barrage'],
   ['Energy','Reactor',0,'Laser uses boost. Empty? Wait for a full charge.','Unlimited beam waves'],
-  ['Heavy Armour','Sentinel',1,'Hits use boost first. Empty? Your hull takes damage.','Reflecting armour rings'],
+  ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Time freeze and blink strikes'],
   ['Drone Commander','Commander',2,'Pick drones to fight, shield or heal.','Fleet swarm']
 ];
@@ -524,7 +524,7 @@ function armour(k,p,t){
     if(plate.hp<=0&&t>=plate.ready)plate.hp=1+level(3);
     if(k.sync&&plate.hp<=0&&t%4===0)plate.ready--;
   }
-  if(level(9)&&t%60===0&&t>=(k.shieldAt||0))restoreShield(level(9));
+  if(level(9)&&t%60===0&&!s.shieldDelay())restoreShield(level(9));
   if(heavyDocked()&&!s.enteringBattle())ramTick(k,wingman(),shot);
   if(p.voltronMode&&k.target){
     const a=bearing(p,k.target);

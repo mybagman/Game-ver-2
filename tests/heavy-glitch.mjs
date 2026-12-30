@@ -109,10 +109,29 @@ assert.equal(p.maxShieldHealth,p.maxBoostMeter);assert.equal(p.shieldHealth,100)
 p.boostMeter=15;
 applyPlayerDamage(10);near(p.boostMeter,7.2);near(p.health,100);
 applyPlayerDamage(20);near(p.boostMeter,0);near(p.health,91.6);assert(!p.shieldActive);
-applyPlayerDamage(10);near(p.health,83.8);step(1,true);assert(p.shieldActive);
+applyPlayerDamage(10);near(p.health,83.8);step(179,true);assert(!p.shieldActive);
+step(60,true);near(p.boostMeter,9);assert(p.shieldActive);
 p.boostMeter=0;assert(!p.shieldActive);
 specialtyItems()[0].install();assert.equal(p.maxBoostMeter,130);assert.equal(p.boostMeter,30);
 specialtyItems().find(o=>o.name==='Shield generators').install();
 assert.equal(p.maxBoostMeter,150);assert.equal(p.boostMeter,50);
 start([0,0,0,0,0],4);assert(!p.shieldActive);assert.equal(p.maxShieldHealth,0);
 console.log('PASS shared shield, overflow, recharge, generator upgrades and class reset');
+
+// One landed hit each second used to leave an idle Heavy at full hull and boost.
+for(const deployed of [false,true]){
+  const kit=start([0,0,0,0,0]);
+  if(deployed){switchOrder();step(45,true);}
+  const x=p.x,y=p.y,hp=p.health;
+  for(let i=0;i<20;i++){
+    applyPlayerDamage(10);step(60,true);
+    assert.equal(s.shieldDelay(),120);
+  }
+  near(p.x,x);near(p.y,y);near(p.boostMeter,0);near(p.health,hp-56);
+  kit.mods[9]=3;s.run.regen=1.6;
+  step(119,true);near(p.boostMeter,0);
+  step(60,true);near(p.boostMeter,3+(deployed?12.6:9)*1.6);
+}
+start([0,0,0,0,0],0);p.boostMeter=0;
+applyPlayerDamage(10);step(60,true);near(p.boostMeter,18);
+console.log('PASS stationary Heavy under sustained hits, recovery upgrades and unchanged Ballistics recharge');

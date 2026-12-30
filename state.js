@@ -294,6 +294,10 @@ export function lunarFocus(){
   const [l,a,m]=g&&!g.done?g.ships:[];
   return [a,m,l,pair?.pilot,pair?.ai].find(e=>e?.health>0&&!e.shift&&enemies.includes(e));
 }
+// Every source of passive Heavy shield recovery shares the same hit timer.
+export function shieldDelay(){
+  return run.kit?.id===2?Math.max(0,(run.kit.shieldAt||0)-frameCount):0;
+}
 // Only acquisition uses the hologram. Collisions still use the real ship.
 export function phased(){
   const k=run.kit;
