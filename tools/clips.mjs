@@ -38,7 +38,7 @@ function start(id){
   s.setShootCooldown(0);specialtyItems()[id].install();
   const k=s.run.kit;
   if(id===0){s.run.triple=1;wingman().ranks=[2,3,0];}
-  if(id===1){p.health=p.maxHealth=175;specialtyItems().find(i=>i.name==='Lightning beam').install();k.mods[2]=2;}
+  if(id===1){p.health=p.maxHealth=175;wingman().ranks=[2,1,3,1,1];}
   if(id===2){specialtyItems()[0].install();s.run.twin=1;}
   if(id===3)s.run.triple=1;
   if(id===4){k.types=[0,2];k.mods[12]=2;}

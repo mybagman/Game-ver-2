@@ -552,8 +552,8 @@ function statsCircle(c,id,ink){
   c.restore();
 }
 
-const choiceWidth=()=>s.run.support&&s.run.kit.id===0?936/5:312;
-const treeName=k=>k.id===0?'Flank + Hold':orders[k.id].name;
+const choiceWidth=()=>s.run.support&&s.run.kit.id<=1?936/5:312;
+const treeName=k=>orders[k.id].name+(k.id<=1?' + Hold':'');
 function choiceCard(c,item,count){
   const r=s.run;
   if(item.starter){

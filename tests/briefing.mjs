@@ -48,9 +48,9 @@ primary(0,1);assert(s.bullets.length>before);assert.equal(p.boostMeter,0);assert
 p.boostMeter=150;assert(!powerOffline());
 Object.assign(p,{x:500,y:400});Object.assign(s.goldStar,{x:350,y:400,alive:true,health:200});
 switchOrder();
-assert(!capture({x:420,y:415}));wingman().ranks[2]=1;
-assert(capture({x:420,y:415}));p.boostMeter=60;switchOrder();assert.equal(p.boostMeter,67);
-console.log('PASS 45 shots, fractional boost, full recharge and Wide Net');
+assert(!capture({x:420,y:415}));
+assert(capture(s.goldStar));p.boostMeter=60;switchOrder();assert.equal(p.boostMeter,60);
+console.log('PASS 45 shots, fractional boost, full recharge and solar panels');
 
 // Portrait uses HTML controls below the video instead of canvas buttons.
 const {touch}=await import('../touch.js');
@@ -63,21 +63,24 @@ s.resetGame();touch.enabled=true;preflight(()=>{});draw();
 assert(marks.some(([op])=>op==='drawImage'));
 node('#nextItem').onclick();draw();assert(videos[0].paused);
 assert.match(node('#itemInfo').textContent,/Laser uses boost/);
-buttons[1].onclick();draw();assert.match(node('#itemInfo').textContent,/Wide net/);
+buttons[1].onclick();draw();assert.match(node('#itemInfo').textContent,/Shield strength/);
 buttons[2].onclick();draw();assert.match(node('#itemInfo').textContent,/Speed/);
 node('#buyItem').onclick();assert.equal(s.run.kit.id,1);assert(videos.at(-1).paused);
 console.log('PASS portrait tabs, video lifecycle, class switching and confirmation');
 
 const skills=orders[0].nodes.map(()=>({classList:{toggle(){}}}));
 node('#skillChoices').querySelectorAll=()=>skills;
-s.resetGame();preflight(()=>{});draw();node('#buyItem').onclick();draw();
-Object.assign(s.run,{cash:50,cleared:1,preflight:false,page:'dock',supplies:false});
-select('g');draw();
-for(const i of [3,4]){
-  assert.equal(skills[i].hidden,false);
-  skills[i].onclick();draw();
-  assert.match(node('#itemTitle').textContent,/Hold/);
-  node('#buyItem').onclick();draw();
+for(const id of [0,1]){
+  s.resetGame();preflight(()=>{});select(String(id+1));draw();node('#buyItem').onclick();draw();
+  assert.equal(s.run.kit.id,id);
+  Object.assign(s.run,{cash:50,cleared:1,preflight:false,page:'dock',supplies:false});
+  select('g');draw();
+  for(const i of [3,4]){
+    assert.equal(skills[i].hidden,false);
+    skills[i].onclick();draw();
+    assert.match(node('#itemTitle').textContent,/Hold/);
+    node('#buyItem').onclick();draw();
+  }
+  assert.deepEqual(wingman().ranks,[0,0,0,1,1]);
 }
-assert.deepEqual(wingman().ranks,[0,0,0,1,1]);
-console.log('PASS portrait Ballistics support buttons');
+console.log('PASS portrait Ballistics and Energy support buttons');

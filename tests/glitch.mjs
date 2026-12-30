@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as s from '../state.js';
-import {switchOrder,wingman,orderName,orders,orderStatus} from '../glitch.js';
+import {switchOrder,wingman,orderName,orders,orderStatus,capture,recallReady} from '../glitch.js';
 import {primary,specialtyItems,specialtyTick} from '../specialty.js';
 import {updateGoldStar} from '../goldstar.js';
 import {updatePlayerMovement} from '../updates.js';
@@ -37,7 +37,7 @@ for(let id=0;id<5;id++){
   dockPointer({clientX:120,clientY:48},true);assert(s.run.support);
   select('2');select('enter');assert.equal(s.run.cash,100);
   select('1');select('enter');select('3');select('enter');
-  assert.deepEqual(wingman().ranks,id===0?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
+  assert.deepEqual(wingman().ranks,id<=1?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
   assert.equal(k.purchases,0);assert.equal(s.run.path.length,1);
   select('enter');select('enter');
   assert.equal(wingman().ranks[2],2);assert.equal(s.run.cash,40);
@@ -108,14 +108,48 @@ assert.equal(w.ammo+w.rockets,0);
 start(0);p.x=s.enemies[0].x=90;
 switchOrder();step(100);assert.equal(g.x,245);
 
-const energy=start(1);
-switchOrder();step(6);p.x+=200;step(3);
-assert.equal(g.x,500);bullet(600,p.y);assert.equal(wingman().stored,1);
-s.pushPowerUp({x:g.x,y:g.y,type:'salvage',value:3});step(1);
-assert.equal(s.powerUps.length,0);assert.equal(s.run.cash,3);
-p.boostMeter=10;switchOrder();
-assert.equal(p.boostMeter,17);assert.equal(energy.temp,undefined);
-step(30);assert(Math.hypot(g.x-p.x,g.y-p.y)<40);
+for(let rank=0;rank<=3;rank++){
+  const energy=start(1),coil=wingman();
+  coil.ranks=[Math.min(rank,2),rank,rank,rank,rank];
+  step(10);assert(energy.docked);
+  const health=p.health;
+  for(let j=0;j<3+2*rank;j++)bullet(p.x,p.y);
+  assert.equal(p.health,health);assert.equal(orderStatus(),'Shield 0/'+(3+2*rank));
+  assert(!capture(p));step(119);assert(!capture(p));step(1);assert(capture(p));
+  switchOrder();step(12);
+  assert.equal(g.y,320);assert(!capture(p));
+  const extra=rank;
+  for(let j=0;j<extra;j++)assert(capture(g));
+  if(extra===3)assert(!capture(g));
+  s.pushPowerUp({x:g.x,y:g.y,type:'salvage',value:3});step(1);
+  assert.equal(s.powerUps.length,0);assert.equal(s.run.cash,3);
+  s.enemies[0].y=310;
+  const enemy=s.enemies[0];
+  for(let j=0;j<3;j++)s.pushEnemy({...enemy,x:540+40*j});
+  step(76);assert.equal(enemy.health,300);
+  step(1);
+  assert.equal(coil.arcs.length,1+rank);
+  assert.equal(s.enemies.filter(e=>e.health===288).length,rank+1);
+  const life=(360+extra*60)*(1+rank*.25);
+  assert.equal(coil.remaining,life-1);
+  step(life-1);assert(recallReady());assert(!s.run.guard);
+  const hp=enemy.health;step(40);assert.equal(enemy.health,hp);
+  p.boostMeter=5;energy.laserUntil=s.frameCount+100;
+  switchOrder();assert.equal(p.boostMeter,5);step(1);assert(!energy.docked);assert(!capture(p));
+  switchOrder();assert(s.run.guard);
+  step(25);assert(energy.docked);
+  assert.equal(p.boostMeter,5+Math.round((20+10*rank)*(1+extra/6)));
+  assert(!capture(p)); // Redeploying cannot refill the depleted shield.
+}
+for(let range=0;range<3;range++){
+  start(1);const coil=wingman();coil.ranks=[range,0,3,0,0];
+  switchOrder();step(89);
+  const e=s.enemies[0];e.y=g.y;e.x=g.x+200+60*range;
+  s.pushEnemy({...e,x:e.x+1});
+  step(1);assert.equal(e.health,288);assert.equal(s.enemies[1].health,300);
+  assert.equal(coil.arcs.length,1);
+}
+console.log('PASS panel charging, coil duration, range, distinct arcs, shield and return boost');
 
 start(2);const target=s.enemies[0];target.y=305;
 switchOrder();step(22);assert.equal(g.y,185);

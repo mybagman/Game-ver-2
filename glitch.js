@@ -1,4 +1,5 @@
 // One tactical order per ship. Ammo refills on docking, never on recall.
+import {startCoil,dockCoil,coilTick,coilStatus,absorb,drawCoil} from './tesla.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 const gunNames=['Machine gun','Twin guns','Gatling gun'];
@@ -9,8 +10,9 @@ export const orders=[
   {name:'Flank',color:'#ffb25a',desc:'Glitch attacks from the side. Call back for ammo.',
    nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst'],
      ['Reload assist','Hold: reload faster'],['Point defence','Hold: block shots more often']]},
-  {name:'Conduit',color:'#56f5d5',desc:'Catch shots on the line. Call back for boost.',
-   nodes:[['Capacitor','Catch 1 more shot'],['Dynamo','Get 2 more boost per shot'],['Wide net','Widen the line by 4 px']]},
+  {name:'Tesla',color:'#56f5d5',desc:'Panels charge up. Lightning hits nearby ships.',
+   nodes:[['Coil range','Reach 60 px farther'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
+     ['Charge bonus','Get more boost on return'],['Shield strength','Block 2 more shots on Hold']]},
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
    nodes:[['Cable','Fly 50 px farther'],['Plough','Deal 10 more damage per hit'],['Winch','Use Tow 0.5s sooner']]},
   {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
@@ -39,7 +41,10 @@ export function supportChoices(){
   const order=orders[s.run.kit.id],{ranks}=wingman();
   return order.nodes.map(([name,desc],i)=>{
     const rank=ranks[i]||0,hold=i>=3,locked=i>0&&!hold&&!ranks[0],max=i?3:2;
-    if(hold){
+    if(hold&&s.run.kit.id===1){
+      const next=Math.min(rank+1,max);
+      desc=i===3?'Get '+(20+10*next)+' boost from a full solar charge.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
+    }else if(hold){
       const next=Math.min(rank+1,max);
       desc=i===3?'Reload '+reloadBonus(next)+'% faster.':'Block a shot every '+(blockDelay(next)/60).toFixed(1)+' seconds.';
     }
@@ -55,7 +60,7 @@ export function supportChoices(){
 }
 export function resetStation(){
   const w=s.run.kit?.wingman;
-  if(w)Object.assign(w,{anchor:null,lock:null,stored:0,side:1,baitUntil:0,kill:false,tow:null});
+  if(w)Object.assign(w,{phase:null,remaining:0,charge:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,kill:false,tow:null});
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const limit=(x,max)=>Math.max(20,Math.min(max-20,x));
@@ -75,6 +80,7 @@ export function dockWingman(){
   if(arrived){
     g.x=socket.x;g.y=socket.y;
     if(k.id===0)rearm(wingman());
+    if(k.id===1&&available())dockCoil(wingman());
   }else move(socket,8);
   k.docked=arrived;
 }
@@ -97,10 +103,11 @@ function fire(o,a,damage,color,extra={}){
   s.pushBullet({x:o.x,y:o.y,dx:14*Math.cos(a),dy:14*Math.sin(a),
     owner:'player',drone:true,glitchShot:true,size:7,color,damage,...extra});
 }
-const capacity=(k,w)=>k.id===1?4+w.ranks[0]:6;
+const baitCapacity=6;
 export function recallReady(){
   const k=s.run.kit,w=k?.wingman;
   if(!w||s.run.guard||!available())return false;
+  if(k.id===1)return w.phase==='coil'&&!w.remaining;
   if(k.id===0)return !w.ammo&&!w.rockets;
   if(k.id===2)return distance(s.player,s.goldStar)>35;
   return w.kill||w.stored>0;
@@ -117,13 +124,14 @@ export function orderStatus(){
     if(!w?.ammo&&!w?.rockets)return 'Glitch empty';
     return 'Glitch '+w.ammo+(w.ranks[1]?' • '+w.rockets+' rockets':'');
   }
+  if(k.id===1)return coilStatus(k,w||wingman());
   if(guard&&k.id===4)return k.docked?'Docked':'Docking';
   if(guard)return w?.cooldown>t?name+' '+Math.ceil((w.cooldown-t)/60)+'s':'Hold · '+name;
   if(!w)return name;
   if(k.id===2)return recallReady()?'Recall to tow':'Launching';
   if(k.id===4)return w.kill?'Target down':w.lock?'Hunting':'Seeking';
   if(k.id===3&&t>=w.baitUntil)return 'Recall · '+w.stored;
-  return name+' '+w.stored+'/'+capacity(k,w);
+  return name+' '+w.stored+'/'+baitCapacity;
 }
 export function switchOrder(){
   const {run:r,player:p,goldStar:g,frameCount:t}=s,k=r.kit;
@@ -131,23 +139,25 @@ export function switchOrder(){
   const w=wingman(),[core,left,right]=w.ranks,order=orders[k.id];
   if(r.guard){
     if(!available()||w.tow)return notice('Glitch unavailable');
+    if(k.id===1&&w.phase==='return')return notice('Wait for Glitch to dock');
     if(t<w.cooldown)return notice(orderStatus()+' · recharging');
     if(k.id===0&&k.docked)rearm(w);
     resetStation();r.guard=false;
-    if(k.id===0||k.id===4)k.docked=false;
-    if(k.id===1||k.id===3)w.anchor=point(p,0,0);
+    if(k.id<=1||k.id===4)k.docked=false;
+    if(k.id===1){
+      w.anchor=point(p,p.rotation,100);
+      startCoil(w);
+    }
+    if(k.id===3)w.anchor=point(p,0,0);
     if(k.id===2)w.anchor=point(p,p.rotation,235+50*core);
     if(k.id===3)w.baitUntil=t+150+30*core;
     notice(order.name.toUpperCase()+'  /  '+order.desc);
     sfx('switch');return;
   }
-  const live=available(),n=w.stored;
+  const live=available(),n=w.stored,charge=w.charge;
   r.guard=true;
   let result='HOLD · Glitch returning',tow;
-  if(live&&k.id===1&&n){
-    p.boostMeter=Math.max(p.boostMeter,Math.min(p.maxBoostMeter,p.boostMeter+n*(7+2*left)));
-    result='Conduit · boost recovered';
-  }else if(live&&k.id===2&&distance(p,g)>35){
+  if(live&&k.id===2&&distance(p,g)>35){
     tow={x:g.x,y:g.y,hit:new Set(),until:t+22};
     w.cooldown=t+270-30*right;result='Tow · breach the line';
   }else if(live&&k.id===3&&n){
@@ -162,6 +172,7 @@ export function switchOrder(){
   }
   if(k.id===3)w.cooldown=t+180;
   resetStation();w.tow=tow;
+  if(k.id===1&&live){w.phase='return';w.charge=charge;}
   notice(result);sfx('switch');
 }
 // Only the initial load and physical docking can refill these stores.
@@ -261,6 +272,7 @@ export function deploy(e){
   }else{
     if(!w.anchor){s.run.guard=true;return;}
     move(w.anchor,k.id===2?13:11);
+    if(k.id===1)coilTick(w);
     if(k.id===3)w.lock=e;
   }
 }
@@ -281,22 +293,24 @@ export function towStep(){
 }
 export function capture(l){
   const k=s.run.kit,w=k?.wingman;
-  if(!w||s.run.guard||l.destination||!w.anchor||!available()||w.stored>=capacity(k,w))return false;
-  const p=s.player,g=s.goldStar,t=s.frameCount;
+  if(!w||l.destination||!available())return false;
+  const g=s.goldStar,t=s.frameCount;
   if(k.id===1){
-    const dx=g.x-p.x,dy=g.y-p.y,len=dx*dx+dy*dy;
-    if(len<60*60||len>340*340||t<w.next)return false;
-    const u=((l.x-p.x)*dx+(l.y-p.y)*dy)/len;
-    if(u<0||u>1||Math.hypot(l.x-p.x-u*dx,l.y-p.y-u*dy)>12+4*w.ranks[2])return false;
-    w.next=t+12;
-  }else if(k.id!==3||t>=w.baitUntil||distance(l,g)>36+8*w.ranks[1])return false;
-  w.stored++;
+    if(!absorb(k,w,l))return false;
+  }else{
+    if(k.id!==3||s.run.guard||!w.anchor||w.stored>=baitCapacity||t>=w.baitUntil||distance(l,g)>36+8*w.ranks[1])return false;
+    w.stored++;
+  }
   k.effects.push({x:l.x,y:l.y,r:24,color:orders[k.id].color,t});
   return true;
 }
 export function drawOrder(c){
   if(!available())return;
   const k=s.run.kit,w=k.wingman,g=s.goldStar,p=s.player;
+  if(k.id===1){
+    if(w&&(s.run.guard?k.docked:w.sun>0))drawCoil(c,k,w);
+    return;
+  }
   if(s.run.guard){
     const hit=w?.intercept;
     if(k.id===0&&k.docked&&hit&&s.frameCount-hit.t<5){
@@ -308,9 +322,8 @@ export function drawOrder(c){
   if(!w)return;
   c.save();c.strokeStyle=c.fillStyle=orders[k.id].color;c.lineWidth=2;
   function ring(o,r){c.beginPath();c.arc(o.x,o.y,r,0,Math.PI*2);c.stroke();}
-  if(k.id===1||k.id===2){
-    const d=distance(p,g);
-    c.globalAlpha=k.id===1&&(d>340||d<60||w.stored===capacity(k,w))?.24:.78;
+  if(k.id===2){
+    c.globalAlpha=.78;
     c.beginPath();c.moveTo(p.x,p.y);c.lineTo(g.x,g.y);c.stroke();
   }else if(k.id===3&&s.frameCount<w.baitUntil){
     ring(g,36+8*w.ranks[1]);

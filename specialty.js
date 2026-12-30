@@ -586,7 +586,7 @@ export function specialtyTick(){
   const k=kit(),p=s.player,g=s.goldStar,r=s.run,t=s.frameCount;
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
-  if(k.id===0||k.id===4){
+  if(k.id<=1||k.id===4){
     if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
     else k.docked=false;
   }
