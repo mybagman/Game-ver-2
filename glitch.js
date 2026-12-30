@@ -1,20 +1,19 @@
-import {readySignal} from './drawing/ready.js';
 // One tactical order per ship. Only ranks and cooldowns survive a recall.
 import * as s from './state.js';
 import {sfx} from './sound.js';
 import {finishReload} from './ballistics.js';
 
 export const orders=[
-  {name:'Flank',color:'#ffb25a',desc:'Crossfire fills a reserve. Recall during reload to finish it.',
-   nodes:[['Afterburner','+2 flank speed'],['Crossfire','+2 damage per shot'],['Quick feed','One fewer volley to fill the reserve']]},
-  {name:'Conduit',color:'#56f5d5',desc:'Sweep the tether through bullets. Recall to recover boost.',
-   nodes:[['Capacitor','Store one more hostile round'],['Dynamo','Recover +2 boost per round'],['Wide net','Catch shots 4px farther from the tether']]},
-  {name:'Tow',color:'#6cc8ff',desc:'Launch a beacon ahead. Recall to rush there through gunfire.',
-   nodes:[['Cable','+50 launch range'],['Plough','+10 damage per enemy crossed'],['Winch','Cut cooldown by 0.5 seconds']]},
-  {name:'Bait',color:'#c7a2ff',desc:'Draw fire away. Recall to turn captured shots into seekers.',
-   nodes:[['Hologram','+0.5 seconds of enemy distraction'],['Catch field','+8 capture radius'],['Reversal','+3 damage per seeker']]},
-  {name:'Hunt',color:'#ff91d9',desc:'Focus fire. Recall to resume support and rebuilds.',
-   nodes:[['Squadron','+2 damage per drone strike'],['Intercept','+12 px drone firing range'],['Extraction','Clear bullets +20px farther on a kill recall']]}
+  {name:'Flank',color:'#ffb25a',desc:'Shoot together. Call back to reload.',
+   nodes:[['Afterburner','+2 speed for Glitch'],['Crossfire','+2 damage per shot'],['Quick feed','Fill up in one less burst']]},
+  {name:'Conduit',color:'#56f5d5',desc:'Catch shots on the line. Call back for boost.',
+   nodes:[['Capacitor','Catch 1 more shot'],['Dynamo','Get 2 more boost per shot'],['Wide net','Widen the line by 4 px']]},
+  {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
+   nodes:[['Cable','Fly 50 px farther'],['Plough','Deal 10 more damage per hit'],['Winch','Use Tow 0.5s sooner']]},
+  {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
+   nodes:[['Hologram','Distract foes for 0.5s longer'],['Catch field','Catch shots 8 px farther away'],['Reversal','+3 damage per missile']]},
+  {name:'Hunt',color:'#ff91d9',desc:'Attack one ship. Dock to rebuild drones.',
+   nodes:[['Squadron','+2 damage per drone shot'],['Intercept','Drones shoot 12 px farther'],['Extraction','Clear shots 20 px farther away']]}
 ];
 export function orderName(){
   const r=s.run;
@@ -44,6 +43,17 @@ function point(o,a,d){
 function move(goal,speed){
   const g=s.goldStar,u=Math.min(1,speed/(distance(g,goal)||1));
   g.x+=(goal.x-g.x)*u;g.y+=(goal.y-g.y)*u;
+}
+// The carrier socket moves with the hull. Only attach once Glitch reaches it.
+export function dockCarrier(){
+  const {player:p,goldStar:g,run:r}=s,k=r.kit;
+  const socket=point(p,p.rotation+Math.PI,22);
+  if(k.docked&&distance(p,g)>42)k.docked=false;
+  const arrived=k.docked||distance(g,socket)<=8;
+  if(arrived){
+    g.x=socket.x;g.y=socket.y;
+  }else move(socket,8);
+  k.docked=arrived;
 }
 export function deployed(){
   return !!s.run.kit&&!s.run.guard&&available();
@@ -79,11 +89,12 @@ export function orderStatus(){
   if(!s.goldStar.alive||s.run.empUntil>t)return 'Offline';
   if(s.player.voltronMode)return 'Fusion';
   if(w?.tow)return 'Towing';
+  if(guard&&k.id===4)return k.docked?'Docked':'Docking';
   if(guard)return w?.cooldown>t?name+' '+Math.ceil((w.cooldown-t)/60)+'s':'Hold · '+name;
   if(!w)return name;
   if(k.id===2)return recallReady()?'Recall to tow':'Launching';
-  if(k.id===4)return w.kill?'Recall · clear':w.lock?'Hunting':'Seeking';
-  if(k.id===0&&w.stored>=capacity(k,w))return k.mounts.some(m=>m.reload)?'Recall now':'Reserve full';
+  if(k.id===4)return w.kill?'Target down':w.lock?'Hunting':'Seeking';
+  if(k.id===0&&w.stored>=capacity(k,w))return 'Reserve full';
   if(k.id===3&&t>=w.baitUntil)return 'Recall · '+w.stored;
   return name+' '+w.stored+'/'+capacity(k,w);
 }
@@ -95,6 +106,7 @@ export function switchOrder(){
     if(!available()||w.tow)return notice('Glitch unavailable');
     if(t<w.cooldown)return notice(orderStatus()+' · recharging');
     resetStation();r.guard=false;w.volley=k.salvos;
+    if(k.id===4)k.docked=false;
     if(k.id===1||k.id===3)w.anchor=point(p,0,0);
     if(k.id===2)w.anchor=point(p,p.rotation,235+50*core);
     if(k.id===3)w.baitUntil=t+150+30*core;
@@ -201,15 +213,10 @@ export function drawOrder(c){
     const d=distance(p,g);
     c.globalAlpha=k.id===1&&(d>340||d<60||w.stored===capacity(k,w))?.24:.78;
     c.beginPath();c.moveTo(p.x,p.y);c.lineTo(g.x,g.y);c.stroke();
-    ring(g,25);
   }else if(k.id===3&&s.frameCount<w.baitUntil){
-    ring(g,36+8*w.ranks[1]);ring(g,25+6*Math.sin(s.frameCount*.14));
+    ring(g,36+8*w.ranks[1]);
   }else if(k.id===4&&w.lock){
     ring(w.lock,12+(w.lock.size||30)/2);
   }
-  c.globalAlpha=1;
-  c.globalAlpha=1;
-  readySignal(c,k.id,g.x,g.y,s.frameCount/60,w.stored,capacity(k,w),recallReady(),Math.atan2(p.y-g.y,p.x-g.x));
-  for(let i=0;i<w.stored;i++)c.fillRect(g.x+(i-w.stored/2)*7,g.y-33,5,4);
   c.restore();
 }

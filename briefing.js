@@ -1,53 +1,60 @@
 import {orders} from './glitch.js';
-import {sortie} from './drawing/sortie.js';
+import {drawPlayer8Bit} from './drawing/player.js';
+import {caption} from './drawing/sortie.js';
 import {progress} from './mastery.js';
 
 // Keep the instructions onscreen even when a browser blocks autoplay.
 const lessons=[
-  ['Glitch flanks at 90°. Fire together for seven volleys.',
-   'When the ammo trailer appears, finish a reload or add eight rounds.'],
-  ['Fly 60–340 px from Glitch. Sweep the tether through up to four shots.',
-   'Each catch gives 7 boost. The glow strengthens with each shot and pulses at full charge.'],
-  ['Send Glitch 235 px ahead. Blue arrows mark a ready tow.',
-   'Rush to Glitch through gunfire. Hit each enemy for 25 damage. Cooldown 4.5s.'],
-  ['Glitch draws aimed fire for 2.5s. Each orbiting light holds a shot.',
-   'Return up to six shots as seekers for 12 damage each. Cooldown 3s.'],
-  ['All drones focus fire. No speed bonuses for Glitch or drones. Rebuilds pause.',
-   'Resume support and rebuilds. Recall on the green kill ring to clear shots within 100 px.']
+  ['Fire together to fill your spare ammo.',
+   'When full, call back to reload fast.'],
+  ['Fly away from Glitch. Catch shots with the line.',
+   'Call Glitch back to turn shots into boost.'],
+  ['Point your ship. Glitch flies ahead.',
+   'Zip to Glitch. Smash ships in your way!'],
+  ['Glitch catches shots. Fly out of danger!',
+   'Send the shots back as missiles!'],
+  ['All drones attack one ship. No extra speed or new drones.',
+   'Drones rebuild once Glitch docks. Call back after a kill to clear nearby shots.']
 ];
-export const tabs=['Tactics','Upgrades','Stats'];
+export const tips=['Buy the first upgrade to unlock the next two.','Each level costs 15, 30 or 45 salvage.'];
+export const tabs=['How to play','Upgrades','Stats'];
 export function notes(item,tab){
   const id=item.classId,order=orders[id];
-  if(tab===1)return order.nodes.map(([name,desc],i)=>[name+'  ×'+(i?3:2),desc+' per rank.']);
-  return [['Deploy',lessons[id][0]],['Recall',lessons[id][1]]];
+  if(tab===1)return order.nodes.map(([name,desc],i)=>[name+'  ×'+(i?3:2),desc+'.']);
+  return [['Send out',lessons[id][0]],['Call back',lessons[id][1]]];
 }
-let player,selected=-1,start=0;
+let player,selected=-1;
 export function stopFilm(){
   player?.pause();player=null;selected=-1;
 }
 function film(c,id,x,y,w){
-  const now=performance.now();
   if(id!==selected){
-    stopFilm();selected=id;start=now;
+    stopFilm();selected=id;
     if(typeof document!=='undefined'&&document.createElement){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4',import.meta.url).href;
-        v.play().catch(()=>{}); // Fall back to drawing the same sequence.
+        v.src=new URL('./clips/'+id+'.mp4?v=91',import.meta.url).href;
+        v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }
   }
-  const playing=player?.readyState>=2&&!player.paused&&!player.error;
-  const t=playing?player.currentTime:((now-start)/1000)%6;
+  const loaded=player?.readyState>=2&&!player.error;
   c.save();c.translate(x,y);c.scale(w/480,w/480);
-  c.beginPath();c.rect(0,0,480,270);c.clip();
-  if(playing)c.drawImage(player,0,0,480,270);
-  else sortie(c,id,t);
-  c.fillStyle='#040c1eed';c.fillRect(0,227,480,43);
-  c.fillStyle=orders[id].color;c.fillRect(0,266,480*t/6,4);
-  c.font='bold 21px monospace';c.textAlign='left';
-  c.fillText(t<.65?'01  HOLD':t<4?'02  DEPLOY  /  '+orders[id].name.toUpperCase():'03  RECALL',15,254);
+  c.beginPath();c.rect(0,0,480,306);c.clip();
+  c.fillStyle='#040c1e';c.fillRect(0,0,480,306);
+  if(loaded){
+    const t=player.currentTime;
+    c.drawImage(player,0,0,480,270);
+    c.fillStyle=orders[id].color;c.fillRect(0,270,480*t/6,3);
+    c.font='bold 22px system-ui, sans-serif';c.textAlign='center';
+    c.fillText(caption(id,t),240,298);
+    if(player.paused&&!player.seeking&&Number.isFinite(player.duration))
+      player.currentTime=(performance.now()/1000)%6;
+  }else{
+    // Keep an accurate hull preview offline and during buffering.
+    drawPlayer8Bit(c,{x:240,y:145,rotation:-Math.PI/2,size:106,classId:id,preview:[{lane:[0,0,1,1,2][id],rank:1}]});
+  }
   c.restore();
 }
 export function briefing(c,item,tab,touch,portrait,stats){
@@ -68,7 +75,7 @@ export function briefing(c,item,tab,touch,portrait,stats){
     return y;
   }
   if(portrait){
-    film(c,id,20,36,960);return;
+    film(c,id,20,4,960);return;
   }
   text('CHOOSE YOUR SHIP   /   '+(id+1)+' OF 5',106,44,22,dim,405,'left');
   text(progress(id),891,44,20,color,370,'right');
@@ -79,27 +86,28 @@ export function briefing(c,item,tab,touch,portrait,stats){
   }
   rect(100,72,800,422,'#101e35');rect(100,72,800,4,color);
   text(item.name,119,117,32,white,369,'left');
-  text('GLITCH   /   '+name.toUpperCase(),518,116,25,color,360,'left');
-  film(c,id,118,135,378);
-  paragraph(item.desc,118,377,20,368);
-  text(item.hint,118,479,18,color,371,'left');
+  text('GLITCH   /   '+name.toUpperCase(),591,116,24,color,294,'left');
+  film(c,id,118,132,452);
+  paragraph(item.desc,118,447,19,453);
+
   if(tab===2){
-    c.save();c.translate(40,54);stats(c,id,color);c.restore();
-    text('Starting ratings out of 5',699,452,19,dim,360);
+    c.save();c.translate(735,269);c.scale(.81,.81);c.translate(-659,-225);stats(c,id,color);c.restore();
+    text('Starting ratings out of 5',736,405,18,dim,290);
+    text(item.hint,736,454,18,color,290);
   }else{
     let y=156;
     for(const [heading,body] of notes(item,tab)){
-      text(heading.toUpperCase(),518,y,19,color,362,'left');
-      y=paragraph(body,518,y+27,20,362)+36;
+      text(heading.toUpperCase(),591,y,18,color,287,'left');
+      y=paragraph(body,591,y+25,tab===1?18:20,287)+32;
     }
-    const hint=tab===1?'Buy the first node to unlock both branches. Ranks cost 15 / 30 / 45 salvage.':
-      (touch?'Tap Glitch':'Press Q')+' to deploy or recall. Hold keeps Glitch close for fusion.';
-    paragraph(hint,518,Math.max(y,419),17,362);
+    const hint=tab===1?tips.join(' '):
+      (touch?'Tap Glitch':'Press Q')+' once to send out. Again to call back.';
+    paragraph(hint,591,Math.max(y,406),16,288);
   }
   tabs.forEach((label,i)=>{
     rect(100+135*i,510,130,86,tab===i?color:'#193150');
     text(label,165+135*i,558,20,tab===i?'#07132a':white,121);
   });
   rect(518,510,382,86,'#ffcd61');text('Choose '+item.name,709,559,25,'#08142d',356);
-  if(!touch)text('← →   Ship          G   Cycle guide          Enter   Select',500,615,15,dim,790);
+  if(!touch)text('← →   Ship          G   Change tab          Enter   Select',500,615,15,dim,790);
 }

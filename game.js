@@ -63,7 +63,7 @@ import { respawnPlayer, respawnGoldStar, resetGoldStar } from './utils.js';
 
 // --- Game loop and integration with high-score UI ---
 
-function simulate(){
+export function simulate(){
   // Increment frame count if available
   if (typeof state.incrementFrameCount === 'function') {
     state.incrementFrameCount();
@@ -273,7 +273,7 @@ export function gameLoop(now) {
 }
 
 /* New renderFrame() added per patch — this centralizes draw order */
-export function renderFrame() {
+export function renderFrame(hud=true) {
   // Defensive no-op if ctx or canvas missing
   if (!state.ctx || !state.canvas) {
     console.error('[renderFrame] No ctx or canvas! ctx:', !!state.ctx, 'canvas:', !!state.canvas);
@@ -308,7 +308,7 @@ export function renderFrame() {
   drawBursts(ctx);
   // 5) Enemies / bullets / dropships / mechs / tanks / walkers
   if (typeof drawEnemies === 'function') {
-    try { drawEnemies(); } catch (e) {}
+    try { drawEnemies(state.enemies,hud); } catch (e) {}
   }
   if (typeof drawDropship === 'function' && Array.isArray(state.mechs)) {
     try {
@@ -384,7 +384,8 @@ export function renderFrame() {
   }
 
   if(offline)ctx.restore();
-  drawSpecialty(ctx);
+  drawSpecialty(ctx,hud);
+  if(!hud)return;
   // 9) UI last (HUD)
   if (typeof drawUI === 'function') {
     try { drawUI(); } catch (e) {}

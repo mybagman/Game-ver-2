@@ -10,7 +10,7 @@ import {drawAce,drawFlagship,drawEncounter} from '../command.js';
 
 import * as state from '../state.js';
 
-export function drawEnemies(units=state.enemies) {
+export function drawEnemies(units=state.enemies,hud=true) {
   // Cache pulse value - calculated once per frame and reused for all red squares
   const redSquarePulse = Math.sin(state.frameCount * 0.1) * 0.3 + 0.7;
   const isSideView = state.wave >= 11;
@@ -30,7 +30,7 @@ export function drawEnemies(units=state.enemies) {
     }
     if(e.flyby&&state.run.flyby?.closeup)return;
     if(e.leader){drawLeader(state.ctx,e);return;}
-    if(e.ace){drawAce(state.ctx,e);return;}
+    if(e.ace){drawAce(state.ctx,e,hud);return;}
     if(e.relic&&state.wave<=10){craft(state.ctx,e,state.frameCount);return;}
 
     if (e.type === "red-square") { 

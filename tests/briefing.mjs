@@ -15,7 +15,7 @@ const click=(clientX,clientY)=>dockPointer({clientX,clientY},true);
 for(let id=0;id<5;id++){
   s.resetGame();s.cinematic.playing=false;preflight(()=>{});select(String(id+1));
   draw();assert(labels.includes('GLITCH   /   '+orders[id].name.toUpperCase()));
-  assert(labels.includes('DEPLOY')&&labels.includes('RECALL'));
+  assert(labels.includes('SEND OUT')&&labels.includes('CALL BACK'));
   click(275,540);draw();
   for(const [name] of orders[id].nodes)assert(labels.some(t=>t.startsWith(name.toUpperCase())));
   select('g');draw();assert(labels.includes('Starting ratings out of 5'));
@@ -25,10 +25,12 @@ for(let id=0;id<5;id++){
   Object.assign(p,{x:500,y:410});Object.assign(s.goldStar,{x:350,y:410,alive:true,health:200});
   switchOrder();const w=wingman();
   Object.assign(w,{stored:[7,4,0,6,0][id],kill:id===4});
-  marks.length=0;drawOrder(c);assert(marks.length>4);
+  marks.length=0;drawOrder(c);
+  assert(!marks.some(([op])=>op==='fillRect'));
+  assert.equal(marks.filter(([op])=>op==='arc').length,id===3?1:0);
   switchOrder();marks.length=0;drawOrder(c);assert.equal(marks.length,0);
 }
-console.log('PASS class films, guide tabs, selection and five deployment signals');
+console.log('PASS class films, guide tabs, selection and clean Glitch display');
 s.resetGame();s.cinematic.playing=false;s.setWaveTransition(false);
 specialtyItems()[1].install();
 const k=s.run.kit;

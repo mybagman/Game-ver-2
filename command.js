@@ -68,7 +68,7 @@ function text(c,word,x,y,color,width){
   c.font='bold 13px monospace';c.textAlign='center';c.fillStyle='#050919ea';c.fillRect(x-width/2,y-14,width,20);
   c.fillStyle=color;c.fillText(word,x,y,width-8);
 }
-export function drawAce(c,e){
+export function drawAce(c,e,hud=true){
   c.save();
   const {width:w,height:h}=s.canvas,a=e.ace;
   for(const pos of e.echoes){
@@ -76,6 +76,7 @@ export function drawAce(c,e){
     ring(c,pos.x,pos.y,44,'#ba86ff');c.globalAlpha=1;
   }
   craft(c,e,e.t);ring(c,e.x,e.y,46,a.color,2);
+  if(!hud){c.restore();return;}
   const span=Math.min(w*.52,420),y=h-112;
   text(c,(e.stage||1)+'/3   '+a.pilot+'  /  '+a.name.toUpperCase()+'   '+Math.ceil(e.health/e.maxHealth*100)+'%',w/2,y,a.color,span);
   c.fillStyle=a.color;c.fillRect((w-span)/2,y+5,span*e.health/e.maxHealth,3);

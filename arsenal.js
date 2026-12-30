@@ -230,7 +230,7 @@ function lightning(c,p,tip,t){
   c.fillStyle='#e3caff';c.beginPath();c.arc(length,0,3+5*strength,0,Math.PI*2);c.fill();
   c.restore();
 }
-export function drawArsenal(c,k,p,t,arc){
+export function drawArsenal(c,k,p,t,arc,hud=true){
   if(k.arcBeam&&t-k.arcBeam.at<=9)lightning(c,p,k.arcBeam,t);
   if(k.link?.health>0){
     const q=k.link;
@@ -248,6 +248,7 @@ export function drawArsenal(c,k,p,t,arc){
     arc(e,13+3*Math.sin(t*.4),'#ff6d3a',1,0,Math.PI*2,3);
     arc(e,4,'#fff5ae',1,0,Math.PI*2,4);
   }
+  if(!hud)return;
   const x=s.canvas.width/2;
   if(k.id===1&&k.mods[8]){
     c.fillStyle='#11162b';c.fillRect(x-75,176,150,3);

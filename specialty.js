@@ -1,4 +1,4 @@
-import {deploy,orderStatus} from './glitch.js';
+import {deploy,orderStatus,dockCarrier} from './glitch.js';
 import {arm,cool,recoil,finishReload,supply} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,atmosphere,powerOffline,laserDrawing} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
@@ -8,11 +8,11 @@ import {sfx} from './sound.js';
 // Each row is a workshop choice, followed by the kit's exclusive modules.
 const laserCost=100/30;
 const kits=[
-  ['Ballistics','Gunner',0,'30 rounds + 2 spare mags. Collect AMMO. Timed reloads grant crits. −15% speed.','Explosive barrage'],
-  ['Energy','Reactor',0,'Laser uses boost. At zero, recharge fully to fire again.','Unlimited beam waves'],
-  ['Heavy Armour','Sentinel',1,'+105 hull and +40 shield. Move 30% slower.','Reflecting armour rings'],
-  ['Evasion','Phantom',1,'Auto-blink. Up to +60% up close. −40 hull, half shields.','Time freeze and blink strikes'],
-  ['Drone Commander','Commander',2,'Glitch leads 3 one-hit drones. Attack fleets cost 35% gun damage.','Fleet swarm']
+  ['Ballistics','Gunner',0,'Fire 30 shots. Grab ammo to keep shooting.','Explosive barrage'],
+  ['Energy','Reactor',0,'Laser uses boost. Empty? Wait for a full charge.','Unlimited beam waves'],
+  ['Heavy Armour','Sentinel',1,'Slow but tough. Your shield blocks hits.','Reflecting armour rings'],
+  ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Time freeze and blink strikes'],
+  ['Drone Commander','Commander',2,'Pick drones to fight, shield or heal.','Fleet swarm']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
@@ -588,6 +588,10 @@ export function specialtyTick(){
   const k=kit(),p=s.player,g=s.goldStar,r=s.run,t=s.frameCount;
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
+  if(k.id===4){
+    if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockCarrier();
+    else k.docked=false;
+  }
   if(k.id===2)k.target=target(p,true);
   if(online&&!r.guard&&!p.voltronMode)deploy(k.id===2?k.target:target(g,true));
   k.sync=online&&(p.voltronMode||distance(p,g)<=Math.max(90,s.goldStarAura.radius));
@@ -639,7 +643,7 @@ export function specialtyTick(){
     }
   }else fleet(k,p,t,shot,s.enteringBattle()?()=>null:target,pulse);
 }
-export function drawSpecialty(c){
+export function drawSpecialty(c,hud=true){
   const k=kit(),p=s.player,t=s.frameCount;
   if(!k)return;
   const color=k.tint||['#ffb65a','#72ffe9','#58dcff','#bcaaff','#f69cff'][k.id];
@@ -648,7 +652,7 @@ export function drawSpecialty(c){
     c.strokeStyle=col;c.globalAlpha=alpha;c.lineWidth=width;c.beginPath();c.arc(o.x,o.y,r,start,end);c.stroke();c.globalAlpha=1;
   }
   chargeGlows(arc);
-  if(k.id<2)drawArsenal(c,k,p,t,arc);
+  if(k.id<2)drawArsenal(c,k,p,t,arc,hud);
   k.effects=k.effects.filter(f=>t-f.t<18);
   for(const f of k.effects){
     const u=(t-f.t)/18;
@@ -678,6 +682,7 @@ export function drawSpecialty(c){
   if(k.tank==='Soak')for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs])
     for(const e of group)if(t<e.breachEnd&&e.health>0)
       arc(e,(e.size||48)/2+8,k.tint,.95,-Math.PI/2,Math.PI*2*(e.breachEnd-t)/120-Math.PI/2,3);
+  if(!hud){c.restore();return;}
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
     k.id===1&&k.empty?'WEAPONS OFFLINE':
     k.id===1?(p.voltronMode?'Unlimited':'Boost '+Math.ceil(p.boostMeter)+(level(8)?' • Momentum '+k.heat+'%':'')):

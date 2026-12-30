@@ -82,7 +82,7 @@ switchOrder();assert(s.run.guard);
 // Lost drones stay down through a kill and the gap before the next lock.
 // Pause an existing rebuild, then lose a second drone during the hunt.
 const squad=start(4);squad.types=[0,1];squad.mods[14]=3;squad.mods[15]=3;
-wingman().ranks=[2,3,3];step(1);
+wingman().ranks=[2,3,3];step(10);assert(squad.docked);
 const [first,second]=squad.fleet;
 first.health=0;step(51);
 assert.equal(first.ready-s.frameCount,100);
@@ -98,17 +98,31 @@ s.enemies[0].health=0;step(360);
 assert.equal(squad.formation,'Seeking');
 assert(squad.drones.every(d=>d.flockSpeed<=7.5));
 assert.equal(first.health+second.health,0);
-switchOrder();step(99);
+// Recall is a flight back to the carrier. Interrupting it must not
+// start a rebuild, even if the player moves and the old timer expires.
+Object.assign(g,{x:60,y:70});
+switchOrder();step(15);assert(!squad.docked);assert.equal(orderStatus(),'Docking');
+assert.equal(first.remaining,99);assert.equal(second.ready,0);
+switchOrder();step(150);assert(!squad.docked);
+p.x=740;switchOrder();
+for(let i=0;i<130&&!squad.docked;i++){
+  p.x-=1;step(1);
+  assert.equal(first.health+second.health,0);
+  if(!squad.docked){assert.equal(first.remaining,99);assert.equal(second.ready,0);}
+}
+assert(squad.docked);assert(Math.hypot(p.x-g.x,p.y-g.y)<=23);
+assert.equal(p.boostMeter,100);assert.equal(orderStatus(),'Docked');
+step(98);
 assert.equal(first.health+second.health,0);
 step(1);assert.equal(first.health,1);assert.equal(second.health,0);
 step(51);assert.equal(second.health,1);
 assert(squad.drones.some(d=>d.flockSpeed>7.5));
-console.log('PASS Hunt movement caps and Hold-only reconstruction');
+console.log('PASS Hunt movement caps, docking and interrupted reconstruction');
 
 const fleet=start(4);fleet.types=[1,2];p.health=50;
 switchOrder();step(100);assert.equal(p.health,50);
 assert(s.bullets.some(b=>b.glitchShot));
-s.enemies[0].health=0;step(1);assert.match(orderStatus(),/clear/);
+s.enemies[0].health=0;step(1);assert.equal(orderStatus(),'Target down');
 s.pushLightning({x:p.x+10,y:p.y,dx:0,dy:1});
 switchOrder();assert.equal(s.lightning.length,0);step(65);assert(p.health>50);
 console.log('PASS five starting hulls, separate shop, mode payoffs, EMP, salvage and fusion');

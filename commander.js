@@ -29,7 +29,7 @@ const tactics=[
 const shared=[
   ['Fleet capacity','Add a drone, up to six.',2],
   ['Threat sensors','Dodge incoming fire 4 frames earlier per rank.'],
-  ['Reconstruction','Rebuild faster in Hold using less boost.'],
+  ['Reconstruction','Rebuild faster when docked. Use less boost.'],
   ['Flight control','Improve drone speed and evasion in Hold.']
 ];
 export function commanderItems(k,row){
@@ -162,17 +162,20 @@ export function fleet(k,p,t,shot,target,pulse){
   const count=(k.types.length===1?3:4)+mod(k,12);
   // Hunt lasts from deployment to recall, including gaps between targets.
   const hunting=!s.run.guard&&!p.voltronMode;
+  const canBuild=s.run.guard&&k.docked&&!p.voltronMode&&!g.voltronMerged;
+  const initial=!k.fleet.length;
   const rebuild=mod(k,14),speed=hunting?0:mod(k,15);
   const active=k.drones??=[];
   const wing=k.wing??={drones:[],fleet:true};
   active.length=wing.drones.length=0;
   for(let i=0;i<count;i++){
+    if(!initial&&!k.fleet[i]&&!canBuild)continue;
     const role=k.types[i%k.types.length];
     const d=k.fleet[i]??={index:i,slot:i,x:g.x+44*Math.cos(i*2),y:g.y+44*Math.sin(i*2),
       health:1,maxHealth:1,next:t+i*9,charge:0,block:0,ready:0};
     d.role=role;d.team=0;d.ward=null;
     if(d.health<=0){
-      if(hunting){
+      if(!canBuild){
         // Preserve progress on a repair already underway without banking time in Hunt.
         if(d.ready){d.remaining=Math.max(0,d.ready-t);d.ready=0;}
         continue;
@@ -181,7 +184,7 @@ export function fleet(k,p,t,shot,target,pulse){
       const cost=14-3*rebuild;
       if(t<d.ready||p.boostMeter<cost||p.voltronMode)continue;
       p.boostMeter-=cost;
-      Object.assign(d,{x:g.x,y:g.y,health:1,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0,charged:false});
+      Object.assign(d,{x:p.x,y:p.y,health:1,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0,charged:false});
       d.anchored=false;d.launchAt=0;
       pulse(d,32,roles[role][2]);
     }

@@ -1,4 +1,4 @@
-import {briefing,stopFilm,notes,tabs} from './briefing.js';
+import {briefing,stopFilm,notes,tabs,tips} from './briefing.js';
 import {orderName,orders,resetStation,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
@@ -210,7 +210,7 @@ export function workshopChoices(){
   if(r.preflight&&step===0)return choices.map(a=>{
     const action=touch.enabled?'Tap':'Press R';
     const hint=k.id===0?action+' on green to reload and fire critical rounds.':
-      k.id===1?'Laser uses boost. At zero, recharge fully to fire again.':a.hint;
+      k.id===1?'Laser uses boost. Empty? Wait for a full charge.':a.hint;
     return {...a,cost:0,hint};
   });
   return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
@@ -481,10 +481,11 @@ function phoneDock(item,route,shop){
     el('itemTitle').textContent=item.name+'  /  '+orders[id].name;
     const info=tab===2?[item.desc,item.hint,masteryProgress(id),axes.map((a,i)=>a+' '+profiles[id][i]).join(' · ')]:
       notes(item,tab).map(([label,line])=>label+' — '+line);
-    if(tab===0){info.unshift(item.desc);info.push('Tap Glitch to deploy or recall. Hold keeps Glitch close for fusion.');}
-    if(tab===1)info.push('Buy the first node to unlock both branches. Ranks cost 15 / 30 / 45 salvage.');
+    if(tab===0){info.unshift(item.desc);info.push('Tap Glitch once to send out. Tap again to call back.');}
+    if(tab===1)info.push(tips.join(' '));
     el('itemInfo').textContent=info.join('\n');
     guide?.querySelectorAll('button').forEach((b,i)=>{
+      b.textContent=tabs[i];
       b.classList.toggle('active',tab===i);b.onclick=()=>{r.guide=i;};
     });
   }

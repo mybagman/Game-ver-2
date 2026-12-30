@@ -529,38 +529,6 @@ export function drawGoldStar() {
   }
   
   ctx.restore();
-  
-  // === HEALTH BAR ===
-  const barWidth = 50; 
-  ctx.fillStyle = "gray"; 
-  ctx.fillRect(gs.x - barWidth/2, gs.y - effectiveSize - 10, barWidth, 5);
-  ctx.fillStyle = "gold"; 
-  ctx.fillRect(gs.x - barWidth/2, gs.y - effectiveSize - 10, barWidth * (gs.health / gs.maxHealth), 5);
-
-  // === REFLECTOR SHIELD INDICATOR ===
-  if (gs.reflectAvailable || state.player.shieldActive) {
-    const shieldRotation = state.frameCount * 0.02;
-    ctx.save();
-    ctx.translate(gs.x, gs.y);
-    ctx.rotate(shieldRotation);
-    
-    // Rotating shield pattern
-    ctx.strokeStyle = "rgba(100, 200, 255, 0.6)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2;
-      const x1 = Math.cos(angle) * (effectiveSize/2 + 10);
-      const y1 = Math.sin(angle) * (effectiveSize/2 + 10);
-      const x2 = Math.cos(angle) * (effectiveSize/2 + 16);
-      const y2 = Math.sin(angle) * (effectiveSize/2 + 16);
-      
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
 }
 
 // Retain a faint range marker so the edge is readable between pulses.
