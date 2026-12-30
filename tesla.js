@@ -12,26 +12,31 @@ export const returnBonus=w=>Math.floor(50*(w.sun||0)/solarTicks);
 
 // Apply only the difference so ship upgrades and pickup reserves survive
 // docking. Charge in the detachable part travels with Glitch while away.
-export const batteryCapacity=rank=>20*rank;
-export const batteryRecovery=rank=>20*rank;
+export const harvestPercent=rank=>20+20*rank;
+export const harvestDamage=rank=>10*rank;
+export function energyPower(k){
+  return k.docked&&s.run.guard?1+harvestDamage(k.wingman?.ranks[3]||0)/100:1;
+}
 export function syncBattery(k){
-  const p=s.player,old=k.batteryRank||0;
-  const rank=k.docked&&s.run.guard?k.wingman?.ranks[3]||0:0;
-  if(old===rank)return;
-  const delta=batteryCapacity(rank)-batteryCapacity(old);
-  p.maxBoostMeter+=delta;
-  if(delta<0){
-    k.storedBoost=Math.min(-delta,Math.max(0,p.boostMeter-p.maxBoostMeter));
+  const p=s.player,old=k.extraCapacity||0;
+  const percent=k.docked&&s.run.guard?harvestPercent(k.wingman?.ranks[3]||0):0;
+  const base=p.maxBoostMeter-old;
+  const extra=base*percent/100;
+  k.harvestPercent=percent;
+  if(old===extra)return;
+  p.maxBoostMeter=base+extra;
+  k.extraCapacity=extra;
+  if(extra<old){
+    k.storedBoost=Math.min(old-extra,Math.max(0,p.boostMeter-p.maxBoostMeter));
     p.boostMeter-=k.storedBoost;
   }else if(k.storedBoost){
     p.boostMeter+=k.storedBoost;
     k.storedBoost=0;
   }
-  k.batteryRank=rank;
 }
 export function recoveryRate(){
   const r=s.run;
-  return r.regen*(1+batteryRecovery(r.kit?.batteryRank||0)/100);
+  return r.regen*(1+(r.kit?.harvestPercent||0)/100);
 }
 
 export function startCoil(w){
@@ -87,9 +92,9 @@ export function coilTick(w){
 }
 
 // Draw the docked mask once in the ship's local coordinates, including phone zoom.
-export function energyDocked(){
+export function hullDocked(){
   const {run:r,goldStar:g,player:p}=s;
-  return r.kit?.id===1&&r.guard&&r.kit.docked&&g.alive&&g.health>0&&
+  return (r.kit?.id===0||r.kit?.id===1)&&r.guard&&r.kit.docked&&g.alive&&g.health>0&&
     !g.voltronMerged&&!p.voltronMode&&p.health>0&&!(r.empUntil>s.frameCount);
 }
 

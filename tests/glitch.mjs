@@ -66,7 +66,7 @@ for(let rank=0;rank<=3;rank++){
   step(10);assert(kit.docked);
   const mount=kit.mounts[0];
   mount.reload=100;step(1);
-  assert.equal(mount.reload,100-[1.35,1.5,1.65,1.8][rank]);
+  assert.equal(mount.reload,100-1/(.8-.1*rank));
   const incoming=()=>s.pushLightning({x:p.x,y:p.y-70,dx:0,dy:3});
   incoming();incoming();step(1);assert.equal(s.lightning.length,1);
   step([36,30,24,18][rank]-1);assert.equal(s.lightning.length,1);
@@ -84,7 +84,7 @@ assert(gun.docked);
 for(let j=0;j<6;j++){
   m.ammo=1;primary(-Math.PI/2,1);
   assert.equal(m.ammo,0);assert(m.reload>0);
-  step(1);assert.equal(m.reload,m.duration-1.35);
+  step(1);assert.equal(m.reload,m.duration-1.25);
   step(m.duration);assert.equal(m.ammo,30);
 }
 const shots=()=>s.bullets.filter(b=>b.glitchShot);
@@ -139,12 +139,12 @@ for(let rank=0;rank<=3;rank++){
   switchOrder();assert.equal(p.boostMeter,5);step(1);assert(!energy.docked);assert(!capture(p));
   switchOrder();assert(s.run.guard);
   step(25);assert(energy.docked);
-  assert.equal(p.boostMeter,55+reserve);assert.equal(p.maxBoostMeter,100+20*rank);
+  assert.equal(p.boostMeter,55+reserve);assert.equal(p.maxBoostMeter,120+20*rank);
   assert(!capture(p)); // Redeploying cannot refill the depleted shield.
 }
 // The mask transfers from its own sprite to the player's hull only on arrival.
-{
-  const energy=start(1),draws=[];
+for(const id of [0,1]){
+  const energy=start(id),draws=[];
   const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{
     get:(o,key)=>o[key]??((...args)=>draws.push([key,...args]))
   });
@@ -165,7 +165,7 @@ for(let rank=0;rank<=3;rank++){
   p.rotation=0;step(1);checkDock(true);
   s.setCtx(old);
 }
-console.log('PASS Energy mask transfers to the hull on docking and releases for Tesla');
+console.log('PASS both masks transfer to the hull on docking and release on deployment');
 
 // Panel closure is the exact full-bonus threshold. Shots affect runtime only.
 for(const rank of [0,1,2,3])for(const [ticks,expected] of [[45,25],[89,49],[90,50],[180,50]]){
@@ -182,23 +182,23 @@ for(const rank of [0,1,2,3])for(const [ticks,expected] of [[45,25],[89,49],[90,5
 for(let rank=0;rank<=3;rank++){
   const k=start(1);wingman().ranks[3]=rank;
   p.maxBoostMeter=130;p.boostMeter=30;s.run.regen=1.3;
-  step(12);assert(k.docked);assert.equal(p.maxBoostMeter,130+20*rank);
+  step(12);assert(k.docked);assert.equal(p.maxBoostMeter,156+26*rank);
   const before=p.boostMeter;
   step(1,updatePlayerMovement);
-  assert(Math.abs(p.boostMeter-before-.42*1.3*(1+.2*rank))<1e-6);
+  assert(Math.abs(p.boostMeter-before-.42*1.3*(1.2+.2*rank))<1e-6);
   p.boostMeter=p.maxBoostMeter;
   switchOrder();assert.equal(p.maxBoostMeter,130);assert.equal(p.boostMeter,130);
   step(25);p.boostMeter=30;step(1,updatePlayerMovement);
   assert(Math.abs(p.boostMeter-30-.42*1.3)<1e-6);
   k.laserUntil=s.frameCount+120;p.boostMeter=10;
   switchOrder();step(1);assert(!k.docked);assert.equal(p.maxBoostMeter,130);
-  step(35);assert(k.docked);assert.equal(p.maxBoostMeter,130+20*rank);
-  assert.equal(p.boostMeter,10+20*rank+Math.floor(50*26/90));
+  step(35);assert(k.docked);assert.equal(p.maxBoostMeter,156+26*rank);
+  assert.equal(p.boostMeter,36+26*rank+Math.floor(50*26/90));
   const saved=p.boostMeter;
   for(let j=0;j<5;j++){switchOrder();switchOrder();step(1);}
-  assert.equal(p.boostMeter,saved);assert.equal(p.maxBoostMeter,130+20*rank);
+  assert.equal(p.boostMeter,saved);assert.equal(p.maxBoostMeter,156+26*rank);
   s.run.empUntil=s.frameCount+3;step(1);assert.equal(p.maxBoostMeter,130);
-  step(4);assert.equal(p.maxBoostMeter,130+20*rank);
+  step(4);assert.equal(p.maxBoostMeter,156+26*rank);
   g.alive=false;step(1);assert.equal(p.maxBoostMeter,130);
 }
 console.log('PASS docked capacity, regeneration, separate fixed recall and no toggle stacking');

@@ -1,5 +1,5 @@
-import {syncBattery,recoveryRate} from './tesla.js';
-import {deploy,orderStatus,dockWingman,coverFire,reloadRate} from './glitch.js';
+import {syncBattery,recoveryRate,energyPower} from './tesla.js';
+import {deploy,orderStatus,dockWingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
 import {arm,cool,recoil,finishReload} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
@@ -172,6 +172,10 @@ export function specialtyItems(){
 }
 
 function shot(o,a,damage,props={},v=13){
+  if(props.gun!=null&&kit()?.docked&&s.run.guard){
+    v*=engineSpeed(kit());
+    props.stabilized=true;
+  }
   s.pushBullet({x:o.x,y:o.y,owner:'player',dx:Math.cos(a)*v,dy:Math.sin(a)*v,
     size:6,color:'#ffae54',damage,...props});
 }
@@ -254,7 +258,7 @@ export function primary(a,boost,fused=false){
 
   function fireMount(mount,i,power){
     const t=s.frameCount;
-    const aim=k.id||fused?a:a+recoil(mount);
+    const aim=k.id||fused?a:a+recoil(mount)*(k.docked ? .9 : 1);
     const heavy=k.id?i===1:i===5;
     if(!k.id&&i>=4&&!fused)k.recoil=t+(i===4?10:16);
     function fan(count,spread,dmg,props,v){
@@ -313,7 +317,7 @@ export function primary(a,boost,fused=false){
       mount.readyAt=t+beams[i][2];
       if(!fused)k.recoil=t+12;
     }
-    const d=dmg*(k.sync?1.25:1);
+    const d=dmg*(k.sync?1.25:1)*energyPower(k);
     const emitter=['ionLaser','fluxOrb','arcPulse','sonicPulse','auraPulse','particleGun'][i];
     if(i===2){
       // Sustain one arc along the firing direction. Its charge depends on
@@ -349,10 +353,10 @@ export function impact(b,e){
 
 export function mobility(){
   const k=kit();
-  if(k?.id===0&&level(7)&&s.player.dashing)return 1.22;
+  if(k?.id===0&&level(7)&&s.player.dashing)return 1.22*engineSpeed(k);
   if(k?.id===3&&s.frameCount<k.strideEnd)return 1.4*(1+.2*level(11));
   const thrust=s.frameCount<k?.recoil&&!s.player.dashing?.65:1;
-  return thrust*([0.85,1,0.7,1.4,1][k?.id]??1);
+  return thrust*engineSpeed(k)*([0.85,1,0.7,1.4,1][k?.id]??1);
 }
 function positionEcho(d,p){
   const {width,height}=s.canvas;

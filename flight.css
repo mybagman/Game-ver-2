@@ -39,7 +39,6 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 #settings label input{vertical-align:middle;width:60%}
 #settings strong{color:#ffcf62;font-size:18px;line-height:1.6}
 .mobile #gameover-screen{max-height:80vh;overflow:auto;padding:12px!important}
-.mobile #overlay{z-index:5;background:#02051399}
 
 #controls[data-mode] [hidden]{display:none!important}
 #controls #expand{color:#ffdc83;text-transform:uppercase}
@@ -97,3 +96,8 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 
 #skillChoices{flex-wrap:wrap}
 #dockPad #skillChoices button{flex-basis:28%;min-width:0;min-height:60px;padding:5px;font:bold 13px/1.25 monospace;overflow-wrap:anywhere}
+
+#overlay{z-index:5;background:#02051399}
+#gameover-screen{box-sizing:border-box;max-height:94dvh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+.score-link{display:block;padding:13px 12px;margin:8px 0 12px;border:1px solid #5fe9e2;border-radius:9px;background:#0a283c;color:#96fff5;font:bold 14px monospace;text-align:center;text-decoration:none;touch-action:manipulation}
+.score-link:hover,.score-link:focus-visible{background:#98fff3;color:#051326}

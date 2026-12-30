@@ -1,4 +1,4 @@
-import {energyDocked} from '../tesla.js';
+import {hullDocked} from '../tesla.js';
 import {hull} from './hulls.js';
 import {appearance} from '../mastery.js';
 import {colors,active,depth} from '../progression.js';
@@ -18,6 +18,23 @@ function drawEnergyDock(c){
     c.restore();
   }
   mask(c,0,21,23);
+}
+
+// Reinforced engine collar with twin exhausts flanking the gold mask.
+function drawBallisticDock(c,t){
+  shape(c,'#070e21',-12,10,12,10,16,25,0,32,-16,25);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    shape(c,'#a73126',5,10,13,10,17,21,15,27,8,27,8,19);
+    shape(c,'#ff8442',7,11,12,11,16,20,11,19);
+    shape(c,'#e1edff',9,10,13,10,16,18,14,18);
+    c.fillStyle='#364963';c.fillRect(8,21,9,6);
+    c.fillStyle='#ffd069';c.fillRect(9,24,7,3);
+    shape(c,'#ff6434',8,27,17,27,12,36+2*Math.sin(t*.4));
+    shape(c,'#fff6bd',10,27,15,27,12,32);
+    c.restore();
+  }
+  mask(c,0,20,21);
 }
 
 // Compact roadster interceptor. The steep windscreen sits behind a long
@@ -132,7 +149,10 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
     }
   }
   ctx.save();ctx.translate(0,11);ctx.scale(.9,.73);armament(ctx,player.gear,player.aura);ctx.restore();
-  if(player===state.player&&energyDocked())drawEnergyDock(ctx);
+  if(player===state.player&&hullDocked()){
+    if(id===0)drawBallisticDock(ctx,state.frameCount);
+    else drawEnergyDock(ctx);
+  }
   if(zoom>1){
     ctx.fillStyle=ink;ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,2.55,0,Math.PI*2);ctx.fill();

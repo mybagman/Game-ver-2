@@ -265,7 +265,7 @@ export function gameLoop(now) {
         state.ctx.restore();
       }
     } catch (e) {}
-    // Note: DOM overlay is already shown by showGameOverUI() call above when lives run out
+    showGameOverUI(victory);
     return;
   }
 
@@ -559,7 +559,7 @@ function renderHighScoreList() {
 }
 
 // Only show overlay when game actually ended - called ONLY from gameLoop when player dies
-export function showGameOverUI() {
+export function showGameOverUI(victory=false) {
   // Critical fix: Only check if game is actually over, don't call shouldShowGameOver
   const isGameOver = (typeof state.getGameOver === 'function') ? state.getGameOver() : Boolean(state.gameOver);
   if (!isGameOver) return;
@@ -572,7 +572,18 @@ export function showGameOverUI() {
   overlayEl.style.display = 'flex';
   overlayEl.style.pointerEvents = 'auto';
   
-  if (finalScoreEl) finalScoreEl.textContent = String(state.score || 0);
+  if(finalScoreEl)finalScoreEl.textContent='Score '+state.score;
+  const title=document.getElementById('result-title'),resume=document.getElementById('continue-btn');
+  if(title)title.textContent=victory?'Victory':'Game Over';
+  if(resume)resume.hidden=!!victory;
+  const board=document.getElementById('global-board');
+  if(board){
+    // URL fragments stay in the browser. Only the board's Post button writes a run.
+    const score=Math.floor(state.score),ship=state.run.kit?.id,mission=state.wave+1;
+    const canPost=score>0&&ship!=null&&globalThis.crypto?.randomUUID;
+    board.hash=canPost?new URLSearchParams({id:crypto.randomUUID(),ship,mission,score}).toString():'';
+    board.textContent=canPost?'Global Top 100 · View or post ↗':'Global Top 100 ↗';
+  }
 
   // If new high score, show the panel
   if (isHighScore(state.score || 0)) {

@@ -36,8 +36,9 @@ export function flight(b,speed,wave,span,frame){
   if(b.travel>range)return false;
   if(wave<2){
     const drag=1-.0025*speed;
-    b.dx=b.dx*drag+.006*speed*Math.sin(frame/140);
-    b.dy=b.dy*drag+.008*speed;
+    const drift=b.stabilized ? .9*speed : speed;
+    b.dx=b.dx*drag+.006*drift*Math.sin(frame/140);
+    b.dy=b.dy*drag+.008*drift;
     b.damage*=drag;
   }
   if(!b.spent&&b.travel>.72*range){

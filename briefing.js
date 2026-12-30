@@ -6,7 +6,7 @@ import {progress} from './mastery.js';
 // Keep the instructions onscreen even when a browser blocks autoplay.
 const lessons=[
   ['Glitch fires from the side. Upgrade its guns and rockets.',
-   'Dock to refill ammo, reload faster and block shots.'],
+   'Dock to refill ammo, fly faster and block shots.'],
   ['Panels charge up, then zap nearby ships. Shots add time.',
    'Closed panels? Recall for 50 boost. Dock for a shield.'],
   ['Point your ship. Glitch flies ahead.',
@@ -16,7 +16,7 @@ const lessons=[
   ['Each living drone swaps for one hunter.',
    'Only survivors fly back. Lost drones need time and boost.']
 ];
-export const tips=id=>id===4?'After docking, Glitch stays close and blocks shots.':id===1?'Range unlocks both coil upgrades. Hold upgrades are always open.':id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
+export const tips=id=>id===4?'After docking, Glitch stays close and blocks shots.':id===1?'Dock for 20% more boost and 20% faster recharge.':id===0?'Dock: 20% less reload time. 10% faster flight and shots. 10% less drift.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
 export const tabs=['How to play','Upgrades','Stats'];
 export function notes(item,tab){
   const id=item.classId,order=orders[id];

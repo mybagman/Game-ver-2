@@ -85,13 +85,14 @@ const overlayHTML = `
   </style>
   <div id="overlay" class="hidden" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;">
     <div id="gameover-screen" class="panel" style="pointer-events:auto;background:rgba(20,20,20,0.95);color:#fff;padding:24px;border-radius:8px;min-width:320px;max-width:90%;">
-      <h1 style="margin-top:0">Game Over</h1>
+      <h1 id="result-title" style="margin-top:0">Game Over</h1>
       <p id="final-score">Score: 0</p>
 
+      <a class="score-link" id="global-board" href="https://soul-circuit-top-100.orangeheather65536.chatgpt.site/" target="_blank" rel="noopener noreferrer">Global Top 100 ↗</a>
       <button id="continue-btn">Continue (3 lives)</button>
 
       <div id="highscore-panel" style="margin-top:16px;">
-        <h2>High Scores</h2>
+        <h2>Local High Scores</h2>
         <ol id="highscore-list" style="padding-left:1.2em;">
         </ol>
 

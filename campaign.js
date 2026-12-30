@@ -753,13 +753,13 @@ export function status(ctx,w,h) {
       ctx.fillStyle=i<r.marks?'#ffdb68':'#41546c';
       ctx.fillRect(w/2+88+i*21,base-14,17,9);
     }
-    const slots=r.kit?.id===0?[5,2,4]:[0,1,2,3,4];
+    const slots=r.kit?.id===0?[5,2,4]:r.kit?.id===1?[3,2,4]:[0,1,2,3,4];
     let x=w/2-35.5*slots.length;
     for(const id of slots){
       const b=boosts[id],n=rank(id),instant=id===2||id===3||id===5;
       ctx.fillStyle='#081328ed';ctx.fillRect(x,base-48,68,25);
       ctx.fillStyle=instant||n&&online?b.color:'#8490a6';
-      const label=id===5?'AMMO +1':instant?(id===2?'HP +5':'BOOST+25'):id===4?(n?(!online?'STORED':touch.enabled?'READY':'F READY'):'STORM'):(id===1&&n>=3?'SEEK':b.name)+' '+n;
+      const label=id===5?'AMMO +1':instant?(id===2?'HP +5':b.name+'+25'):id===4?(n?(!online?'STORED':touch.enabled?'READY':'F READY'):'STORM'):(id===1&&n>=3?'SEEK':b.name)+' '+n;
       ctx.fillText(label,x+34,base-31,65);
       for(let j=0;j<(instant?0:id===4?1:5);j++){
         ctx.fillStyle=j<n?(online?b.color:'#8897aa'):'#43546b';ctx.fillRect(x+14*j,base-26,id===4?68:12,3);

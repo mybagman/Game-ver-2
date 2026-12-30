@@ -1,5 +1,4 @@
-import {batteryCapacity} from '../tesla.js';
-import {deployed,gunRank,gunName,wingman,reloadBonus,blockDelay,escortDelay} from '../glitch.js';
+import {deployed,gunRank,gunName,wingman,reloadBonus,speedBonus,blockDelay,escortDelay} from '../glitch.js';
 import {touch} from '../touch.js';
 import * as state from '../state.js';
 
@@ -411,8 +410,8 @@ export function drawUI() {
   // Boost meter (horizontal, below health) - 3-level system
   const boostX = leftPanelX + 15;
   const boostY = leftPanelY + 130;
-  const battery=batteryCapacity(state.run.kit?.batteryRank||0);
-  const boostW = leftPanelW - 30 + battery/6;
+  const battery=state.run.kit?.extraCapacity||0;
+  const boostW = leftPanelW - 30 + Math.min(12,battery/6);
   const boostH = 12;
   
   // Boost bar background
@@ -552,7 +551,9 @@ export function drawUI() {
     ['Command',active&&wingman().ranks[1]]
   ]:ballistic&&!active?[
     ['Point defence',docked&&(blockDelay(wingman().ranks[4]||0)/60).toFixed(1)+'s'],
-    ['Reload assist',docked&&'+'+reloadBonus(wingman().ranks[3]||0)+'%']
+    ['Reload time',docked&&'−'+reloadBonus(wingman().ranks[3]||0)+'%'],
+    ['Ship / shots',docked&&'+'+speedBonus(wingman().ranks[3]||0)+'%'],
+    ['Accuracy',docked&&'+10%']
   ]:[ballistic?[gunName(),1+wingman().ranks[0]]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
     ['Piercing shot',mask.railGunLevel],['Stun pulse',active?state.player.reflectorLevel:0]];
   gear.forEach(([name,lv],i)=>{

@@ -1,3 +1,4 @@
+import {energyPower} from './tesla.js';
 import {drawSpring} from './drawing/bullets.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -185,7 +186,7 @@ export function tether(k,p,t){
   if(!k.link)return;
   if(!previous||t%11===0)sfx('tetherHum');
   if(!p.voltronMode){p.boostMeter-=cost;}
-  if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage*transmission(Math.hypot(k.link.x-p.x,k.link.y-p.y))*dwell(k,k.link),'energy');
+  if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage*energyPower(k)*transmission(Math.hypot(k.link.x-p.x,k.link.y-p.y))*dwell(k,k.link),'energy');
 }
 function lightning(c,p,tip,t){
   const dx=tip.x-p.x,dy=tip.y-p.y,length=Math.hypot(dx,dy);

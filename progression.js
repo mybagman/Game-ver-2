@@ -20,7 +20,7 @@ export const boosts=[
   {name:'RAPID',detail:'Fire rate',color:'#ff8052'},
   {name:'ROCKET',detail:'Rocket launcher',color:'#ffd862'},
   {name:'REPAIR',detail:'Repair 5 hull',color:'#44ffde'},
-  {name:'BOOST',detail:'Restore 25 charge',color:'#bf97ff'},
+  {get name(){return s.run.kit?.id===1?'PWR':'BOOST';},detail:'Restore 25 charge',color:'#bf97ff'},
   {name:'STORM',detail:'Firestorm',color:'#ff6889'},
   {name:'AMMO',detail:'Extra gun magazines',color:'#ffb649'}
 ];
@@ -55,7 +55,7 @@ export function dropOnLoss(){
       type:'combat',size:26,active:true,recovery:true});
   });
 }
-const standard=[0,1,2,3,4],ballistic=[5,5,2,5,4];
+const standard=[0,1,2,3,4],ballistic=[5,5,2,5,4],energy=[3,2,4];
 export function startFlight(){
   const k=s.run.kit;
   if(k?.id===0){
@@ -70,7 +70,7 @@ export function dropBoost(e,x,y){
   if(!r.chapter||e.fromBoss||e.woven||e.sawDrone||e.servo)return;
   const count=r.dropCount=(r.dropCount||0)+1;
   if(count%3===0)return;
-  const rotation=r.kit?.id===0?ballistic:standard;
+  const rotation=r.kit?.id===0?ballistic:r.kit?.id===1?energy:standard;
   for(let i=0;i<rotation.length;i++){
     const index=r.nextDrop||0,id=rotation[index];
     r.nextDrop=(index+1)%rotation.length;
@@ -102,7 +102,7 @@ export function collectBoost(id){
     const gain=Math.min(25,limit-p.boostMeter);
     p.boostMeter+=gain;
     const extra=Math.floor(p.boostMeter-p.maxBoostMeter);
-    r.boostText='BOOST  +'+Math.round(gain)+(extra>0?'   /   RESERVE '+extra:'');
+    r.boostText=b.name+'  +'+Math.round(gain)+(extra>0?'   /   RESERVE '+extra:'');
   }else{
     r.boosts??=[];r.boosts[id]=n;
     if(id===1)r.salvo=null;

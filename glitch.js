@@ -1,5 +1,5 @@
 // One tactical order per ship. Ammo refills on docking, never on recall.
-import {returnBonus,startCoil,dockCoil,coilTick,syncBattery,batteryCapacity,batteryRecovery,absorb,drawCoil} from './tesla.js';
+import {returnBonus,startCoil,dockCoil,coilTick,syncBattery,harvestPercent,harvestDamage,absorb,drawCoil} from './tesla.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 const gunNames=['Machine gun','Twin guns','Gatling gun'];
@@ -9,10 +9,10 @@ export function gunName(){return gunNames[wingman().ranks[0]];}
 export const orders=[
   {name:'Flank',color:'#ffb25a',desc:'Glitch attacks from the side. Call back for ammo.',
    nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst'],
-     ['Reload assist','Hold: reload faster'],['Point defence','Hold: block shots more often']]},
+     ['Enhance Systems','Fly faster, reload sooner and speed up bullets'],['Point defence','Hold: block shots more often']]},
   {name:'Tesla',color:'#56f5d5',desc:'Panels closed? Recall for 50 boost.',
    nodes:[['Coil range','Reach 60 px farther'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
-     ['Extra battery','More boost and faster recharge'],['Shield strength','Block 2 more shots on Hold']]},
+     ['Energy Harvester','More power, faster recharge and stronger shots'],['Shield strength','Block 2 more shots on Hold']]},
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
    nodes:[['Cable','Fly 50 px farther'],['Plough','Deal 10 more damage per hit'],['Winch','Use Tow 0.5s sooner']]},
   {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
@@ -33,12 +33,16 @@ export function wingman(){
   }
   return k.wingman;
 }
-export const reloadBonus=rank=>35+15*rank;
+export const reloadBonus=rank=>20+10*rank;
+export const speedBonus=rank=>10+5*rank;
+export function engineSpeed(k){
+  return k?.id===0&&k.docked&&s.run.guard?1+speedBonus(k.wingman?.ranks[3]||0)/100:1;
+}
 export const blockDelay=rank=>36-6*rank;
 export const escortDelay=72;
 const escortRadius=60;
 export function reloadRate(k){
-  return k.docked&&k.sync?1+reloadBonus(k.wingman?.ranks[3]||0)/100:1;
+  return k.docked&&s.run.guard?1/(1-reloadBonus(k.wingman?.ranks[3]||0)/100):1;
 }
 export function maxRank(id,i){return i===0&&id!==4?2:3;}
 export function supportChoices(){
@@ -54,10 +58,10 @@ export function supportChoices(){
         'Glitch copies each role. +'+25*next+'% damage, +'+next+' heal or blocks.'][i];
     }else if(hold&&s.run.kit.id===1){
       const next=Math.min(rank+1,max);
-      desc=i===3?'Hold gives +'+batteryCapacity(next)+' capacity and +'+batteryRecovery(next)+'% recharge.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
+      desc=i===3?'Docked: +'+harvestPercent(next)+'% capacity and recharge. +'+harvestDamage(next)+'% weapon damage.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
     }else if(hold){
       const next=Math.min(rank+1,max);
-      desc=i===3?'Reload '+reloadBonus(next)+'% faster.':'Block a shot every '+(blockDelay(next)/60).toFixed(1)+' seconds.';
+      desc=i===3?'Docked: −'+reloadBonus(next)+'% reload time. +'+speedBonus(next)+'% ship and bullet speed.':'Block a shot every '+(blockDelay(next)/60).toFixed(1)+' seconds.';
     }
     if(s.run.kit.id===0&&i<2){
       name=(i?rocketNames:gunNames)[Math.min(rank+1,max)];
@@ -95,7 +99,6 @@ export function dockWingman(){
     return;
   }
   const socket=point(p,p.rotation+Math.PI,22);
-  if(k.id!==4&&k.docked&&distance(p,g)>42)k.docked=false;
   const arrived=k.docked||distance(g,socket)<=8;
   if(arrived){
     g.x=socket.x;g.y=socket.y;
