@@ -138,9 +138,27 @@ for(let rank=0;rank<=3;rank++){
   switchOrder();assert.equal(p.boostMeter,5);step(1);assert(!energy.docked);assert(!capture(p));
   switchOrder();assert(s.run.guard);
   step(25);assert(energy.docked);
-  assert.equal(p.boostMeter,5+Math.round((20+10*rank)*(1+extra/6)));
+  assert.equal(p.boostMeter,5+20+10*rank);
   assert(!capture(p)); // Redeploying cannot refill the depleted shield.
 }
+// Panel closure is the exact full-bonus threshold. Shots affect runtime only.
+for(const [ticks,expected] of [[45,25],[89,49],[90,50],[180,50]]){
+  const energy=start(1);wingman().ranks[3]=3;
+  g.blueCannonLevel=5;step(10);switchOrder();step(20);
+  for(let i=0;i<3;i++)assert(capture(g));
+  step(ticks-20);
+  assert.equal(orderStatus().startsWith('Full'),ticks>=90);
+  assert(!s.bullets.some(b=>b.owner==='gold'));
+  p.boostMeter=10;energy.laserUntil=s.frameCount+100;
+  switchOrder();step(1);assert.equal(p.boostMeter,10);
+  step(40);assert(energy.docked);assert.equal(p.boostMeter,10+expected);
+}
+const reactor=start(1);
+step(15);assert(reactor.sync);
+reactor.salvos=4;s.clearBullets();primary(-Math.PI/2,1);
+assert(s.bullets.length>0&&s.bullets.every(b=>b.mountShot));
+console.log('PASS solar return threshold and no auto gun or linked fifth volley');
+
 for(let range=0;range<3;range++){
   start(1);const coil=wingman();coil.ranks=[range,0,3,0,0];
   switchOrder();step(89);
@@ -339,7 +357,7 @@ const dummy=s.enemies[0];
 dummy.y=380;
 Object.assign(g,{blueCannonLevel:2,redPunchLevel:2});
 p.reflectorLevel=1;
-for(const [shots,pulses,hp] of [[1,0,300],[2,1,290.4],[1,1,290.4]]){
+for(const [shots,pulses,hp] of [[0,0,300],[0,1,290.4],[0,1,290.4]]){
   Object.assign(g,{cannonCooldown:50,punchCooldown:299,empCooldown:200});
   s.clearBullets();step(1);
   assert.equal(s.bullets.length,shots);

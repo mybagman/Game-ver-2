@@ -2,7 +2,7 @@
 export const deploy=[42,42,65,42,42],recall=[223,268,158,189,228];
 const captions=[
   ['Attack from the side','Dock for ammo'],
-  ['Zap nearby ships','Boost + shield'],
+  ['Full charge','Recall for boost'],
   ['Send Glitch ahead','Smash through!'],
   ['Draw enemy fire','Fire back!'],
   ['Hunters attack','Recall hunters']

@@ -537,7 +537,7 @@ export function drawUI() {
   const gear=ballistic&&!active?[
     ['Point defence',docked&&(blockDelay(wingman().ranks[4]||0)/60).toFixed(1)+'s'],
     ['Reload assist',docked&&'+'+reloadBonus(wingman().ranks[3]||0)+'%']
-  ]:[ballistic?[gunName(),1+wingman().ranks[0]]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
+  ]:[ballistic?[gunName(),1+wingman().ranks[0]]:state.run.kit?.id===1?['Tesla coil',active?1+wingman().ranks[2]:0]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
     ['Piercing shot',mask.railGunLevel],['Stun pulse',active?state.player.reflectorLevel:0]];
   gear.forEach(([name,lv],i)=>{
     ctx.fillStyle=lv?'#fff1cd':'#919aa9';

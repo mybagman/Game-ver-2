@@ -6,20 +6,22 @@ import {sfx} from './sound.js';
 const solarTicks=90,shieldRadius=47,panelRadius=60;
 const maxShield=w=>3+2*(w.ranks[4]||0);
 const range=w=>200+60*w.ranks[0];
-const bonus=w=>Math.round((20+10*(w.ranks[3]||0))*w.charge/(4*solarTicks));
+// Panel progress alone sets the return bonus. Absorbed shots extend the
+// coil's lifetime, and firing the coil never spends the pilot's boost.
+export const returnBonus=w=>Math.floor((20+10*(w.ranks[3]||0))*w.sun/solarTicks);
 
 export function startCoil(w){
-  Object.assign(w,{phase:'panels',sun:0,absorbed:0,charge:0,remaining:0,arcs:[]});
+  Object.assign(w,{phase:'panels',sun:0,absorbed:0,returnBoost:0,remaining:0,arcs:[]});
 }
 export function dockCoil(w){
   const p=s.player;
   if(w.phase==='return'){
-    const gain=bonus(w);
+    const gain=w.returnBoost;
     if(gain&&p.boostMeter<p.maxBoostMeter){
       p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+gain);
       s.run.notice='Glitch docked • Boost restored';s.run.until=s.frameCount+80;
     }
-    w.phase=null;w.charge=0;
+    w.phase=null;w.returnBoost=0;
   }
   // Missing charges persist through deployment. Toggling cannot repair the shield.
   if(w.missing&&++w.repair>=120){w.missing--;w.repair=0;}
@@ -27,7 +29,7 @@ export function dockCoil(w){
 export function coilStatus(k,w){
   if(s.run.guard)return k.docked?'Shield '+(maxShield(w)-(w.missing||0))+'/'+maxShield(w):'Returning';
   if(w.phase==='panels')return 'Charging '+Math.floor(w.sun*100/solarTicks)+'%';
-  return w.remaining?'Coil '+(w.remaining/60).toFixed(1)+'s':'Empty • Recall';
+  return w.remaining?'Full • Coil '+(w.remaining/60).toFixed(1)+'s':'Recall for boost';
 }
 export function absorb(k,w,l){
   if(s.run.guard){
@@ -36,15 +38,15 @@ export function absorb(k,w,l){
     w.missing=(w.missing||0)+1;w.flash=s.frameCount;
   }else{
     if(w.phase!=='panels'||w.absorbed>=3||Math.hypot(l.x-s.goldStar.x,l.y-s.goldStar.y)>panelRadius)return false;
-    w.absorbed++;w.charge+=60;
+    w.absorbed++;
   }
   return true;
 }
 export function coilTick(w){
   if(w.phase==='panels'){
-    w.sun++;w.charge+=4;
+    w.sun++;
     if(w.sun<solarTicks)return;
-    w.phase='coil';w.started=s.frameCount;w.remaining=w.charge*(1+w.ranks[1]*.25);w.pulse=0;
+    w.phase='coil';w.remaining=(4*w.sun+60*w.absorbed)*(1+w.ranks[1]*.25);w.pulse=0;
   }
   if(!w.remaining)return;
   w.remaining--;
@@ -86,9 +88,9 @@ export function drawCoil(c,k,w){
   }else if(w.phase==='panels'||w.remaining){
     c.translate(g.x,g.y);
     const collecting=w.phase==='panels';
-    const unfold=collecting?Math.min(1,w.sun/16):Math.max(0,1-(s.frameCount-w.started)/16);
+    const unfold=Math.min(1,w.sun/16,(solarTicks-w.sun)/16);
     c.save();c.rotate(-.26);
-    for(const side of [-1,1]){
+    if(collecting)for(const side of [-1,1]){
       c.save();c.scale(side,1);
       const width=8+35*unfold;
       c.fillStyle='#143779';c.strokeStyle='#7bf7ff';c.lineWidth=1.6;
@@ -96,12 +98,10 @@ export function drawCoil(c,k,w){
       c.beginPath();
       for(let i=1;i<4;i++){const x=18+width*i/4;c.moveTo(x,-15);c.lineTo(x,15);}
       c.moveTo(18,0);c.lineTo(18+width,0);c.stroke();
-      if(collecting){
-        c.fillStyle='#caffff';
-        for(let i=0;i<6;i++){
-          const y=(t*2+17*i)%58;
-          c.globalAlpha=y/58;c.beginPath();c.arc(21+i*6,y-68,1.7,0,Math.PI*2);c.fill();
-        }
+      c.fillStyle='#caffff';
+      for(let i=0;i<6;i++){
+        const y=(t*2+17*i)%58;
+        c.globalAlpha=y/58;c.beginPath();c.arc(21+i*6*unfold,y-68,1.7,0,Math.PI*2);c.fill();
       }
       c.restore();
     }

@@ -8,7 +8,7 @@ const lessons=[
   ['Glitch fires from the side. Upgrade its guns and rockets.',
    'Dock to refill ammo, reload faster and block shots.'],
   ['Panels charge up, then zap nearby ships. Shots add time.',
-   'Call back for boost and a shield. Recall when empty.'],
+   'Panels closed? Recall for the full boost bonus and a shield.'],
   ['Point your ship. Glitch flies ahead.',
    'Zip to Glitch. Smash ships in your way!'],
   ['Glitch catches shots. Fly out of danger!',
@@ -34,7 +34,7 @@ function film(c,id,x,y,w){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?97:id===1?95:id===0?93:91),import.meta.url).href;
+        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?97:id===1?98:id===0?93:91),import.meta.url).href;
         v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }

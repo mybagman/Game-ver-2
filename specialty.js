@@ -242,10 +242,9 @@ export function primary(a,boost,fused=false){
   k.salvos=(k.salvos||0)+1;
   if(!k.id&&level(6)&&k.salvos%(6-level(6))===0)
     for(const side of [-1,1])shot(p,a+side*Math.PI/2,4);
-  if(k.id){
-    if(fused||k.sync&&k.salvos%5===0)
-      for(let j=-2;j<=2;j++)shot(s.goldStar,a+j*.18,fused?3:1.2,{color:'#ed99ff',size:8});
-    if(fused)shot(p,a,9,{beam:true,color:'#fff',pierces:3},20);
+  if(k.id&&fused){
+    for(let j=-2;j<=2;j++)shot(s.goldStar,a+j*.18,3,{color:'#ed99ff',size:8});
+    shot(p,a,9,{beam:true,color:'#fff',pierces:3},20);
   }
   return cycle;
 

@@ -174,7 +174,7 @@ export function workshopChoices(){
     return picks.length?picks:[{name:'Fleet complete',complete:true,desc:'All drones fully upgraded.',hint:'Ready for launch.'}];
   }
   const items=[...specialtyItems(),...weapons(),...equipment()].filter(item=>{
-    if(k.id===0&&item.key==='blueCannonLevel')return false;
+    if(k.id<=1&&item.key==='blueCannonLevel')return false;
     if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
     if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
     if(item.name==='Blast radius'&&!k.mods[8]&&!k.mods[3]&&!k.mounts.some(m=>m.i===4))return false;

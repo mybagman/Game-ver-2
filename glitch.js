@@ -1,5 +1,5 @@
 // One tactical order per ship. Ammo refills on docking, never on recall.
-import {startCoil,dockCoil,coilTick,coilStatus,absorb,drawCoil} from './tesla.js';
+import {returnBonus,startCoil,dockCoil,coilTick,coilStatus,absorb,drawCoil} from './tesla.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 const gunNames=['Machine gun','Twin guns','Gatling gun'];
@@ -10,7 +10,7 @@ export const orders=[
   {name:'Flank',color:'#ffb25a',desc:'Glitch attacks from the side. Call back for ammo.',
    nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst'],
      ['Reload assist','Hold: reload faster'],['Point defence','Hold: block shots more often']]},
-  {name:'Tesla',color:'#56f5d5',desc:'Panels charge up. Lightning hits nearby ships.',
+  {name:'Tesla',color:'#56f5d5',desc:'Panels shut? Recall for full boost bonus.',
    nodes:[['Coil range','Reach 60 px farther'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
      ['Charge bonus','Get more boost on return'],['Shield strength','Block 2 more shots on Hold']]},
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
@@ -52,7 +52,7 @@ export function supportChoices(){
         'Glitch copies each role. +'+25*next+'% damage, +'+next+' heal or blocks.'][i];
     }else if(hold&&s.run.kit.id===1){
       const next=Math.min(rank+1,max);
-      desc=i===3?'Get '+(20+10*next)+' boost from a full solar charge.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
+      desc=i===3?'Get '+(20+10*next)+' boost when the panels close.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
     }else if(hold){
       const next=Math.min(rank+1,max);
       desc=i===3?'Reload '+reloadBonus(next)+'% faster.':'Block a shot every '+(blockDelay(next)/60).toFixed(1)+' seconds.';
@@ -69,7 +69,7 @@ export function supportChoices(){
 }
 export function resetStation(){
   const w=s.run.kit?.wingman;
-  if(w)Object.assign(w,{phase:null,remaining:0,charge:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null});
+  if(w)Object.assign(w,{phase:null,remaining:0,returnBoost:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null});
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const limit=(x,max)=>Math.max(20,Math.min(max-20,x));
@@ -97,6 +97,7 @@ export function deployed(){
   return !!s.run.kit&&!s.run.guard&&available();
 }
 export function gunRank(){
+  if(s.run.kit?.id===1)return 0;
   const rank=s.goldStar.blueCannonLevel||0;
   return deployed()?rank:Math.min(1,rank);
 }
@@ -168,7 +169,7 @@ export function switchOrder(){
     notice(order.name.toUpperCase()+'  /  '+order.desc);
     sfx('switch');return;
   }
-  const live=available(),n=w.stored,charge=w.charge;
+  const live=available(),n=w.stored,boost=k.id===1?returnBonus(w):0;
   r.guard=true;
   let result='HOLD · Glitch returning',tow;
   if(live&&k.id===2&&distance(p,g)>35){
@@ -181,7 +182,7 @@ export function switchOrder(){
   }
   if(k.id===3)w.cooldown=t+180;
   resetStation();w.tow=tow;
-  if(k.id===1&&live){w.phase='return';w.charge=charge;}
+  if(k.id===1&&live){w.phase='return';w.returnBoost=boost;}
   notice(result);sfx('switch');
 }
 // Only the initial load and physical docking can refill these stores.
