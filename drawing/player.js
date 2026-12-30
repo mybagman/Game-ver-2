@@ -1,9 +1,24 @@
+import {energyDocked} from '../tesla.js';
 import {hull} from './hulls.js';
 import {appearance} from '../mastery.js';
 import {colors,active,depth} from '../progression.js';
 import { apex } from '../voltron.js';
-import { shape,armament } from './ronin.js';
+import { shape,armament,mask } from './ronin.js';
 import * as state from '../state.js';
+
+// A rigid cradle bridges the twin reactors and grips the folded mask.
+function drawEnergyDock(c){
+  shape(c,'#08142c',-5,9,5,9,10,20,0,33,-10,20);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    shape(c,'#08142c',7,9,12,9,16,17,15,26,7,31,6,26,10,18);
+    shape(c,'#87a4c8',8,10,11,10,15,18,14,25,8,29,9,25,12,18);
+    shape(c,'#e3faff',8,10,11,10,15,18,13,18);
+    shape(c,'#37fff2',12,20,14,20,13,24,9,27,9,25,12,23);
+    c.restore();
+  }
+  mask(c,0,21,23);
+}
 
 // Compact roadster interceptor. The steep windscreen sits behind a long
 // vented bonnet. Slim winglets double as the engine nacelles.
@@ -117,6 +132,7 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
     }
   }
   ctx.save();ctx.translate(0,11);ctx.scale(.9,.73);armament(ctx,player.gear,player.aura);ctx.restore();
+  if(player===state.player&&energyDocked())drawEnergyDock(ctx);
   if(zoom>1){
     ctx.fillStyle=ink;ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,2.55,0,Math.PI*2);ctx.fill();

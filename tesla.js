@@ -86,6 +86,13 @@ export function coilTick(w){
   for(const enemy of hits)s.damageEnemy(enemy,12*s.run.damage,'energy',{glitchShot:true});
 }
 
+// Draw the docked mask once in the ship's local coordinates, including phone zoom.
+export function energyDocked(){
+  const {run:r,goldStar:g,player:p}=s;
+  return r.kit?.id===1&&r.guard&&r.kit.docked&&g.alive&&g.health>0&&
+    !g.voltronMerged&&!p.voltronMode&&p.health>0&&!(r.empUntil>s.frameCount);
+}
+
 export function drawCoil(c,k,w){
   const {player:p,goldStar:g,frameCount:t}=s;
   c.save();

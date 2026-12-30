@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import * as s from '../state.js';
 import {switchOrder,wingman,orderName,orders,orderStatus,capture,recallReady,gunRank} from '../glitch.js';
 import {primary,specialtyItems,specialtyTick} from '../specialty.js';
+import {drawGoldStar} from '../drawing/goldstar.js';
 import {updateGoldStar} from '../goldstar.js';
 import {updatePlayerMovement} from '../updates.js';
 import {updateLightning} from '../collisions.js';
@@ -141,6 +142,31 @@ for(let rank=0;rank<=3;rank++){
   assert.equal(p.boostMeter,55+reserve);assert.equal(p.maxBoostMeter,100+20*rank);
   assert(!capture(p)); // Redeploying cannot refill the depleted shield.
 }
+// The mask transfers from its own sprite to the player's hull only on arrival.
+{
+  const energy=start(1),draws=[];
+  const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{
+    get:(o,key)=>o[key]??((...args)=>draws.push([key,...args]))
+  });
+  const old=s.ctx;s.setCtx(ctx);
+  function checkDock(attached){
+    assert.equal(energy.docked,attached);
+    draws.length=0;
+    drawGoldStar();
+    const masks=()=>draws.filter(([op,x,y])=>op==='moveTo'&&x===-1&&y===-72).length;
+    assert.equal(masks(),attached?0:2);
+    drawPlayer8Bit(ctx,p,2.1);
+    assert.equal(masks(),2);
+  }
+  step(12);checkDock(true);
+  switchOrder();step(20);checkDock(false);
+  switchOrder();step(1);checkDock(false);
+  step(20);checkDock(true);
+  p.rotation=0;step(1);checkDock(true);
+  s.setCtx(old);
+}
+console.log('PASS Energy mask transfers to the hull on docking and releases for Tesla');
+
 // Panel closure is the exact full-bonus threshold. Shots affect runtime only.
 for(const rank of [0,1,2,3])for(const [ticks,expected] of [[45,25],[89,49],[90,50],[180,50]]){
   const energy=start(1);wingman().ranks[3]=rank;

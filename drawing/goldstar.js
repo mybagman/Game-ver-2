@@ -1,3 +1,4 @@
+import {energyDocked} from '../tesla.js';
 import {deployed,gunRank} from '../glitch.js';
 import {drawOrder} from '../glitch.js';
 import {hasPickups,depth} from '../progression.js';
@@ -12,6 +13,7 @@ export function drawGoldStar() {
   const ctx = state.ctx;
   
   drawOrder(ctx);
+  if(energyDocked())return;
   // Draw collecting indicator
   if (gs.collecting) {
     const progress = 1 - (gs.collectTimer / state.GOLD_STAR_PICKUP_FRAMES);
