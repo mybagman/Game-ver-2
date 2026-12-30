@@ -1,3 +1,4 @@
+import {towStep} from './glitch.js';
 import {flight} from './ballistics.js';
 import {fireRate,breakStreak,beamStep,disperse,powerOffline,laserDrawing} from './arsenal.js';
 import {primary,mobility} from './specialty.js';
@@ -88,7 +89,8 @@ export function updatePlayerMovement() {
   if(touch.move)({x:dirX,y:dirY}=touch.move);
 
   // Track if player is moving
-  const isMoving = dirX !== 0 || dirY !== 0;
+  const towing=state.run.kit?.wingman?.tow;
+  const isMoving = !towing&&(dirX !== 0 || dirY !== 0);
   
   if (isMoving) {
     const mag = Math.hypot(dirX, dirY) || 1;
@@ -134,7 +136,8 @@ export function updatePlayerMovement() {
     pilot.vx*=.45;pilot.vy*=.45;
     state.run.glideX*=.82;state.run.glideY*=.82;
   }
-  if(state.wave===2||state.wave===3)drift(pilot,startX,startY);
+  if(towing)towStep();
+  else if(state.wave===2||state.wave===3)drift(pilot,startX,startY);
   // Smoothly interpolate rotation towards target
   const rotationSpeed = 0.15; // How fast the ship rotates
   let rotationDiff = state.player.targetRotation - state.player.rotation;

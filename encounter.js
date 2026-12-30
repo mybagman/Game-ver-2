@@ -1,3 +1,4 @@
+import {resetStation} from './glitch.js';
 // Boss entries use simulation ticks. The pilot keeps steering while the guns are locked.
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -16,6 +17,7 @@ export function approachBoss(){
     s.lightningStrikes,s.reflectionEffects,s.minionsToAdd,s.redPunchEffects])group.length=0;
   if(r.yard)Object.assign(r.yard,{scrap:[],shards:[],gate:null,chain:null,blades:[],mist:null,mistSlow:0});
   r.glideX=r.glideY=r.empUntil=0;r.salvo=null;s.setShootCooldown(0);
+  if(s.run.kit){resetStation();s.run.guard=true;}
   if(r.kit){
     r.kit.link=null;r.kit.muzzle=null;r.kit.decoy=null;r.kit.cloak=0;r.kit.charges?.clear();
   }
