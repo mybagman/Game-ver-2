@@ -65,6 +65,41 @@ export function commanderItems(k,row){
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mod=(k,i)=>k.mods[i]||0;
+// Docked Glitch works from the carrier socket. Its role timers live outside
+// the flight roster so they survive recall without adding targets or ships.
+function linked(k){
+  return s.run.guard&&k.docked&&!k.homeFleet&&!s.player.voltronMode&&!s.goldStar.voltronMerged;
+}
+function interval(k,ticks){
+  const rank=linked(k)?k.wingman?.ranks[3]||0:0;
+  return Math.round(ticks/(1+.15*rank));
+}
+function chargeShield(k,d,t){
+  const shield=d.role===1;
+  d.radius=(shield?26+mod(k,2)*6:44)+4*(d.master||0);
+  if(t>=d.block&&!d.charge)d.charge=(shield?1:3+mod(k,8))+(d.master||0);
+}
+function masterRoles(k,g,t){
+  const rank=linked(k)&&k.wingman?.ranks[4];
+  if(!rank)return null;
+  const copies=k.master??=[];
+  for(const role of k.types){
+    let d=copies.find(q=>q.role===role);
+    if(!d){
+      d={role,health:1,block:0,charge:0,next:t};
+      // Give a dual repair pulse priority over a single repair.
+      if(role===5)copies.unshift(d);else copies.push(d);
+    }
+    // Upgrading a charged shield adds only the new capacity.
+    if(d.charge)d.charge+=rank-d.master;
+    d.x=g.x;d.y=g.y;d.master=rank;
+    if(role%3===1){
+      d.ward=s.player;
+      chargeShield(k,d,t);
+    }
+  }
+  return copies;
+}
 function incoming(d,lookahead,claimed){
   let best=lookahead,shot;
   for(const l of s.lightning){
@@ -83,8 +118,8 @@ function evade(k,d,t,speed,command=0){
   }
   if(t<d.bankUntil){d.goalX+=65*Math.cos(d.bank);d.goalY+=65*Math.sin(d.bank);}
 }
-function service(d,p,units,n,all,t){
-  // A ship accepts one service pulse per second, even with six drones.
+function service(k,d,p,units,n,all,t){
+  // Keep the receiver cooldown shared, including Glitch's own pulses.
   const hurt=q=>q.health>0&&q.health<q.maxHealth&&t>=(q.serviceAt||0);
   let recipient=hurt(p)?p:null;
   for(const q of units)if(hurt(q)&&(!recipient||q.health/q.maxHealth<recipient.health/recipient.maxHealth))recipient=q;
@@ -92,7 +127,7 @@ function service(d,p,units,n,all,t){
   d.links=all?[p,...units].filter(hurt):[recipient];d.linkEnd=t+20;
   for(const q of d.links){
     q.health=Math.min(q.maxHealth,q.health+n);
-    q.serviceAt=t+60;
+    q.serviceAt=t+interval(k,60);
   }
   return true;
 }
@@ -138,15 +173,15 @@ function counterfire(k,active,enemy,t,shot,pulse){
   const gun=bulwark||(k.counter>=(k.types.length===1?2:3)&&shield);
   if(gun&&t>=(k.counterAt||0)){
     if(bulwark)gun.charged=false;else k.counter=0;
-    k.counterAt=t+48;
-    shot(gun,Math.atan2(enemy.y-gun.y,enemy.x-gun.x),bulwark?28:24,{
+    k.counterAt=t+interval(k,48);
+    shot(gun,Math.atan2(enemy.y-gun.y,enemy.x-gun.x),(bulwark?28:24)*(1+.25*(gun.master||0)),{
       drone:true,beam:true,pierces:bulwark?2:0,color:roles[gun.role][2],size:9},18);
     pulse(gun,34,roles[gun.role][2]);
   }
   if(k.network>=4&&shield&&t>=(k.linkAt||0)){
     const repair=active.find(d=>d.role===2);
     if(!repair)return;
-    k.network=0;k.linkAt=t+120;
+    k.network=0;k.linkAt=t+interval(k,120);
     for(const unit of [shield,s.goldStar,repair]){
       const color=unit===s.goldStar?'#ffe77d':roles[unit.role][2];
       shot(unit,Math.atan2(enemy.y-unit.y,enemy.x-unit.x),13,
@@ -265,8 +300,7 @@ export function fleet(k,p,t,shot,target,pulse){
     }
     active.push(d);
     if(role%3===1){
-      d.radius=role===1?26+mod(k,2)*6:44;
-      if(t>=d.block&&!d.charge)d.charge=role===1?1:3+mod(k,8);
+      chargeShield(k,d,t);
     }else wing.drones.push(d);
   }
   // The carrier squad only flies in Hold.
@@ -308,26 +342,33 @@ export function fleet(k,p,t,shot,target,pulse){
     if(d.anchored)steer(d,d.x,d.y,0,null);
   }
   flock(active,s.canvas,47);
-  counterfire(k,active,enemy,t,shot,pulse);
+  const master=masterRoles(k,g,t);
+  // Share this list across actions and projectile checks, never steering.
+  const support=k.supportUnits??=[];
+  support.length=0;
+  if(master)support.push(...master);
+  support.push(...active);
+  counterfire(k,support,enemy,t,shot,pulse);
   // One shared burst per window. Healing remains available while boosted.
   if(enemy&&p.health>=p.maxHealth&&t>=(k.nextClock||0)){
-    const medic=active.find(d=>d.role===5)||active.find(d=>d.role===2);
+    const medic=support.find(d=>d.role===5)||support.find(d=>d.role===2);
     if(medic){
       k.clockRole=medic.role;k.clockEnd=t+(medic.role===5?120:90);
-      k.nextClock=t+180;
+      k.nextClock=t+interval(k,180);
       pulse(p,62,roles[medic.role][2]);
     }
   }
-  for(const d of wing.drones){
+  for(const d of support){
+    if(d.role%3===1)continue;
     const i=d.role,power=mod(k,i*2),rate=mod(k,i*2+1),boost=p.voltronMode ? .8 : 1;
     if(t>=d.next){
       if(i%3===2){
         const all=i===5;
-        if(service(d,p,[g],all?2+power:3+power,all,t)){
+        if(service(k,d,p,[g],(all?2:3)+power+(d.master||0),all,t)){
           const urgent=all&&mod(k,21)&&(p.health<p.maxHealth*.35||g.health<g.maxHealth*.35);
           link(k);
           if(!all&&mod(k,18))restore(5);
-          d.next=t+Math.round(((all?240:180)-20*rate)*(urgent?.5:1));
+          d.next=t+interval(k,((all?240:180)-20*rate)*(urgent?.5:1));
           pulse(d,all?96:32,roles[i][2]);
         }else d.next=t+12;
       }else{
@@ -335,13 +376,15 @@ export function fleet(k,p,t,shot,target,pulse){
         const mark=k.marked;
         const victim=enemy&&i===0&&t<mark?.siegeMark&&mark.health>0&&!mark.shift&&
           !mark.releasing&&(s.enemies.includes(mark)||s.diamonds.includes(mark))?mark:enemy;
-        if(!victim||t<(k.volleyAt||0))continue;
+        if(!victim||(!d.master&&t<(k.volleyAt||0)))continue;
         const a=Math.atan2(victim.y-d.y,victim.x-d.x),siege=i===3;
-        d.heading=a;k.volleyAt=t+3;
+        d.heading=a;if(!d.master)k.volleyAt=t+interval(k,3);
         const bunker=siege&&mod(k,19);
-        shot(d,a,siege?19+5*power:7+2*power,{drone:true,color:roles[i][2],
+        shot(d,a,(siege?19+5*power:7+2*power)*(1+.25*(d.master||0)),{
+          drone:true,glitchShot:!!d.master,color:d.master?'#ffe77d':roles[i][2],
           siege,attackBit:!siege,missile:siege,homing:siege,heavy:!!bunker,pierces:bunker?2:0,plasma:siege,aoeRadius:siege?64:0},siege?9:13);
-        d.next=t+Math.round((siege?108-18*rate:34-5*rate)*boost/(d.anchored?1.4:1));
+        const crossfire=d.anchored||(d.master&&!siege&&mod(k,16));
+        d.next=t+interval(k,(siege?108-18*rate:34-5*rate)*boost/(crossfire?1.4:1));
       }
     }
   }
@@ -364,9 +407,10 @@ export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
   // Linked shields share a recharge window. Let the drones evade while
   // down, keeping the normal one-hit collision rule for their hulls.
-  for(const d of k.fleet)if(!d.stowed&&s.run.guard&&!k.homeFleet&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
-    if(k.types.includes(2))k.screenAt=t+36-2*mod(k,3);
-    if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .85 : 1);
+  const shields=linked(k)&&k.supportUnits?k.supportUnits:k.fleet;
+  for(const d of shields)if(!d.stowed&&s.run.guard&&!k.homeFleet&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
+    if(k.types.includes(2))k.screenAt=t+interval(k,36-2*mod(k,3));
+    if(!--d.charge)d.block=t+interval(k,(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .85 : 1));
     if(d.role===1){
       k.counter=Math.min(3,(k.counter||0)+1);link(k);
       if(mod(k,17))restore(3);
@@ -403,6 +447,10 @@ export function drawFleet(c,k,t,arc){
       const q=d.ward||g;
       arc({x:q.x+(d.x-q.x)*w,y:q.y+(d.y-q.y)*w},2,d.hunter?huntColor:roles[d.role][2],.85*(1-w));
     }
+  }
+  if(linked(k)&&k.master)for(const d of k.master){
+    if(d.charge&&t>=(k.screenAt||0))arc(g,d.radius,roles[d.role][2],.75,0,Math.PI*2,2.5);
+    if(t<d.linkEnd)for(const q of d.links||[])arc(q,23+(d.linkEnd-t)*.6,roles[d.role][2],.9);
   }
   let pilotCover=false,glitchCover=false;
   for(const d of k.fleet){

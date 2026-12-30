@@ -70,7 +70,7 @@ console.log('PASS portrait tabs, video lifecycle, class switching and confirmati
 
 const skills=orders[0].nodes.map(()=>({classList:{toggle(){}}}));
 node('#skillChoices').querySelectorAll=()=>skills;
-for(const id of [0,1]){
+for(const id of [0,1,4]){
   s.resetGame();preflight(()=>{});select(String(id+1));draw();node('#buyItem').onclick();draw();
   assert.equal(s.run.kit.id,id);
   Object.assign(s.run,{cash:50,cleared:1,preflight:false,page:'dock',supplies:false});
@@ -83,4 +83,4 @@ for(const id of [0,1]){
   }
   assert.deepEqual(wingman().ranks,[0,0,0,1,1]);
 }
-console.log('PASS portrait Ballistics and Energy support buttons');
+console.log('PASS portrait Ballistics, Energy and Commander support buttons');

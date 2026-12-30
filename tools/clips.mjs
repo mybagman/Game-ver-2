@@ -41,7 +41,7 @@ function start(id){
   if(id===1){p.health=p.maxHealth=175;wingman().ranks=[2,1,3,1,1];}
   if(id===2){specialtyItems()[0].install();s.run.twin=1;}
   if(id===3)s.run.triple=1;
-  if(id===4){k.types=[1,2];k.mods[12]=1;wingman().ranks=[3,3,3];}
+  if(id===4){k.types=[1,2];k.mods[12]=1;wingman().ranks=[3,3,3,3,3];p.health=72;}
   if(id!==4)spawnAce([7,8,5,7][id]);
   squad(id===3?9:6);
   if(id===0)k.mods[3]=2;

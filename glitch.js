@@ -18,7 +18,8 @@ export const orders=[
   {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
    nodes:[['Hologram','Distract foes for 0.5s longer'],['Catch field','Catch shots 8 px farther away'],['Reversal','+3 damage per missile']]},
   {name:'Hunt',color:'#ff91d9',desc:'Dock your fleet. Launch three hunters.',
-   nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','More damage and range. Max: explode on death']]}
+   nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','Hit harder and farther. Max: blast on death'],
+     ['Tethered Uplink','Fire, block and heal faster'],['Master Drone','Glitch does each job better']]}
 ];
 export function orderName(){
   const r=s.run;
@@ -46,7 +47,9 @@ export function supportChoices(){
       const next=Math.min(rank+1,max);
       desc=['Replace up to '+next+' lost hunter'+(next===1?'':'s')+' per Hunt.',
         'Dodge sooner. Block a shot every '+(blockDelay(next-1)/60).toFixed(1)+'s.',
-        (9+3*next)+' damage, +'+30*next+' range.'+(next===3?' Explode on death.':'')][i];
+        (9+3*next)+' damage, +'+30*next+' range.'+(next===3?' Explode on death.':''),
+        'Fire, recharge shields and heal '+15*next+'% faster.',
+        'Glitch copies each role. +'+25*next+'% damage, +'+next+' heal or blocks.'][i];
     }else if(hold&&s.run.kit.id===1){
       const next=Math.min(rank+1,max);
       desc=i===3?'Get '+(20+10*next)+' boost from a full solar charge.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
@@ -133,7 +136,7 @@ export function orderStatus(){
   }
   if(k.id===1)return coilStatus(k,w||wingman());
   if(k.id===4){
-    if(guard)return k.docked&&!k.homeFleet?'Docked':'Docking';
+    if(guard)return k.docked&&!k.homeFleet?(w?.ranks[4]?'Master Drone':w?.ranks[3]?'Uplink':'Docked'):'Docking';
     if(!k.homeFleet)return 'Docking';
     return !w.pods&&!k.fleet.some(d=>d.health>0)?'Recall':'Pods '+w.pods;
   }

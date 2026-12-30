@@ -37,7 +37,7 @@ for(let id=0;id<5;id++){
   dockPointer({clientX:120,clientY:48},true);assert(s.run.support);
   select('2');select('enter');assert.equal(s.run.cash,100);
   select('1');select('enter');select('3');select('enter');
-  assert.deepEqual(wingman().ranks,id<=1?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
+  assert.deepEqual(wingman().ranks,id<=1||id===4?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
   assert.equal(k.purchases,0);assert.equal(s.run.path.length,1);
   select('enter');select('enter');
   assert.equal(wingman().ranks[2],2);assert.equal(s.run.cash,40);
@@ -162,6 +162,69 @@ assert.equal(s.aimTarget(),g);bullet(g.x,g.y-28);assert.equal(wingman().stored,1
 switchOrder();assert.equal(s.aimTarget(),p);
 assert(s.bullets.some(b=>b.glitchShot&&b.homing));
 switchOrder();assert(s.run.guard);
+
+// Hold talents are independent from Hunt and use the installed role refits.
+function supportFleet(types,up,master){
+  const k=start(4);
+  k.types=types;
+  wingman().ranks=[0,0,0,up,master];
+  Object.assign(g,{x:p.x,y:p.y+22});
+  p.health=g.health=40;
+  p.serviceAt=g.serviceAt=0;
+  return k;
+}
+for(let rank=0;rank<=3;rank++){
+  const duration=ticks=>Math.round(ticks/(1+.15*rank));
+  const guns=supportFleet([0,3],rank,rank);
+  guns.mods[0]=guns.mods[6]=1;guns.mods[19]=1;
+  step(1);assert(guns.docked);
+  assert.equal(guns.fleet.length,4);
+  assert.equal(guns.fleet[0].next-s.frameCount,duration(34));
+  assert.equal(guns.fleet[0].flockSpeed,7.5);
+  const shots=s.bullets.filter(b=>b.glitchShot);
+  assert.equal(shots.length,rank?2:0);
+  if(rank){
+    assert(shots.every(b=>b.x===g.x&&b.y===g.y));
+    assert.equal(shots[0].damage,9*(1+.25*rank));
+    assert.equal(shots[1].damage,24*(1+.25*rank));
+    assert(shots[1].siege&&shots[1].homing&&shots[1].pierces===2);
+    assert.equal(guns.master[1].next-s.frameCount,duration(108));
+  }
+  const medics=supportFleet([2,5],rank,rank);
+  if(!rank)g.health=g.maxHealth;
+  medics.mods[10]=1;step(1);
+  assert.equal(p.serviceAt-s.frameCount,duration(60));
+  if(rank){
+    assert.equal(p.health,43+rank);assert.equal(g.health,43+rank);
+    assert.equal(medics.master[0].next-s.frameCount,duration(240));
+  }else assert.equal(p.health,43);
+  const repair=supportFleet([2],rank,rank);
+  p.health=10;repair.mods[4]=1;step(1);
+  assert.equal(p.health,14+rank);
+  assert.equal((rank?repair.master:repair.fleet)[0].next-s.frameCount,duration(180));
+  const screens=supportFleet([1,4],rank,rank);
+  screens.mods[8]=1;step(1);
+  const [screen,wall]=rank?screens.master:screens.fleet;
+  assert.equal(screen.charge,1+rank);assert.equal(wall.charge,4+rank);
+  for(let j=0;j<5+rank*2;j++)bullet(g.x,g.y);
+  assert.equal(screen.block-s.frameCount,duration(55));
+  assert.equal(wall.block-s.frameCount,duration(128));
+  assert(wall.charged);step(1);
+  assert(s.bullets.some(b=>b.beam&&b.damage===28*(1+.25*rank)));
+}
+const linkedFleet=supportFleet([0,2],3,3);
+g.x=150;step(5);assert(!linkedFleet.master);
+step(55);assert.equal(linkedFleet.master.length,2);
+switchOrder();step(60);assert(linkedFleet.homeFleet);
+p.health=25;s.clearBullets();step(180);
+assert.equal(p.health,25);assert(s.bullets.every(b=>!b.attackBit));
+Object.assign(linkedFleet.fleet[0],{x:25,y:25});
+Object.assign(g,{x:p.x,y:p.y+22});
+switchOrder();step(20);assert(linkedFleet.docked&&linkedFleet.homeFleet);
+assert.equal(p.health,25);
+step(90);assert(!linkedFleet.homeFleet&&p.health>25);
+assert(s.bullets.some(b=>b.attackBit&&b.glitchShot));
+console.log('PASS Tethered Uplink and Master Drone at all ranks, both slots, six roles and docking gates');
 
 // Both squads benefit from Flight Control. Glitch still moves at seven.
 for(const hunting of [false,true])for(let rank=0;rank<=3;rank++){

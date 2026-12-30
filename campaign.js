@@ -552,8 +552,8 @@ function statsCircle(c,id,ink){
   c.restore();
 }
 
-const choiceWidth=()=>s.run.support&&s.run.kit.id<=1?936/5:312;
-const treeName=k=>orders[k.id].name+(k.id<=1?' + Hold':'');
+const choiceWidth=()=>936/(s.run.support?orders[s.run.kit.id].nodes.length:3);
+const treeName=k=>orders[k.id].name+(orders[k.id].nodes.length>3?' + Hold':'');
 function choiceCard(c,item,count){
   const r=s.run;
   if(item.starter){

@@ -16,7 +16,7 @@ const lessons=[
   ['Your drones dock. Three hunters fly out and attack one ship.',
    'Hunters dock. Your own drones fly out again.']
 ];
-export const tips=id=>id===1?'Range unlocks both coil upgrades. Hold upgrades are always open.':id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
+export const tips=id=>id===4?'Pods unlock Hunt skills. Hold skills work when docked.':id===1?'Range unlocks both coil upgrades. Hold upgrades are always open.':id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
 export const tabs=['How to play','Upgrades','Stats'];
 export function notes(item,tab){
   const id=item.classId,order=orders[id];
@@ -34,7 +34,7 @@ function film(c,id,x,y,w){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?96:id===1?95:id===0?93:91),import.meta.url).href;
+        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?97:id===1?95:id===0?93:91),import.meta.url).href;
         v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }
@@ -95,7 +95,7 @@ export function briefing(c,item,tab,touch,portrait,stats){
     text('Starting ratings out of 5',736,405,18,dim,290);
     text(item.hint,736,454,18,color,290);
   }else{
-    const compact=id<=1&&tab===1;
+    const compact=orders[id].nodes.length>3&&tab===1;
     let y=156;
     for(const [heading,body] of notes(item,tab)){
       text(heading.toUpperCase(),591,y,18,color,287,'left');
