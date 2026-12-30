@@ -7,7 +7,8 @@ export function gunName(){return gunNames[wingman().ranks[0]];}
 
 export const orders=[
   {name:'Flank',color:'#ffb25a',desc:'Glitch attacks from the side. Call back for ammo.',
-   nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst']]},
+   nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst'],
+     ['Reload assist','Hold: reload faster'],['Point defence','Hold: block shots more often']]},
   {name:'Conduit',color:'#56f5d5',desc:'Catch shots on the line. Call back for boost.',
    nodes:[['Capacitor','Catch 1 more shot'],['Dynamo','Get 2 more boost per shot'],['Wide net','Widen the line by 4 px']]},
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
@@ -24,23 +25,32 @@ export function orderName(){
 export function wingman(){
   const k=s.run.kit;
   if(!k.wingman){
-    k.wingman={ranks:[0,0,0],side:1,next:0,cooldown:0,stored:0};
+    k.wingman={ranks:orders[k.id].nodes.map(()=>0),side:1,next:0,cooldown:0,stored:0};
     if(k.id===0)rearm(k.wingman);
   }
   return k.wingman;
 }
+export const reloadBonus=rank=>35+15*rank;
+export const blockDelay=rank=>36-6*rank;
+export function reloadRate(k){
+  return k.docked&&k.sync?1+reloadBonus(k.wingman?.ranks[3]||0)/100:1;
+}
 export function supportChoices(){
   const order=orders[s.run.kit.id],{ranks}=wingman();
   return order.nodes.map(([name,desc],i)=>{
-    const rank=ranks[i],locked=i>0&&!ranks[0],max=i?3:2;
+    const rank=ranks[i]||0,hold=i>=3,locked=i>0&&!hold&&!ranks[0],max=i?3:2;
+    if(hold){
+      const next=Math.min(rank+1,max);
+      desc=i===3?'Reload '+reloadBonus(next)+'% faster.':'Block a shot every '+(blockDelay(next)/60).toFixed(1)+' seconds.';
+    }
     if(s.run.kit.id===0&&i<2){
       name=(i?rocketNames:gunNames)[Math.min(rank+1,max)];
       desc=(i?['Fire one rocket at a time','Fire two rockets together','Both rockets chase enemies']:
         ['Fire two bullets together','Fire faster with stronger shots'])[Math.min(rank,max-1)];
     }
-    return {name,desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
+    return {name,hold,desc:hold?desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
       cost:locked||rank>=max?undefined:[15,30,45][rank],
-      hint:locked?'Unlock '+order.nodes[0][0]+' first':order.desc};
+      hint:hold?'Works only when Glitch is docked.':locked?'Unlock '+order.nodes[0][0]+' first':order.desc};
   });
 }
 export function resetStation(){
@@ -191,7 +201,7 @@ function burst(w,e){
 }
 export function coverFire(){
   const w=wingman(),p=s.player,t=s.frameCount;
-  if(!available()||t<w.coverAt)return;
+  if(!s.run.guard||!s.run.kit.docked||!available()||t<w.coverAt)return;
   // Intercept one approaching round whose current path crosses the hull.
   let hit,nearest=145;
   for(const l of s.lightning){
@@ -203,7 +213,7 @@ export function coverFire(){
   }
   if(!hit)return;
   s.filterLightning(l=>l!==hit);
-  w.coverAt=t+36;
+  w.coverAt=t+blockDelay(w.ranks[4]||0);
   w.intercept={x:hit.x,y:hit.y,t};
   s.run.kit.effects.push({...w.intercept,r:19,color:orders[0].color});
 }

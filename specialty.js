@@ -1,4 +1,4 @@
-import {deploy,orderStatus,dockWingman,coverFire} from './glitch.js';
+import {deploy,orderStatus,dockWingman,coverFire,reloadRate} from './glitch.js';
 import {arm,cool,recoil,finishReload} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,atmosphere,powerOffline,laserDrawing} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
@@ -602,7 +602,7 @@ export function specialtyTick(){
     for(const m of k.mounts){
       cool(m);
       if(!m.reload||p.voltronMode)continue;
-      m.reload=Math.max(0,m.reload-(k.sync?1.35:1));
+      m.reload=Math.max(0,m.reload-reloadRate(k));
       if(!m.reload){finishReload(m);sfx('magazine');}
     }
     if(online&&r.guard&&k.docked&&!p.voltronMode)coverFire();
@@ -672,7 +672,7 @@ export function drawSpecialty(c,hud=true){
     for(const e of group)if(t<e.breachEnd&&e.health>0)
       arc(e,(e.size||48)/2+8,k.tint,.95,-Math.PI/2,Math.PI*2*(e.breachEnd-t)/120-Math.PI/2,3);
   if(!hud){c.restore();return;}
-  const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(k.sync?81:60)):m.ammo).join(' / ')):
+  const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(60*reloadRate(k))):m.ammo).join(' / ')):
     k.id===1&&k.empty?'WEAPONS OFFLINE':
     k.id===1?(p.voltronMode?'Unlimited':'Boost '+Math.ceil(p.boostMeter)+(level(8)?' • Momentum '+k.heat+'%':'')):
     k.id===2?(k.tank==='Soak'?'Soak • Ram '+(p.ramModeCooldown?Math.ceil(p.ramModeCooldown/60)+'s':'ready'):

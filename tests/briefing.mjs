@@ -67,3 +67,17 @@ buttons[1].onclick();draw();assert.match(node('#itemInfo').textContent,/Wide net
 buttons[2].onclick();draw();assert.match(node('#itemInfo').textContent,/Speed/);
 node('#buyItem').onclick();assert.equal(s.run.kit.id,1);assert(videos.at(-1).paused);
 console.log('PASS portrait tabs, video lifecycle, class switching and confirmation');
+
+const skills=orders[0].nodes.map(()=>({classList:{toggle(){}}}));
+node('#skillChoices').querySelectorAll=()=>skills;
+s.resetGame();preflight(()=>{});draw();node('#buyItem').onclick();draw();
+Object.assign(s.run,{cash:50,cleared:1,preflight:false,page:'dock',supplies:false});
+select('g');draw();
+for(const i of [3,4]){
+  assert.equal(skills[i].hidden,false);
+  skills[i].onclick();draw();
+  assert.match(node('#itemTitle').textContent,/Hold/);
+  node('#buyItem').onclick();draw();
+}
+assert.deepEqual(wingman().ranks,[0,0,0,1,1]);
+console.log('PASS portrait Ballistics support buttons');

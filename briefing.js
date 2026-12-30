@@ -16,7 +16,7 @@ const lessons=[
   ['All drones attack one ship. No new drones until Glitch docks.',
    'Call back after a kill to clear nearby shots.']
 ];
-export const tips=['Buy the first upgrade to unlock the next two.','Each level costs 15, 30 or 45 salvage.'];
+export const tips=id=>id===0?'Twin guns unlock rockets and ammo. Hold upgrades are always open.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
 export const tabs=['How to play','Upgrades','Stats'];
 export function notes(item,tab){
   const id=item.classId,order=orders[id];
@@ -95,12 +95,14 @@ export function briefing(c,item,tab,touch,portrait,stats){
     text('Starting ratings out of 5',736,405,18,dim,290);
     text(item.hint,736,454,18,color,290);
   }else{
+    const compact=id===0&&tab===1;
     let y=156;
     for(const [heading,body] of notes(item,tab)){
       text(heading.toUpperCase(),591,y,18,color,287,'left');
-      y=paragraph(body,591,y+25,tab===1?18:20,287)+32;
+      if(compact){text(body,591,y+21,17,white,287,'left');y+=49;}
+      else y=paragraph(body,591,y+25,tab===1?18:20,287)+32;
     }
-    const hint=tab===1?tips.join(' '):
+    const hint=tab===1?tips(id):
       (touch?'Tap Glitch':'Press Q')+' once to send out. Again to call back.';
     paragraph(hint,591,Math.max(y,406),16,288);
   }

@@ -37,7 +37,7 @@ for(let id=0;id<5;id++){
   dockPointer({clientX:120,clientY:48},true);assert(s.run.support);
   select('2');select('enter');assert.equal(s.run.cash,100);
   select('1');select('enter');select('3');select('enter');
-  assert.deepEqual(wingman().ranks,[1,0,1]);assert.equal(s.run.cash,70);
+  assert.deepEqual(wingman().ranks,id===0?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
   assert.equal(k.purchases,0);assert.equal(s.run.path.length,1);
   select('enter');select('enter');
   assert.equal(wingman().ranks[2],2);assert.equal(s.run.cash,40);
@@ -49,6 +49,33 @@ for(let id=0;id<5;id++){
   s.run.empUntil=s.frameCount+60;switchOrder();switchOrder();assert(s.run.guard);
 }
 assert.equal(outlines.size,5);
+for(let rank=0;rank<=3;rank++){
+  const kit=start(0);
+  Object.assign(kit,{steps:0,purchases:0,shown:{}});
+  Object.assign(s.run,{cash:200,cleared:1});
+  s.setWaveTransition(true);select('u');select('g');
+  for(const x of [685,874]){
+    dockPointer({clientX:x,clientY:110},true);
+    for(let i=0;i<rank;i++)select('enter');
+    if(rank===3)select('enter');
+  }
+  assert.deepEqual(wingman().ranks,[0,0,0,rank,rank]);
+  assert.equal(s.run.cash,200-2*[0,15,45,90][rank]);
+  select('g');select('l');s.setWaveTransition(false);
+  step(10);assert(kit.docked);
+  const mount=kit.mounts[0];
+  mount.reload=100;step(1);
+  assert.equal(mount.reload,100-[1.35,1.5,1.65,1.8][rank]);
+  const incoming=()=>s.pushLightning({x:p.x,y:p.y-70,dx:0,dy:3});
+  incoming();incoming();step(1);assert.equal(s.lightning.length,1);
+  step([36,30,24,18][rank]-1);assert.equal(s.lightning.length,1);
+  step(1);assert.equal(s.lightning.length,0);
+  switchOrder();incoming();step(60);assert.equal(s.lightning.length,1);
+  switchOrder();mount.reload=100;step(1);
+  assert.equal(mount.reload,99);assert.equal(s.lightning.length,1);
+  step(100);assert.equal(s.lightning.length,0);
+}
+console.log('PASS Ballistics Hold purchases, ranks, intercept intervals and docking');
 const gun=start(0);
 const m=gun.mounts[0],w=wingman();
 step(10);

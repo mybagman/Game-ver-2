@@ -349,7 +349,7 @@ function purchase(){
   if(cost===undefined)return deny('Maximum rank reached');
   if(cost>r.cash)return deny('Need '+(cost-r.cash)+' more salvage');
   if(item.support){
-    wingman().ranks[i]++;
+    wingman().ranks[i]=item.rank+1;
     r.cash-=cost;r.message=name+' installed';sfx('clear');return;
   }
   if(install){installUpgrade(item);sfx('clear');return;}
@@ -426,7 +426,7 @@ export function dockPointer(event,click){
     }
     if(canSwitchTree()&&y>=10&&y<=76&&x>=26&&x<=304){select('g');return;}
     if(r.kit&&y>=86&&y<169){
-      const idx=Math.floor((x-32)/312);
+      const idx=Math.floor((x-32)/choiceWidth());
       if(idx>=0&&idx<options().length)focus(idx);
     }else if(y>=100&&y<488){
       if(x>=24&&x<=155)select('arrowleft');
@@ -452,7 +452,7 @@ function action(item){
   return (item.rank?'Upgrade':'Unlock')+'  •  '+item.cost;
 }
 function caption(item){
-  if(item.support)return (item.locked?'Locked':'Rank '+item.rank+' / '+item.max)+' • '+orders[s.run.kit.id].name;
+  if(item.support)return (item.locked?'Locked':'Rank '+item.rank+' / '+item.max)+' • '+(item.hold?'Hold':orders[s.run.kit.id].name);
   if(item.starter)return 'Free for this run • '+item.hint;
   if(item.complete)return 'Ready';
   if(item.build)return 'Free • Keep this build for the run';
@@ -482,7 +482,7 @@ function phoneDock(item,route,shop){
     const info=tab===2?[item.desc,item.hint,masteryProgress(id),axes.map((a,i)=>a+' '+profiles[id][i]).join(' · ')]:
       notes(item,tab).map(([label,line])=>label+' — '+line);
     if(tab===0){info.unshift(item.desc);info.push('Tap Glitch once to send out. Tap again to call back.');}
-    if(tab===1)info.push(tips.join(' '));
+    if(tab===1)info.push(tips(id));
     el('itemInfo').textContent=info.join('\n');
     guide?.querySelectorAll('button').forEach((b,i)=>{
       b.textContent=tabs[i];
@@ -492,7 +492,7 @@ function phoneDock(item,route,shop){
   const swap=el('switchTree');
   if(swap){
     swap.hidden=!canSwitchTree();
-    swap.textContent=r.support?'Ship upgrades':'Glitch • '+(r.kit?orders[r.kit.id].name:'');
+    swap.textContent=r.support?'Ship upgrades':'Glitch • '+(r.kit?treeName(r.kit):'');
     swap.onclick=()=>select('g');
   }
   const choices=el('skillChoices'),show=shop&&!!r.kit;
@@ -552,6 +552,8 @@ function statsCircle(c,id,ink){
   c.restore();
 }
 
+const choiceWidth=()=>s.run.support&&s.run.kit.id===0?936/5:312;
+const treeName=k=>k.id===0?'Flank + Hold':orders[k.id].name;
 function choiceCard(c,item,count){
   const r=s.run;
   if(item.starter){
@@ -567,7 +569,7 @@ function choiceCard(c,item,count){
   if(canSwitchTree()){
     box(26,10,278,66,'#234567');
     label((touch.enabled?'':'G  ')+(r.support?'SHIP UPGRADES':'GLITCH UPGRADES'),165,51,22,'#a0f5ff',260);
-    label(r.support?'GLITCH / '+orders[r.kit.id].name.toUpperCase():(r.kit.tank||r.kit.name).toUpperCase(),510,54,26,white,375);
+    label(r.support?'GLITCH / '+treeName(r.kit).toUpperCase():(r.kit.tank||r.kit.name).toUpperCase(),510,54,26,white,375);
   }else label(item.build?'CHOOSE YOUR ARMOUR BUILD':(r.preflight?'FREE SKILL':'UPGRADES')+'   /   '+(r.kit.tank||r.kit.name).toUpperCase(),330,54,29,white,590);
   label(r.preflight?(item.build?'2 / 2   FREE BUILD':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);
@@ -578,10 +580,10 @@ function choiceCard(c,item,count){
     label(side<0?'PREV':'NEXT',x,344,19,white,110);
   }
   options().forEach((a,i)=>{
-    const x=32+312*i,on=i===r.cursor;
-    box(x,86,304,81,on?ink:'#203453');
-    label(a.name,x+152,121,22,on?'#07132a':white,285);
-    label(a.locked?'LOCKED':a.cost==null?'COMPLETE':a.cost===0?'FREE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
+    const width=choiceWidth(),x=32+width*i,mid=x+(width-8)/2,on=i===r.cursor;
+    box(x,86,width-8,81,on?ink:'#203453');
+    label(a.name,mid,121,width<200?18:22,on?'#07132a':white,width-20);
+    label(a.locked?'LOCKED':a.cost==null?'COMPLETE':a.cost===0?'FREE':a.cost+' SALVAGE',mid,150,17,on?'#07132a':gold,width-20);
   });
   c.save();
   c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);
@@ -589,9 +591,9 @@ function choiceCard(c,item,count){
   if(item.support){
     const scheme=orders[r.kit.id];
     mask(c,500,241,80,true,1,path,r,s.goldStarAura.level);
-    for(let i=0;i<3;i++){
-      const x=[500,302,698][i],y=i?239:168;
-      if(i){
+    for(let i=0;i<scheme.nodes.length;i++){
+      const x=[500,302,698,302,698][i],y=i>=3?274:i?229:168;
+      if(i&&i<3){
         c.strokeStyle=wingman().ranks[0]?scheme.color:'#526783';
         c.lineWidth=3;c.beginPath();c.moveTo(500+(i===1?-90:90),163);c.lineTo(x,163);c.lineTo(x,y-28);c.stroke();
       }
@@ -611,7 +613,7 @@ function choiceCard(c,item,count){
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
   label(item.hint,500,435,19,muted);
-  const progress=item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
+  const progress=item.hold?'Recall Glitch to use this upgrade':item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
   label(r.message||progress,500,472,18,'#7af2d9');
   const disabled=item.locked||item.complete||item.cost>r.cash;
   const buttonX=r.preflight?500:398;

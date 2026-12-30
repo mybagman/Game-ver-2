@@ -1,4 +1,4 @@
-import {deployed,gunRank,gunName,wingman} from '../glitch.js';
+import {deployed,gunRank,gunName,wingman,reloadBonus,blockDelay} from '../glitch.js';
 import {touch} from '../touch.js';
 import * as state from '../state.js';
 
@@ -533,12 +533,16 @@ export function drawUI() {
   ctx.fillText(mask.alive?'GLITCH   '+Math.ceil(mask.health)+' HP':'GLITCH REBOOTING',weaponPanelX+9,weaponPanelY+20);
   const active=deployed();
   const ballistic=state.run.kit?.id===0;
-  const gear=[ballistic?[active?gunName():'Point defence',active?1+wingman().ranks[0]:Number(!!state.run.kit.docked)]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
-    ['Piercing shot',ballistic&&!active?0:mask.railGunLevel],['Stun pulse',active?state.player.reflectorLevel:0]];
+  const docked=ballistic&&state.run.guard&&state.run.kit.docked;
+  const gear=ballistic&&!active?[
+    ['Point defence',docked&&(blockDelay(wingman().ranks[4]||0)/60).toFixed(1)+'s'],
+    ['Reload assist',docked&&'+'+reloadBonus(wingman().ranks[3]||0)+'%']
+  ]:[ballistic?[gunName(),1+wingman().ranks[0]]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
+    ['Piercing shot',mask.railGunLevel],['Stun pulse',active?state.player.reflectorLevel:0]];
   gear.forEach(([name,lv],i)=>{
     ctx.fillStyle=lv?'#fff1cd':'#919aa9';
     ctx.fillText(name,weaponPanelX+9,weaponPanelY+42+i*19);
-    ctx.fillText(lv?'LV '+lv:'—',weaponPanelX+116,weaponPanelY+42+i*19);
+    ctx.fillText(typeof lv==='string'?lv:lv?'LV '+lv:'—',weaponPanelX+116,weaponPanelY+42+i*19);
   });
   ctx.fillStyle='#70eee3';
   ctx.fillText(state.run.fusion?'AUTO • LINK + 50':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
