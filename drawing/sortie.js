@@ -9,8 +9,13 @@ const captions=[
 ];
 export function caption(id,seconds){
   const tick=seconds*60;
+  if(id===2){
+    if(tick<deploy[id])return 'Ram and torpedoes';
+    if(tick<recall[id])return 'Drill through ships';
+    return tick<recall[id]+38?'Swing to Glitch!':'Ram back on the nose';
+  }
   if(id===4){
-    if(tick<deploy[id])return 'Your drones';
+    if(tick<deploy[id])return 'Glitch circles you';
     if(tick<deploy[id]+22)return 'Dock drones';
     if(tick>recall[id]+42)return 'Your drones return';
   }

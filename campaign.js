@@ -1,3 +1,4 @@
+import {fitArmour} from './heavyGlitch.js';
 import {briefing,stopFilm,notes,tabs,tips} from './briefing.js';
 import {orderName,orders,maxRank,resetStation,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
@@ -350,6 +351,7 @@ function purchase(){
   if(cost>r.cash)return deny('Need '+(cost-r.cash)+' more salvage');
   if(item.support){
     wingman().ranks[i]=item.rank+1;
+    if(r.kit.id===2&&i===3)fitArmour(r.kit);
     r.cash-=cost;r.message=name+' installed';sfx('clear');return;
   }
   if(install){installUpgrade(item);sfx('clear');return;}
@@ -452,7 +454,7 @@ function action(item){
   return (item.rank?'Upgrade':'Unlock')+'  •  '+item.cost;
 }
 function caption(item){
-  if(item.support)return (item.locked?'Locked':'Rank '+item.rank+' / '+item.max)+' • '+(item.hold?'Hold':orders[s.run.kit.id].name);
+  if(item.support)return (item.locked?'Locked':'Rank '+item.rank+' / '+item.max)+' • '+(item.both?'Hold + Tow':item.hold?'Hold':orders[s.run.kit.id].name);
   if(item.starter)return 'Free for this run • '+item.hint;
   if(item.complete)return 'Ready';
   if(item.build)return 'Free • Keep this build for the run';
@@ -613,7 +615,7 @@ function choiceCard(c,item,count){
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
   label(item.hint,500,435,19,muted);
-  const progress=item.hold?'Recall Glitch to use this upgrade':item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
+  const progress=item.both?'Extra HP stays active during Tow':item.hold?'Recall Glitch to use this upgrade':item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
   label(r.message||progress,500,472,18,'#7af2d9');
   const disabled=item.locked||item.complete||item.cost>r.cash;
   const buttonX=r.preflight?500:398;

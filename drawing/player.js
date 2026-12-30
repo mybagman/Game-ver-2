@@ -1,3 +1,4 @@
+import {heavyDocked} from '../heavyGlitch.js';
 import {hullDocked} from '../tesla.js';
 import {hull} from './hulls.js';
 import {appearance} from '../mastery.js';
@@ -35,6 +36,26 @@ function drawBallisticDock(c,t){
     c.restore();
   }
   mask(c,0,20,21);
+}
+
+// Armoured collar, wedge and paired launch ports share the cruiser's transform.
+function drawRam(c){
+  const tubes=state.run.kit.wingman?.ranks[4];
+  shape(c,'#030b1a',0,-43,19,-25,14,-11,0,-16,-14,-11,-19,-25);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    shape(c,'#708dac',0,-41,17,-25,14,-14,6,-17,10,-26,0,-33);
+    shape(c,'#e4f3ff',0,-41,17,-25,14,-23,0,-35);
+    shape(c,'#70ecff',0,-42,18,-25,0,-39);
+    shape(c,'#ffb745',11,-22,15,-21,14,-17,10,-18);
+    if(tubes){
+      c.fillStyle='#0c172c';c.fillRect(11,-32,6,11);
+      c.fillStyle='#bdeafa';c.fillRect(12,-30,4,7);
+      c.fillStyle='#ff802b';c.fillRect(12,-32,4,3);
+    }
+    c.restore();
+  }
+  mask(c,0,-25,23);
 }
 
 // Compact roadster interceptor. The steep windscreen sits behind a long
@@ -149,6 +170,7 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
     }
   }
   ctx.save();ctx.translate(0,11);ctx.scale(.9,.73);armament(ctx,player.gear,player.aura);ctx.restore();
+  if(player===state.player&&heavyDocked())drawRam(ctx);
   if(player===state.player&&hullDocked()){
     if(id===0)drawBallisticDock(ctx,state.frameCount);
     else drawEnergyDock(ctx);

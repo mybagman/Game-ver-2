@@ -1,5 +1,6 @@
+import {fitArmour,ramTick,heavyDocked,bowBlock} from './heavyGlitch.js';
 import {syncBattery,recoveryRate,energyPower} from './tesla.js';
-import {deploy,orderStatus,dockWingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
+import {deploy,orderStatus,dockWingman,wingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
 import {arm,cool,recoil,finishReload} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
@@ -434,6 +435,9 @@ function escape(anchor=false,beamAngle=null){
 // only an actual overlap, leaving the attack's normal single-hit rules intact.
 export function beamHit(hurt,damage,angle){
   const k=kit(),p=s.player,t=s.frameCount;
+  if(k?.id===2&&Number.isFinite(angle)){
+    hurt(damage,false,true,{dx:Math.cos(angle),dy:Math.sin(angle)},true);return true;
+  }
   if(k?.id!==3){hurt(damage);return true;}
   if(p.invulnerable||p.boosting||p.ramMode||p.dashing||p.health<=0||t<k.phase)return false;
   if(t>=(k.beamAt??0)){
@@ -521,13 +525,10 @@ function armour(k,p,t){
     if(k.sync&&plate.hp<=0&&t%4===0)plate.ready--;
   }
   if(level(9)&&t%60===0&&t>=(k.shieldAt||0))restoreShield(level(9));
-  if(k.sync&&k.target&&(s.run.guard||p.voltronMode)){
+  if(heavyDocked()&&!s.enteringBattle())ramTick(k,wingman(),shot);
+  if(p.voltronMode&&k.target){
     const a=bearing(p,k.target);
     k.wall={x:p.x+70*Math.cos(a),y:p.y+70*Math.sin(a),a};
-    const g=s.goldStar;
-    if(!g.collecting&&!p.voltronMode){
-      g.x+=(k.wall.x-g.x)*.10;g.y+=(k.wall.y-g.y)*.10;
-    }
   }else k.wall=null;
 }
 function restoreShield(n){
@@ -542,6 +543,11 @@ export function field(l){
   const d=distance(l,p);
   if(k.id===4)return blockShot(k,l,t,pulse);
   if(k.id===2){
+    const blocked=bowBlock(k,l);
+    if(blocked){
+      if(blocked==='absorb')absorb(l.damage??8);
+      pulse(l,18,'#8aeaff');return 0;
+    }
     if(d>200&&(!k.sync||distance(l,s.goldStar)>=90))return 1;
     let ready=p.voltronMode||t>=(k.gridAt||0);
     if(ready&&(k.sync||level(2))&&t>=k.chaffAt&&(l.destination||d<95)){
@@ -593,7 +599,8 @@ export function specialtyTick(){
   const k=kit(),p=s.player,g=s.goldStar,r=s.run,t=s.frameCount;
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
-  if(k.id<=1||k.id===4){
+  if(k.id===2)fitArmour(k);
+  if(k.id!==3){
     if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
     else{
       k.docked=false;

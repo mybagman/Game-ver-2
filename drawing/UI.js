@@ -1,3 +1,4 @@
+import {heavyDocked} from '../heavyGlitch.js';
 import {deployed,gunRank,gunName,wingman,reloadBonus,speedBonus,blockDelay,escortDelay} from '../glitch.js';
 import {touch} from '../touch.js';
 import * as state from '../state.js';
@@ -544,7 +545,12 @@ export function drawUI() {
   const docked=ballistic&&state.run.guard&&state.run.kit.docked;
   const kit=state.run.kit;
   const escort=kit?.id===4&&state.run.guard&&kit.docked&&!kit.homeFleet;
-  const gear=energy?[]:kit?.id===4?[
+  const gear=energy?[]:kit?.id===2?[
+    ['Bow resist',heavyDocked()&&'10%'],
+    ['Armour',wingman().ranks[3]],
+    ['Torpedoes',heavyDocked()&&wingman().ranks[4]],
+    ['Siege Bore',active&&wingman().ranks[1]]
+  ]:kit?.id===4?[
     ['Escort',escort&&(escortDelay/60).toFixed(1)+'s'],
     ['Uplink',escort&&wingman().ranks[3]],
     ['Master Drone',escort&&wingman().ranks[4]],

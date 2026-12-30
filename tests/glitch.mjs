@@ -38,7 +38,7 @@ for(let id=0;id<5;id++){
   dockPointer({clientX:120,clientY:48},true);assert(s.run.support);
   select('2');select('enter');assert.equal(s.run.cash,100);
   select('1');select('enter');select('3');select('enter');
-  assert.deepEqual(wingman().ranks,id<=1||id===4?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
+  assert.deepEqual(wingman().ranks,id!==3?[1,0,1,0,0]:[1,0,1]);assert.equal(s.run.cash,70);
   assert.equal(k.purchases,0);assert.equal(s.run.path.length,1);
   select('enter');select('enter');
   assert.equal(wingman().ranks[2],2);assert.equal(s.run.cash,40);

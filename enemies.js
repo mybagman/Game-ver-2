@@ -15,7 +15,7 @@ function hullContact(e){
   p.x=Math.max(16,Math.min(state.canvas.width-16,e.x+Math.cos(a)*(reach+46)));
   p.y=Math.max(16,Math.min(state.canvas.height-16,e.y+Math.sin(a)*(reach+46)));
   r.glideX=r.glideY=0;
-  applyPlayerDamage(e.escort?8:e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true);
+  applyPlayerDamage(e.escort?8:e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true,true,e);
   createExplosion(e.x,e.y,'orange');
 }
 
@@ -118,7 +118,7 @@ export function updateDiamond(d) {
   if(d.contact>0){d.contact--;return;}
   const distToPlayer = Math.hypot(d.x-state.player.x, d.y-state.player.y);
   if (distToPlayer < (d.size/2 + state.player.size/2)) {
-    d.contact=45;applyPlayerDamage(30);
+    d.contact=45;applyPlayerDamage(30,false,true,d);
     createExplosion(d.x, d.y, "white");
     // Diamond itself doesn't take damage from player collision
   }

@@ -39,7 +39,7 @@ function start(id){
   const k=s.run.kit;
   if(id===0){s.run.triple=1;wingman().ranks=[2,3,0];}
   if(id===1){p.health=p.maxHealth=175;wingman().ranks=[2,1,3,1,1];}
-  if(id===2){specialtyItems()[0].install();s.run.twin=1;}
+  if(id===2){specialtyItems()[0].install();s.run.twin=1;wingman().ranks=[1,2,3,2,2];}
   if(id===3)s.run.triple=1;
   if(id===4){k.types=[1,2];k.mods[12]=1;wingman().ranks=[3,3,3,3,3];p.health=72;}
   if(id!==4)spawnAce([7,8,5,7][id]);
@@ -54,6 +54,13 @@ function pilot(id,t){
   }
   if(t===137||t===257)squad(5,t===257);
   if(id===2&&t===125)squad(4,true);
+  // Put a patrol across the outbound drill and the return swing.
+  if(id===2&&(t===64||t===156)){
+    spawnTriangles(3);
+    s.enemies.slice(-3).forEach((e,i)=>{
+      e.x=t===64?360:310;e.y=65+53*i;
+    });
+  }
   if(id===2&&t>=45&&t<=64){touch.move={x:0,y:-1,speed:.65};return;}
   const x=id===4&&t>160?Math.max(96,450-(t-160)*5):id===1||id===3?230+210*Math.min(1,Math.max(0,(t-48)/64))-252*Math.max(0,(t-185)/175):
     id===2?345+22*Math.sin(t*.022):330-145*Math.cos(t*.023);

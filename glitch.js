@@ -1,3 +1,4 @@
+import {bore,startTow,pull,bowDelay,tubeDelay,torpedoDamage,drawBow,heavyDocked} from './heavyGlitch.js';
 // One tactical order per ship. Ammo refills on docking, never on recall.
 import {returnBonus,startCoil,dockCoil,coilTick,syncBattery,harvestPercent,harvestDamage,absorb,drawCoil} from './tesla.js';
 import * as s from './state.js';
@@ -14,7 +15,8 @@ export const orders=[
    nodes:[['Coil range','Reach 60 px farther'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
      ['Energy Harvester','More power, faster recharge and stronger shots'],['Shield strength','Block 2 more shots on Hold']]},
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
-   nodes:[['Cable','Fly 50 px farther'],['Plough','Deal 10 more damage per hit'],['Winch','Use Tow 0.5s sooner']]},
+   nodes:[['Cable','Fly 50 px farther'],['Siege Bore','Drill through enemies on launch'],['Pneumatic Pistons','Swing faster on the way in'],
+     ['Heavy-duty Armour','More Glitch HP. Move forward to block shots'],['Torpedo Tubes','Fire explosive torpedoes from the nose']]},
   {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
    nodes:[['Hologram','Distract foes for 0.5s longer'],['Catch field','Catch shots 8 px farther away'],['Reversal','+3 damage per missile']]},
   {name:'Hunt',color:'#ff91d9',desc:'One hunter per living drone.',
@@ -56,6 +58,13 @@ export function supportChoices(){
         (9+3*next)+' damage, +'+30*next+' range.'+(next===3?' Explode on death.':''),
         'Fire, recharge shields and heal '+15*next+'% faster.',
         'Glitch copies each role. +'+25*next+'% damage, +'+next+' heal or blocks.'][i];
+    }else if(s.run.kit.id===2){
+      const next=Math.min(rank+1,max);
+      desc=['Launch '+(235+50*next)+' px ahead.',
+        'Hit each enemy once for '+15*next+' damage on launch.',
+        'Swing up to '+18*next+' px sideways. Pull '+Math.round(600*next/23)+'% faster.',
+        '+'+50*next+' HP in both modes. Moving bow blocks every '+(bowDelay(next)/60).toFixed(1)+'s.',
+        torpedoDamage(next)+' damage plus splash every '+(tubeDelay(next)/60).toFixed(1)+'s.'][i];
     }else if(hold&&s.run.kit.id===1){
       const next=Math.min(rank+1,max);
       desc=i===3?'Docked: +'+harvestPercent(next)+'% capacity and recharge. +'+harvestDamage(next)+'% weapon damage.':'Block '+(3+2*next)+' shots. Repair 1 every 2 seconds.';
@@ -68,14 +77,14 @@ export function supportChoices(){
       desc=(i?['Fire one rocket at a time','Fire two rockets together','Both rockets chase enemies']:
         ['Fire two bullets together','Fire faster with stronger shots'])[Math.min(rank,max-1)];
     }
-    return {name,hold,desc:hold||s.run.kit.id===4?desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
+    return {name,hold,both:s.run.kit.id===2&&i===3,desc:hold||s.run.kit.id===2||s.run.kit.id===4?desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
       cost:locked||rank>=max?undefined:[15,30,45][rank],
-      hint:hold?'Works only when Glitch is docked.':locked?'Unlock '+order.nodes[0][0]+' first':order.desc};
+      hint:s.run.kit.id===2&&i===3?'Dock and fly forward to absorb or deflect shots.':hold?'Works only when Glitch is docked.':locked?'Unlock '+order.nodes[0][0]+' first':order.desc};
   });
 }
 export function resetStation(){
   const w=s.run.kit?.wingman;
-  if(w)Object.assign(w,{phase:null,remaining:0,returnBoost:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null});
+  if(w)Object.assign(w,{phase:null,remaining:0,returnBoost:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null,boreHits:null});
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const limit=(x,max)=>Math.max(20,Math.min(max-20,x));
@@ -92,13 +101,15 @@ export function dockWingman(){
   // First make physical contact. Once linked, escort the carrier through
   // turns and dashes without making it wait for another docking pass.
   if(k.id===4&&k.docked&&!k.homeFleet){
-    const right=point(p,p.rotation+2,46);
-    move(distance(p,right)<32?point(p,p.rotation-2,46):right,8);
+    const w=wingman();
+    w.patrol=((w.patrol??Math.atan2(g.y-p.y,g.x-p.x))+.036)%(2*Math.PI);
+    move(point(p,w.patrol,48+5*Math.sin(w.patrol*3)),8);
     const excess=distance(p,g)-escortRadius;
     if(excess>0)move(p,excess);
     return;
   }
-  const socket=point(p,p.rotation+Math.PI,22);
+  if(k.id===2&&k.wingman?.tow)return;
+  const socket=k.id===2?point(p,p.rotation,26):point(p,p.rotation+Math.PI,22);
   const arrived=k.docked||distance(g,socket)<=8;
   if(arrived){
     g.x=socket.x;g.y=socket.y;
@@ -114,7 +125,8 @@ export function deployed(){
   return !!s.run.kit&&!s.run.guard&&available();
 }
 export function gunRank(){
-  if(s.run.kit?.id===1||s.run.kit?.id===4)return 0;
+  const id=s.run.kit?.id;
+  if(id===1||id===2||id===4)return 0;
   const rank=s.goldStar.blueCannonLevel||0;
   return deployed()?rank:Math.min(1,rank);
 }
@@ -158,6 +170,7 @@ export function orderStatus(){
     if(!k.homeFleet)return 'Docking';
     return !w.pods&&!k.fleet.some(d=>d.health>0)?'Recall':'Pods '+w.pods;
   }
+  if(k.id===2&&guard)return !k.docked?'Docking':w?.cooldown>t?'Ram • '+Math.ceil((w.cooldown-t)/60)+'s':'Ram ready';
   if(guard)return w?.cooldown>t?name+' '+Math.ceil((w.cooldown-t)/60)+'s':'Hold · '+name;
   if(!w)return name;
   if(k.id===2)return recallReady()?'Recall to tow':'Launching';
@@ -176,14 +189,14 @@ export function switchOrder(){
     if(t<w.cooldown)return notice(orderStatus()+' · recharging');
     if(k.id===0&&k.docked)rearm(w);
     resetStation();r.guard=false;
-    if(k.id<=1||k.id===4)k.docked=false;
+    if(k.id!==3)k.docked=false;
     if(k.id===1){
       syncBattery(k);
       w.anchor=point(p,p.rotation,100);
       startCoil(w);
     }
     if(k.id===3)w.anchor=point(p,0,0);
-    if(k.id===2)w.anchor=point(p,p.rotation,235+50*core);
+    if(k.id===2){w.anchor=point(p,p.rotation,235+50*core);w.boreHits=new Set();}
     if(k.id===3)w.baitUntil=t+150+30*core;
     notice(order.name.toUpperCase()+'  /  '+order.desc);
     sfx('switch');return;
@@ -192,8 +205,8 @@ export function switchOrder(){
   r.guard=true;
   let result='HOLD · Glitch returning',tow;
   if(live&&k.id===2&&distance(p,g)>35){
-    tow={x:g.x,y:g.y,hit:new Set(),until:t+22};
-    w.cooldown=t+270-30*right;result='Tow · breach the line';
+    tow=startTow(w);
+    w.cooldown=t+270;result='Tow · breach the line';
   }else if(live&&k.id===3&&n){
     const angle=w.lock?Math.atan2(w.lock.y-g.y,w.lock.x-g.x):p.rotation;
     for(let i=0;i<n;i++)fire(g,angle+(i-(n-1)/2)*.25,12+3*right,order.color,{homing:true,homingStrength:.18});
@@ -308,7 +321,12 @@ export function deploy(e){
     if(w.lock)move(point(w.lock,Math.atan2(p.y-w.lock.y,p.x-w.lock.x),125),7);
   }else{
     if(!w.anchor){s.run.guard=true;return;}
-    move(w.anchor,k.id===2?13:11);
+    if(k.id===2){
+      const from={x:g.x,y:g.y};
+      move(w.anchor,13);
+      bore(w,from);
+      if(distance(g,w.anchor)<.01)w.boreHits=null;
+    }else move(w.anchor,11);
     if(k.id===1)coilTick(w);
     if(k.id===3)w.lock=e;
   }
@@ -319,14 +337,7 @@ export function towStep(){
   if(!d)return;
   const p=s.player;
   if(!available()||s.frameCount>=d.until){w.tow=null;return;}
-  const u=Math.min(1,23/(distance(p,d)||1));
-  p.x+=(d.x-p.x)*u;p.y+=(d.y-p.y)*u;
-  s.run.glideX=s.run.glideY=0;
-  for(const e of s.enemies){
-    if(e.health<=0||e.entry||e.flyby||e.shift||d.hit.has(e)||distance(e,p)>25+(e.size||0)/2)continue;
-    d.hit.add(e);s.damageEnemy(e,25+10*w.ranks[1],'ram',{tow:true});
-  }
-  if(u===1)w.tow=null;
+  pull(w);
 }
 export function capture(l){
   const k=s.run.kit,w=k?.wingman;
@@ -353,6 +364,13 @@ export function drawOrder(c){
     if(hit&&s.frameCount-hit.t<5){
       c.save();c.strokeStyle=orders[k.id].color;c.lineWidth=2;
       c.beginPath();c.moveTo(g.x,g.y);c.lineTo(hit.x,hit.y);c.stroke();c.restore();
+    }
+  }
+  if(k.id===2&&w){
+    if(heavyDocked())drawBow(c,w);
+    if(w.tow){
+      c.save();c.strokeStyle='#99eeff';c.lineWidth=3;
+      c.beginPath();c.moveTo(p.x,p.y);c.lineTo(g.x,g.y);c.stroke();c.restore();
     }
   }
   if(s.run.guard||!w)return;

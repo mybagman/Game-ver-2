@@ -148,7 +148,7 @@ function superTurn(pair,hurt){
   if(!p.superMode)return;
   const t=++pair.superAge;
   if(t>45&&t>=(pair.burnReady||0)&&Math.hypot(p.x-s.player.x,p.y-s.player.y)<auraRadius){
-    hurt(9);pair.burnReady=t+60;
+    hurt(9,false,true,p);pair.burnReady=t+60;
   }
   const mirrors=pair.mirrors;
   // Patrol in formation, then break rank to intercept a predicted shot.
@@ -331,7 +331,7 @@ export function brockTurn(pair,hurt){
       p.x=within(x,w);p.y=within(y,h);
       r.stopped=p.x!==x||p.y!==y;
     }
-    if(!r.hit&&Math.hypot(p.x-s.player.x,p.y-s.player.y)<50){hurt(p.superMode?45:36);r.hit=true;}
+    if(!r.hit&&Math.hypot(p.x-s.player.x,p.y-s.player.y)<50){hurt(p.superMode?45:36,false,true,p);r.hit=true;}
   }
   if(f===239)pair.ray=null;
   p.heading=pair.ray?.a??angle(p);

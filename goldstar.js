@@ -210,7 +210,7 @@ export function updateGoldStar() {
   let moveX = 0, moveY = 0;
 
   // Carrier docking runs before the fleet checks whether it can rebuild.
-  if((state.run.kit?.id===4||state.run.kit?.id<=1)&&state.run.guard&&!gs.voltronMerged)return fireWeapons(gs);
+  if((state.run.kit?.id===4||state.run.kit?.id<=2)&&state.run.guard&&!gs.voltronMerged)return fireWeapons(gs);
   if (state.run.guard || gs.voltronMerged) {
     // Holding formation keeps the aura close but gives up automatic collection.
     const distance=Math.hypot(player.x-gs.x,player.y-gs.y);

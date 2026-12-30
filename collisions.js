@@ -1,3 +1,4 @@
+import {frontal,heavyDocked} from './heavyGlitch.js';
 import {capture} from './glitch.js';
 import {bypass} from './ballistics.js';
 import {denial} from './lunar.js';
@@ -14,7 +15,7 @@ import * as state from './state.js';
 import { createExplosion } from './utils.js';
 
 // Helper function to apply damage to player with shield absorption
-function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
+function applyPlayerDamage(damage, guaranteed=false, canLeech=true, source=null, projectile=false) {
   if (state.phased() || state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
   if(!guaranteed&&state.player.ramMode)return;
   if(!guaranteed&&intercept())return;
@@ -22,6 +23,7 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? (state.run.path[0]?.lane===1 ? .1 : .25) : 1);
   const before=state.player.health;
   damage=defend(damage,guaranteed);
+  if(frontal(source,projectile))damage*=.9;
   if(!damage)return;
   if(state.run.kit?.id===2)state.run.kit.shieldAt=state.frameCount+180;
   breakStreak();
@@ -85,7 +87,7 @@ export function updateLightning() {
         const p=state.player,before=p.health+p.shieldHealth;
         // The breaker only adds damage against remaining shields.
         const extra=l.breaker&&p.shieldActive?Math.min(12,Math.max(0,p.shieldHealth-l.damage)):0;
-        applyPlayerDamage(l.damage+extra);
+        applyPlayerDamage(l.damage+extra,false,true,l,true);
         if(l.surge&&p.health+p.shieldHealth<before&&!p.voltronMode&&
            !(r.empUntil>state.frameCount)&&!(r.surgeReady>state.frameCount)){
           r.empUntil=state.frameCount+54;
@@ -96,7 +98,7 @@ export function updateLightning() {
       }
     }
 
-    if (!l.hits?.has(state.goldStar) && state.goldStar.alive && !state.player.voltronMode && Math.hypot(l.x-state.goldStar.x, l.y-state.goldStar.y) < state.goldStar.size/2) {
+    if (!heavyDocked() && !l.hits?.has(state.goldStar) && state.goldStar.alive && !state.player.voltronMode && Math.hypot(l.x-state.goldStar.x, l.y-state.goldStar.y) < state.goldStar.size/2) {
       l.hits?.add(state.goldStar);
       if (state.goldStar.reflectAvailable) {
         state.pushLightning({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, size: l.size || 6, damage: l.damage || 15});

@@ -28,7 +28,9 @@ for(let id=0;id<5;id++){
   marks.length=0;drawOrder(c);
   assert(!marks.some(([op])=>op==='fillRect'));
   assert.equal(marks.filter(([op])=>op==='arc').length,id===3?1:0);
-  switchOrder();marks.length=0;drawOrder(c);assert.equal(marks.length,0);
+  switchOrder();marks.length=0;drawOrder(c);
+  if(id===2)assert(marks.some(([op,x,y])=>op==='lineTo'&&x===350&&y===410));
+  else assert.equal(marks.length,0);
 }
 console.log('PASS class films, guide tabs, selection and clean Glitch display');
 s.resetGame();s.cinematic.playing=false;s.setWaveTransition(false);
@@ -72,7 +74,7 @@ console.log('PASS portrait tabs, video lifecycle, class switching and confirmati
 
 const skills=orders[0].nodes.map(()=>({classList:{toggle(){}}}));
 node('#skillChoices').querySelectorAll=()=>skills;
-for(const id of [0,1,4]){
+for(const id of [0,1,2,4]){
   s.resetGame();preflight(()=>{});select(String(id+1));draw();node('#buyItem').onclick();draw();
   assert.equal(s.run.kit.id,id);
   Object.assign(s.run,{cash:50,cleared:1,preflight:false,page:'dock',supplies:false});
@@ -85,4 +87,4 @@ for(const id of [0,1,4]){
   }
   assert.deepEqual(wingman().ranks,[0,0,0,1,1]);
 }
-console.log('PASS portrait Ballistics, Energy and Commander support buttons');
+console.log('PASS portrait Ballistics, Energy, Heavy and Commander support buttons');

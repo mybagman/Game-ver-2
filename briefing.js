@@ -10,13 +10,13 @@ const lessons=[
   ['Panels charge up, then zap nearby ships. Shots add time.',
    'Closed panels? Recall for 50 boost. Dock for a shield.'],
   ['Point your ship. Glitch flies ahead.',
-   'Zip to Glitch. Smash ships in your way!'],
+   'Rush to Glitch. Dock on the nose to ram ships!'],
   ['Glitch catches shots. Fly out of danger!',
    'Send the shots back as missiles!'],
   ['Each living drone swaps for one hunter.',
    'Only survivors fly back. Lost drones need time and boost.']
 ];
-export const tips=id=>id===4?'After docking, Glitch stays close and blocks shots.':id===1?'Dock for 20% more boost and 20% faster recharge.':id===0?'Dock: 20% less reload time. 10% faster flight and shots. 10% less drift.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
+export const tips=id=>id===2?'Dock to take 10% less damage from the front.':id===4?'After docking, Glitch stays close and blocks shots.':id===1?'Dock for 20% more boost and 20% faster recharge.':id===0?'Dock: 20% less reload time. 10% faster flight and shots. 10% less drift.':'Buy the first upgrade to unlock the next two. Each level costs 15, 30 or 45 salvage.';
 export const tabs=['How to play','Upgrades','Stats'];
 export function notes(item,tab){
   const id=item.classId,order=orders[id];
@@ -34,7 +34,7 @@ function film(c,id,x,y,w){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4?99:id===1?100:id===0?93:91),import.meta.url).href;
+        v.src=new URL('./clips/'+id+'.mp4?v='+(id===4||id===2?105:id===1?100:id===0?93:91),import.meta.url).href;
         v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }
