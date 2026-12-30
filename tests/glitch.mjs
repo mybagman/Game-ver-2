@@ -79,6 +79,32 @@ switchOrder();assert.equal(s.aimTarget(),p);
 assert(s.bullets.some(b=>b.glitchShot&&b.homing));
 switchOrder();assert(s.run.guard);
 
+// Lost drones stay down through a kill and the gap before the next lock.
+// Pause an existing rebuild, then lose a second drone during the hunt.
+const squad=start(4);squad.types=[0,1];squad.mods[14]=3;squad.mods[15]=3;
+wingman().ranks=[2,3,3];step(1);
+const [first,second]=squad.fleet;
+first.health=0;step(51);
+assert.equal(first.ready-s.frameCount,100);
+switchOrder();
+const x=g.x,y=g.y;
+step(1);
+assert(Math.abs(Math.hypot(g.x-x,g.y-y)-7)<1e-6);
+assert(squad.drones.every(d=>d.flockSpeed===7.5));
+second.health=0;step(360);
+assert.equal(first.health+second.health,0);
+assert.equal(p.boostMeter,100);
+s.enemies[0].health=0;step(360);
+assert.equal(squad.formation,'Seeking');
+assert(squad.drones.every(d=>d.flockSpeed<=7.5));
+assert.equal(first.health+second.health,0);
+switchOrder();step(99);
+assert.equal(first.health+second.health,0);
+step(1);assert.equal(first.health,1);assert.equal(second.health,0);
+step(51);assert.equal(second.health,1);
+assert(squad.drones.some(d=>d.flockSpeed>7.5));
+console.log('PASS Hunt movement caps and Hold-only reconstruction');
+
 const fleet=start(4);fleet.types=[1,2];p.health=50;
 switchOrder();step(100);assert.equal(p.health,50);
 assert(s.bullets.some(b=>b.glitchShot));

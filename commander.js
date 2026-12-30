@@ -29,8 +29,8 @@ const tactics=[
 const shared=[
   ['Fleet capacity','Add a drone, up to six.',2],
   ['Threat sensors','Dodge incoming fire 4 frames earlier per rank.'],
-  ['Reconstruction','Rebuild faster using less boost.'],
-  ['Flight control','Improve drone speed and evasion.']
+  ['Reconstruction','Rebuild faster in Hold using less boost.'],
+  ['Flight control','Improve drone speed and evasion in Hold.']
 ];
 export function commanderItems(k,row){
   const types=k.types;
@@ -160,7 +160,9 @@ export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
   if(!g.alive||g.health<=0||s.run.empUntil>t||!k.types.length)return;
   const count=(k.types.length===1?3:4)+mod(k,12);
-  const rebuild=mod(k,14),speed=mod(k,15);
+  // Hunt lasts from deployment to recall, including gaps between targets.
+  const hunting=!s.run.guard&&!p.voltronMode;
+  const rebuild=mod(k,14),speed=hunting?0:mod(k,15);
   const active=k.drones??=[];
   const wing=k.wing??={drones:[],fleet:true};
   active.length=wing.drones.length=0;
@@ -170,7 +172,12 @@ export function fleet(k,p,t,shot,target,pulse){
       health:1,maxHealth:1,next:t+i*9,charge:0,block:0,ready:0};
     d.role=role;d.team=0;d.ward=null;
     if(d.health<=0){
-      if(!d.ready)d.ready=t+330-60*rebuild;
+      if(hunting){
+        // Preserve progress on a repair already underway without banking time in Hunt.
+        if(d.ready){d.remaining=Math.max(0,d.ready-t);d.ready=0;}
+        continue;
+      }
+      if(!d.ready){d.ready=t+(d.remaining??(330-60*rebuild));d.remaining=null;}
       const cost=14-3*rebuild;
       if(t<d.ready||p.boostMeter<cost||p.voltronMode)continue;
       p.boostMeter-=cost;
@@ -184,12 +191,12 @@ export function fleet(k,p,t,shot,target,pulse){
       if(t>=d.block&&!d.charge)d.charge=role===1?1:3+mod(k,8);
     }else wing.drones.push(d);
   }
-  const hunt=!s.run.guard&&!p.voltronMode&&k.wingman?.lock;
+  const hunt=hunting&&k.wingman?.lock;
   if(hunt&&hunt.health>0&&!s.enteringBattle()){
     // Support drones trade their normal service for a coordinated attack.
     // Keep normal repair and shield timers intact to avoid free services on recall.
     k.formation='Hunt';wing.recallLeader=null;
-    const [core,speed]=k.wingman.ranks;
+    const [core,intercept]=k.wingman.ranks;
     const podDrone=mod(k,16)?active.find(q=>q.role===0):null;
     for(const d of active){
       const a=d.index*2*Math.PI/count+t*.027;
@@ -197,12 +204,12 @@ export function fleet(k,p,t,shot,target,pulse){
       d.anchored=!!pod;d.links=null;d.charged=false;
       const radius=(hunt.size||30)/2+77;
       if(!pod||!d.podAt||t-d.podAt>=180||dist(d,hunt)>radius+72){
-        steer(d,hunt.x+radius*Math.cos(a),hunt.y+radius*Math.sin(a),9+2*speed,hunt);
+        steer(d,hunt.x+radius*Math.cos(a),hunt.y+radius*Math.sin(a),7.5,hunt);
         if(pod&&dist(d,hunt)<radius+18)d.podAt=t;
       }else steer(d,d.x,d.y,0,null);
-      if(!pod)evade(k,d,t,2*speed);
+      if(!pod)evade(k,d,t,0);
       d.strikeAt??=t+d.index*5;
-      if(t>=d.strikeAt&&dist(d,hunt)<=radius+72){
+      if(t>=d.strikeAt&&dist(d,hunt)<=radius+72+12*intercept){
         d.heading=Math.atan2(hunt.y-d.y,hunt.x-d.x);
         const attack=d.role%3===0;
         shot(d,d.heading,(attack?9+2*mod(k,d.role*2):6)+2*core,
@@ -218,7 +225,7 @@ export function fleet(k,p,t,shot,target,pulse){
   const f=t%420,guard=s.run.guard||p.health<p.maxHealth*.35||g.health<g.maxHealth*.25;
   const enemy=target(g,true),angle=enemy?Math.atan2(enemy.y-g.y,enemy.x-g.x):-Math.PI/2;
   const dx=Math.cos(angle),dy=Math.sin(angle);
-  k.formation=wing.drones.length&&f>=218&&f<310?'Regroup':guard?'Guard':g.collecting?'Escort':enemy?'Deploy':'Orbit';
+  k.formation=hunting?'Seeking':wing.drones.length&&f>=218&&f<310?'Regroup':guard?'Guard':g.collecting?'Escort':enemy?'Deploy':'Orbit';
   escort(k,active,p,g,t,enemy,speed);
   for(const d of wing.drones){
     const role=d.role,a=t*.025+d.index*2*Math.PI/count;
@@ -230,8 +237,10 @@ export function fleet(k,p,t,shot,target,pulse){
     steer(d,x,y,7.5+speed,g);
     evade(k,d,t,speed);
   }
-  recall(wing,g,f-292,s.canvas);
-  if(f===218&&wing.drones.length)sfx('dronePass',1);
+  if(!hunting){
+    recall(wing,g,f-292,s.canvas);
+    if(f===218&&wing.drones.length)sfx('dronePass',1);
+  }else wing.recallLeader=null;
   // Keep the original flight and regroup behaviour between deployments.
   // The first living attack bit anchors. Others remain mobile for crossfire.
   const pod=mod(k,16)&&enemy&&!guard&&f<218?wing.drones.find(d=>d.role===0):null;
@@ -252,6 +261,7 @@ export function fleet(k,p,t,shot,target,pulse){
     }
     if(d.anchored)steer(d,d.x,d.y,0,null);
   }
+  if(hunting)for(const d of active)d.flockSpeed=Math.min(7.5,d.flockSpeed);
   flock(active,s.canvas,47);
   counterfire(k,active,enemy,t,shot,pulse);
   // One shared burst per window. Healing remains available while boosted.

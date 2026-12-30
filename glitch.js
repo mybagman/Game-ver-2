@@ -13,8 +13,8 @@ export const orders=[
    nodes:[['Cable','+50 launch range'],['Plough','+10 damage per enemy crossed'],['Winch','Cut cooldown by 0.5 seconds']]},
   {name:'Bait',color:'#c7a2ff',desc:'Draw fire away. Recall to turn captured shots into seekers.',
    nodes:[['Hologram','+0.5 seconds of enemy distraction'],['Catch field','+8 capture radius'],['Reversal','+3 damage per seeker']]},
-  {name:'Hunt',color:'#ff91d9',desc:'All drones attack one target. Recall restores shields and repairs.',
-   nodes:[['Squadron','+2 damage per drone strike'],['Intercept','+2 pursuit speed'],['Extraction','Clear bullets +20px farther on a kill recall']]}
+  {name:'Hunt',color:'#ff91d9',desc:'Focus fire. Recall to resume support and rebuilds.',
+   nodes:[['Squadron','+2 damage per drone strike'],['Intercept','+12 px drone firing range'],['Extraction','Clear bullets +20px farther on a kill recall']]}
 ];
 export function orderName(){
   const r=s.run;
@@ -154,7 +154,7 @@ export function deploy(e){
     if(w.lock?.health<=0)w.kill=true;
     if(!w.lock||w.lock.health<=0||w.lock.shift||w.lock.releasing||
       ![s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships].some(group=>group.includes(w.lock)))w.lock=e;
-    if(w.lock)move(point(w.lock,Math.atan2(p.y-w.lock.y,p.x-w.lock.x),125),7+left*2);
+    if(w.lock)move(point(w.lock,Math.atan2(p.y-w.lock.y,p.x-w.lock.x),125),7);
   }else{
     if(!w.anchor){s.run.guard=true;return;}
     move(w.anchor,k.id===2?13:11);

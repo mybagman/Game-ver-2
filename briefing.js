@@ -12,8 +12,8 @@ const lessons=[
    'Rush to Glitch through gunfire. Hit each enemy for 25 damage. Cooldown 4.5s.'],
   ['Glitch draws aimed fire for 2.5s. Each orbiting light holds a shot.',
    'Return up to six shots as seekers for 12 damage each. Cooldown 3s.'],
-  ['The fleet focuses one target. Shield and repair drones attack too.',
-   'Restore support. After a kill, recall on the green ring to clear shots within 100 px.']
+  ['All drones focus fire. No speed bonuses for Glitch or drones. Rebuilds pause.',
+   'Resume support and rebuilds. Recall on the green kill ring to clear shots within 100 px.']
 ];
 export const tabs=['Tactics','Upgrades','Stats'];
 export function notes(item,tab){
