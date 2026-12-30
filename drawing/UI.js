@@ -366,7 +366,8 @@ export function drawUI() {
   }
 
   // Shield bar (vertical, below health) - Made smaller
-  if (state.player.shieldActive && state.player.maxShieldHealth > 0) {
+  const boostShield=state.run.kit?.id===2;
+  if (!boostShield && state.player.shieldActive && state.player.maxShieldHealth > 0) {
     const shbX = leftPanelX + 60;
     const shbY = leftPanelY + 35;
     const shbW = 32;  // Reduced from 40
@@ -481,9 +482,10 @@ export function drawUI() {
     ctx.fillStyle='#c99aff';
     ctx.fillRect(boostX+2,boostY+2,(boostW-4)*extra/50,boostH-4);
   }
-  ctx.fillText(extra?'CHARGE '+state.player.maxBoostMeter+' +'+Math.ceil(extra):
-    'CHARGE '+Math.floor(state.player.boostMeter)+'/'+state.player.maxBoostMeter,boostX,boostY-4);
-  
+  const meter=boostShield?'SHIELD / BOOST ':'CHARGE ';
+  const charge=Math.ceil(state.player.boostMeter),cap=state.player.maxBoostMeter;
+  ctx.fillText(boostShield&&!charge?'SHIELD OFFLINE':meter+(extra?cap+' +'+Math.ceil(extra):charge+'/'+cap),boostX,boostY-4,boostW);
+
   // Lives indicator - Made smaller
   ctx.fillStyle = `rgba(0, 255, 136, ${0.9 * leftPanelTransparency})`;
   ctx.font = '9px Orbitron, monospace';

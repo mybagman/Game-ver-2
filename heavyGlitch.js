@@ -48,30 +48,84 @@ export function bore(w,from){
     if(!w.boreHits.has(e)){w.boreHits.add(e);strike(e,15*rank);}
   });
 }
+export const cableHP=rank=>36+24*rank;
+export const winchDelay=rank=>270-45*rank;
+export const pistonRadius=rank=>90+25*rank;
+export const pistonDamage=rank=>18*rank;
+export function launchCable(w){
+  const hp=cableHP(w.ranks[0]);
+  w.cable={hp,max:hp};
+}
+export function cableHit(l,x0,y0){
+  const {run:r,goldStar:g,player:p,frameCount:t}=s,k=r.kit,w=k?.wingman,line=w?.cable;
+  if(!line||!g.alive||l.destination||r.guard&&!w.tow)return false;
+  const dx=g.x-p.x,dy=g.y-p.y,len=Math.hypot(dx,dy);
+  if(len<40)return false;
+  // Sweep the projectile across the cable, excluding the two hulls.
+  const side0=((x0-p.x)*dy-(y0-p.y)*dx)/len;
+  const side1=((l.x-p.x)*dy-(l.y-p.y)*dx)/len;
+  const u=side0===side1?1:Math.max(0,Math.min(1,side0/(side0-side1)));
+  if(Math.abs(side0+(side1-side0)*u)>3+(l.size||4)/2)return false;
+  const x=x0+(l.x-x0)*u,y=y0+(l.y-y0)*u;
+  const along=((x-p.x)*dx+(y-p.y)*dy)/len;
+  if(along<=p.size/2+3||along>=len-g.size/2-2)return false;
+  line.hp-=l.damage??8;line.flash=t+6;
+  k.effects.push({x,y,r:line.hp>0?14:38,t,color:'#ff9948'});
+  if(line.hp<=0){
+    w.cable=w.anchor=w.tow=w.boreHits=null;
+    w.cooldown=t+winchDelay(w.ranks[0]);r.guard=true;k.docked=false;
+    r.notice='Cable broken • Glitch returning';r.until=t+95;sfx('hit');
+  }
+  return true;
+}
 export function startTow(w){
-  const p=s.player,g=s.goldStar,rank=w.ranks[2],dx=g.x-p.x,dy=g.y-p.y,d=Math.hypot(dx,dy);
-  // Swing towards open space, then converge on the original anchor.
-  const side=(s.canvas.height/2-p.y)*dx-(s.canvas.width/2-p.x)*dy<0?-1:1;
-  const swing=side*Math.min(d*.3,18*rank);
-  const duration=Math.ceil(d/(23+6*rank));
-  return {x:g.x,y:g.y,ox:p.x,oy:p.y,sx:-dy/d*swing,sy:dx/d*swing,
-    hit:new Set(),duration,elapsed:0,until:s.frameCount+duration+3};
+  const p=s.player,g=s.goldStar,rank=w.ranks[2],dx=g.x-p.x,dy=g.y-p.y;
+  const duration=Math.ceil(Math.hypot(dx,dy)/23);
+  if(rank){
+    const radius=pistonRadius(rank),angle=Math.atan2(dy,dx);
+    // One pulse in the direction of the pull, including both flanks.
+    sweep(p,p,radius,e=>{
+      if((e.x-p.x)*dx+(e.y-p.y)*dy>=-1e-6)strike(e,pistonDamage(rank));
+    });
+    w.shock={x:p.x,y:p.y,angle,radius,at:s.frameCount};
+    sfx('repulseGun');
+  }
+  return {x:g.x,y:g.y,ox:p.x,oy:p.y,hit:new Set(),duration,elapsed:0,until:s.frameCount+duration+3};
+}
+export function drawWinch(c,w){
+  const {player:p,goldStar:g,frameCount:t}=s,line=w.cable,m=w.shock;
+  c.save();
+  if(line){
+    const f=line.hp/line.max;
+    c.strokeStyle=t<line.flash?'white':f<.34?'#ff6755':f<.67?'#ffce64':'#99eeff';
+    c.lineWidth=w.tow?4:2;
+    c.beginPath();c.moveTo(p.x,p.y);c.lineTo(g.x,g.y);c.stroke();
+  }
+  if(m&&t-m.at<18){
+    const u=(t-m.at+1)/18;
+    c.globalAlpha=1-u;
+    for(const [width,ink] of [[14,'#42cfff66'],[3,'#c4ffff']]){
+      c.strokeStyle=ink;c.lineWidth=width;c.beginPath();
+      c.arc(m.x,m.y,m.radius*(1-(1-u)**3),m.angle-Math.PI/2,m.angle+Math.PI/2);c.stroke();
+    }
+  }
+  c.restore();
 }
 export function pull(w){
   const p=s.player,d=w.tow;
   // Respect the collision pass if a solid obstacle stopped the previous step.
-  if(d.last&&Math.hypot(p.x-d.last.x,p.y-d.last.y)>1){w.tow=null;return;}
-  const u=Math.min(1,++d.elapsed/d.duration),arc=Math.sin(Math.PI*u);
+  if(d.last&&Math.hypot(p.x-d.last.x,p.y-d.last.y)>1){w.tow=w.cable=null;return;}
+  const u=Math.min(1,++d.elapsed/d.duration);
   const from={x:p.x,y:p.y};
-  p.x=u===1?d.x:d.ox+(d.x-d.ox)*u+d.sx*arc;
-  p.y=u===1?d.y:d.oy+(d.y-d.oy)*u+d.sy*arc;
+  p.x=u===1?d.x:d.ox+(d.x-d.ox)*u;
+  p.y=u===1?d.y:d.oy+(d.y-d.oy)*u;
   d.last={x:p.x,y:p.y};
   p.targetRotation=Math.atan2(p.y-from.y,p.x-from.x);
   s.run.glideX=s.run.glideY=0;
   sweep(from,p,25,e=>{
     if(!d.hit.has(e)){d.hit.add(e);strike(e,25);}
   });
-  if(u===1){w.tow=null;s.run.kit.docked=true;}
+  if(u===1){w.tow=w.cable=null;s.run.kit.docked=true;}
 }
 export function ramTick(k,w,shot){
   const p=s.player,g=s.goldStar,t=s.frameCount;

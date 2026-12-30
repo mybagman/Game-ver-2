@@ -28,7 +28,7 @@ const heavy=reset(2);
 specialtyItems()[0].install();
 heavy.mods[9]=3;heavy.mods[10]=3;
 applyPlayerDamage(20);
-assert(Math.abs(p.shieldHealth-(70-11.6))<1e-6);
+assert(Math.abs(p.shieldHealth-(130-11.6))<1e-6);
 p.shieldHealth=10;
 step(179,specialtyTick);
 assert.equal(p.shieldHealth,10);

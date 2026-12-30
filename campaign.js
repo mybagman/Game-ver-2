@@ -289,7 +289,7 @@ export function launch(){
   r.launched=s.wave;resetStation();
   if(r.kit)r.guard=true;
   if(r.shield||p.maxShieldHealth){
-    p.shieldHealth=p.maxShieldHealth;p.shieldActive=true;
+    p.shieldHealth=Math.max(p.shieldHealth,p.maxShieldHealth);p.shieldActive=true;
   }
   if(g.alive&&r.kit?.id!==4)for(let i=s.miniDrones.length;i<r.escorts;i++)spawnMiniDrone(g.x,g.y);
 }

@@ -116,9 +116,15 @@ export let player = {
   reflectorCooldown: 0,
   reflectorPowerUpCount: 0, // Track power-ups collected before leveling
   // Shield system
-  shieldHealth: 0,
-  maxShieldHealth: 0,
-  shieldActive: false,
+  // Heavy has a single reservoir. All sources of boost spending or recovery
+  // change shielding immediately, including pickups and movement between ticks.
+  shieldHP:0,shieldCap:0,shieldOn:false,
+  get shieldHealth(){return run.kit?.id===2?this.boostMeter:this.shieldHP;},
+  set shieldHealth(n){if(run.kit?.id===2)this.boostMeter=Math.max(0,n);else this.shieldHP=n;},
+  get maxShieldHealth(){return run.kit?.id===2?this.maxBoostMeter:this.shieldCap;},
+  set maxShieldHealth(n){if(run.kit?.id===2)this.maxBoostMeter=n;else this.shieldCap=n;},
+  get shieldActive(){return run.kit?.id===2?this.boostMeter>0:this.shieldOn;},
+  set shieldActive(on){if(run.kit?.id!==2)this.shieldOn=on;},
   // Megatonne Bomb system
   fireMegatonneBomb: false,
   megatonneBombCooldown: 0,

@@ -143,7 +143,7 @@ export function applyGoldStarAuraEffects() {
     if(unit===p)state.repairHull(hp);else unit.health=Math.min(unit.maxHealth,unit.health+hp);
     unit.healAccumulator-=hp;
   }
-  if(r.heal===5 && p.shieldActive) p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+.05);
+  if(r.heal===5 && p.shieldActive && p.shieldHealth<p.maxShieldHealth) p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+.05);
 }
 
 export function updateGoldStarAura() {

@@ -732,17 +732,23 @@ export function yardSignals(c){
   if(y.crew||pair?.pilot.turret){
     const [leader,saw,cell]=y.crew||[];
     const hook=pair?.pilot.turret?pair.pilot:leader;
-    if(y.mist?.radius){
-      const m=y.mist;
+    if(y.mist&&(y.mist.radius||y.mist.raj)){
+      const m=y.mist,warning=!m.radius;
       c.save();c.translate(m.x,m.y);c.rotate(m.gap);
-      const radius=m.radius;
-      for(const [width,color] of [[46,'#41f8bd33'],[22,'#8affdc55'],[3,'#a0ffdc']]){
-        c.beginPath();c.arc(0,0,radius,.39,Math.PI*2-.39);
-        c.strokeStyle=color;c.lineWidth=width;c.stroke();
-      }
-      for(let i=0;i<65;i++){
-        const a=.42+i*.085,r=radius+13*Math.sin(i*12+m.age*.2);
-        c.fillStyle='#9bffdc47';c.beginPath();c.arc(r*Math.cos(a),r*Math.sin(a),6+i%8,0,7);c.fill();
+      const radius=m.raj?Math.max(38,m.radius):m.radius;
+      const sector=m.raj?Math.PI:Math.PI*2;
+      for(let side=0;side<(m.raj?2:1);side++){
+        if(side)c.rotate(Math.PI);
+        if(warning)c.globalAlpha=.55+.3*Math.sin(m.age*.25);
+        for(const [width,color] of [[m.raj?24:46,'#41f8bd33'],[m.raj?10:22,'#8affdc55'],[3,'#a0ffdc']]){
+          c.beginPath();c.arc(0,0,radius,m.halfGap,sector-m.halfGap);
+          c.strokeStyle=color;c.lineWidth=width;c.stroke();
+        }
+        if(warning)continue;
+        for(let a=m.halfGap+.04;a<sector-m.halfGap;a+=.085){
+          const r=radius+(m.raj?5:13)*Math.sin(a*140+m.age*.2);
+          c.fillStyle='#9bffdc47';c.beginPath();c.arc(r*Math.cos(a),r*Math.sin(a),m.raj?6:10,0,7);c.fill();
+        }
       }
       c.restore();
     }

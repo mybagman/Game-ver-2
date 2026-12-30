@@ -1,4 +1,4 @@
-import {frontal,heavyDocked} from './heavyGlitch.js';
+import {frontal,heavyDocked,cableHit} from './heavyGlitch.js';
 import {capture} from './glitch.js';
 import {bypass} from './ballistics.js';
 import {denial} from './lunar.js';
@@ -70,9 +70,11 @@ export function updateLightning() {
     const factor=link*specialField(l);
     if(!factor)return false;
     if(l.destination)return advanceShell(l,factor);
+    const x0=l.x,y0=l.y;
     l.x += l.dx*factor; l.y += l.dy*factor;
     if(state.run.yard&&coverAt(l))return false;
     if(mirrorHit(l,l.damage||15))return false;
+    if(r.kit?.id===2&&cableHit(l,x0,y0))return false;
 
     if (!state.phased() && !l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
       l.hits?.add(state.player);

@@ -54,11 +54,11 @@ function pilot(id,t){
   }
   if(t===137||t===257)squad(5,t===257);
   if(id===2&&t===125)squad(4,true);
-  // Put a patrol across the outbound drill and the return swing.
+  // Put a patrol across the outbound drill and the return pulse.
   if(id===2&&(t===64||t===156)){
     spawnTriangles(3);
     s.enemies.slice(-3).forEach((e,i)=>{
-      e.x=t===64?360:310;e.y=65+53*i;
+      e.x=t===64?360:p.x+[-90,88,0][i];e.y=t===64?65+53*i:p.y-(i===2?100:26);
     });
   }
   if(id===2&&t>=45&&t<=64){touch.move={x:0,y:-1,speed:.65};return;}

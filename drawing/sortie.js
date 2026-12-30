@@ -12,7 +12,7 @@ export function caption(id,seconds){
   if(id===2){
     if(tick<deploy[id])return 'Ram and torpedoes';
     if(tick<recall[id])return 'Drill through ships';
-    return tick<recall[id]+38?'Swing to Glitch!':'Ram back on the nose';
+    return tick<recall[id]+38?'Tow and blast both sides!':'Ram back on the nose';
   }
   if(id===4){
     if(tick<deploy[id])return 'Glitch circles you';

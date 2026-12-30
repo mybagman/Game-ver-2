@@ -110,18 +110,33 @@ function lash(y,hook,q,hurt){
   if(k>=94)y.chain=null;
 }
 function discharge(y,source){
-  y.mist={x:source.x,y:source.y,age:0,radius:0,gap:aim(source,s.player)+.84};
+  const raj=source===y.crew?.[2];
+  y.mist={x:source.x,y:source.y,age:0,radius:0,raj,
+    gap:aim(source,s.player)+(raj ? .24:.84),halfGap:raj ? .62:.39,delay:raj?54:28};
   y.energy=0;sfx('overdrive');
 }
 function mistTurn(y,hurt){
   const m=y.mist,q=s.player;
   if(!m)return;
-  m.radius=5*Math.max(0,++m.age-28);
-  const inBand=Math.abs(distance(m,q)-m.radius)<23;
-  if(!m.hit&&m.age>28&&inBand&&Math.cos(aim(m,q)-m.gap)<Math.cos(.39)&&canHit(q)){
-    hurt(12,false,true,m);m.hit=true;y.mistSlow=55;
+  m.radius=(m.raj?3:5)*Math.max(0,++m.age-m.delay);
+  const d=distance(m,q),angle=Math.cos(aim(m,q)-m.gap);
+  const inBand=Math.abs(d-m.radius)<(m.raj?12:23);
+  // Raj leaves two opposite escape lanes and a clear space near the source.
+  const exposed=m.raj?d>38&&Math.abs(angle)<Math.cos(m.halfGap):angle<Math.cos(m.halfGap);
+  if(!m.hit&&m.age>m.delay&&inBand&&exposed&&canHit(q)){
+    hurt(m.raj?8:12,false,true,m);m.hit=true;y.mistSlow=m.raj?24:55;
   }
   if(m.radius>Math.hypot(s.canvas.width,s.canvas.height)+30)y.mist=null;
+}
+function rangiGuard(y,hook,t){
+  const phase=(t-1)%210;
+  if(phase===0)hook.blocks=0;
+  if(hook.flash)hook.flash--;
+  if(phase>=90||(hook.blocks||0)>=3){y.links=[];return;}
+  y.links=Array.from({length:10},(_,i)=>{
+    const a=t*.021+Math.floor(i/5)*Math.PI+(i%5)*.175;
+    return {...point(hook,a,77),a};
+  });
 }
 function guardLinks(y,source,t,r){
   y.links=Array.from({length:18},(_,i)=>{
@@ -151,8 +166,9 @@ function crewTurn(y,hurt,w,h){
     y.power=150;y.energy=0;
     for(const e of y.crew.filter(alive)){
       if(e!==cell)e.health=Math.min(e.maxHealth,e.health+24);
-      for(let j=-2;j<=2;j++){
-        const a=aim(e,q)+j*.23;
+      // Leave the centre open instead of firing directly down the escape lane.
+      for(const j of [-1,1]){
+        const a=aim(e,q)+j*.72;
         s.pushLightning({x:e.x,y:e.y,dx:4*Math.cos(a),dy:4*Math.sin(a),damage:10,size:9,bondColor:'#79ffde',wait:18});
       }
     }
@@ -165,10 +181,10 @@ function crewTurn(y,hurt,w,h){
   }
   if(alive(cell)){
     // Park while venting so even a stock shot from the far corner can land.
-    const absorb=135,vent=115;
+    const absorb=90,vent=150;
     const cycle=(t+absorb+vent-40)%(absorb+vent);
-    cell.collecting=cycle<absorb;
-    cell.remaining=cell.collecting?(absorb-cycle)/absorb:(absorb+vent-cycle)/vent;
+    cell.collecting=cycle<absorb&&!y.power;
+    cell.remaining=y.power?y.power/150:cell.collecting?(absorb-cycle)/absorb:(absorb+vent-cycle)/vent;
     if(cell.flash)cell.flash--;
     if(cell.collecting){
       const ally=alive(saw)?saw:alive(hook)?hook:null;
@@ -178,7 +194,7 @@ function crewTurn(y,hurt,w,h){
   }
   if(!alive(cell))y.mist=null;
   if(alive(hook)){
-    guardLinks(y,hook,t,77);
+    rangiGuard(y,hook,t);
     if(t%187===90)y.chain={x:q.x,y:q.y,age:0};
     if(y.chain)lash(y,hook,q,hurt);
   }else{y.chain=null;y.links=[];}
@@ -370,6 +386,12 @@ function reflectShot(b,source){
 export function servoField(b){
   const y=s.run.yard,hook=s.run.pair?.pilot.turret?s.run.pair.pilot:y?.crew?.[0];
   if(!b.megaCannon&&alive(hook)&&y.links?.some(link=>distance(link,b)<13)){
+    if(hook===y.crew?.[0]){
+      if(y.age<hook.reflectAt)return 1;
+      hook.reflectAt=y.age+15;
+      hook.blocks=(hook.blocks||0)+1;
+      if(hook.blocks>=3)y.links=[];
+    }
     reflectShot(b,hook);return 0;
   }
   const pair=s.run.pair,p=pair?.pilot;

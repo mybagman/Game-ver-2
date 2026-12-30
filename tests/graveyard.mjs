@@ -1,3 +1,4 @@
+import {specialtyItems} from '../specialty.js';
 import assert from 'node:assert/strict';
 import * as s from '../state.js';
 import {spawnWave,tryAdvanceWave,renderCinematic} from '../waveManager.js';
@@ -10,10 +11,11 @@ import {friendsTurn,fateTurn,finishFate,pinTurn} from '../lunar.js';
 import {assemblyFrame,yardSignals,rig,wreckage} from '../drawing/graveyard.js';
 import {watchCommand,beginDefeat} from '../drawing/defeat.js';
 const c=new Proxy(()=>c,{get:(_,k)=>k===Symbol.toPrimitive?()=>1:c});
+globalThis.document={createElement:()=>({getContext:()=>c}),getElementById:()=>null};
 s.setCanvas({width:960,height:540});s.setCtx(c);
 const p=s.player;
 function reset(id=3){
-  s.resetGame();s.setWave(id);s.cinematic.playing=false;spawnWave(id);
+  s.resetGame();s.setWave(id);s.cinematic.playing=false;specialtyItems()[0].install();spawnWave(id);
   Object.assign(p,{health:100,x:480,y:440,invulnerable:false,ramMode:false,voltronMode:false});
   s.goldStar.alive=false;s.enemies.length=0;
 }
@@ -38,24 +40,28 @@ s.run.pending[0].at=0;tryAdvanceWave();
 assert.equal(y.crew.length,3);
 const [hook,saw,cell]=y.crew;
 assert.deepEqual(y.crew.map(e=>e.pilot),['Rangi','Uso','Raj']);
-for(let t=1;t<=175;t++){
+for(let t=1;t<=100;t++){
   s.incrementFrameCount();updateEnemies();tryAdvanceWave();
-  if(t===105)assert(y.chain);
-  if(t===140)assert(saw.cut);
-  if(t===173){
-    assert(cell.collecting);
-    const hp=cell.health;s.damageEnemy(cell,1000);assert.equal(cell.health,hp);assert.equal(y.energy,100);
+  if(t===70){
+    assert.equal(y.links.length,10);
+    assert.equal(servoField({...y.links[0]}),0);
+    assert.equal(servoField({...y.links[0]}),1);
+    assert(s.lightning.some(b=>b.reflected));
   }
 }
-assert(y.power>0);yardSignals(c);rig(c,hook);
-assert(y.mist&&y.links.length===18);
-assert.equal(servoField({...y.links[0]}),0);
-assert(s.lightning.some(b=>b.reflected));
-p.x=y.mist.x+40*Math.cos(y.mist.gap+Math.PI);
-p.y=y.mist.y+40*Math.sin(y.mist.gap+Math.PI);p.dashing=p.ramMode=false;
+assert.equal(y.links.length,0);
+assert(cell.collecting);
+const cellHP=cell.health;s.damageEnemy(cell,1000);assert.equal(cell.health,cellHP);assert.equal(y.energy,100);
+yardTurn(hurt);
+assert(y.power>0&&y.mist&&!cell.collecting);
+yardSignals(c);rig(c,hook);
 const mistHP=p.health;
-for(let i=0;i<31;i++)yardTurn(hurt);
+p.invulnerable=p.ramMode=p.dashing=false;
+p.x=y.mist.x+80*Math.cos(y.mist.gap+Math.PI/2);
+p.y=y.mist.y+80*Math.sin(y.mist.gap+Math.PI/2);
+for(let i=0;i<85;i++)yardTurn(hurt);
 assert(y.mist.hit&&y.mistSlow>0&&p.health<mistHP);
+while(y.age<215)yardTurn(hurt);
 const watched=watchCommand();
 assert.equal(servoField({...y.links[0]}),0);
 const labels=[];
@@ -64,8 +70,8 @@ yardSignals(labelContext);assert(labels.includes('REFLECT'));
 hook.health=0;labels.length=0;yardSignals(labelContext);assert(!labels.includes('REFLECT'));
 assert(crewPass());assert(!hook.flash&&!hook.spark&&!y.links.length&&!y.chain);
 for(const e of y.crew)e.health=0;
-assert(beginDefeat(watched));assert.equal(s.run.defeat.queue.length,3);
-assert.deepEqual(s.run.defeat.queue.map(shot=>shot.name),['Rangi','Uso','Raj']);
+beginDefeat(watched);assert.equal(s.run.breakups.length,3);
+assert.deepEqual(s.run.breakups.map(shot=>shot.name),['Rangi','Uso','Raj']);
 assert(!crewPass());assert.equal(y.power,0);
 const team=boss(),{pilot:k,ai}=team;
 assert.equal(ai.pilot,'Claw');assert.equal(k.pilot,'Kharn');

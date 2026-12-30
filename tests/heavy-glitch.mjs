@@ -30,26 +30,29 @@ for(let rank=0;rank<=3;rank++){
   assert.equal(g.maxHealth,200+50*rank);
   assert.equal(g.health,g.maxHealth);
   assert.equal(gunRank(),0);assert(heavyDocked());near(g.y,424);
-  assert.deepEqual(supportChoices().map(o=>o.name),['Cable','Siege Bore','Pneumatic Pistons','Heavy-duty Armour','Torpedo Tubes']);
+  assert.deepEqual(supportChoices().map(o=>o.name),['Cable and Winch','Siege Bore','Pneumatic Pistons','Heavy-duty Armour','Torpedo Tubes']);
   const e=enemy(500,280);
   switchOrder();assert(!heavyDocked());step(60);near(g.y,115);
   assert.equal(e.health,300-15*rank);assert.equal(g.maxHealth,200+50*rank);
   assert.equal(gunRank(),0);assert(!s.bullets.some(b=>b.owner==='gold'));
+  const side=enemy(575,450),left=enemy(425,450),rear=enemy(500,505),front=enemy(530,400);
   switchOrder();assert(s.phased());
+  for(const victim of [left,side,front])near(victim.health,300-18*rank);
+  near(rear.health,300);
   const ticks=wingman().tow.duration;
-  assert.equal(ticks,Math.ceil(335/(23+rank*6)));
+  assert.equal(ticks,Math.ceil(335/23));
   step(Math.floor(ticks/2),true);
-  if(rank)assert(Math.abs(p.x-500)>15*rank);else near(p.x,500);
+  near(p.x,500);
   step(Math.ceil(ticks/2),true);assert(!s.phased());assert(heavyDocked());
   near(p.x,500);near(p.y,115);step(10);near(g.y,p.y+26*Math.sin(p.rotation));near(g.x,p.x+26*Math.cos(p.rotation));
   assert.equal(g.maxHealth,200+50*rank);
 }
-console.log('PASS Cable, one drill hit per target, piston swing, HP and nose docking');
+console.log('PASS Cable, one drill hit per target, piston shock wave, HP and nose docking');
 const k=start([0,0,0,0,0]);
-k.gridAt=Infinity;s.run.blockAt=Infinity;p.shieldActive=false;p.shieldHealth=0;
+k.gridAt=Infinity;s.run.blockAt=Infinity;p.boostMeter=0;
 const hit=dy=>{
-  const h=p.health;
-  s.pushLightning({x:p.x,y:p.y-dy,dx:0,dy,damage:10,size:3});updateLightning();return h-p.health;
+  const h=p.health+p.shieldHealth;
+  s.pushLightning({x:p.x,y:p.y-dy,dx:0,dy,damage:10,size:3});updateLightning();return h-p.health-p.shieldHealth;
 };
 const rear=hit(-2);near(hit(2),rear*.9);assert(rear>0);
 let hp=p.health;beamHit(applyPlayerDamage,10,Math.PI/2);near(hp-p.health,rear*.9);
@@ -80,3 +83,36 @@ for(let i=0;i<210;i++){
 }
 assert.equal(quadrants.size,4);
 console.log('PASS Commander patrol crosses every quadrant while support stays linked');
+
+for(let rank=0;rank<=2;rank++){
+  const k=start([rank,0,1,0,0]),w=wingman();
+  k.gridAt=s.run.blockAt=Infinity;
+  switchOrder();step(32);
+  assert.equal(w.cable.hp,36+24*rank);near(g.y,450-235-50*rank);
+  const fire=(x,y,damage)=>{s.pushLightning({x,y,dx:4,dy:0,damage,size:6});updateLightning();};
+  fire(g.x-3,g.y,8);assert.equal(g.health,192);assert.equal(w.cable.hp,w.cable.max);
+  fire(p.x-3,(p.y+g.y)/2,12);assert.equal(w.cable.hp,24+24*rank);
+  fire(p.x-3,(p.y+g.y)/2,w.cable.hp);
+  assert(s.run.guard&&!w.tow&&!w.cable&&!s.phased());
+  assert.equal(w.cooldown-s.frameCount,270-45*rank);
+  switchOrder();assert(s.run.guard);
+  step(60,true);assert(heavyDocked());near(p.y,450);
+  step(w.cooldown-s.frameCount);switchOrder();assert(!s.run.guard);
+  step(32);switchOrder();assert(w.tow);step(2,true);
+  const y=p.y;
+  fire(p.x-3,(p.y+g.y)/2,100);
+  assert(!w.tow&&!s.phased());step(50,true);near(p.y,y);assert(heavyDocked());
+}
+console.log('PASS separate cable and Glitch HP, broken cable before and during tow, cooldown ranks');
+start([0,0,0,0,0]);p.health=100;
+assert.equal(p.maxShieldHealth,p.maxBoostMeter);assert.equal(p.shieldHealth,100);
+p.boostMeter=15;
+applyPlayerDamage(10);near(p.boostMeter,7.2);near(p.health,100);
+applyPlayerDamage(20);near(p.boostMeter,0);near(p.health,91.6);assert(!p.shieldActive);
+applyPlayerDamage(10);near(p.health,83.8);step(1,true);assert(p.shieldActive);
+p.boostMeter=0;assert(!p.shieldActive);
+specialtyItems()[0].install();assert.equal(p.maxBoostMeter,130);assert.equal(p.boostMeter,30);
+specialtyItems().find(o=>o.name==='Shield generators').install();
+assert.equal(p.maxBoostMeter,150);assert.equal(p.boostMeter,50);
+start([0,0,0,0,0],4);assert(!p.shieldActive);assert.equal(p.maxShieldHealth,0);
+console.log('PASS shared shield, overflow, recharge, generator upgrades and class reset');

@@ -312,13 +312,6 @@ export function drawGoldStar() {
   ctx.save(); 
   ctx.translate(gs.x, gs.y);
   const wing=state.run.kit?.wingman;
-  if(wing?.tow&&wing.ranks[2]){
-    ctx.rotate(Math.PI*2*wing.tow.elapsed/wing.tow.duration);
-    ctx.strokeStyle='#fff5be';ctx.lineWidth=3;
-    for(const a of [0,Math.PI]){
-      ctx.beginPath();ctx.arc(0,0,22,a,a+1.9);ctx.stroke();
-    }
-  }
   if(wing?.boreHits&&wing.ranks[1])ctx.rotate(state.frameCount*.55);
 
   // === RED PUNCH CHARGING ANIMATION ===

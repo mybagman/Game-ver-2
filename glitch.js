@@ -1,4 +1,4 @@
-import {bore,startTow,pull,bowDelay,tubeDelay,torpedoDamage,drawBow,heavyDocked} from './heavyGlitch.js';
+import {launchCable,cableHP,winchDelay,pistonRadius,pistonDamage,drawWinch,bore,startTow,pull,bowDelay,tubeDelay,torpedoDamage,drawBow,heavyDocked} from './heavyGlitch.js';
 // One tactical order per ship. Ammo refills on docking, never on recall.
 import {returnBonus,startCoil,dockCoil,coilTick,syncBattery,harvestPercent,harvestDamage,absorb,drawCoil} from './tesla.js';
 import * as s from './state.js';
@@ -15,7 +15,7 @@ export const orders=[
    nodes:[['Coil range','Reach 60 px farther'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
      ['Energy Harvester','More power, faster recharge and stronger shots'],['Shield strength','Block 2 more shots on Hold']]},
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
-   nodes:[['Cable','Fly 50 px farther'],['Siege Bore','Drill through enemies on launch'],['Pneumatic Pistons','Swing faster on the way in'],
+   nodes:[['Cable and Winch','Reach farther, relaunch sooner and toughen the cable'],['Siege Bore','Drill through enemies on launch'],['Pneumatic Pistons','Blast enemies ahead and on both sides when you tow'],
      ['Heavy-duty Armour','More Glitch HP. Move forward to block shots'],['Torpedo Tubes','Fire explosive torpedoes from the nose']]},
   {name:'Bait',color:'#c7a2ff',desc:'Glitch catches shots. Call back to fire them.',
    nodes:[['Hologram','Distract foes for 0.5s longer'],['Catch field','Catch shots 8 px farther away'],['Reversal','+3 damage per missile']]},
@@ -60,9 +60,9 @@ export function supportChoices(){
         'Glitch copies each role. +'+25*next+'% damage, +'+next+' heal or blocks.'][i];
     }else if(s.run.kit.id===2){
       const next=Math.min(rank+1,max);
-      desc=['Launch '+(235+50*next)+' px ahead.',
+      desc=[(235+50*next)+' px reach. '+cableHP(next)+' cable HP. Relaunch in '+winchDelay(next)/60+'s.',
         'Hit each enemy once for '+15*next+' damage on launch.',
-        'Swing up to '+18*next+' px sideways. Pull '+Math.round(600*next/23)+'% faster.',
+        'Tow blasts the front and sides for '+pistonDamage(next)+' damage within '+pistonRadius(next)+' px.',
         '+'+50*next+' HP in both modes. Moving bow blocks every '+(bowDelay(next)/60).toFixed(1)+'s.',
         torpedoDamage(next)+' damage plus splash every '+(tubeDelay(next)/60).toFixed(1)+'s.'][i];
     }else if(hold&&s.run.kit.id===1){
@@ -84,7 +84,7 @@ export function supportChoices(){
 }
 export function resetStation(){
   const w=s.run.kit?.wingman;
-  if(w)Object.assign(w,{phase:null,remaining:0,returnBoost:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null,boreHits:null});
+  if(w)Object.assign(w,{phase:null,remaining:0,returnBoost:0,arcs:[],anchor:null,lock:null,stored:0,side:1,baitUntil:0,tow:null,boreHits:null,cable:null});
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const limit=(x,max)=>Math.max(20,Math.min(max-20,x));
@@ -196,7 +196,7 @@ export function switchOrder(){
       startCoil(w);
     }
     if(k.id===3)w.anchor=point(p,0,0);
-    if(k.id===2){w.anchor=point(p,p.rotation,235+50*core);w.boreHits=new Set();}
+    if(k.id===2){launchCable(w);w.anchor=point(p,p.rotation,235+50*core);w.boreHits=new Set();}
     if(k.id===3)w.baitUntil=t+150+30*core;
     notice(order.name.toUpperCase()+'  /  '+order.desc);
     sfx('switch');return;
@@ -204,16 +204,19 @@ export function switchOrder(){
   const live=available(),n=w.stored,boost=k.id===1?returnBonus(w):0;
   r.guard=true;
   let result='HOLD · Glitch returning',tow;
-  if(live&&k.id===2&&distance(p,g)>35){
+  if(k.id===2&&w.cable)w.cooldown=t+winchDelay(core);
+  if(live&&k.id===2&&w.cable&&distance(p,g)>35){
     tow=startTow(w);
-    w.cooldown=t+270;result='Tow · breach the line';
+    result='Tow · breach the line';
   }else if(live&&k.id===3&&n){
     const angle=w.lock?Math.atan2(w.lock.y-g.y,w.lock.x-g.x):p.rotation;
     for(let i=0;i<n;i++)fire(g,angle+(i-(n-1)/2)*.25,12+3*right,order.color,{homing:true,homingStrength:.18});
     result='Reversal · '+n+' seekers';
   }
   if(k.id===3)w.cooldown=t+180;
+  const cable=w.cable;
   resetStation();w.tow=tow;
+  if(tow)w.cable=cable;
   if(k.id===1&&live){w.phase='return';w.returnBoost=boost;}
   notice(result);sfx('switch');
 }
@@ -336,7 +339,7 @@ export function towStep(){
   const k=s.run.kit,w=k?.wingman,d=w?.tow;
   if(!d)return;
   const p=s.player;
-  if(!available()||s.frameCount>=d.until){w.tow=null;return;}
+  if(!available()||!w.cable||s.frameCount>=d.until){w.tow=w.cable=null;return;}
   pull(w);
 }
 export function capture(l){
@@ -368,18 +371,12 @@ export function drawOrder(c){
   }
   if(k.id===2&&w){
     if(heavyDocked())drawBow(c,w);
-    if(w.tow){
-      c.save();c.strokeStyle='#99eeff';c.lineWidth=3;
-      c.beginPath();c.moveTo(p.x,p.y);c.lineTo(g.x,g.y);c.stroke();c.restore();
-    }
+    drawWinch(c,w);return;
   }
   if(s.run.guard||!w)return;
   c.save();c.strokeStyle=c.fillStyle=orders[k.id].color;c.lineWidth=2;
   function ring(o,r){c.beginPath();c.arc(o.x,o.y,r,0,Math.PI*2);c.stroke();}
-  if(k.id===2){
-    c.globalAlpha=.78;
-    c.beginPath();c.moveTo(p.x,p.y);c.lineTo(g.x,g.y);c.stroke();
-  }else if(k.id===3&&s.frameCount<w.baitUntil){
+  if(k.id===3&&s.frameCount<w.baitUntil){
     ring(g,36+8*w.ranks[1]);
   }else if(k.id===4&&w.lock){
     ring(w.lock,12+(w.lock.size||30)/2);

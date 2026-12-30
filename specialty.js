@@ -12,7 +12,7 @@ const laserCost=100/30;
 const kits=[
   ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Explosive barrage'],
   ['Energy','Reactor',0,'Laser uses boost. Empty? Wait for a full charge.','Unlimited beam waves'],
-  ['Heavy Armour','Sentinel',1,'Slow but tough. Your shield blocks hits.','Reflecting armour rings'],
+  ['Heavy Armour','Sentinel',1,'Hits use boost first. Empty? Your hull takes damage.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Time freeze and blink strikes'],
   ['Drone Commander','Commander',2,'Pick drones to fight, shield or heal.','Fleet swarm']
 ];
@@ -44,11 +44,11 @@ const modules=[
     ['Tether beam','Drain boost to lock on within 215px. Cover breaks the link.',1],
     ['Bank shots','Laser and particle shots bounce once per rank. +20% damage per bounce.',2]
   ],[
-    ['Reinforced hull','+25 hull and repair per rank.'],['Shield generators','+20 shield per rank.'],
+    ['Reinforced hull','+25 hull and repair per rank.'],['Shield generators','+20 boost and shield capacity per rank.'],
     ['Chaff','Deflect incoming shells and aimed rounds.'],['Orbital armour','More hits per armour plate.'],
     ['Layered armour','One extra ring per rank.',2],['Suppression field','Stronger and wider slow zones.'],
     ['Reactive armour','Burst on damage. Higher ranks hit harder.'],['Interceptor guns','Shoot down nearby rounds more often.'],
-    ['Kinetic ram','+20 direct ram damage per rank.'],['Shield recharge','Recover 1 shield/s per rank after 3s without damage.'],
+    ['Kinetic ram','+20 direct ram damage per rank.'],['Shield recharge','Recover 1 boost/s per rank after 3s without damage.'],
     ['Ablative lining','Block 1 more damage per hit, up to half.'],
     ['Life siphon','+1% drain and +0.5 hull per second to the cap.'],
     ['Nanite repair','Heal 1 hull per second after 3s without hull damage.'],
@@ -72,7 +72,7 @@ const modules=[
 // Module IDs refer to the Heavy Armour rows above, in offer order.
 const tanks=[
   {name:'Barrier',title:'Barrier / Mitigation',color:'#58dcff',
-    desc:'+30 shield and block 1 damage per hit, up to half.',
+    desc:'+30 boost capacity and block 1 damage per hit, up to half.',
     hint:'Shields and plates charge a piercing kinetic cannon.',
     skills:[1,10,9,3,2,5,4,7]},
   {name:'Sustain',title:'Sustain / Drain',color:'#68ffbc',
@@ -120,7 +120,7 @@ function choose(id){
   s.run.guard=true;
   s.run.kit={id,mods:[],mounts:id<2?[id?{i:0,ammo:0,reload:0,wait:0}:arm(0,guns[0][1])]:[],plates:[],fleet:[],effects:[],
     blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
-  if(id===2){hull(80);shield(40);}
+  if(id===2)hull(80);
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
   if(id===4){s.miniDrones.length=0;s.run.kit.types=[];}
 }
@@ -533,7 +533,7 @@ function armour(k,p,t){
 }
 function restoreShield(n){
   const p=s.player;
-  p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+n);
+  if(p.shieldHealth<p.maxShieldHealth)p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+n);
   p.shieldActive=p.shieldHealth>0;
 }
 // Called before enemy displacement. Zero consumes the round.
@@ -722,6 +722,10 @@ export function drawSpecialty(c,hud=true){
       k.types.includes(1)?'Counter '+Math.min(k.counter||0,k.types.length===1?2:3)+'/'+(k.types.length===1?2:3):'',
       k.types.includes(1)&&k.types.includes(2)?'Link '+(k.network||0)+'/4':'',
       t<k.marked?.siegeMark&&k.marked.health>0?'Siege lock +30%':''].filter(Boolean).join(' • ');
+  }
+  if(k.id===2&&k.wingman?.cable){
+    const line=k.wingman.cable;
+    status='Cable '+Math.ceil(line.hp)+'/'+line.max+' • Glitch '+Math.ceil(s.goldStar.health)+' HP';
   }
   if(status){
     c.fillStyle='#040d20dc';c.fillRect(x-w/2,159,w,17);
