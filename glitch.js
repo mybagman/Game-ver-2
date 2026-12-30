@@ -1,3 +1,4 @@
+import {readySignal} from './drawing/ready.js';
 // One tactical order per ship. Only ranks and cooldowns survive a recall.
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -6,8 +7,8 @@ import {finishReload} from './ballistics.js';
 export const orders=[
   {name:'Flank',color:'#ffb25a',desc:'Crossfire fills a reserve. Recall during reload to finish it.',
    nodes:[['Afterburner','+2 flank speed'],['Crossfire','+2 damage per shot'],['Quick feed','One fewer volley to fill the reserve']]},
-  {name:'Conduit',color:'#56f5d5',desc:'Sweep the tether through bullets. Recall for charge and cooling.',
-   nodes:[['Capacitor','Store one more hostile round'],['Dynamo','Recover +2 boost per round'],['Heat sink','Remove +4 heat per round']]},
+  {name:'Conduit',color:'#56f5d5',desc:'Sweep the tether through bullets. Recall to recover boost.',
+   nodes:[['Capacitor','Store one more hostile round'],['Dynamo','Recover +2 boost per round'],['Wide net','Catch shots 4px farther from the tether']]},
   {name:'Tow',color:'#6cc8ff',desc:'Launch a beacon ahead. Recall to rush there through gunfire.',
    nodes:[['Cable','+50 launch range'],['Plough','+10 damage per enemy crossed'],['Winch','Cut cooldown by 0.5 seconds']]},
   {name:'Bait',color:'#c7a2ff',desc:'Draw fire away. Recall to turn captured shots into seekers.',
@@ -113,9 +114,7 @@ export function switchOrder(){
     }
   }else if(live&&k.id===1&&n){
     p.boostMeter=Math.max(p.boostMeter,Math.min(p.maxBoostMeter,p.boostMeter+n*(7+2*left)));
-    k.temp=Math.max(0,(k.temp||0)-n*(9+4*right));
-    if(k.ventTime)k.ventTime=Math.ceil(k.ventTime*k.temp/100);
-    result='Conduit · reactor recharged and cooled';
+    result='Conduit · boost recovered';
   }else if(live&&k.id===2&&distance(p,g)>35){
     tow={x:g.x,y:g.y,hit:new Set(),until:t+22};
     w.cooldown=t+270-30*right;result='Tow · breach the line';
@@ -185,7 +184,7 @@ export function capture(l){
     const dx=g.x-p.x,dy=g.y-p.y,len=dx*dx+dy*dy;
     if(len<60*60||len>340*340||t<w.next)return false;
     const u=((l.x-p.x)*dx+(l.y-p.y)*dy)/len;
-    if(u<0||u>1||Math.hypot(l.x-p.x-u*dx,l.y-p.y-u*dy)>12)return false;
+    if(u<0||u>1||Math.hypot(l.x-p.x-u*dx,l.y-p.y-u*dy)>12+4*w.ranks[2])return false;
     w.next=t+12;
   }else if(k.id!==3||t>=w.baitUntil||distance(l,g)>36+8*w.ranks[1])return false;
   w.stored++;
@@ -209,6 +208,8 @@ export function drawOrder(c){
     ring(w.lock,12+(w.lock.size||30)/2);
   }
   c.globalAlpha=1;
+  c.globalAlpha=1;
+  readySignal(c,k.id,g.x,g.y,s.frameCount/60,w.stored,capacity(k,w),recallReady(),Math.atan2(p.y-g.y,p.x-g.x));
   for(let i=0;i<w.stored;i++)c.fillRect(g.x+(i-w.stored/2)*7,g.y-33,5,4);
   c.restore();
 }

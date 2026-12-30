@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import * as s from '../state.js';
+import {preflight,select,dock,dockPointer} from '../campaign.js';
+import {powerOffline,timing,quickLoad} from '../arsenal.js';
+import {primary,specialtyItems} from '../specialty.js';
+import {switchOrder,wingman,capture,drawOrder,orders} from '../glitch.js';
+const p=s.player;
+s.setCanvas({width:1000,height:620,getBoundingClientRect:()=>({left:0,top:0,width:1000,height:620})});
+const labels=[],marks=[];
+const c=new Proxy({measureText:t=>({width:t.length*11}),fillText:t=>labels.push(t),
+  createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},
+  {get:(o,k)=>o[k]??((...args)=>marks.push([k,...args]))});
+function draw(){labels.length=0;marks.length=0;dock(c,1000,620);}
+const click=(clientX,clientY)=>dockPointer({clientX,clientY},true);
+for(let id=0;id<5;id++){
+  s.resetGame();s.cinematic.playing=false;preflight(()=>{});select(String(id+1));
+  draw();assert(labels.includes('GLITCH   /   '+orders[id].name.toUpperCase()));
+  assert(labels.includes('DEPLOY')&&labels.includes('RECALL'));
+  click(275,540);draw();
+  for(const [name] of orders[id].nodes)assert(labels.some(t=>t.startsWith(name.toUpperCase())));
+  select('g');draw();assert(labels.includes('Starting ratings out of 5'));
+  assert(!s.run.kit);assert.equal(s.run.cash,0);
+  click(705,555);assert.equal(s.run.kit.id,id);
+  s.run.page=null;s.setWaveTransition(false);
+  Object.assign(p,{x:500,y:410});Object.assign(s.goldStar,{x:350,y:410,alive:true,health:200});
+  switchOrder();const w=wingman();
+  Object.assign(w,{stored:[7,4,0,6,0][id],kill:id===4});
+  marks.length=0;drawOrder(c);assert(marks.length>4);
+  switchOrder();marks.length=0;drawOrder(c);assert.equal(marks.length,0);
+}
+console.log('PASS class films, guide tabs, selection and five deployment signals');
+s.resetGame();s.cinematic.playing=false;s.setWaveTransition(false);
+specialtyItems()[1].install();
+const k=s.run.kit;
+p.boostMeter=p.maxBoostMeter=150;
+for(let i=0;i<44;i++){
+  primary(-Math.PI/2,1);
+  assert(!powerOffline());assert(!timing());assert.equal(k.temp,undefined);
+}
+assert(Math.abs(p.boostMeter-100/30)<1e-6);
+primary(0,1);assert.equal(p.boostMeter,0);assert(powerOffline());
+quickLoad();p.boostMeter=149;assert(powerOffline());
+p.boostMeter=150;assert(!powerOffline());
+p.boostMeter=.2;const before=s.bullets.length;
+primary(0,1);assert(s.bullets.length>before);assert.equal(p.boostMeter,0);assert(powerOffline());
+p.boostMeter=150;assert(!powerOffline());
+Object.assign(p,{x:500,y:400});Object.assign(s.goldStar,{x:350,y:400,alive:true,health:200});
+switchOrder();
+assert(!capture({x:420,y:415}));wingman().ranks[2]=1;
+assert(capture({x:420,y:415}));p.boostMeter=60;switchOrder();assert.equal(p.boostMeter,67);
+console.log('PASS 45 shots, fractional boost, full recharge and Wide Net');
+
+// Portrait uses HTML controls below the video instead of canvas buttons.
+const {touch}=await import('../touch.js');
+const nodes={},buttons=orders.slice(0,3).map(()=>({classList:{toggle(){}}}));
+const node=id=>nodes[id]??={dataset:{},parentElement:{},querySelector:node,querySelectorAll:()=>buttons};
+const videos=[];
+globalThis.document={body:{classList:{contains:()=>true}},getElementById:node,
+  createElement(){const v={canPlayType:()=>true,play:async()=>{},pause(){this.paused=true;},currentTime:2,readyState:4};videos.push(v);return v;}};
+s.resetGame();touch.enabled=true;preflight(()=>{});draw();
+assert(marks.some(([op])=>op==='drawImage'));
+node('#nextItem').onclick();draw();assert(videos[0].paused);
+assert.match(node('#itemInfo').textContent,/Laser uses boost/);
+buttons[1].onclick();draw();assert.match(node('#itemInfo').textContent,/Wide net/);
+buttons[2].onclick();draw();assert.match(node('#itemInfo').textContent,/Speed/);
+node('#buyItem').onclick();assert.equal(s.run.kit.id,1);assert(videos.at(-1).paused);
+console.log('PASS portrait tabs, video lifecycle, class switching and confirmation');

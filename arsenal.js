@@ -53,17 +53,16 @@ export function laserDrawing(){
   const k=s.run.kit;
   return k?.id===1&&!k.empty&&s.frameCount<k.laserUntil;
 }
-// Heat can be vented. An exhausted reactor needs a full recharge.
-export function powerOffline(force=false){
+// Only a depleted boost gauge locks the reactor until full recharge.
+export function powerOffline(){
   const {run:r,player:p}=s,k=r.kit;
   if(k?.id!==1||p.voltronMode)return false;
   if(k.empty&&p.boostMeter>=p.maxBoostMeter&&!(r.empUntil>s.frameCount)){
     k.empty=r.burnout=false;
-    k.laserShots=k.laserUntil=0;
-    if(k.mounts.length===1)k.temp=k.ventTime=0;
+    k.laserUntil=0;
     sfx('overdrive');
   }
-  if(!k.empty&&(force||p.boostMeter<1e-8)){
+  if(!k.empty&&p.boostMeter<1e-8){
     k.empty=r.burnout=true;
     k.link=k.trace=k.arcBeam=r.salvo=null;
     k.critical=k.heat=k.burn=0;
@@ -72,17 +71,6 @@ export function powerOffline(force=false){
     sfx('switch');
   }
   return !!k.empty;
-}
-export function wasteHeat(k,cost){
-  k.temp=Math.min(100,(k.temp||0)+1.5*cost);
-  if(k.temp>=100&&!k.ventTime){
-    k.ventTime=72;k.tried=false;sfx('switch');
-  }
-}
-export function coolEmitter(k){
-  if(k.ventTime>0){
-    k.temp=100*(--k.ventTime/72);
-  }else k.temp=Math.max(0,(k.temp||0)-.30);
 }
 // Only one tracking step per target per simulation frame. Split beams
 // cannot earn a full burn from one volley.
@@ -107,9 +95,6 @@ export function timing(){
       if(u<=.8&&(!mount||u>progress)){progress=u;mount=m;}
     }
     if(!mount)return;
-  }else if(k.id===1&&!k.empty&&k.ventTime&&!k.tried){
-    progress=1-k.ventTime/72;
-    if(progress>.8)return;
   }else return;
   return {mount,progress,ready:progress>=.48};
 }
@@ -117,12 +102,9 @@ export function quickLoad(){
   const cue=timing();
   if(!cue)return;
   const k=s.run.kit,m=cue.mount;
-  (m||k).tried=true;
-  if(!cue.ready){sfx(m?'magazine':'switch');return;}
-  if(m){
-    finishReload(m);
-  }else k.ventTime=k.temp=0;
-  k.critical=s.frameCount+90;sfx(m?'magazine':'overdrive');
+  m.tried=true;
+  if(cue.ready){finishReload(m);k.critical=s.frameCount+90;}
+  sfx('magazine');
 }
 export function breakStreak(){
   const k=s.run.kit;
@@ -214,7 +196,7 @@ export function tether(k,p,t){
   const cost=.24*(1-.15*(k.mods[2]||0));
   const previous=k.link;
   k.link=null;
-  if(k.empty||k.ventTime||s.run.empUntil>t||(!p.voltronMode&&p.boostMeter<cost))return;
+  if(k.empty||s.run.empUntil>t||(!p.voltronMode&&p.boostMeter<cost))return;
   let best=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
@@ -227,7 +209,7 @@ export function tether(k,p,t){
   }
   if(!k.link)return;
   if(!previous||t%11===0)sfx('tetherHum');
-  if(!p.voltronMode){p.boostMeter-=cost;wasteHeat(k,cost);}
+  if(!p.voltronMode){p.boostMeter-=cost;}
   if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage*transmission(Math.hypot(k.link.x-p.x,k.link.y-p.y))*dwell(k,k.link),'energy');
 }
 function lightning(c,p,tip,t){
@@ -279,7 +261,7 @@ export function drawArsenal(c,k,p,t,arc){
   c.font='bold 12px monospace';c.textAlign='center';
   if(cue){
     c.fillStyle=cue.ready?'#78ffcd':'#fff';
-    c.fillText((cue.mount?'R  RELOAD':'R  VENT')+(cue.ready?' NOW':''),x,179);
+    c.fillText('R  RELOAD'+(cue.ready?' NOW':''),x,179);
     c.fillStyle='#465371';c.fillRect(x-70,183,140,5);
     c.fillStyle='#33cc96';c.fillRect(x-3,183,45,5);
     c.fillStyle='#fff';c.fillRect(x-71+140*cue.progress,181,3,9);

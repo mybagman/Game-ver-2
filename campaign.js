@@ -1,3 +1,4 @@
+import {briefing,stopFilm,notes,tabs} from './briefing.js';
 import {orderName,orders,resetStation,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
@@ -209,7 +210,7 @@ export function workshopChoices(){
   if(r.preflight&&step===0)return choices.map(a=>{
     const action=touch.enabled?'Tap':'Press R';
     const hint=k.id===0?action+' on green to reload and fire critical rounds.':
-      k.id===1?action+' on green to vent and fire critical rounds.':a.hint;
+      k.id===1?'Laser uses boost. At zero, recharge fully to fire again.':a.hint;
     return {...a,cost:0,hint};
   });
   return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
@@ -224,6 +225,7 @@ function installUpgrade(item){
   const r=s.run;
   item.install();
   if(item.starter){
+    stopFilm();
     const k=r.kit;
     k.purchases=0;k.steps=0;k.shown={};
     if(starters[k.id])equipment().find(part=>part.key===starters[k.id]).install();
@@ -255,6 +257,7 @@ function installUpgrade(item){
   if(r.kit.purchases===5&&item.cost)r.message='Fusion unlocked';
 }
 export function preflight(start){
+  s.run.guide=0;
   s.run.preflight=start;
   openDock();
 }
@@ -378,6 +381,7 @@ export function select(key){
     if(key==='enter'||key===' ')travelAction(r.cursor);
     return true;
   }
+  if(key==='g'&&r.preflight&&!r.kit){r.guide=((r.guide||0)+1)%tabs.length;return true;}
   if(key==='g'&&canSwitchTree()){
     r.support=!r.support;r.cursor=0;r.message='';sfx('switch');return true;
   }
@@ -409,6 +413,17 @@ export function dockPointer(event,click){
   const x=(event.clientX-box.left-box.width/2)/k+500,y=(event.clientY-box.top-box.height/2)/k+310;
   if(!click)return;
   if(r.page==='dock'&&!r.supplies){
+    if(r.preflight&&!r.kit){
+      if(touch.enabled&&document.body.classList.contains('portrait'))return;
+      if(y>=72&&y<=494){
+        if(x>=10&&x<=90)select('arrowleft');
+        if(x>=910&&x<=990)select('arrowright');
+      }else if(y>=510&&y<=596){
+        if(x>=100&&x<505)r.guide=Math.floor((x-100)/135);
+        if(x>=518&&x<=900)purchase();
+      }
+      return;
+    }
     if(canSwitchTree()&&y>=10&&y<=76&&x>=26&&x<=304){select('g');return;}
     if(r.kit&&y>=86&&y<169){
       const idx=Math.floor((x-32)/312);
@@ -452,14 +467,27 @@ function description(item){
 function phoneDock(item,route,shop){
   const pad=document.getElementById('dockPad');
   if(!pad?.querySelector)return;
-  const r=s.run,key=[r.page,r.supplies,r.support,r.cursor,r.cash,r.message,item.rank,item.name,!!r.travel].join('|');
+  const r=s.run,key=[r.page,r.guide,r.supplies,r.support,r.cursor,r.cash,r.message,item.rank,item.name,!!r.travel].join('|');
   pad.hidden=false;
   if(pad.dataset.key===key)return;
-  pad.dataset.key=key;
+  pad.dataset.key=key;pad.scrollTop=0;
   const el=id=>pad.querySelector('#'+id);
   el('itemTitle').textContent=item.name+(shop?' • '+(item.starter?masteryProgress(item.classId):caption(item)):'');
   el('itemInfo').textContent=description(item)+(shop&&!item.starter?' '+item.hint:'');
-  if(item.starter)el('itemInfo').textContent+=' Glitch • '+orders[item.classId].name+'. '+orders[item.classId].desc+' '+axes.map((axis,i)=>axis+' '+profiles[item.classId][i]).join(' · ');
+  const guide=el('guideTabs');
+  if(guide)guide.hidden=!item.starter;
+  if(item.starter){
+    const id=item.classId,tab=r.guide||0;
+    el('itemTitle').textContent=item.name+'  /  '+orders[id].name;
+    const info=tab===2?[item.desc,item.hint,masteryProgress(id),axes.map((a,i)=>a+' '+profiles[id][i]).join(' · ')]:
+      notes(item,tab).map(([label,line])=>label+' — '+line);
+    if(tab===0){info.unshift(item.desc);info.push('Tap Glitch to deploy or recall. Hold keeps Glitch close for fusion.');}
+    if(tab===1)info.push('Buy the first node to unlock both branches. Ranks cost 15 / 30 / 45 salvage.');
+    el('itemInfo').textContent=info.join('\n');
+    guide?.querySelectorAll('button').forEach((b,i)=>{
+      b.classList.toggle('active',tab===i);b.onclick=()=>{r.guide=i;};
+    });
+  }
   const swap=el('switchTree');
   if(swap){
     swap.hidden=!canSwitchTree();
@@ -524,8 +552,12 @@ function statsCircle(c,id,ink){
 }
 
 function choiceCard(c,item,count){
-  const r=s.run,lane=item.starter?item.lane:r.path[0].lane;
-  const ink=item.starter?['#ffb65a','#72ffe9','#58dcff','#bcaaff','#f69cff'][item.classId]:item.tint||r.kit?.tint||colors[lane];
+  const r=s.run;
+  if(item.starter){
+    briefing(c,item,r.guide||0,touch.enabled,touch.enabled&&document.body.classList.contains('portrait'),statsCircle);
+    return;
+  }
+  const lane=r.path[0].lane,ink=item.tint||r.kit?.tint||colors[lane];
   const white='#f1f6ff',muted='#aec3de',gold='#ffce63';
   function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
   function label(str,x,y,size,color,width=630){
@@ -535,8 +567,8 @@ function choiceCard(c,item,count){
     box(26,10,278,66,'#234567');
     label((touch.enabled?'':'G  ')+(r.support?'SHIP UPGRADES':'GLITCH UPGRADES'),165,51,22,'#a0f5ff',260);
     label(r.support?'GLITCH / '+orders[r.kit.id].name.toUpperCase():(r.kit.tank||r.kit.name).toUpperCase(),510,54,26,white,375);
-  }else label(item.starter?'CHOOSE YOUR CLASS':item.build?'CHOOSE YOUR ARMOUR BUILD':(r.preflight?'FREE SKILL':'UPGRADES')+'   /   '+(r.kit.tank||r.kit.name).toUpperCase(),330,54,29,white,590);
-  label(r.preflight?(item.starter?'1 / 2   SHIP':item.build?'2 / 2   FREE BUILD':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
+  }else label(item.build?'CHOOSE YOUR ARMOUR BUILD':(r.preflight?'FREE SKILL':'UPGRADES')+'   /   '+(r.kit.tank||r.kit.name).toUpperCase(),330,54,29,white,590);
+  label(r.preflight?(item.build?'2 / 2   FREE BUILD':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);
   if(count>1)for(const side of [-1,1]){
     const x=500+side*410;
@@ -544,20 +576,15 @@ function choiceCard(c,item,count){
     label(side<0?'‹':'›',x,294,75,ink,100);
     label(side<0?'PREV':'NEXT',x,344,19,white,110);
   }
-  if(item.starter){
-    label('SHIP '+(r.cursor+1)+' / '+count,341,131,20,muted);
-    statsCircle(c,item.classId,ink);
-  }
-  else options().forEach((a,i)=>{
+  options().forEach((a,i)=>{
     const x=32+312*i,on=i===r.cursor;
     box(x,86,304,81,on?ink:'#203453');
     label(a.name,x+152,121,22,on?'#07132a':white,285);
     label(a.locked?'LOCKED':a.cost==null?'COMPLETE':a.cost===0?'FREE':a.cost+' SALVAGE',x+152,150,17,on?'#07132a':gold);
   });
   c.save();
-  if(item.starter){c.translate(341,208);c.scale(.9,.9);c.translate(-500,-211);}
-  else{c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);}
-  const path=item.starter?[{id:0,lane,rank:1}]:r.path;
+  c.translate(500,232);c.scale(.8,.8);c.translate(-500,-211);
+  const path=r.path;
   if(item.support){
     const scheme=orders[r.kit.id];
     mask(c,500,241,80,true,1,path,r,s.goldStarAura.level);
@@ -579,12 +606,12 @@ function choiceCard(c,item,count){
     if(item.droneType)previewSquad(c,item.type);
   }
   c.restore();
-  label(item.name,item.starter?341:500,318,36,ink,item.starter?320:630);
+  label(item.name,500,318,36,ink,630);
   label(caption(item),500,353,21,gold);
   label(description(item),500,399,23,white);
-  label(item.starter?'Glitch • '+orders[item.classId].name+' • '+orders[item.classId].desc:item.hint,500,435,19,muted);
+  label(item.hint,500,435,19,muted);
   const progress=item.support?'Deploy with '+(touch.enabled?'Glitch':'Q')+' • Tap again to recall':!r.preflight&&r.kit&&r.kit.purchases<5?(5-r.kit.purchases)+' more paid upgrade'+(r.kit.purchases===4?'':'s')+' for fusion':'';
-  label(r.message||(item.starter?'MASTERY • '+masteryProgress(item.classId):progress),500,472,18,'#7af2d9');
+  label(r.message||progress,500,472,18,'#7af2d9');
   const disabled=item.locked||item.complete||item.cost>r.cash;
   const buttonX=r.preflight?500:398;
   box(164,505,r.preflight?672:468,94,disabled?'#324663':gold);

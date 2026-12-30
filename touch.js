@@ -290,7 +290,7 @@ export function touchFrame(){
   const cue=timing();
   setHidden('reload',!cue);
   if(cue){
-    const button=el('reload'),label=cue.ready?'NOW!':cue.mount?'RELOAD':'VENT';
+    const button=el('reload'),label=cue.ready?'NOW!':'RELOAD';
     if(button.textContent!==label)button.textContent=label;
     button.classList.toggle('ready',cue.ready);
   }

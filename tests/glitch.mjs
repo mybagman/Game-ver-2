@@ -63,8 +63,8 @@ switchOrder();step(6);p.x+=200;step(3);
 assert.equal(g.x,500);bullet(600,p.y);assert.equal(wingman().stored,1);
 s.pushPowerUp({x:g.x,y:g.y,type:'salvage',value:3});step(1);
 assert.equal(s.powerUps.length,0);assert.equal(s.run.cash,3);
-p.boostMeter=10;energy.temp=70;switchOrder();
-assert.equal(p.boostMeter,17);assert.equal(energy.temp,61);
+p.boostMeter=10;switchOrder();
+assert.equal(p.boostMeter,17);assert.equal(energy.temp,undefined);
 step(30);assert(Math.hypot(g.x-p.x,g.y-p.y)<40);
 
 start(2);const target=s.enemies[0];target.y=305;

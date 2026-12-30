@@ -22,7 +22,7 @@ function step(n,fn){
 reset(1);
 primary(-Math.PI/2,1);
 assert(Math.abs(s.bullets[0].damage-5.04)<1e-6);
-assert.equal(s.run.kit.laserShots,1);
+assert(Math.abs(p.boostMeter-(100-100/30))<1e-6);
 
 const heavy=reset(2);
 specialtyItems()[0].install();
