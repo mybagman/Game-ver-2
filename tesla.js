@@ -8,7 +8,31 @@ const maxShield=w=>3+2*(w.ranks[4]||0);
 const range=w=>200+60*w.ranks[0];
 // Panel progress alone sets the return bonus. Absorbed shots extend the
 // coil's lifetime, and firing the coil never spends the pilot's boost.
-export const returnBonus=w=>Math.floor((20+10*(w.ranks[3]||0))*w.sun/solarTicks);
+export const returnBonus=w=>Math.floor(50*(w.sun||0)/solarTicks);
+
+// Apply only the difference so ship upgrades and pickup reserves survive
+// docking. Charge in the detachable part travels with Glitch while away.
+export const batteryCapacity=rank=>20*rank;
+export const batteryRecovery=rank=>20*rank;
+export function syncBattery(k){
+  const p=s.player,old=k.batteryRank||0;
+  const rank=k.docked&&s.run.guard?k.wingman?.ranks[3]||0:0;
+  if(old===rank)return;
+  const delta=batteryCapacity(rank)-batteryCapacity(old);
+  p.maxBoostMeter+=delta;
+  if(delta<0){
+    k.storedBoost=Math.min(-delta,Math.max(0,p.boostMeter-p.maxBoostMeter));
+    p.boostMeter-=k.storedBoost;
+  }else if(k.storedBoost){
+    p.boostMeter+=k.storedBoost;
+    k.storedBoost=0;
+  }
+  k.batteryRank=rank;
+}
+export function recoveryRate(){
+  const r=s.run;
+  return r.regen*(1+batteryRecovery(r.kit?.batteryRank||0)/100);
+}
 
 export function startCoil(w){
   Object.assign(w,{phase:'panels',sun:0,absorbed:0,returnBoost:0,remaining:0,arcs:[]});
@@ -25,11 +49,6 @@ export function dockCoil(w){
   }
   // Missing charges persist through deployment. Toggling cannot repair the shield.
   if(w.missing&&++w.repair>=120){w.missing--;w.repair=0;}
-}
-export function coilStatus(k,w){
-  if(s.run.guard)return k.docked?'Shield '+(maxShield(w)-(w.missing||0))+'/'+maxShield(w):'Returning';
-  if(w.phase==='panels')return 'Charging '+Math.floor(w.sun*100/solarTicks)+'%';
-  return w.remaining?'Full • Coil '+(w.remaining/60).toFixed(1)+'s':'Recall for boost';
 }
 export function absorb(k,w,l){
   if(s.run.guard){

@@ -114,7 +114,7 @@ for(let rank=0;rank<=3;rank++){
   step(10);assert(energy.docked);
   const health=p.health;
   for(let j=0;j<3+2*rank;j++)bullet(p.x,p.y);
-  assert.equal(p.health,health);assert.equal(orderStatus(),'Shield 0/'+(3+2*rank));
+  assert.equal(p.health,health);assert.equal(orderStatus(),'ENERGY / TESLA');assert.equal(coil.missing,3+2*rank);
   assert(!capture(p));step(119);assert(!capture(p));step(1);assert(capture(p));
   switchOrder();step(12);
   assert.equal(g.y,320);assert(!capture(p));
@@ -134,25 +134,48 @@ for(let rank=0;rank<=3;rank++){
   assert.equal(coil.remaining,life-1);
   step(life-1);assert(recallReady());assert(!s.run.guard);
   const hp=enemy.health;step(40);assert.equal(enemy.health,hp);
-  p.boostMeter=5;energy.laserUntil=s.frameCount+100;
+  const reserve=energy.storedBoost||0;p.boostMeter=5;energy.laserUntil=s.frameCount+100;
   switchOrder();assert.equal(p.boostMeter,5);step(1);assert(!energy.docked);assert(!capture(p));
   switchOrder();assert(s.run.guard);
   step(25);assert(energy.docked);
-  assert.equal(p.boostMeter,5+20+10*rank);
+  assert.equal(p.boostMeter,55+reserve);assert.equal(p.maxBoostMeter,100+20*rank);
   assert(!capture(p)); // Redeploying cannot refill the depleted shield.
 }
 // Panel closure is the exact full-bonus threshold. Shots affect runtime only.
-for(const [ticks,expected] of [[45,25],[89,49],[90,50],[180,50]]){
-  const energy=start(1);wingman().ranks[3]=3;
-  g.blueCannonLevel=5;step(10);switchOrder();step(20);
+for(const rank of [0,1,2,3])for(const [ticks,expected] of [[45,25],[89,49],[90,50],[180,50]]){
+  const energy=start(1);wingman().ranks[3]=rank;
+  p.boostMeter=60;g.blueCannonLevel=5;step(10);switchOrder();step(20);
   for(let i=0;i<3;i++)assert(capture(g));
   step(ticks-20);
-  assert.equal(orderStatus().startsWith('Full'),ticks>=90);
+  assert.equal(orderStatus(),'ENERGY / TESLA');assert.equal(wingman().phase==='coil',ticks>=90);
   assert(!s.bullets.some(b=>b.owner==='gold'));
   p.boostMeter=10;energy.laserUntil=s.frameCount+100;
   switchOrder();step(1);assert.equal(p.boostMeter,10);
   step(40);assert(energy.docked);assert.equal(p.boostMeter,10+expected);
 }
+for(let rank=0;rank<=3;rank++){
+  const k=start(1);wingman().ranks[3]=rank;
+  p.maxBoostMeter=130;p.boostMeter=30;s.run.regen=1.3;
+  step(12);assert(k.docked);assert.equal(p.maxBoostMeter,130+20*rank);
+  const before=p.boostMeter;
+  step(1,updatePlayerMovement);
+  assert(Math.abs(p.boostMeter-before-.42*1.3*(1+.2*rank))<1e-6);
+  p.boostMeter=p.maxBoostMeter;
+  switchOrder();assert.equal(p.maxBoostMeter,130);assert.equal(p.boostMeter,130);
+  step(25);p.boostMeter=30;step(1,updatePlayerMovement);
+  assert(Math.abs(p.boostMeter-30-.42*1.3)<1e-6);
+  k.laserUntil=s.frameCount+120;p.boostMeter=10;
+  switchOrder();step(1);assert(!k.docked);assert.equal(p.maxBoostMeter,130);
+  step(35);assert(k.docked);assert.equal(p.maxBoostMeter,130+20*rank);
+  assert.equal(p.boostMeter,10+20*rank+Math.floor(50*26/90));
+  const saved=p.boostMeter;
+  for(let j=0;j<5;j++){switchOrder();switchOrder();step(1);}
+  assert.equal(p.boostMeter,saved);assert.equal(p.maxBoostMeter,130+20*rank);
+  s.run.empUntil=s.frameCount+3;step(1);assert.equal(p.maxBoostMeter,130);
+  step(4);assert.equal(p.maxBoostMeter,130+20*rank);
+  g.alive=false;step(1);assert.equal(p.maxBoostMeter,130);
+}
+console.log('PASS docked capacity, regeneration, separate fixed recall and no toggle stacking');
 const reactor=start(1);
 step(15);assert(reactor.sync);
 reactor.salvos=4;s.clearBullets();primary(-Math.PI/2,1);

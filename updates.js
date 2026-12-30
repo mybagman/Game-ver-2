@@ -1,3 +1,4 @@
+import {recoveryRate} from './tesla.js';
 import {towStep} from './glitch.js';
 import {flight} from './ballistics.js';
 import {fireRate,breakStreak,beamStep,disperse,powerOffline,laserDrawing} from './arsenal.js';
@@ -66,7 +67,7 @@ export function updatePlayerMovement() {
   if (!pilot.boosting && !pilot.ramMode && !pilot.voltronMode) {
     // Regenerate boost meter when not boosting or in ram mode
     if (!(state.run.empUntil>state.frameCount) && !state.run.drawingCharge && !laserDrawing() && state.player.boostMeter < state.player.maxBoostMeter) {
-      state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * state.run.regen * (state.run.kit?.id===1&&state.run.kit.empty?1.5:1));
+      state.player.boostMeter = Math.min(state.player.maxBoostMeter, state.player.boostMeter + BOOST_REGENERATION_RATE * recoveryRate() * (state.run.kit?.id===1&&state.run.kit.empty?1.5:1));
     }
   }
 

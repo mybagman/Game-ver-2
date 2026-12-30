@@ -1,6 +1,7 @@
+import {syncBattery,recoveryRate} from './tesla.js';
 import {deploy,orderStatus,dockWingman,coverFire,reloadRate} from './glitch.js';
 import {arm,cool,recoil,finishReload} from './ballistics.js';
-import {tether,drawArsenal,chargeGlows,atmosphere,powerOffline,laserDrawing} from './arsenal.js';
+import {tether,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -587,13 +588,16 @@ export function specialtyTick(){
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
   if(k.id<=1||k.id===4){
     if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
-    else k.docked=false;
+    else{
+      k.docked=false;
+      if(k.id===1)syncBattery(k);
+    }
   }
   if(k.id===2)k.target=target(p,true);
   if(online&&!r.guard&&!p.voltronMode)deploy(k.id===2?k.target:target(g,true));
   k.sync=online&&(p.voltronMode||(k.id===0?k.docked:distance(p,g)<=Math.max(90,s.goldStarAura.radius)));
   k.mode=orderStatus();
-  if(online&&!k.sync&&!laserDrawing())recharge(.12*r.regen);
+  if(online&&!k.sync&&!laserDrawing())recharge(.12*recoveryRate());
   if(k.id===0){
     if(k.lock&&t>=k.lockUntil){k.focus=0;k.lock=null;}
     if(k.charges)for(const [e,end] of k.charges)
@@ -617,7 +621,7 @@ export function specialtyTick(){
       tether(k,p,t);
       powerOffline();
     }
-    if(k.sync&&!laserDrawing())recharge(.12*r.regen);
+    if(k.sync&&!laserDrawing())recharge(.12*recoveryRate());
     if(k.empty)powerOffline();
   }else if(k.id===2)armour(k,p,t);
   else if(k.id===3){
@@ -671,9 +675,13 @@ export function drawSpecialty(c,hud=true){
     for(const e of group)if(t<e.breachEnd&&e.health>0)
       arc(e,(e.size||48)/2+8,k.tint,.95,-Math.PI/2,Math.PI*2*(e.breachEnd-t)/120-Math.PI/2,3);
   if(!hud){c.restore();return;}
+  if(k.id===1){
+    c.font='bold 13px monospace';c.textAlign='center';
+    c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,139,150,20);
+    c.fillStyle=color;c.fillText('ENERGY / TESLA',s.canvas.width/2,153);
+    c.restore();return;
+  }
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(60*reloadRate(k))):m.ammo).join(' / ')):
-    k.id===1&&k.empty?'WEAPONS OFFLINE':
-    k.id===1?(p.voltronMode?'Unlimited':'Boost '+Math.ceil(p.boostMeter)+(level(8)?' • Momentum '+k.heat+'%':'')):
     k.id===2?(k.tank==='Soak'?'Soak • Ram '+(p.ramModeCooldown?Math.ceil(p.ramModeCooldown/60)+'s':'ready'):
       k.tank==='Sustain'?'Sustain • Drain '+(4+level(11))+'%':
       'Barrier • Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length):
@@ -687,14 +695,6 @@ export function drawSpecialty(c,hud=true){
   if(!k.id&&!p.voltronMode){
     const heat=Math.ceil(Math.max(...k.mounts.map(m=>m.heat)));
     status='Mags ∞'+k.mounts.slice(1).map(m=>'/'+m.spares).join('')+' • Heat '+heat+'%';
-  }
-  if(k.id===1&&!p.voltronMode){
-    const lock=k.trace?.health>0&&t-k.traceAt<=14;
-    const arc=k.arcBeam;
-    const capacitor=k.mounts.find(m=>m.i===1);
-    const cooldown=(capacitor?.readyAt||0)-t;
-    const plasma=capacitor?(cooldown>0?'Orb '+(cooldown/60).toFixed(1)+'s':p.boostMeter<beams[1][1]*(1-.15*level(2))?'Orb low':'Orb ready'):'';
-    status=k.empty?'Recharging '+Math.floor(p.boostMeter)+' / '+p.maxBoostMeter:[arc?'Arc '+Math.round(100*arc.charge/72)+'%':lock?'Burn '+Math.round(k.burn/36*100)+'%':'',plasma,atmosphere()].filter(Boolean).join(' • ');
   }
   if(k.tank==='Sustain')status='Blood reactor '+Math.floor((k.reactor||0)*100/12)+'%';
   if(k.tank==='Barrier')status='Kinetic cannon '+Math.floor((k.kinetic||0)*100/24)+'%';

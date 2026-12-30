@@ -1,3 +1,4 @@
+import {batteryCapacity} from '../tesla.js';
 import {deployed,gunRank,gunName,wingman,reloadBonus,blockDelay} from '../glitch.js';
 import {touch} from '../touch.js';
 import * as state from '../state.js';
@@ -410,7 +411,8 @@ export function drawUI() {
   // Boost meter (horizontal, below health) - 3-level system
   const boostX = leftPanelX + 15;
   const boostY = leftPanelY + 130;
-  const boostW = leftPanelW - 30;
+  const battery=batteryCapacity(state.run.kit?.batteryRank||0);
+  const boostW = leftPanelW - 30 + battery/6;
   const boostH = 12;
   
   // Boost bar background
@@ -465,6 +467,12 @@ export function drawUI() {
   ctx.fillStyle = boostGrad;
   ctx.fillRect(boostX + 2, boostY + 2, Math.max(0,boostWidth - 4), boostH - 4);
   
+  if(battery){
+    const span=(boostW-4)*battery/state.player.maxBoostMeter;
+    const start=boostX+boostW-2-span;
+    ctx.fillStyle='#56f5d536';ctx.fillRect(start,boostY+2,span,boostH-4);
+    ctx.fillStyle='#8affee';ctx.fillRect(start,boostY,2,boostH);
+  }
   // Boost label with level indicator
   ctx.fillStyle = `rgba(100, 200, 255, ${0.9 * leftPanelTransparency})`;
   ctx.font = '9px Orbitron, monospace';
@@ -519,7 +527,8 @@ export function drawUI() {
   const weaponPanelX = width - 190;
   const weaponPanelY = 30;
   const weaponPanelW = 160;  // Reduced from 200
-  const weaponPanelH = 130;  // Reduced from 150
+  const energy=state.run.kit?.id===1;
+  const weaponPanelH = energy?55:130;
   const weaponPanelTransparency = calculateRegionTransparency(weaponPanelX, weaponPanelY, weaponPanelW, weaponPanelH);
   
   drawAngularPanel(ctx, weaponPanelX, weaponPanelY, weaponPanelW, weaponPanelH);
@@ -534,10 +543,10 @@ export function drawUI() {
   const active=deployed();
   const ballistic=state.run.kit?.id===0;
   const docked=ballistic&&state.run.guard&&state.run.kit.docked;
-  const gear=ballistic&&!active?[
+  const gear=energy?[]:ballistic&&!active?[
     ['Point defence',docked&&(blockDelay(wingman().ranks[4]||0)/60).toFixed(1)+'s'],
     ['Reload assist',docked&&'+'+reloadBonus(wingman().ranks[3]||0)+'%']
-  ]:[ballistic?[gunName(),1+wingman().ranks[0]]:state.run.kit?.id===1?['Tesla coil',active?1+wingman().ranks[2]:0]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
+  ]:[ballistic?[gunName(),1+wingman().ranks[0]]:['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
     ['Piercing shot',mask.railGunLevel],['Stun pulse',active?state.player.reflectorLevel:0]];
   gear.forEach(([name,lv],i)=>{
     ctx.fillStyle=lv?'#fff1cd':'#919aa9';
@@ -545,7 +554,7 @@ export function drawUI() {
     ctx.fillText(typeof lv==='string'?lv:lv?'LV '+lv:'—',weaponPanelX+116,weaponPanelY+42+i*19);
   });
   ctx.fillStyle='#70eee3';
-  ctx.fillText(state.run.fusion?'AUTO • LINK + 50':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+119);
+  ctx.fillText(state.run.fusion?'AUTO • LINK + 50':'FUSION LOCKED',weaponPanelX+9,weaponPanelY+weaponPanelH-11);
   ctx.restore();
 
   if(!touch.enabled){

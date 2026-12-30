@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as s from '../state.js';
 import {preflight,select,dock,dockPointer} from '../campaign.js';
 import {powerOffline} from '../arsenal.js';
-import {primary,specialtyItems} from '../specialty.js';
+import {drawSpecialty,primary,specialtyItems} from '../specialty.js';
 import {switchOrder,wingman,capture,drawOrder,orders} from '../glitch.js';
 const p=s.player;
 s.setCanvas({width:1000,height:620,getBoundingClientRect:()=>({left:0,top:0,width:1000,height:620})});
@@ -50,6 +50,8 @@ Object.assign(p,{x:500,y:400});Object.assign(s.goldStar,{x:350,y:400,alive:true,
 switchOrder();
 assert(!capture({x:420,y:415}));
 assert(capture(s.goldStar));p.boostMeter=60;switchOrder();assert.equal(p.boostMeter,60);
+labels.length=0;drawSpecialty(c);
+assert.deepEqual(labels,['ENERGY / TESLA']);
 console.log('PASS 45 shots, fractional boost, full recharge and solar panels');
 
 // Portrait uses HTML controls below the video instead of canvas buttons.
