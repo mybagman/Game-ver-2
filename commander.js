@@ -434,7 +434,7 @@ export function blockShot(k,l,t,pulse){
   // Linked shields share a recharge window. Let the drones evade while
   // down, keeping the normal one-hit collision rule for their hulls.
   const shields=linked(k)&&k.supportUnits?k.supportUnits:k.fleet;
-  for(const d of shields)if(!d.stowed&&s.run.guard&&!k.homeFleet&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
+  if(!s.isKinetic(l))for(const d of shields)if(!d.stowed&&s.run.guard&&!k.homeFleet&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
     if(k.types.includes(2))k.screenAt=t+interval(k,36-2*mod(k,3));
     if(!--d.charge)d.block=t+interval(k,(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .85 : 1));
     if(d.role===1){

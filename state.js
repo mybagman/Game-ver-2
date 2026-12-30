@@ -369,6 +369,9 @@ export function pushBullet(b) {
   if(b.drone&&run.relayGun)b.damage=(b.damage||6)*(1+.25*run.relayGun);
   bullets.push(b);
 }
+export function isKinetic(shot){
+  return !!(shot?.kinetic||shot?.ballistic||shot?.damageType==='kinetic');
+}
 export function pushLightning(l) { lightning.push(l); }
 export function pushExplosion(e) { if(explosions.length<280||e.radius>=12)explosions.push(e); }
 // Only live simulation ticks count toward the five-second collection window.

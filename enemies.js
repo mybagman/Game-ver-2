@@ -15,7 +15,7 @@ function hullContact(e){
   p.x=Math.max(16,Math.min(state.canvas.width-16,e.x+Math.cos(a)*(reach+46)));
   p.y=Math.max(16,Math.min(state.canvas.height-16,e.y+Math.sin(a)*(reach+46)));
   r.glideX=r.glideY=0;
-  applyPlayerDamage(e.escort?8:e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true,true,e);
+  applyPlayerDamage(e.escort?8:e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true,true,e,false,'kinetic');
   createExplosion(e.x,e.y,'orange');
 }
 
@@ -118,7 +118,7 @@ export function updateDiamond(d) {
   if(d.contact>0){d.contact--;return;}
   const distToPlayer = Math.hypot(d.x-state.player.x, d.y-state.player.y);
   if (distToPlayer < (d.size/2 + state.player.size/2)) {
-    d.contact=45;applyPlayerDamage(30,false,true,d);
+    d.contact=45;applyPlayerDamage(30,false,true,d,false,'kinetic');
     createExplosion(d.x, d.y, "white");
     // Diamond itself doesn't take damage from player collision
   }
@@ -162,7 +162,7 @@ export function updateTanks() {
     if (tank.shootTimer > 120) {
       tank.shootTimer = 0;
       state.pushLightning({
-        x: tank.x,
+        kinetic:true, x: tank.x,
         y: tank.y,
         dx: Math.cos(tank.turretAngle) * 4,
         dy: Math.sin(tank.turretAngle) * 4,
@@ -241,7 +241,7 @@ export function updateWalkers() {
       for (let j = -1; j <= 1; j++) {
         const angle = Math.atan2(state.aimTarget().y - walker.y, state.aimTarget().x - walker.x) + j * 0.2;
         state.pushLightning({
-          x: walker.x,
+          kinetic:true, x: walker.x,
           y: walker.y,
           dx: Math.cos(angle) * 5,
           dy: Math.sin(angle) * 5,
@@ -418,7 +418,7 @@ export function updateMechs() {
         angles.forEach(angleOffset => {
           const angle = Math.atan2(state.aimTarget().y - mech.y, state.aimTarget().x - mech.x) + angleOffset;
           state.pushLightning({
-            x: mech.x,
+            kinetic:true, x: mech.x,
             y: mech.y,
             dx: Math.cos(angle) * 6,
             dy: Math.sin(angle) * 6,
@@ -470,7 +470,7 @@ export function updateMechs() {
         const angles = [0, Math.PI/4, Math.PI/2, 3*Math.PI/4, Math.PI, -3*Math.PI/4, -Math.PI/2, -Math.PI/4];
         angles.forEach(angle => {
           state.pushLightning({
-            x: mech.x,
+            kinetic:true, x: mech.x,
             y: mech.y,
             dx: Math.cos(angle) * 6,
             dy: Math.sin(angle) * 6,
@@ -1010,7 +1010,7 @@ export function updateDrill(drill) {
       // Fire spinning drill projectile
       const angleToPlayer = Math.atan2(state.aimTarget().y - drill.y, state.aimTarget().x - drill.x);
       state.pushLightning({
-        x: drill.x,
+        kinetic:true, x: drill.x,
         y: drill.y,
         dx: Math.cos(angleToPlayer) * 7,
         dy: Math.sin(angleToPlayer) * 7,
@@ -1230,7 +1230,7 @@ export function updateDropships() {
         const angle = Math.atan2(state.aimTarget().y - dropship.y, state.aimTarget().x - dropship.x);
         const spread = (Math.random() - 0.5) * 0.3;
         state.pushLightning({
-          x: dropship.x,
+          kinetic:true, x: dropship.x,
           y: dropship.y + dropship.size/2,
           dx: Math.cos(angle + spread) * 5,
           dy: Math.sin(angle + spread) * 5,

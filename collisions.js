@@ -15,22 +15,24 @@ import * as state from './state.js';
 import { createExplosion } from './utils.js';
 
 // Helper function to apply damage to player with shield absorption
-function applyPlayerDamage(damage, guaranteed=false, canLeech=true, source=null, projectile=false) {
+function applyPlayerDamage(damage, guaranteed=false, canLeech=true, source=null, projectile=false, kind=null) {
   if (state.phased() || state.player.invulnerable || (!guaranteed && state.player.boosting)) return;
   if(!guaranteed&&state.player.ramMode)return;
   if(!guaranteed&&intercept())return;
   if(state.run.lastStand&&state.player.health<state.player.maxHealth*.35)damage*=1-.1*state.run.lastStand;
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? (state.run.path[0]?.lane===1 ? .1 : .25) : 1);
   const before=state.player.health;
-  damage=defend(damage,guaranteed);
+  // Only a shield that can stop this hit counts toward lethal-hit checks or leech.
+  const kinetic=kind==='kinetic'||state.isKinetic(source);
+  const absorbedShield=!kinetic&&state.player.shieldActive?state.player.shieldHealth:0;
+  damage=defend(damage,guaranteed,absorbedShield);
   if(frontal(source,projectile))damage*=.9;
   if(!damage)return;
   if(state.run.kit?.id===2)state.run.kit.shieldAt=state.frameCount+180;
   breakStreak();
-  const absorbedShield=state.player.shieldActive?state.player.shieldHealth:0;
   sfx('hit');
   
-  if (state.player.shieldActive && state.player.shieldHealth > 0) {
+  if (absorbedShield > 0) {
     const absorbed=Math.min(damage,state.player.shieldHealth);
     absorb(absorbed);
     state.player.shieldHealth-=absorbed;
@@ -78,8 +80,8 @@ export function updateLightning() {
 
     if (!state.phased() && !l.hits?.has(state.player) && Math.hypot(l.x-state.player.x, l.y-state.player.y) < state.player.size/2+(l.water||0)) {
       l.hits?.add(state.player);
-      if(!state.player.invulnerable&&!state.player.boosting&&intercept(l))return false;
-      if (state.player.reflectAvailable) {
+      if(!state.player.invulnerable&&!state.player.boosting&&!state.isKinetic(l)&&intercept(l))return false;
+      if (state.player.reflectAvailable&&!state.isKinetic(l)) {
         state.pushLightning({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, size: l.size || 6, damage: l.damage || 15});
         state.pushReflectionEffect({x: l.x, y: l.y, dx: -l.dx, dy: -l.dy, life: 18, maxLife: 18});
         state.player.reflectAvailable = false;
@@ -88,7 +90,7 @@ export function updateLightning() {
       } else {
         const p=state.player,before=p.health+p.shieldHealth;
         // The breaker only adds damage against remaining shields.
-        const extra=l.breaker&&p.shieldActive?Math.min(12,Math.max(0,p.shieldHealth-l.damage)):0;
+        const extra=l.breaker&&!state.isKinetic(l)&&p.shieldActive?Math.min(12,Math.max(0,p.shieldHealth-l.damage)):0;
         applyPlayerDamage(l.damage+extra,false,true,l,true);
         if(l.surge&&p.health+p.shieldHealth<before&&!p.voltronMode&&
            !(r.empUntil>state.frameCount)&&!(r.surgeReady>state.frameCount)){

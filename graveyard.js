@@ -99,7 +99,7 @@ function lash(y,hook,q,hurt){
       const v=Math.min(1,Math.max(0,((q.x-prev.x)*dx+(q.y-prev.y)*dy)/(dx*dx+dy*dy||1)));
       if(k>=32&&!s.phased()&&!chain.caught&&!q.dashing&&!q.ramMode&&!q.invulnerable&&
           Math.hypot(prev.x+v*dx-q.x,prev.y+v*dy-q.y)<16){
-        hurt(y.power?26:18,false,true,hook);chain.caught=true;sfx('hit');
+        hurt(y.power?26:18,false,true,hook,false,'kinetic');chain.caught=true;sfx('hit');
       }
       path.push(tip);
     }
@@ -154,7 +154,7 @@ function sawVolley(y,saw,q,hurt,w,h,fire){
       if(++b.age<26)return true;
       if(b.age===26&&b===y.blades[0])sfx('launch');
       Object.assign(b,point(b,b.a,y.power?8:6));
-      if(canHit(q)&&distance(b,q)<22){hurt(16,false,true,b);return false;}
+      if(canHit(q)&&distance(b,q)<22){hurt(16,false,true,b,false,'kinetic');return false;}
       return b.x>-24&&b.x<w+24&&b.y>-24&&b.y<h+24;
     });
 }
@@ -209,7 +209,7 @@ function crewTurn(y,hurt,w,h){
         const next=point(saw,cut.angle,y.power?15:11);
         saw.x=clamp(next.x,w);saw.y=clamp(next.y,h);
         if(distance(saw,q)<63&&!cut.hit&&!q.ramMode&&!q.dashing){
-          cut.hit=true;hurt(y.power?37:26,false,true,saw);s.run.impactReady=s.frameCount+42;
+          cut.hit=true;hurt(y.power?37:26,false,true,saw,false,'kinetic');s.run.impactReady=s.frameCount+42;
         }
       }
       if(cut.age>=81)saw.cut=null;
@@ -283,7 +283,7 @@ export function yardTurn(hurt){
     b.x+=b.dx;b.y+=b.dy;b.spin+=.018;
     if(distance(b,q)<b.r+9&&!pair?.grab?.held){
       if(!q.ramMode&&!q.dashing&&!q.voltronMode&&t>=(y.safe||0)){
-        hurt(b.thrown?22:16,false,!!b.thrown,b,true);y.safe=t+32;
+        hurt(b.thrown?22:16,false,!!b.thrown,b,true,'kinetic');y.safe=t+32;
       }
       fracture(b,b.hp||0);return false;
     }
@@ -304,7 +304,7 @@ export function yardTurn(hurt){
     const block=gate.plates.find(b=>b.hp>0&&Math.abs(q.x-b.x)<b.width/2+8);
     if(block&&Math.abs(q.y-gate.y)<24&&!gate.hit&&!pair.grab?.held){
       if(q.ramMode)fracture(block,block.hp);
-      gate.hit=true;if(!q.dashing&&!q.ramMode)hurt(20,false,false,block);
+      gate.hit=true;if(!q.dashing&&!q.ramMode)hurt(20,false,false,block,false,'kinetic');
     }
     if(gate.y>h+45||f===0)y.gate=null;
   }
@@ -367,7 +367,7 @@ function spikeTurn(pair,hurt){
     }else if(k>60){
       b.x+=b.dx;b.y+=b.dy;
       if(!pair.spikeHit&&!pair.grab?.held&&canHit(q)&&distance(q,b)<21){
-        hurt(14,false,true,b,true);pair.spikeHit=true;return false;
+        hurt(14,false,true,b,true,'kinetic');pair.spikeHit=true;return false;
       }
     }
     return k<258&&b.x>-32&&b.x<s.canvas.width+32&&b.y>-32&&b.y<s.canvas.height+32;
@@ -455,7 +455,7 @@ function operateArm(pair,unit,hurt){
   if(k===37)sfx('boost');
   if(arm.close){
     if(k>=42&&k<=53&&!arm.hit&&canHit(q)&&distance(arm.end,q)<45){
-      arm.hit=true;hurt(32,false,true,arm.end);sfx('rupture');
+      arm.hit=true;hurt(32,false,true,arm.end,false,'kinetic');sfx('rupture');
       const push=point(q,dir,82);
       q.x=clamp(push.x,s.canvas.width);q.y=clamp(push.y,s.canvas.height);
       s.run.impactReady=s.frameCount+38;pair.ready=t+78;
@@ -522,7 +522,7 @@ function freezeTurn(pair,k,hurt){
   if(!f)return false;
   if(!f.held){
     if(strike(ai,f,q,canHit(q)&&!q.voltronMode)==='miss')pair.freeze=null;
-    if(f.held)hurt(12);
+    if(f.held)hurt(12,false,true,ai,false,'kinetic');
   }
   if(f.held){
     if(f.held<=13)recoil(ai,f);
@@ -736,7 +736,7 @@ export function crusher(pair,hurt){
     else steer(ai,mouth.x,mouth.y,9);
     q.x=ai.x;q.y=ai.y;q.vx=q.vy=0;
     if(++g.held>=52){
-      hurt(43,true,true,p);sfx('cannon');
+      hurt(43,true,true,p,false,'kinetic');sfx('cannon');
       const eject=point(p,a,175);
       q.x=clamp(eject.x,w);q.y=clamp(eject.y,h);
       s.run.impactReady=s.frameCount+54;

@@ -205,6 +205,6 @@ export function kingTurn(pair,hurt){
   }else if(beat>=62){
     ai.ramming=true;
     step(ai,ai.aim,13);
-    if(!ai.hit&&distance(ai,p)<38){hurt(28,false,true,ai);ai.hit=true;}
+    if(!ai.hit&&distance(ai,p)<38){hurt(28,false,true,ai,false,'kinetic');ai.hit=true;}
   }
 }

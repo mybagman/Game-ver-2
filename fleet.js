@@ -20,7 +20,7 @@ function flyRook(e,speed){
     for(const lane of e.lanes)for(let i=0;i<(lane===0?2:3);i++){
       const v=lane===0?6.6:5.3;
       s.pushLightning({x:e.x-lane*dy,y:e.y+lane*dx,dx:dx*v,dy:dy*v,
-        size:9,damage:lane===0?15:10,bondColor:lane===0?'#ff7154':'#ffbf53',wait:i*9});
+        kinetic:true,size:9,damage:lane===0?15:10,bondColor:lane===0?'#ff7154':'#ffbf53',wait:i*9});
     }
     sfx('rookGun');
     e.follow=e.lanes.length===2;

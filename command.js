@@ -38,7 +38,7 @@ export function updateAce(e,hurt){
       if(stage>=2&&phase%10===0){
         for(const side of [-1,1])round(e,e.lock+side*Math.PI/2,3.5,10);
       }
-      if(Math.hypot(e.x-s.player.x,e.y-s.player.y)<53&&!e.hit){hurt(32,false,true,e);e.hit=true;}
+      if(Math.hypot(e.x-s.player.x,e.y-s.player.y)<53&&!e.hit){hurt(32,false,true,e,false,'kinetic');e.hit=true;}
     }else e.hit=false;
     if(stage===3&&phase===150)for(let j=0;j<10;j++)round(e,e.lock+j*tau/10,3,11);
   }else if(type==='prism'){

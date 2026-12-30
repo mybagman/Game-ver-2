@@ -38,7 +38,7 @@ export function advanceShell(l,factor){
   for(let i=0;i<count;i++){
     const a=tau*i/count+Math.atan2(l.dy,l.dx);
     s.pushLightning({...end,dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,
-      damage:6+2*l.power,size:5,bondColor:l.bondColor,hits,scatter:true});
+      damage:6+2*l.power,size:5,bondColor:l.bondColor,hits,scatter:true,kinetic:true});
   }
   sfx('blast');return false;
 }
@@ -163,7 +163,7 @@ function batteries(p,b){
     if(phase===0){
       const dx=Math.cos(gun.angle),dy=Math.sin(gun.angle);
       s.pushLightning({x:gun.x+17*dx,y:gun.y+17*dy,dx:6*dx,dy:6*dy,
-        size:14,bondColor:'#ff9438',damage:14,turret:gun.side+1});
+        size:14,bondColor:'#ff9438',damage:14,kinetic:true,turret:gun.side+1});
       gun.lock=null;sfx('cannon');
     }
   }

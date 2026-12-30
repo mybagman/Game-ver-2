@@ -331,7 +331,7 @@ export function brockTurn(pair,hurt){
       p.x=within(x,w);p.y=within(y,h);
       r.stopped=p.x!==x||p.y!==y;
     }
-    if(!r.hit&&Math.hypot(p.x-s.player.x,p.y-s.player.y)<50){hurt(p.superMode?45:36,false,true,p);r.hit=true;}
+    if(!r.hit&&Math.hypot(p.x-s.player.x,p.y-s.player.y)<50){hurt(p.superMode?45:36,false,true,p,false,'kinetic');r.hit=true;}
   }
   if(f===239)pair.ray=null;
   p.heading=pair.ray?.a??angle(p);

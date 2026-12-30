@@ -10,7 +10,7 @@ const lessons=[
   ['Panels charge up, then zap nearby ships. Shots add time.',
    'Closed panels? Recall for 50 boost. Dock for a shield.'],
   ['Launch Glitch. Protect the cable or lose the tow!',
-   'Rush to Glitch. Dock on the nose to ram ships!'],
+   'Dock to ram! Orange darts skip shields.'],
   ['Glitch catches shots. Fly out of danger!',
    'Send the shots back as missiles!'],
   ['Each living drone swaps for one hunter.',

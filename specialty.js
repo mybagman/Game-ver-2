@@ -463,7 +463,7 @@ export function absorb(amount){
   const k=kit();
   if(k?.tank==='Barrier'&&amount>0)k.kinetic=Math.min(24,(k.kinetic||0)+amount);
 }
-export function defend(damage,contact){
+export function defend(damage,contact,shield){
   const k=kit(),t=s.frameCount,p=s.player;
   if(k?.id===2){
     if(level(6)&&t>=k.reactAt){pulse(p,105,'#ffb544',15*level(6));k.reactAt=t+60;}
@@ -475,7 +475,7 @@ export function defend(damage,contact){
   if(k?.id!==3)return damage;
   if(t<k.phase)return 0;
   if(contact)damage*=2;
-  if(damage>=p.health+(p.shieldActive?p.shieldHealth:0)&&t>=k.saveAt){
+  if(damage>=p.health+shield&&t>=k.saveAt){
     k.saveAt=t+1800-300*level(1);escape(k.sync);return 0;
   }
   return damage;
@@ -559,7 +559,7 @@ export function field(l){
     if(ready&&level(7)&&d<108&&t>=k.interceptAt){k.gridAt=t+36;k.interceptAt=t+74-10*level(7);pulse(l,28,'#88ffff');return 0;}
     const plate=k.plates.find(o=>o.hp>0&&distance(l,o)<19);
     // One impact at a time. Bursts can pass through while the grid resets.
-    if(ready&&(plate||k.wall&&distance(k.wall,l)<32&&t>=(k.wallAt||0))){
+    if(ready&&(plate||k.wall&&!s.isKinetic(l)&&distance(k.wall,l)<32&&t>=(k.wallAt||0))){
       k.gridAt=t+36;
       absorb(l.damage??8);
       if(p.voltronMode)shot(l,bearing(l,p)+Math.PI,17,{homing:true});
