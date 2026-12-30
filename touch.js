@@ -180,14 +180,15 @@ function drag(e){
   touch.move=d>dead?{x:x/d,y:y/d,speed}:null;
   if(h.dash&&touch.move){down('e');up('e');h.dash=false;}
 }
-function press(e){
-  const b=e.target.closest('[data-action]');
+function press(e,button){
+  const b=button||e.target.closest('[data-action]');
   if(!b||touch.paused)return;
-  e.preventDefault();e.stopPropagation();unlock();
+  if(!button){e.preventDefault();e.stopPropagation();}
+  unlock();
   const key=b.dataset.action;
   if(key==='pause'){pause(true);return;}
   if([...held.values()].some(h=>h.key===key))return;
-  b.setPointerCapture(e.pointerId);
+  if(!button)b.setPointerCapture?.(e.pointerId);
   const h={key};held.set(e.pointerId,h);
   if(key==='move'){
     const r=b.getBoundingClientRect(),now=performance.now();
@@ -208,7 +209,7 @@ function release(e){
   held.delete(e.pointerId);
   if(h.stick){
     h.button.classList.toggle('dragging',false);
-    if(e.type==='pointerup'&&performance.now()-h.start<200&&Math.hypot(e.clientX-h.px,e.clientY-h.py)<9)lastTap=performance.now();
+    if((e.type==='pointerup'||e.type==='touchend')&&performance.now()-h.start<200&&Math.hypot(e.clientX-h.px,e.clientY-h.py)<9)lastTap=performance.now();
     touch[h.stick]=null;h.node.style.transform='';
 
   }
@@ -245,9 +246,33 @@ export function installTouch(pressKey,releaseKey){
   el('resume').onclick=()=>{unlock();pause(false);};
   el('config').onclick=()=>pause(true);
   settings();
-  root.addEventListener('pointerdown',press);
-  root.addEventListener('pointermove',drag);
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])root.addEventListener(name,release);
+  // Give each finger its own control for its full lifetime. A second
+  // finger may start on Glitch even while the stick has slid over it.
+  const nativeTouch='ontouchstart' in window;
+  if(nativeTouch){
+    function fingers(event){
+      for(const point of event.changedTouches){
+        const {clientX,clientY}=point;
+        const e={type:event.type,pointerId:'finger'+point.identifier,clientX,clientY};
+        if(event.type==='touchstart'){
+          const target=document.elementFromPoint(clientX,clientY)||point.target;
+          const button=target?.closest('[data-action]');
+          if(!button||!root.contains(button))continue;
+          press(e,button);
+        }else if(!held.has(e.pointerId))continue;
+        else if(event.type==='touchmove')drag(e);
+        else release(e);
+        if(event.cancelable)event.preventDefault();
+      }
+    }
+    for(const type of ['touchstart','touchmove','touchend','touchcancel'])
+      root.addEventListener(type,fingers,{passive:false});
+  }
+  // Ignore duplicate touch pointers, retaining mouse, pen and pointer-only phones.
+  const pointer=fn=>e=>{if(!nativeTouch||e.pointerType!=='touch')fn(e);};
+  root.addEventListener('pointerdown',pointer(press));
+  root.addEventListener('pointermove',pointer(drag));
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])root.addEventListener(name,pointer(release));
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&!s.gameOver)pause(true);});
   window.addEventListener('blur',()=>{if(!s.gameOver)pause(true);});
 }

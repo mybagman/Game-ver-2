@@ -23,7 +23,7 @@ const guns=[
 ];
 // Charge per volley, frames, base damage. Cost is shared across installed emitters.
 const beams=[
-  ['Laser beam',4.5,5,12],['Plasma cannon',50,108,92],['Lightning beam',4,5,9],
+  ['Laser beam',4.5,5,12],['Plasma cannon',0,300,92],['Lightning beam',4,5,9],
   ['Microwave',17,16,46],['Expanding aura',28,28,44],['Particle beam',3.3,3,6]
 ];
 const modules=[
@@ -157,8 +157,8 @@ export function specialtyItems(){
   if(id===4)return commanderItems(k,row);
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
-    list.push(row(title,id?['','50 boost. Curves up in air and disperses faster in space.','Continuous fire builds to 3× damage in 1.2s. Breaks reset it.','Strongest up close. Fades to zero at 320px.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Single shot • Pierces 3 foes • '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
-      id?i===1?'1.8s cooldown • Heavy recoil':a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
+    list.push(row(title,id?['','Uses no boost. Curves up in air and spreads in space.','Continuous fire builds to 3× damage in 1.2s. Breaks reset it.','Strongest up close. Fades to zero at 320px.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Single shot • Pierces 3 foes • '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
+      id?i===1?b/60+'s independent recharge • Heavy recoil':a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
         k.mounts.push(id?{i,ammo:0,reload:0,wait:0}:arm(i,capacity(i)));
       }));
   });
@@ -203,7 +203,10 @@ function recharge(n){
 export function primary(a,boost,fused=false){
   const k=kit(),p=s.player,r=s.run;
   if(!k||k.id>1)return 0;
+  // Plasma has its own capacitor and never changes another emitter's
+  // boost share, laser regeneration lock or normal firing cadence.
   const count=k.mounts.length;
+  const boostCount=count-(k.id===1&&k.mounts.some(m=>m.i===1)?1:0);
   // One common trigger clock, independent firing intervals and magazines.
   // Share the burst budget. A slow cannon's volley has a fixed yield
   // independent of its cooldown, so longer waits cannot amplify damage.
@@ -295,8 +298,8 @@ export function primary(a,boost,fused=false){
       return;
     }
     const [,cost,,dmg]=beams[i];
-    const share=i===1?1:(1+.035*(count-1))/count;
-    const stock=i===0&&count===1;
+    const share=i===1?1:(1+.035*(boostCount-1))/boostCount;
+    const stock=i===0&&boostCount===1;
     const drain=(stock?laserCost:cost)*(1-.15*level(2))*share;
     // The basic beam spends the last fraction. Other emitters wait for enough boost.
     if(!fused&&(k.empty||(i!==0&&p.boostMeter+1e-8<drain)))return;

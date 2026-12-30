@@ -492,7 +492,7 @@ function phoneDock(item,route,shop){
   const swap=el('switchTree');
   if(swap){
     swap.hidden=!canSwitchTree();
-    swap.textContent=r.support?'Ship upgrades':'Glitch • '+(r.kit?treeName(r.kit):'');
+    swap.textContent=r.support?'Ship upgrades':'Glitch upgrades';
     swap.onclick=()=>select('g');
   }
   const choices=el('skillChoices'),show=shop&&!!r.kit;
@@ -553,7 +553,6 @@ function statsCircle(c,id,ink){
 }
 
 const choiceWidth=()=>936/(s.run.support?orders[s.run.kit.id].nodes.length:3);
-const treeName=k=>orders[k.id].name+(orders[k.id].nodes.length>3?' + Hold':'');
 function choiceCard(c,item,count){
   const r=s.run;
   if(item.starter){
@@ -569,7 +568,7 @@ function choiceCard(c,item,count){
   if(canSwitchTree()){
     box(26,10,278,66,'#234567');
     label((touch.enabled?'':'G  ')+(r.support?'SHIP UPGRADES':'GLITCH UPGRADES'),165,51,22,'#a0f5ff',260);
-    label(r.support?'GLITCH / '+treeName(r.kit).toUpperCase():(r.kit.tank||r.kit.name).toUpperCase(),510,54,26,white,375);
+    label(r.support?'GLITCH UPGRADES':(r.kit.tank||r.kit.name).toUpperCase(),510,54,26,white,375);
   }else label(item.build?'CHOOSE YOUR ARMOUR BUILD':(r.preflight?'FREE SKILL':'UPGRADES')+'   /   '+(r.kit.tank||r.kit.name).toUpperCase(),330,54,29,white,590);
   label(r.preflight?(item.build?'2 / 2   FREE BUILD':'2 / 2   FREE SKILL'):r.cash+' SALVAGE',833,54,24,gold,268);
   box(164,90,672,397,'#101e35');box(164,90,672,5,ink);

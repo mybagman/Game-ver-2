@@ -25,7 +25,7 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 .stick.dragging{transform:translate(calc(-50% + var(--dx)),var(--dy))}
 .stick.dragging span{opacity:0}
 .stick.dragging::before{display:none}
-.bank{bottom:calc(var(--base) + 12%);display:flex;flex-direction:column-reverse;gap:4px}
+.bank{z-index:2;bottom:calc(var(--base) + 12%);display:flex;flex-direction:column-reverse;gap:4px}
 .bank.left{left:var(--edge)}
 .bank.right{right:var(--edge)}
 #controls .bank button{position:static;min-width:clamp(60px,calc(16 * var(--unit)),90px);min-height:clamp(40px,calc(11 * var(--unit)),58px);padding:0 4px}

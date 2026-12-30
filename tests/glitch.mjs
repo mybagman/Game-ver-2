@@ -176,6 +176,22 @@ for(let rank=0;rank<=3;rank++){
   g.alive=false;step(1);assert.equal(p.maxBoostMeter,130);
 }
 console.log('PASS docked capacity, regeneration, separate fixed recall and no toggle stacking');
+start(1);
+specialtyItems().find(item=>item.name==='Plasma cannon').install();
+const emitted=name=>s.bullets.filter(b=>b.emitter===name).length;
+p.boostMeter=20;
+primary(-Math.PI/2,1);
+assert.equal(emitted('fluxOrb'),1);
+assert(Math.abs(p.boostMeter-(20-100/30))<1e-6);
+step(5);primary(-Math.PI/2,1);
+assert.equal(emitted('ionLaser'),2);
+assert.equal(emitted('fluxOrb'),1);
+step(294);primary(-Math.PI/2,1);
+assert.equal(emitted('fluxOrb'),1);
+step(1);primary(-Math.PI/2,1);
+assert.equal(emitted('fluxOrb'),2);
+console.log('PASS boost-free plasma and independent five-second recharge');
+
 const reactor=start(1);
 step(15);assert(reactor.sync);
 reactor.salvos=4;s.clearBullets();primary(-Math.PI/2,1);
@@ -427,3 +443,33 @@ for(const [shots,pulses,hp] of [[0,0,300],[0,1,290.4],[0,1,290.4]]){
   switchOrder();
 }
 console.log('PASS advanced Glitch weapons only fire while deployed');
+
+window.ontouchstart=null;
+node('controls').contains=()=>true;
+const stick=Object.assign(node('stick'),{
+  dataset:{action:'move'},getBoundingClientRect:()=>({left:100,top:0,width:100,height:100})
+});
+node('mask').dataset.action='q';
+document.elementFromPoint=x=>({closest:()=>x<100?node('mask'):stick});
+setupInputHandlers();
+const {touch}=await import('../touch.js');
+function fingers(type,...points){
+  listeners[type]({type,cancelable:true,preventDefault(){},
+    changedTouches:points.map(([identifier,clientX])=>({identifier,clientX,clientY:50}))});
+}
+for(let id=0;id<5;id++){
+  start(id);touchFrame();
+  fingers('touchstart',[7,150]);
+  fingers('touchmove',[7,182]);
+  fingers('touchstart',[9,25]);
+  assert(!s.run.guard&&touch.move.x>0);
+  fingers('touchmove',[9,30],[7,120]);
+  fingers('touchend',[9,30]);
+  assert(!s.run.guard&&touch.move.x<0);
+  fingers('touchstart',[12,25]);
+  assert(s.run.guard&&touch.move.x<0);
+  fingers('touchcancel',[7,120]);
+  assert.equal(touch.move,null);
+  fingers('touchend',[12,25]);
+}
+console.log('PASS two-finger steering, deploy, recall and cancellation');
