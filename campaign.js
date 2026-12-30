@@ -174,6 +174,7 @@ export function workshopChoices(){
     return picks.length?picks:[{name:'Fleet complete',complete:true,desc:'All drones fully upgraded.',hint:'Ready for launch.'}];
   }
   const items=[...specialtyItems(),...weapons(),...equipment()].filter(item=>{
+    if(k.id===0&&item.key==='blueCannonLevel')return false;
     if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
     if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
     if(item.name==='Blast radius'&&!k.mods[8]&&!k.mods[3]&&!k.mounts.some(m=>m.i===4))return false;
@@ -208,8 +209,7 @@ export function workshopChoices(){
   for(const a of available)add(a);
   for(const a of items)add(a);
   if(r.preflight&&step===0)return choices.map(a=>{
-    const action=touch.enabled?'Tap':'Press R';
-    const hint=k.id===0?action+' on green to reload and fire critical rounds.':
+    const hint=k.id===0?'Main gun reloads itself. Grab ammo for extra guns.':
       k.id===1?'Laser uses boost. Empty? Wait for a full charge.':a.hint;
     return {...a,cost:0,hint};
   });

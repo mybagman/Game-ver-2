@@ -1,20 +1,20 @@
 // Stock is measured in full magazines, so a siege box holds one shell.
 export function arm(i,capacity){
-  return {i,capacity,ammo:capacity,spares:2,reload:0,wait:0,heat:0,vent:0};
+  return {i,capacity,ammo:capacity,spares:i===0?Infinity:2,reload:0,wait:0,heat:0,vent:0};
 }
 export function supply(k){
   let added=0;
   for(const m of k.mounts){
-    if(m.spares>=2)continue;
+    if(m.i===0||m.spares>=2)continue;
     m.spares++;added++;
-    if(!m.ammo&&!m.reload){m.reload=m.duration;m.tried=false;}
+    if(!m.ammo&&!m.reload){m.reload=m.duration;}
   }
-  k.dry=0;
   return added;
 }
 export function finishReload(m){
   m.reload=m.wait=0;
-  if(m.spares>0){m.spares--;m.ammo=m.capacity;}
+  if(m.i===0)m.ammo=m.capacity;
+  else if(m.spares>0){m.spares--;m.ammo=m.capacity;}
 }
 export function cool(m){
   if(m.vent>0)m.vent--;

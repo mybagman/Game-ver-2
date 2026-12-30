@@ -1,5 +1,4 @@
 import {switchOrder} from './glitch.js';
-import {quickLoad} from './arsenal.js';
 import {blinkDash} from './specialty.js';
 import {active} from './progression.js';
 import { installTouch, touch } from './touch.js';
@@ -76,7 +75,6 @@ export function setupInputHandlers() {
     const p = state.player;
     const moving=touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d;
     if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
-    if(key==='r'&&!state.gameOver&&!touch.paused){quickLoad();return;}
     if(key==='b'){
       if(p.speedLevel && moving && !p.boostCooldown && !p.ramMode && !p.dashing &&
           !p.voltronMode && !state.waveTransition && p.boostMeter>=BOOST_COST){

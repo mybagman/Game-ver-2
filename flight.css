@@ -29,7 +29,7 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 .bank.left{left:var(--edge)}
 .bank.right{right:var(--edge)}
 #controls .bank button{position:static;min-width:clamp(60px,calc(16 * var(--unit)),90px);min-height:clamp(40px,calc(11 * var(--unit)),58px);padding:0 4px}
-#reload.ready{background:#85ffd6;color:#041428;border-color:white}
+
 #mask{color:#ffdc83}
 #mask.ready{color:#07132a;border-color:white;background:#ffce50}
 #switchTree{color:#90f1ff;border-color:#52c8db;background:#153650}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as s from '../state.js';
 import {preflight,select,dock,dockPointer} from '../campaign.js';
-import {powerOffline,timing,quickLoad} from '../arsenal.js';
+import {powerOffline} from '../arsenal.js';
 import {primary,specialtyItems} from '../specialty.js';
 import {switchOrder,wingman,capture,drawOrder,orders} from '../glitch.js';
 const p=s.player;
@@ -37,11 +37,11 @@ const k=s.run.kit;
 p.boostMeter=p.maxBoostMeter=150;
 for(let i=0;i<44;i++){
   primary(-Math.PI/2,1);
-  assert(!powerOffline());assert(!timing());assert.equal(k.temp,undefined);
+  assert(!powerOffline());assert.equal(k.temp,undefined);
 }
 assert(Math.abs(p.boostMeter-100/30)<1e-6);
 primary(0,1);assert.equal(p.boostMeter,0);assert(powerOffline());
-quickLoad();p.boostMeter=149;assert(powerOffline());
+p.boostMeter=149;assert(powerOffline());
 p.boostMeter=150;assert(!powerOffline());
 p.boostMeter=.2;const before=s.bullets.length;
 primary(0,1);assert(s.bullets.length>before);assert.equal(p.boostMeter,0);assert(powerOffline());

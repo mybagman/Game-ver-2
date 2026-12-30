@@ -1,3 +1,4 @@
+import {armed,wingman} from './glitch.js';
 import {strikeStar} from './king.js';
 import {hitWreck} from './graveyard.js';
 import {mirrorHit,interceptLight} from './chameleon.js';
@@ -21,7 +22,7 @@ export function updateRailGunSystem() {
   }
   
   // Fire rail gun from gold star based on railGunLevel
-  if (state.goldStar.alive && state.goldStar.railGunLevel > 0 && state.goldStar.railGunCooldown === 0) {
+  if (armed() && state.goldStar.alive && state.goldStar.railGunLevel > 0 && state.goldStar.railGunCooldown === 0) {
     // Find valid targets (non-reflector enemies)
     const validTargets = state.enemies.filter(e => e.health>0 && e.type !== "reflector" && !e.shift && !e.guard);
     
@@ -30,6 +31,7 @@ export function updateRailGunSystem() {
       const target = findNearestEnemy(state.goldStar.x, state.goldStar.y, validTargets);
       
       if (target) {
+        if(state.run.kit?.id===0)wingman().ammo--;
         // Calculate direction towards target
         const dx = target.x - state.goldStar.x;
         const dy = target.y - state.goldStar.y;

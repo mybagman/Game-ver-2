@@ -22,7 +22,7 @@ export const boosts=[
   {name:'REPAIR',detail:'Repair 5 hull',color:'#44ffde'},
   {name:'BOOST',detail:'Restore 25 charge',color:'#bf97ff'},
   {name:'STORM',detail:'Firestorm',color:'#ff6889'},
-  {name:'AMMO',detail:'One spare per gun',color:'#ffb649'}
+  {name:'AMMO',detail:'Extra gun magazines',color:'#ffb649'}
 ];
 export const goals=[12,30,54,84];
 export const rank=id=>s.run.boosts?.[id]||0;
@@ -59,7 +59,6 @@ const standard=[0,1,2,3,4],ballistic=[5,5,2,5,4];
 export function startFlight(){
   const k=s.run.kit;
   if(k?.id===0){
-    k.dry=0;
     for(const m of k.mounts)Object.assign(m,arm(m.i,m.capacity),{readyAt:0});
   }
   clearPickups();
@@ -75,6 +74,7 @@ export function dropBoost(e,x,y){
   for(let i=0;i<rotation.length;i++){
     const index=r.nextDrop||0,id=rotation[index];
     r.nextDrop=(index+1)%rotation.length;
+    if(id===5&&r.kit.mounts.length===1)continue;
     if(id===4&&count<r.stormDropAt)continue;
     const pending=s.powerUps.filter(p=>p.type==='combat'&&p.boost===id).length;
     if(rank(id)+pending>=(id===4?1:5))continue;

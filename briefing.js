@@ -5,8 +5,8 @@ import {progress} from './mastery.js';
 
 // Keep the instructions onscreen even when a browser blocks autoplay.
 const lessons=[
-  ['Fire together to fill your spare ammo.',
-   'When full, call back to reload fast.'],
+  ['Glitch fires from the side. Upgrade its guns and rockets.',
+   'Dock to refill ammo, reload faster and block shots.'],
   ['Fly away from Glitch. Catch shots with the line.',
    'Call Glitch back to turn shots into boost.'],
   ['Point your ship. Glitch flies ahead.',
@@ -34,7 +34,7 @@ function film(c,id,x,y,w){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4?v=91',import.meta.url).href;
+        v.src=new URL('./clips/'+id+'.mp4?v='+(id===0?93:91),import.meta.url).href;
         v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }

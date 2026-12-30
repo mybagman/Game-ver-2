@@ -1,4 +1,3 @@
-import {finishReload} from './ballistics.js';
 import {drawSpring} from './drawing/bullets.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -65,7 +64,7 @@ export function powerOffline(){
   if(!k.empty&&p.boostMeter<1e-8){
     k.empty=r.burnout=true;
     k.link=k.trace=k.arcBeam=r.salvo=null;
-    k.critical=k.heat=k.burn=0;
+    k.heat=k.burn=0;
     r.fireStorm=false;
     p.megaCannonCharging=p.fireMegatonneBomb=false;
     sfx('switch');
@@ -82,30 +81,6 @@ function dwell(k,e){
   return .85+.55*k.burn/36;
 }
 
-// Each magazine has one timing attempt. With multiple empty guns, show
-// the earliest available window, then move on to the next magazine.
-export function timing(){
-  const k=s.run.kit,p=s.player;
-  if(!k||p.voltronMode||s.waveTransition||s.run.empUntil>s.frameCount)return;
-  let progress=0,mount;
-  if(k.id===0){
-    for(const m of k.mounts){
-      if(!m.reload||m.tried||!m.duration)continue;
-      const u=1-m.reload/m.duration;
-      if(u<=.8&&(!mount||u>progress)){progress=u;mount=m;}
-    }
-    if(!mount)return;
-  }else return;
-  return {mount,progress,ready:progress>=.48};
-}
-export function quickLoad(){
-  const cue=timing();
-  if(!cue)return;
-  const k=s.run.kit,m=cue.mount;
-  m.tried=true;
-  if(cue.ready){finishReload(m);k.critical=s.frameCount+90;}
-  sfx('magazine');
-}
 export function breakStreak(){
   const k=s.run.kit;
   if(k?.id===1)k.heat=0;
@@ -254,22 +229,7 @@ export function drawArsenal(c,k,p,t,arc,hud=true){
     c.fillStyle='#11162b';c.fillRect(x-75,176,150,3);
     c.fillStyle=k.heat>=60?'#ff8375':'#69dfff';c.fillRect(x-75,176,1.5*(k.heat||0),3);
   }
-  const cue=timing();
-  if(!cue&&!(k.critical>t))return;
-  c.save();
-  if(!p.voltronMode)c.translate(0,k.id===1?13:10);
-  c.fillStyle='#050c20eb';c.fillRect(x-76,167,152,26);
-  c.font='bold 12px monospace';c.textAlign='center';
-  if(cue){
-    c.fillStyle=cue.ready?'#78ffcd':'#fff';
-    c.fillText('R  RELOAD'+(cue.ready?' NOW':''),x,179);
-    c.fillStyle='#465371';c.fillRect(x-70,183,140,5);
-    c.fillStyle='#33cc96';c.fillRect(x-3,183,45,5);
-    c.fillStyle='#fff';c.fillRect(x-71+140*cue.progress,181,3,9);
-  }else{
-    c.fillStyle='#ffd36e';c.fillText('CRITICAL  '+((k.critical-t)/60).toFixed(1)+'s',x,184);
-  }
-  c.restore();
+
 }
 
 // Use the actual lock origins during existing wind-ups, without drawing

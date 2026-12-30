@@ -23,7 +23,7 @@ export function updateReflectorSystem() {
   }
   
   // Fire homing missiles from gold star based on homingMissileLevel
-  if (state.goldStar.alive && state.goldStar.homingMissileLevel > 0 && state.goldStar.homingMissileCooldown === 0) {
+  if (state.run.kit?.id!==0 && state.goldStar.alive && state.goldStar.homingMissileLevel > 0 && state.goldStar.homingMissileCooldown === 0) {
     // Find non-reflector enemies
     const validTargets = state.enemies.filter(e => e.type !== "reflector");
     

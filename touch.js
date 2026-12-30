@@ -1,5 +1,4 @@
 import {orderName,orders,recallReady} from './glitch.js';
-import {timing} from './arsenal.js';
 import {jumpStars} from './king.js';
 import {active} from './progression.js';
 import * as s from './state.js';
@@ -287,13 +286,6 @@ export function touchFrame(){
   const p=s.player;
   if(hp>p.health)buzz(38);hp=p.health;
   setHidden('shop',!s.waveTransition);
-  const cue=timing();
-  setHidden('reload',!cue);
-  if(cue){
-    const button=el('reload'),label=cue.ready?'NOW!':'RELOAD';
-    if(button.textContent!==label)button.textContent=label;
-    button.classList.toggle('ready',cue.ready);
-  }
   setHidden('boost',!p.speedLevel);
   el('boost').classList.toggle('cool',p.boostCooldown>0||p.boostMeter<12||p.ramMode||p.dashing||p.voltronMode||s.waveTransition);
   setHidden('firestorm',!s.run.boosts?.[4]);

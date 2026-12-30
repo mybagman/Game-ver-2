@@ -50,13 +50,36 @@ for(let id=0;id<5;id++){
 }
 assert.equal(outlines.size,5);
 const gun=start(0);
-switchOrder();step(28);
-assert.equal(g.y,p.y);assert.equal(g.x,p.x+155);
-for(let j=0;j<7;j++){primary(-Math.PI/2,1);step(13);}
-assert.equal(wingman().stored,7);
-const m=gun.mounts[0];
-Object.assign(m,{ammo:0,reload:70,spares:1});switchOrder();
-assert.equal(m.ammo,m.capacity);assert.equal(m.spares,0);assert.equal(m.reload,0);
+const m=gun.mounts[0],w=wingman();
+step(10);
+assert(gun.docked);
+for(let j=0;j<6;j++){
+  m.ammo=1;primary(-Math.PI/2,1);
+  assert.equal(m.ammo,0);assert(m.reload>0);
+  step(1);assert.equal(m.reload,m.duration-1.35);
+  step(m.duration);assert.equal(m.ammo,30);
+}
+const shots=()=>s.bullets.filter(b=>b.glitchShot);
+assert.equal(shots().length,0);
+switchOrder();step(60);
+assert(Math.abs(g.y-138)<.001);assert.equal(g.x,345);
+assert(shots().length>0);assert.equal(shots().length,60-w.ammo);
+step(500);assert.equal(w.ammo,0);assert.equal(shots().length,60);
+assert(!s.run.guard);
+switchOrder();step(1);assert(!gun.docked);assert.equal(w.ammo,0);
+switchOrder();step(30);assert.equal(w.ammo,0);
+switchOrder();step(100);assert(gun.docked);assert.equal(w.ammo,60);
+w.ranks=[2,3,1];g.blueCannonLevel=3;
+const outgoing={x:p.x,y:p.y-80,dx:0,dy:-3};
+s.pushLightning(outgoing);s.pushLightning({...outgoing,dy:3});
+step(60);assert.deepEqual(s.lightning,[outgoing]);
+assert.equal(shots().length,60);assert.equal(w.ammo,90);assert.equal(w.rockets,8);
+switchOrder();step(300);
+assert.equal(shots().filter(b=>b.missile&&b.homing).length,8);
+assert.equal(shots().filter(b=>b.damage===6).length,90);
+assert.equal(w.ammo+w.rockets,0);
+start(0);p.x=s.enemies[0].x=90;
+switchOrder();step(100);assert.equal(g.x,245);
 
 const energy=start(1);
 switchOrder();step(6);p.x+=200;step(3);

@@ -1,11 +1,13 @@
-// One tactical order per ship. Only ranks and cooldowns survive a recall.
+// One tactical order per ship. Ammo refills on docking, never on recall.
 import * as s from './state.js';
 import {sfx} from './sound.js';
-import {finishReload} from './ballistics.js';
+const gunNames=['Machine gun','Twin guns','Gatling gun'];
+const rocketNames=['','Rocket','Twin rockets','Homing twins'];
+export function gunName(){return gunNames[wingman().ranks[0]];}
 
 export const orders=[
-  {name:'Flank',color:'#ffb25a',desc:'Shoot together. Call back to reload.',
-   nodes:[['Afterburner','+2 speed for Glitch'],['Crossfire','+2 damage per shot'],['Quick feed','Fill up in one less burst']]},
+  {name:'Flank',color:'#ffb25a',desc:'Glitch attacks from the side. Call back for ammo.',
+   nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst']]},
   {name:'Conduit',color:'#56f5d5',desc:'Catch shots on the line. Call back for boost.',
    nodes:[['Capacitor','Catch 1 more shot'],['Dynamo','Get 2 more boost per shot'],['Wide net','Widen the line by 4 px']]},
   {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
@@ -20,13 +22,23 @@ export function orderName(){
   return r.kit?(r.guard?'HOLD':orders[r.kit.id].name.toUpperCase()):(r.guard?'GUARD':'SCOUT');
 }
 export function wingman(){
-  return s.run.kit.wingman??={ranks:[0,0,0],side:1,next:0,cooldown:0,stored:0};
+  const k=s.run.kit;
+  if(!k.wingman){
+    k.wingman={ranks:[0,0,0],side:1,next:0,cooldown:0,stored:0};
+    if(k.id===0)rearm(k.wingman);
+  }
+  return k.wingman;
 }
 export function supportChoices(){
   const order=orders[s.run.kit.id],{ranks}=wingman();
   return order.nodes.map(([name,desc],i)=>{
     const rank=ranks[i],locked=i>0&&!ranks[0],max=i?3:2;
-    return {name,desc:desc+' per rank.',rank,max,support:true,locked,complete:rank>=max,
+    if(s.run.kit.id===0&&i<2){
+      name=(i?rocketNames:gunNames)[Math.min(rank+1,max)];
+      desc=(i?['Fire one rocket at a time','Fire two rockets together','Both rockets chase enemies']:
+        ['Fire two bullets together','Fire faster with stronger shots'])[Math.min(rank,max-1)];
+    }
+    return {name,desc:desc+(s.run.kit.id===0&&i<2?'.':' per rank.'),rank,max,support:true,locked,complete:rank>=max,
       cost:locked||rank>=max?undefined:[15,30,45][rank],
       hint:locked?'Unlock '+order.nodes[0][0]+' first':order.desc};
   });
@@ -44,14 +56,15 @@ function move(goal,speed){
   const g=s.goldStar,u=Math.min(1,speed/(distance(g,goal)||1));
   g.x+=(goal.x-g.x)*u;g.y+=(goal.y-g.y)*u;
 }
-// The carrier socket moves with the hull. Only attach once Glitch reaches it.
-export function dockCarrier(){
+// The docking point moves with the hull. Only attach once Glitch reaches it.
+export function dockWingman(){
   const {player:p,goldStar:g,run:r}=s,k=r.kit;
   const socket=point(p,p.rotation+Math.PI,22);
   if(k.docked&&distance(p,g)>42)k.docked=false;
   const arrived=k.docked||distance(g,socket)<=8;
   if(arrived){
     g.x=socket.x;g.y=socket.y;
+    if(k.id===0)rearm(wingman());
   }else move(socket,8);
   k.docked=arrived;
 }
@@ -74,11 +87,11 @@ function fire(o,a,damage,color,extra={}){
   s.pushBullet({x:o.x,y:o.y,dx:14*Math.cos(a),dy:14*Math.sin(a),
     owner:'player',drone:true,glitchShot:true,size:7,color,damage,...extra});
 }
-const capacity=(k,w)=>[7-w.ranks[2],4+w.ranks[0],1,6,1][k.id];
+const capacity=(k,w)=>k.id===1?4+w.ranks[0]:6;
 export function recallReady(){
   const k=s.run.kit,w=k?.wingman;
   if(!w||s.run.guard||!available())return false;
-  if(k.id===0)return w.stored>=capacity(k,w);
+  if(k.id===0)return !w.ammo&&!w.rockets;
   if(k.id===2)return distance(s.player,s.goldStar)>35;
   return w.kill||w.stored>0;
 }
@@ -89,12 +102,16 @@ export function orderStatus(){
   if(!s.goldStar.alive||s.run.empUntil>t)return 'Offline';
   if(s.player.voltronMode)return 'Fusion';
   if(w?.tow)return 'Towing';
+  if(k.id===0){
+    if(guard)return k.docked?'Hold':'Returning';
+    if(!w?.ammo&&!w?.rockets)return 'Glitch empty';
+    return 'Glitch '+w.ammo+(w.ranks[1]?' • '+w.rockets+' rockets':'');
+  }
   if(guard&&k.id===4)return k.docked?'Docked':'Docking';
   if(guard)return w?.cooldown>t?name+' '+Math.ceil((w.cooldown-t)/60)+'s':'Hold · '+name;
   if(!w)return name;
   if(k.id===2)return recallReady()?'Recall to tow':'Launching';
   if(k.id===4)return w.kill?'Target down':w.lock?'Hunting':'Seeking';
-  if(k.id===0&&w.stored>=capacity(k,w))return 'Reserve full';
   if(k.id===3&&t>=w.baitUntil)return 'Recall · '+w.stored;
   return name+' '+w.stored+'/'+capacity(k,w);
 }
@@ -105,8 +122,9 @@ export function switchOrder(){
   if(r.guard){
     if(!available()||w.tow)return notice('Glitch unavailable');
     if(t<w.cooldown)return notice(orderStatus()+' · recharging');
-    resetStation();r.guard=false;w.volley=k.salvos;
-    if(k.id===4)k.docked=false;
+    if(k.id===0&&k.docked)rearm(w);
+    resetStation();r.guard=false;
+    if(k.id===0||k.id===4)k.docked=false;
     if(k.id===1||k.id===3)w.anchor=point(p,0,0);
     if(k.id===2)w.anchor=point(p,p.rotation,235+50*core);
     if(k.id===3)w.baitUntil=t+150+30*core;
@@ -116,15 +134,7 @@ export function switchOrder(){
   const live=available(),n=w.stored;
   r.guard=true;
   let result='HOLD · Glitch returning',tow;
-  if(live&&k.id===0&&n>=capacity(k,w)){
-    const m=k.mounts.find(m=>m.reload&&m.spares);
-    if(m){finishReload(m);result='Crossfire · magazine loaded';}
-    else{
-      const gun=k.mounts[0];
-      if(gun)gun.ammo=Math.min(gun.capacity,gun.ammo+8);
-      result='Crossfire · magazine topped up';
-    }
-  }else if(live&&k.id===1&&n){
+  if(live&&k.id===1&&n){
     p.boostMeter=Math.max(p.boostMeter,Math.min(p.maxBoostMeter,p.boostMeter+n*(7+2*left)));
     result='Conduit · boost recovered';
   }else if(live&&k.id===2&&distance(p,g)>35){
@@ -144,24 +154,95 @@ export function switchOrder(){
   resetStation();w.tow=tow;
   notice(result);sfx('switch');
 }
+// Only the initial load and physical docking can refill these stores.
+// Orders, pickups and changing targets leave ammo and fire timers alone.
+function rearm(w){
+  const [,rockets,belt]=w.ranks;
+  w.ammo=60+30*belt;
+  w.rockets=rockets?(3+belt)*(rockets>1?2:1):0;
+}
+export function armed(){
+  const k=s.run.kit;
+  return k?.id!==0||(deployed()&&wingman().ammo>0);
+}
+function burst(w,e){
+  const g=s.goldStar,t=s.frameCount;
+  const gun=w.ranks[0],rack=w.ranks[1];
+  const a=Math.atan2(e.y-g.y,e.x-g.x);
+  if(w.ammo&&t>=w.next){
+    const count=gun===1?Math.min(2,w.ammo):1;
+    for(let j=0;j<count;j++){
+      const side=count===1?0:j?5:-5;
+      fire(g,a,gun===2?6:4,'#ffca65',{x:g.x-side*Math.sin(a),y:g.y+side*Math.cos(a)});
+    }
+    w.ammo-=count;
+    w.next=t+(gun===2?3:6);
+  }
+  if(w.rockets&&t>=(w.nextRocket||0)){
+    const count=Math.min(rack>1?2:1,w.rockets);
+    for(let i=0;i<count;i++){
+      const side=count===1?0:i?9:-9;
+      fire(g,a,16,'#ffd862',{x:g.x-side*Math.sin(a),y:g.y+side*Math.cos(a),
+        missile:true,plasma:true,aoeRadius:42,homing:rack===3,homingStrength:.14,
+        dx:10*Math.cos(a),dy:10*Math.sin(a)});
+    }
+    w.rockets-=count;w.nextRocket=t+60;
+  }
+}
+export function coverFire(){
+  const w=wingman(),p=s.player,t=s.frameCount;
+  if(!available()||t<w.coverAt)return;
+  // Intercept one approaching round whose current path crosses the hull.
+  let hit,nearest=145;
+  for(const l of s.lightning){
+    if(l.destination||l.wait>0)continue;
+    const x=p.x-l.x,y=p.y-l.y,vx=l.dx||0,vy=l.dy||0;
+    if(x*vx+y*vy<=0||Math.abs(x*vy-y*vx)>30*Math.hypot(vx,vy))continue;
+    const d=Math.hypot(x,y);
+    if(d<nearest){nearest=d;hit=l;}
+  }
+  if(!hit)return;
+  s.filterLightning(l=>l!==hit);
+  w.coverAt=t+36;
+  w.intercept={x:hit.x,y:hit.y,t};
+  s.run.kit.effects.push({...w.intercept,r:19,color:orders[0].color});
+}
+function flank(w,target){
+  const p=s.player,g=s.goldStar;
+  // Stick to the same enemy so a closer passer-by cannot pull Glitch off its flank.
+  const old=w.lock;
+  if(!old||old.health<=0||old.shift||old.releasing||old.flyby||old.entry||
+     ![s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships].some(group=>group.includes(old)))
+    w.lock=target;
+  const e=w.lock;
+  if(!e)return;
+  const radius=135+(e.size||30)/2;
+  const axis=Math.atan2(p.y-e.y,p.x-e.x);
+  const station=side=>point(e,axis+side*Math.PI/2,radius);
+  let goal=station(w.side);
+  // Prefer a clear side. Near corners, angle back towards the open arena.
+  if(distance(goal,e)<radius*.8){
+    const other=station(-w.side);
+    if(distance(other,e)>distance(goal,e)+10){w.side*=-1;goal=other;}
+    if(distance(goal,e)<radius*.8){
+      const mid=Math.atan2(s.canvas.height/2-e.y,s.canvas.width/2-e.x);
+      goal=point(e,mid,radius);
+    }
+  }
+  const d=distance(g,e);
+  if(d<radius*.65){
+    const away=d>1?Math.atan2(g.y-e.y,g.x-e.x):axis;
+    const retreat=point(e,away,radius);
+    if(distance(retreat,e)>d+8)goal=retreat;
+  }
+  move(goal,8);
+  if(distance(g,p)>40&&distance(g,e)<=radius+85)burst(w,e);
+}
 export function deploy(e){
   if(!available()||s.run.guard)return;
   const k=s.run.kit,w=wingman(),g=s.goldStar,p=s.player,t=s.frameCount;
-  const [core,left]=w.ranks,{color}=orders[k.id];
   if(k.id===0){
-    const a=p.rotation+w.side*Math.PI/2;
-    let flank=point(p,a,155);
-    if(distance(flank,p)<108){
-      const other=point(p,a+Math.PI,155);
-      if(distance(other,p)>distance(flank,p)){w.side*=-1;flank=other;}
-    }
-    move(flank,8+2*core);
-    // Bank one unit per player volley, regardless of pellet count.
-    if(e&&k.salvos!==w.volley&&k.salvos&&distance(p,g)>72&&t>=w.next){
-      w.volley=k.salvos;w.next=t+10;
-      w.stored=Math.min(capacity(k,w),w.stored+1);
-      fire(g,Math.atan2(e.y-g.y,e.x-g.x),5+2*left,color);
-    }
+    flank(w,e);
   }else if(k.id===4){
     if(w.lock?.health<=0)w.kill=true;
     if(!w.lock||w.lock.health<=0||w.lock.shift||w.lock.releasing||
@@ -204,8 +285,16 @@ export function capture(l){
   return true;
 }
 export function drawOrder(c){
-  if(!available()||s.run.guard)return;
+  if(!available())return;
   const k=s.run.kit,w=k.wingman,g=s.goldStar,p=s.player;
+  if(s.run.guard){
+    const hit=w?.intercept;
+    if(k.id===0&&k.docked&&hit&&s.frameCount-hit.t<5){
+      c.save();c.strokeStyle='#ffdb85';c.lineWidth=2;
+      c.beginPath();c.moveTo(g.x,g.y);c.lineTo(hit.x,hit.y);c.stroke();c.restore();
+    }
+    return;
+  }
   if(!w)return;
   c.save();c.strokeStyle=c.fillStyle=orders[k.id].color;c.lineWidth=2;
   function ring(o,r){c.beginPath();c.arc(o.x,o.y,r,0,Math.PI*2);c.stroke();}

@@ -1,5 +1,5 @@
-import {deploy,orderStatus,dockCarrier} from './glitch.js';
-import {arm,cool,recoil,finishReload,supply} from './ballistics.js';
+import {deploy,orderStatus,dockWingman,coverFire} from './glitch.js';
+import {arm,cool,recoil,finishReload} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,atmosphere,powerOffline,laserDrawing} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
@@ -8,7 +8,7 @@ import {sfx} from './sound.js';
 // Each row is a workshop choice, followed by the kit's exclusive modules.
 const laserCost=100/30;
 const kits=[
-  ['Ballistics','Gunner',0,'Fire 30 shots. Grab ammo to keep shooting.','Explosive barrage'],
+  ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Explosive barrage'],
   ['Energy','Reactor',0,'Laser uses boost. Empty? Wait for a full charge.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'Slow but tough. Your shield blocks hits.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Time freeze and blink strikes'],
@@ -227,8 +227,7 @@ export function primary(a,boost,fused=false){
     const period=k.id?beams[i][2]:hose&&!i?3:guns[i][3];
     const artillery=!k.id&&i>=4;
     const plasma=k.id===1&&i===1;
-    const critical=s.frameCount<k.critical?1.5:1;
-    const power=pattern*scale*critical*(hot?.75+.0035*(k.heat||0):1)*(hose&&!i ? .6 : 1);
+    const power=pattern*scale*(hot?.75+.0035*(k.heat||0):1)*(hose&&!i ? .6 : 1);
     // Artillery cycles on the simulation clock even if all other guns
     // are reloading. Rapid fire cannot turn a broadside into a stream.
     if(artillery)mount.readyAt=s.frameCount+period;
@@ -259,7 +258,6 @@ export function primary(a,boost,fused=false){
       props.mountShot=true;
       if(!k.id)props.gun=i;
       props.heavy=heavy;
-      if(t<k.critical)props.color='#fff69b';
       // Keep most damage in the original pattern when the two wings open.
       const split=hot&&k.heat>=60&&!props.sonic;
       if(split){
@@ -279,8 +277,8 @@ export function primary(a,boost,fused=false){
       const [,,seconds,,dmg]=guns[i],blast=fused||i===4||level(3)>0;
       if(!fused&&--mount.ammo<=0){
         mount.duration=Math.round(seconds*60*(1-.15*level(1)));
-        mount.reload=mount.spares?mount.duration:0;
-        mount.wait=0;mount.capacity=capacity(i);mount.tried=false;sfx('magazine');
+        mount.reload=i===0||mount.spares?mount.duration:0;
+        mount.wait=0;mount.capacity=capacity(i);sfx('magazine');
       }
       const sticky=!i&&level(8)&&(mount.sequence=(mount.sequence||0)+1)%9===1;
       const igniter=!i&&level(8)&&mount.sequence%9===2;
@@ -588,35 +586,26 @@ export function specialtyTick(){
   const k=kit(),p=s.player,g=s.goldStar,r=s.run,t=s.frameCount;
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
-  if(k.id===4){
-    if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockCarrier();
+  if(k.id===0||k.id===4){
+    if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
     else k.docked=false;
   }
   if(k.id===2)k.target=target(p,true);
   if(online&&!r.guard&&!p.voltronMode)deploy(k.id===2?k.target:target(g,true));
-  k.sync=online&&(p.voltronMode||distance(p,g)<=Math.max(90,s.goldStarAura.radius));
+  k.sync=online&&(p.voltronMode||(k.id===0?k.docked:distance(p,g)<=Math.max(90,s.goldStarAura.radius)));
   k.mode=orderStatus();
   if(online&&!k.sync&&!laserDrawing())recharge(.12*r.regen);
   if(k.id===0){
     if(k.lock&&t>=k.lockUntil){k.focus=0;k.lock=null;}
     if(k.charges)for(const [e,end] of k.charges)
       if(t>=end||e.health<=0)k.charges.delete(e);
-    let loading=false;
     for(const m of k.mounts){
       cool(m);
       if(!m.reload||p.voltronMode)continue;
       m.reload=Math.max(0,m.reload-(k.sync?1.35:1));
       if(!m.reload){finishReload(m);sfx('magazine');}
-      else loading=true;
     }
-    if(!p.voltronMode&&k.mounts.every(m=>!m.ammo&&!m.spares)){
-      k.dry=(k.dry||0)+1;
-      if(k.dry>=120)supply(k);
-    }
-    if(r.guard&&k.sync&&!p.voltronMode&&t%(loading?15:48)===0){
-      const e=target(g,false,true);
-      if(e)shot(g,bearing(g,e),7,{drone:true,plasma:true,aoeRadius:46,color:'#ffa654'});
-    }
+    if(online&&r.guard&&k.docked&&!p.voltronMode)coverFire();
   }else if(k.id===1){
     if(k.arcBeam&&(t-k.arcBeam.at>9||k.empty||r.empUntil>t||s.enteringBattle()))k.arcBeam=null;
     if(r.empUntil>t&&r.empUntil!==k.empEnd){
@@ -698,8 +687,7 @@ export function drawSpecialty(c,hud=true){
   let status='';
   if(!k.id&&!p.voltronMode){
     const heat=Math.ceil(Math.max(...k.mounts.map(m=>m.heat)));
-    status=k.dry?'Resupply '+Math.ceil((120-k.dry)/60)+'s':
-      'Mags '+k.mounts.map(m=>m.spares).join('/')+' • Heat '+heat+'%';
+    status='Mags ∞'+k.mounts.slice(1).map(m=>'/'+m.spares).join('')+' • Heat '+heat+'%';
   }
   if(k.id===1&&!p.voltronMode){
     const lock=k.trace?.health>0&&t-k.traceAt<=14;

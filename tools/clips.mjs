@@ -8,7 +8,7 @@ import {simulate,renderFrame} from '../game.js';
 import {drawPlayer} from '../drawing/player.js';
 import {deploy,recall} from '../drawing/sortie.js';
 import {touch} from '../touch.js';
-import {switchOrder,orderStatus} from '../glitch.js';
+import {switchOrder,orderStatus,wingman} from '../glitch.js';
 import {specialtyItems} from '../specialty.js';
 import {spawnAce} from '../command.js';
 import {spawnTriangles,spawnRedSquares} from '../utils.js';
@@ -37,7 +37,7 @@ function start(id){
   Object.assign(g,{x:265,y:263,alive:true,health:200});
   s.setShootCooldown(0);specialtyItems()[id].install();
   const k=s.run.kit;
-  if(id===0){s.run.triple=1;k.mounts[0].ammo=18;}
+  if(id===0){s.run.triple=1;wingman().ranks=[2,3,0];}
   if(id===1){p.health=p.maxHealth=175;specialtyItems().find(i=>i.name==='Lightning beam').install();k.mods[2]=2;}
   if(id===2){specialtyItems()[0].install();s.run.twin=1;}
   if(id===3)s.run.triple=1;

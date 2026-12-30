@@ -1,4 +1,4 @@
-import {resetStation,deployed,gunRank} from './glitch.js';
+import {resetStation,deployed,gunRank,armed} from './glitch.js';
 // goldstar.js
 import {collectBoost,bank} from './progression.js';
 import * as state from './state.js';
@@ -210,7 +210,7 @@ export function updateGoldStar() {
   let moveX = 0, moveY = 0;
 
   // Carrier docking runs before the fleet checks whether it can rebuild.
-  if(state.run.kit?.id===4&&state.run.guard&&!gs.voltronMerged)return fireWeapons(gs);
+  if((state.run.kit?.id===4||state.run.kit?.id===0)&&state.run.guard&&!gs.voltronMerged)return fireWeapons(gs);
   if (state.run.guard || gs.voltronMerged) {
     // Holding formation keeps the aura close but gives up automatic collection.
     const distance=Math.hypot(player.x-gs.x,player.y-gs.y);
@@ -252,7 +252,7 @@ export function updateGoldStar() {
 }
 
 function fireWeapons(gs){
-  if(state.enteringBattle())return;
+  if(state.enteringBattle()||!armed())return;
   // red punch auto-fire with charging animation
   if (deployed() && gs.redPunchLevel > 0) {
     gs.punchCooldown = (gs.punchCooldown || 0) + 1;
@@ -275,7 +275,7 @@ function fireWeapons(gs){
   }
 
   // blue cannon firing logic with turret deploy animation
-  const gun=gunRank();
+  const gun=state.run.kit?.id===0?0:gunRank();
   if (gun > 0) {
     gs.cannonCooldown = (gs.cannonCooldown || 0) + 1;
     
