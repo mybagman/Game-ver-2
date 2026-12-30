@@ -1,3 +1,4 @@
+import {resetStation} from '../glitch.js';
 import {dropOnLoss} from '../progression.js';
 import * as s from '../state.js';
 import {engine,scene,sfx,dialogue} from '../sound.js';
@@ -12,6 +13,7 @@ export function beginLoss(live=false){
   if(s.run.loss)return;
   const p=s.player;
   dropOnLoss();
+  if(s.run.kit){resetStation();s.run.guard=true;}
   p.health=0;p.lives=Math.max(0,p.lives-1);
   const r=s.run,g=r.trio;
   const calls=['Cheetah! Cheetahhhhhh!','It’s not over yet!','Stay with me, Cheetah!','Cheetah? Answer me.'];

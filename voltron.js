@@ -1,3 +1,4 @@
+import {resetStation} from './glitch.js';
 import {appearance} from './mastery.js';
 // Gold Star ultimate. Player and mask become one original winged strike craft.
 import * as s from './state.js';
@@ -14,6 +15,7 @@ const sequence=132;
 function blocked(){
   const {run:r,player:p,goldStar:g}=s;
   if(r.empUntil>s.frameCount)return 'Mask offline';
+  if(r.kit&&(!r.guard||r.kit.wingman?.tow))return 'Hold Glitch for fusion';
   if(!r.fusion)return 'Unlock Fusion in Upgrades';
   if(r.kit?.id===1&&r.kit.empty)return 'Weapons offline • Recharge to full';
   if(r.cooldown)return 'Fusion recharge   '+Math.ceil(r.cooldown/60)+'s';
@@ -37,6 +39,7 @@ export function activateVoltron(){
 function ignite(){
   const p=s.player,r=s.run;
   r.transform=0;
+  resetStation();
   p.voltronMode=true;p.voltronTimer=Math.round((4+2*r.fusion)*60*p.boostMeter/100);
   p.voltronPowerMultiplier=r.kit?.id===4?1+.1*r.fusion:1.45+.2*r.fusion;
   p.boostMeter=0;

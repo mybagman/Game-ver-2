@@ -202,7 +202,7 @@ function drawSpiral(c,u){
     for(let j=0;j<4;j++){
       const start=t*.043+j*tau/4;
       c.beginPath();c.arc(u.x,u.y,radius,start,start+1.5);
-      c.strokeStyle=colors[j];c.lineWidth=2+4*u.shield/160;c.stroke();
+      c.strokeStyle=colors[j];c.lineWidth=2+4*u.shield/60;c.stroke();
     }
   }
   for(const [i,path] of u.trails.entries()){
@@ -238,7 +238,7 @@ export function spiralBanner(c,u){
   }
   c.fillStyle='#fff4d2';c.font='italic 900 23px sans-serif';c.textAlign='center';
   c.fillText(u.speak&&t<108?'“You can’t stop all of us!”':'FATE SPIRAL',0,7,303);
-  c.fillStyle='#76ffc5';c.fillRect(-290,26,580*u.shield/160,4);
+  c.fillStyle='#76ffc5';c.fillRect(-290,26,580*u.shield/60,4);
   c.restore();
 }
 export function moonSignals(c){

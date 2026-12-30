@@ -19,7 +19,7 @@ const roles=[
 ];
 // Tactical refits change the existing drone's behaviour, never its type.
 const tactics=[
-  ['Crossfire pods','ROAM anchors one flanking gun up to 3s. +40% rate, no dodge.',1],
+  ['Crossfire pods','Hunt anchors a flanking gun. +40% rate, no dodge.',1],
   ['Relay screen','Each interception restores 3 boost.',1],
   ['Field service','Repair pulses also restore 5 boost.',1],
   ['Bunker buster','Siege missiles pierce twice and shred debris.',1],
@@ -184,6 +184,35 @@ export function fleet(k,p,t,shot,target,pulse){
       if(t>=d.block&&!d.charge)d.charge=role===1?1:3+mod(k,8);
     }else wing.drones.push(d);
   }
+  const hunt=!s.run.guard&&!p.voltronMode&&k.wingman?.lock;
+  if(hunt&&hunt.health>0&&!s.enteringBattle()){
+    // Support drones trade their normal service for a coordinated attack.
+    // Keep normal repair and shield timers intact to avoid free services on recall.
+    k.formation='Hunt';wing.recallLeader=null;
+    const [core,speed]=k.wingman.ranks;
+    const podDrone=mod(k,16)?active.find(q=>q.role===0):null;
+    for(const d of active){
+      const a=d.index*2*Math.PI/count+t*.027;
+      const pod=d===podDrone;
+      d.anchored=!!pod;d.links=null;d.charged=false;
+      const radius=(hunt.size||30)/2+77;
+      if(!pod||!d.podAt||t-d.podAt>=180||dist(d,hunt)>radius+72){
+        steer(d,hunt.x+radius*Math.cos(a),hunt.y+radius*Math.sin(a),9+2*speed,hunt);
+        if(pod&&dist(d,hunt)<radius+18)d.podAt=t;
+      }else steer(d,d.x,d.y,0,null);
+      if(!pod)evade(k,d,t,2*speed);
+      d.strikeAt??=t+d.index*5;
+      if(t>=d.strikeAt&&dist(d,hunt)<=radius+72){
+        d.heading=Math.atan2(hunt.y-d.y,hunt.x-d.x);
+        const attack=d.role%3===0;
+        shot(d,d.heading,(attack?9+2*mod(k,d.role*2):6)+2*core,
+          {drone:true,glitchShot:true,size:7,color:'#ff91d9'},15);
+        d.strikeAt=t+Math.round((attack?30-3*mod(k,d.role*2+1):42)/(pod?1.4:1));
+      }
+    }
+    flock(active,s.canvas,47);
+    return;
+  }
   // Glitch leads the flock, including on collection runs. HOLD keeps
   // Glitch close to the pilot and recalls the attacking wing.
   const f=t%420,guard=s.run.guard||p.health<p.maxHealth*.35||g.health<g.maxHealth*.25;
@@ -280,7 +309,7 @@ export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
   // Linked shields share a recharge window. Let the drones evade while
   // down, keeping the normal one-hit collision rule for their hulls.
-  for(const d of k.fleet)if(d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
+  for(const d of k.fleet)if((s.run.guard||!k.wingman?.lock)&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
     if(k.types.includes(2))k.screenAt=t+36-2*mod(k,3);
     if(!--d.charge)d.block=t+(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .85 : 1);
     if(d.role===1){
@@ -319,7 +348,7 @@ export function drawFleet(c,k,t,arc){
       else glitchCover=true;
     }
     const i=d.role,col=roles[i][2],role=i%3;
-    if(role===1&&d.charge&&t>=(k.screenAt||0))arc(d,d.radius,col,.65,0,Math.PI*2,2+d.charge*.5);
+    if(role===1&&(s.run.guard||!k.wingman?.lock)&&d.charge&&t>=(k.screenAt||0))arc(d,d.radius,col,.65,0,Math.PI*2,2+d.charge*.5);
     if(t<d.linkEnd)for(const q of d.links||[])if(q.health>0){
       c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(d.x,d.y);c.lineTo(q.x,q.y);c.stroke();
       arc(q,15+(d.linkEnd-t)*.7,col,.7);

@@ -1,3 +1,4 @@
+import {deploy,orderStatus} from './glitch.js';
 import {arm,cool,recoil,finishReload,supply} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,atmosphere,wasteHeat,coolEmitter,powerOffline,laserDrawing} from './arsenal.js';
 import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
@@ -114,6 +115,7 @@ function shield(n){
 }
 function choose(id){
   const p=s.player;
+  s.run.guard=true;
   s.run.kit={id,mods:[],mounts:id<2?[id?{i:0,ammo:0,reload:0,wait:0}:arm(0,guns[0][1])]:[],plates:[],fleet:[],effects:[],
     blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
   if(id===1)s.run.kit.laserShots=0;
@@ -143,7 +145,7 @@ export function specialtyItems(){
     return {name,desc,hint,lane,rank,max,cost,install,weapon:true,special:true,owned:rank>0};
   }
   if(!k)return kits.map(([name,ai,lane,desc],id)=>({
-    name,desc,lane,classId:id,hint:'Glitch • '+ai+'    /    Fusion • '+kits[id][4],cost:0,starter:true,
+    name,desc,lane,classId:id,hint:'Fusion • '+kits[id][4],cost:0,starter:true,
     install(){
       choose(id);
       s.run.kit.name=name;
@@ -524,7 +526,7 @@ function armour(k,p,t){
     if(k.sync&&plate.hp<=0&&t%4===0)plate.ready--;
   }
   if(level(9)&&t%60===0&&t>=(k.shieldAt||0))restoreShield(level(9));
-  if(k.sync&&k.target){
+  if(k.sync&&k.target&&(s.run.guard||p.voltronMode)){
     const a=bearing(p,k.target);
     k.wall={x:p.x+70*Math.cos(a),y:p.y+70*Math.sin(a),a};
     const g=s.goldStar;
@@ -596,16 +598,11 @@ export function specialtyTick(){
   const k=kit(),p=s.player,g=s.goldStar,r=s.run,t=s.frameCount;
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
-  k.sync=online&&(p.voltronMode||distance(p,g)<=Math.max(90,s.goldStarAura.radius));
   if(k.id===2)k.target=target(p,true);
-  k.mode=online?k.sync?kits[k.id][1]:'Scout':'Offline';
-  if(online&&!k.sync){
-    if(!laserDrawing())recharge(.12*r.regen);
-    if(t%35===0){
-      const e=target(g,true);
-      if(e)shot(g,bearing(g,e),7,{drone:true,color:'#ffe88c'});
-    }
-  }
+  if(online&&!r.guard&&!p.voltronMode)deploy(k.id===2?k.target:target(g,true));
+  k.sync=online&&(p.voltronMode||distance(p,g)<=Math.max(90,s.goldStarAura.radius));
+  k.mode=orderStatus();
+  if(online&&!k.sync&&!laserDrawing())recharge(.12*r.regen);
   if(k.id===0){
     if(k.lock&&t>=k.lockUntil){k.focus=0;k.lock=null;}
     if(k.charges)for(const [e,end] of k.charges)
@@ -622,7 +619,7 @@ export function specialtyTick(){
       k.dry=(k.dry||0)+1;
       if(k.dry>=120)supply(k);
     }
-    if(k.sync&&!p.voltronMode&&t%(loading?15:48)===0){
+    if(r.guard&&k.sync&&!p.voltronMode&&t%(loading?15:48)===0){
       const e=target(g,false,true);
       if(e)shot(g,bearing(g,e),7,{drone:true,plasma:true,aoeRadius:46,color:'#ffa654'});
     }
@@ -631,7 +628,7 @@ export function specialtyTick(){
     if(k.arcBeam&&(t-k.arcBeam.at>9||k.ventTime||k.empty||r.empUntil>t||s.enteringBattle()))k.arcBeam=null;
     if(r.empUntil>t&&r.empUntil!==k.empEnd){
       const scale=1-.24*level(7);
-      p.boostMeter=Math.max(0,p.boostMeter-65*scale);
+      p.boostMeter=Math.max(0,p.boostMeter-(r.pair?.page?.id===2?35:65)*scale);
       r.empUntil=k.empEnd=t+Math.ceil((r.empUntil-t)*scale);
       powerOffline(true);
     }
@@ -744,6 +741,6 @@ export function drawSpecialty(c){
   }
   const bonus=k.id===3&&t<k.closeUntil&&k.closeBonus;
   c.fillStyle=bonus?'#87ffe3':color;
-  c.fillText((bonus?'Close +'+bonus+'%':k.mode||'Scout')+'  /  '+detail,x,153,w-8);
+  c.fillText((bonus&&s.run.guard?'Close +'+bonus+'%':k.mode||orderStatus())+'  /  '+detail,x,153,w-8);
   c.restore();
 }
