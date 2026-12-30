@@ -13,8 +13,8 @@ const lessons=[
    'Zip to Glitch. Smash ships in your way!'],
   ['Glitch catches shots. Fly out of danger!',
    'Send the shots back as missiles!'],
-  ['All drones attack one ship. No extra speed or new drones.',
-   'Drones rebuild once Glitch docks. Call back after a kill to clear nearby shots.']
+  ['All drones attack one ship. No new drones until Glitch docks.',
+   'Call back after a kill to clear nearby shots.']
 ];
 export const tips=['Buy the first upgrade to unlock the next two.','Each level costs 15, 30 or 45 salvage.'];
 export const tabs=['How to play','Upgrades','Stats'];

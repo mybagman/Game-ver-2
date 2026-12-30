@@ -79,6 +79,20 @@ switchOrder();assert.equal(s.aimTarget(),p);
 assert(s.bullets.some(b=>b.glitchShot&&b.homing));
 switchOrder();assert(s.run.guard);
 
+// Flight Control improves the drones in either mode without speeding up Glitch.
+for(const hunting of [false,true])for(let rank=0;rank<=3;rank++){
+  const k=start(4);k.types=[0];k.mods[15]=rank;
+  step(10);
+  if(hunting)switchOrder();
+  const d=k.fleet[0],x=g.x,y=g.y;
+  s.pushLightning({x:d.x-50,y:d.y,dx:5,dy:0,size:4,damage:8});
+  step(1);
+  assert.equal(d.flockSpeed,7.5+rank);
+  assert.equal(d.readyDodge-s.frameCount,78-10*rank);
+  if(hunting)assert(Math.abs(Math.hypot(g.x-x,g.y-y)-7)<1e-6);
+}
+console.log('PASS Flight Control at all ranks in Hold and Hunt');
+
 // Lost drones stay down through a kill and the gap before the next lock.
 // Pause an existing rebuild, then lose a second drone during the hunt.
 const squad=start(4);squad.types=[0,1];squad.mods[14]=3;squad.mods[15]=3;
@@ -90,13 +104,13 @@ switchOrder();
 const x=g.x,y=g.y;
 step(1);
 assert(Math.abs(Math.hypot(g.x-x,g.y-y)-7)<1e-6);
-assert(squad.drones.every(d=>d.flockSpeed===7.5));
+assert(squad.drones.every(d=>d.flockSpeed===10.5));
 second.health=0;step(360);
 assert.equal(first.health+second.health,0);
 assert.equal(p.boostMeter,100);
 s.enemies[0].health=0;step(360);
 assert.equal(squad.formation,'Seeking');
-assert(squad.drones.every(d=>d.flockSpeed<=7.5));
+assert(squad.drones.every(d=>d.flockSpeed<=10.5));
 assert.equal(first.health+second.health,0);
 // Recall is a flight back to the carrier. Interrupting it must not
 // start a rebuild, even if the player moves and the old timer expires.
@@ -116,7 +130,7 @@ step(98);
 assert.equal(first.health+second.health,0);
 step(1);assert.equal(first.health,1);assert.equal(second.health,0);
 step(51);assert.equal(second.health,1);
-assert(squad.drones.some(d=>d.flockSpeed>7.5));
+assert(squad.drones.some(d=>d.flockSpeed>=10.5));
 console.log('PASS Hunt movement caps, docking and interrupted reconstruction');
 
 const fleet=start(4);fleet.types=[1,2];p.health=50;

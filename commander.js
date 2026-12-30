@@ -30,7 +30,7 @@ const shared=[
   ['Fleet capacity','Add a drone, up to six.',2],
   ['Threat sensors','Dodge incoming fire 4 frames earlier per rank.'],
   ['Reconstruction','Rebuild faster when docked. Use less boost.'],
-  ['Flight control','Improve drone speed and evasion in Hold.']
+  ['Flight control','Drones fly faster and dodge more often in Hold and Hunt.']
 ];
 export function commanderItems(k,row){
   const types=k.types;
@@ -164,7 +164,8 @@ export function fleet(k,p,t,shot,target,pulse){
   const hunting=!s.run.guard&&!p.voltronMode;
   const canBuild=s.run.guard&&k.docked&&!p.voltronMode&&!g.voltronMerged;
   const initial=!k.fleet.length;
-  const rebuild=mod(k,14),speed=hunting?0:mod(k,15);
+  const rebuild=mod(k,14),speed=mod(k,15);
+  const cruise=7.5+speed;
   const active=k.drones??=[];
   const wing=k.wing??={drones:[],fleet:true};
   active.length=wing.drones.length=0;
@@ -207,10 +208,10 @@ export function fleet(k,p,t,shot,target,pulse){
       d.anchored=!!pod;d.links=null;d.charged=false;
       const radius=(hunt.size||30)/2+77;
       if(!pod||!d.podAt||t-d.podAt>=180||dist(d,hunt)>radius+72){
-        steer(d,hunt.x+radius*Math.cos(a),hunt.y+radius*Math.sin(a),7.5,hunt);
+        steer(d,hunt.x+radius*Math.cos(a),hunt.y+radius*Math.sin(a),cruise,hunt);
         if(pod&&dist(d,hunt)<radius+18)d.podAt=t;
       }else steer(d,d.x,d.y,0,null);
-      if(!pod)evade(k,d,t,0);
+      if(!pod)evade(k,d,t,speed);
       d.strikeAt??=t+d.index*5;
       if(t>=d.strikeAt&&dist(d,hunt)<=radius+72+12*intercept){
         d.heading=Math.atan2(hunt.y-d.y,hunt.x-d.x);
@@ -237,7 +238,7 @@ export function fleet(k,p,t,shot,target,pulse){
     // Attack bits lead and medics cover the rear.
     const reach=!enemy?0:attack&&!guard?Math.min(148,dist(g,enemy)*.48):attack?24:-38;
     const x=g.x+reach*dx+58*Math.cos(a),y=g.y+reach*dy+58*Math.sin(a);
-    steer(d,x,y,7.5+speed,g);
+    steer(d,x,y,cruise,g);
     evade(k,d,t,speed);
   }
   if(!hunting){
@@ -264,7 +265,7 @@ export function fleet(k,p,t,shot,target,pulse){
     }
     if(d.anchored)steer(d,d.x,d.y,0,null);
   }
-  if(hunting)for(const d of active)d.flockSpeed=Math.min(7.5,d.flockSpeed);
+  if(hunting)for(const d of active)d.flockSpeed=Math.min(cruise,d.flockSpeed);
   flock(active,s.canvas,47);
   counterfire(k,active,enemy,t,shot,pulse);
   // One shared burst per window. Healing remains available while boosted.
