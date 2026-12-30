@@ -1,7 +1,7 @@
 // Activate only after the complete build is cached. Open games keep running
 // and get the new screen layout on their next navigation.
 const prefix='soul-circuit-'+self.registration.scope+'-';
-const version=prefix+'109';
+const version=prefix+'110';
 const files=[
   './ascent.mp3',
   './crown-of-iron.mp3',
@@ -60,6 +60,7 @@ const files=[
   './drawing/background.js',
   './drawing/bullets.js',
   './drawing/goldstar.js',
+  './drawing/wingman.js',
   './drawing/player.js',
   './drawing/powerups.js',
   './drawing/ronin.js',

@@ -34,7 +34,7 @@ const modules=[
     ['Piercing rounds','Pass through one more enemy per rank.'],['Explosive ammo','Adds blast damage to direct hits.'],
     ['Fragmentation','Two extra fragments per impact per rank.'],
     ['Blast radius','+18px to explosions per rank.'],['Side cannons','Fire a lateral pair every few volleys.'],
-    ['Bullet hose','Faster dash and light rounds. Track one target at 100–360px for up to +55%.',1],
+    ['Bullet hose','Faster light rounds. Track one target at 100–360px for up to +55%.',1],
     ['Arc caster','Stick a charge, then auto-fire an igniter for a wide blast.',1]
   ],[
     ['Boost capacity','+30 maximum charge per rank.'],['Regeneration','+30% charge recovery per rank.'],
@@ -121,7 +121,7 @@ function choose(id){
   s.run.guard=true;
   s.run.kit={id,mods:[],mounts:id<2?[id?{i:0,ammo:0,reload:0,wait:0}:arm(0,guns[0][1])]:[],plates:[],fleet:[],effects:[],
     blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
-  if(id===2)hull(80);
+  if(id===2){hull(80);s.run.kit.rope=2;}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
   if(id===4){s.miniDrones.length=0;s.run.kit.types=[];}
 }
@@ -132,7 +132,6 @@ function upgrade(id,i){
     m.capacity=capacity(m.i);
     if(m.ammo)m.ammo=m.capacity;
   }
-  if(id===0&&i===7)p.dashLevel=Math.max(1,p.dashLevel);
   if(id===1&&i===8)k.heat=0;
   if(id===1&&i===0){p.maxBoostMeter+=30;p.boostMeter+=30;}
   if(id===1&&i===1)s.run.regen+=.30;
@@ -355,7 +354,6 @@ export function impact(b,e){
 
 export function mobility(){
   const k=kit();
-  if(k?.id===0&&level(7)&&s.player.dashing)return 1.22*engineSpeed(k);
   if(k?.id===3&&s.frameCount<k.strideEnd)return 1.4*(1+.2*level(11));
   const thrust=s.frameCount<k?.recoil&&!s.player.dashing?.65:1;
   return thrust*engineSpeed(k)*([0.85,1,0.7,1.4,1][k?.id]??1);

@@ -106,8 +106,8 @@ export function salvage(units){
     e.paid=true;
     const value=(e.stage||e.goody||e.rook||e.operator||e.lam?9:e.type==='reflector'?5:s.wave>=11?3:2)+Math.floor((e.level||1)/3);
     dropBoost(e,Math.max(16,Math.min(s.canvas.width-16,e.x)),Math.min(s.canvas.height-24,e.y));
-    // Energy only leaves combat capsules. Keep the kill's salvage and pulse credit.
-    if(s.run.kit?.id===1){bank(value);continue;}
+    // Bank salvage for classes that only leave combat capsules.
+    if([1,2,3].includes(s.run.kit?.id)){bank(value);continue;}
     s.pushPowerUp({type:'salvage',value,x:Math.max(12,Math.min(s.canvas.width-12,e.x)),
       y:Math.max(12,Math.min(s.canvas.height-12,e.y)),size:18,active:true});
   }

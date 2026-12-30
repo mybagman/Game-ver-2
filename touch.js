@@ -320,7 +320,7 @@ export function touchFrame(){
   const guard=el('guard'),w=r.kit?.wingman;
   const sub=r.kit?.id===3;
   setHidden('swapDecoy',!sub||r.guard||s.waveTransition);
-  const label=sub&&!r.guard?'RETURN':sub&&!(w?.cooldown>s.frameCount)?'DECOY':!r.kit?orderName():r.guard?(w?.cooldown>s.frameCount?
+  const label=r.guard&&r.kit?.id===2&&!r.kit.rope?'NO ROPE':sub&&!r.guard?'RETURN':sub&&!(w?.cooldown>s.frameCount)?'DECOY':!r.kit?orderName():r.guard?(w?.cooldown>s.frameCount?
     Math.ceil((w.cooldown-s.frameCount)/60)+'s':orders[r.kit.id].name.toUpperCase()):'RECALL';
   el('mask').classList.toggle('ready',recallReady());
   if(guard.textContent!==label)guard.textContent=label;

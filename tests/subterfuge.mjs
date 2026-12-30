@@ -38,8 +38,8 @@ for(let n=1;n<=3;n++){
   assert(near.health<300&&boss.health<300);assert.equal(far.health,300);
   const hp=near.health;
   updateEnemies();assert.equal(near.x,548);assert.equal(s.lightning.length,4);
-  tick(16);assert.equal(k.bombs.length,0);assert(near.health<hp);assert(!attached());
-  tick(jamTime(n)-16);assert(!jammed(near));assert(attached());
+  tick(26);assert.equal(k.bombs.length,0);assert(near.health<hp);assert(!attached());
+  tick(jamTime(n)-26);assert(!jammed(near));assert(attached());
   tick(180);switchOrder();p.x=230;tick();
   assert.equal(g.x,760);
   s.run.empUntil=s.frameCount+1;switchOrder('switch');assert.equal(p.x,230);tick();
@@ -49,3 +49,13 @@ for(let n=1;n<=3;n++){
   tick(retaliationTime(n));assert.equal(fireRate(),1);
 }
 console.log('PASS return, switch, timed upgrades, explosives, boss immunity and docking');
+
+// Both targets sit beyond the old blast and bomb reach.
+start([1,0,1,0,0]);
+const onAxis=foe(675),offAxis=foe(700);
+offAxis.x=480;offAxis.y=180;
+switchOrder();p.x=155;switchOrder();
+assert(jammed(offAxis)&&jammed(onAxis));
+const afterPulse=onAxis.health;
+tick(26);assert(onAxis.health<afterPulse);
+console.log('PASS longer Cyber Attack and explosive reach');

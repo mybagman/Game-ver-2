@@ -19,7 +19,11 @@ export function drawPowerUps(){
         c.beginPath();c.arc(0,0,24+2*Math.sin(t*.12),0,Math.PI*2);c.stroke();
       }
       c.font='bold 18px monospace';c.textAlign='center';c.fillStyle=b.color;
-      if(p.boost===5){
+      if(p.boost===6){
+        c.lineWidth=2;
+        for(const r of [3,6,9]){c.beginPath();c.arc(-1,-1,r,0,Math.PI*1.87);c.stroke();}
+        c.beginPath();c.moveTo(8,-3);c.lineTo(8,6);c.lineTo(11,9);c.stroke();
+      }else if(p.boost===5){
         for(const x of [-6,0,6]){
           c.fillRect(x-2,-4,4,10);c.fillRect(x-1,-7,2,3);c.fillRect(x-2,7,4,1);
         }

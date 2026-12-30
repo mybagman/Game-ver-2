@@ -1,3 +1,4 @@
+import {drawWingman} from './wingman.js';
 import {attached} from '../subterfuge.js';
 import {heavyDocked} from '../heavyGlitch.js';
 import {hullDocked} from '../tesla.js';
@@ -16,6 +17,18 @@ export function drawGoldStar() {
   
   drawOrder(ctx);
   if(attached()||hullDocked()||heavyDocked())return;
+  const k=state.run.kit;
+  if(k){
+    const w=k.wingman,t=state.frameCount,lock=w?.lock;
+    const angle=k.id===1?-.26:k.id===2&&w?.boreHits&&w.ranks[1]?t*.55:
+      lock?Math.atan2(lock.y-gs.y,lock.x-gs.x)+Math.PI/2:state.player.rotation+Math.PI/2;
+    drawWingman(ctx,k.id,w?.ranks,gs.x,gs.y,gs.size/42,t,angle);
+    if(gs.redPunchCharging&&shock){
+      ctx.save();ctx.strokeStyle='#ff7457';ctx.lineWidth=2;ctx.beginPath();
+      ctx.arc(gs.x,gs.y,24,-Math.PI/2,-Math.PI/2+Math.PI*2*gs.redPunchChargeTimer/30);ctx.stroke();ctx.restore();
+    }
+    return;
+  }
   // Draw collecting indicator
   if (gs.collecting) {
     const progress = 1 - (gs.collectTimer / state.GOLD_STAR_PICKUP_FRAMES);

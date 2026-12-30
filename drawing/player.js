@@ -1,3 +1,4 @@
+import {drawWingman} from './wingman.js';
 import {attached} from '../subterfuge.js';
 import {heavyDocked} from '../heavyGlitch.js';
 import {hullDocked} from '../tesla.js';
@@ -5,7 +6,7 @@ import {hull} from './hulls.js';
 import {appearance} from '../mastery.js';
 import {colors,active,depth} from '../progression.js';
 import { apex } from '../voltron.js';
-import { shape,armament,mask } from './ronin.js';
+import { shape,armament } from './ronin.js';
 import * as state from '../state.js';
 
 // A rigid cradle bridges the twin reactors and grips the folded mask.
@@ -19,7 +20,7 @@ function drawEnergyDock(c){
     shape(c,'#37fff2',12,20,14,20,13,24,9,27,9,25,12,23);
     c.restore();
   }
-  mask(c,0,21,23);
+  drawWingman(c,1,state.run.kit.wingman?.ranks,0,21,0.72,state.frameCount);
 }
 
 // Reinforced engine collar with twin exhausts flanking the gold mask.
@@ -36,7 +37,7 @@ function drawBallisticDock(c,t){
     shape(c,'#fff6bd',10,27,15,27,12,32);
     c.restore();
   }
-  mask(c,0,20,21);
+  drawWingman(c,0,state.run.kit.wingman?.ranks,0,20,0.65,state.frameCount);
 }
 
 // Armoured collar, wedge and paired launch ports share the cruiser's transform.
@@ -56,7 +57,7 @@ function drawRam(c){
     }
     c.restore();
   }
-  mask(c,0,-25,23);
+  drawWingman(c,2,state.run.kit.wingman?.ranks,0,-25,0.72,state.frameCount);
 }
 
 // Compact roadster interceptor. The steep windscreen sits behind a long
@@ -171,23 +172,11 @@ export function drawPlayer8Bit(ctx,player,zoom=1){
     }
   }
   ctx.save();ctx.translate(0,11);ctx.scale(.9,.73);armament(ctx,player.gear,player.aura);ctx.restore();
-  // Dorsal mount. The two swept clamps frame a gold mask and violet lens.
   if(id===3&&(player.preview||player===state.player&&attached())){
-    const glow=state.frameCount<state.run.kit?.retaliateUntil?'#ff7854':'#ca8aff';
-    for(const side of [-1,1]){
-      ctx.save();ctx.scale(side,1);
-      if(!player.preview&&state.run.kit.wingman?.ranks[4]){
-        panel('#bbfaff',8,-5,12,-2,17,6,13,4);
-        panel('#584098',15,0,19,3,25,8,21,7);
-      }
-      panel(ink,0,-14,11,-5,7,1,0,-1);
-      panel(glow,4,-10,10,-5,7,-2,6,-6);
-      panel('#ffd260',0,-13,6,-8,4,-3,0,-1);
-      panel(ink,0,-10,5,-8,3,-5,0,-4);
-      panel('#95ffff',0,-8,4,-7,0,-6);
-      ctx.restore();
+    drawWingman(ctx,3,player.preview?[]:state.run.kit.wingman?.ranks,0,-6,.61,state.frameCount);
+    if(!player.preview&&state.frameCount<state.run.kit.retaliateUntil){
+      panel('#ff7854',-4,-9,0,-15,4,-9,0,-11);
     }
-    panel(white,0,-15,2,-11,0,-9,-2,-11);
   }
   if(player===state.player&&heavyDocked())drawRam(ctx);
   if(player===state.player&&hullDocked()){

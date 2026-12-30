@@ -8,7 +8,7 @@ import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
 import {deployPatrol} from './patrol.js';
 import {planStage,enterFlight} from './stages.js';
-import {startFlight} from './progression.js';
+import {bank,startFlight} from './progression.js';
 import {crewPass} from './graveyard.js';
 import {pages,cutIn} from './story.js';
 import {warning} from './drawing/scroll.js';
@@ -629,5 +629,8 @@ function advanceStage(){
   state.setWaveTransitionTimer(0);
   state.incrementWave();
   spawnWave(state.wave,true);
-  if((state.wave+1)%2===0)spawns.spawnRandomPowerUp(state.canvas.width/2,state.canvas.height/2);
+  if((state.wave+1)%2===0){
+    if([1,2,3].includes(state.run.kit?.id))bank(state.run.chapter&&!state.run.deployed&&state.wave<11?2:3);
+    else spawns.spawnRandomPowerUp(state.canvas.width/2,state.canvas.height/2);
+  }
 }

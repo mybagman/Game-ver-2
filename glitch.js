@@ -15,12 +15,12 @@ export const orders=[
   {name:'Tesla',color:'#56f5d5',desc:'Panels closed? Recall for 50 boost.',
    nodes:[['Coil range','Reach 60 px farther'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
      ['Energy Harvester','More power, faster recharge and stronger shots'],['Shield strength','Block 2 more shots on Hold']]},
-  {name:'Tow',color:'#6cc8ff',desc:'Send Glitch ahead. Call back to rush there.',
+  {name:'Tow',color:'#6cc8ff',desc:'Spend 1 rope. Call Glitch back to tow your ship.',
    nodes:[['Cable and Winch','Reach farther, relaunch sooner and toughen the cable'],['Siege Bore','Drill through enemies on launch'],['Pneumatic Pistons','Blast enemies ahead and on both sides when you tow'],
      ['Heavy-duty Armour','More Glitch HP. Move forward to block shots'],['Torpedo Tubes','Fire explosive torpedoes from the nose']]},
   {name:'Subterfuge',color:'#c7a2ff',desc:'Leave a decoy. Return calls it back. Switch jumps to it.',
    nodes:[['Cyber Attack','Return: stun nearby foes, except bosses'],['False Flag','Switch: shoot faster and hit harder'],
-     ['Retractable Weapons','Both choices fire short-range bombs'],['Spoofing','Docked: a fake ship draws fire'],
+     ['Retractable Weapons','More bombs and faster Glitch fire'],['Spoofing','Docked: a fake ship draws fire'],
      ['Dazzle Camo','Docked: normal foes lose sight and aim']]},
   {name:'Hunt',color:'#ff91d9',desc:'One hunter per living drone.',
    nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','Hit harder and farther. Max: blast on death'],
@@ -174,7 +174,7 @@ export function orderStatus(){
     if(!k.homeFleet)return 'Docking';
     return !w.pods&&!k.fleet.some(d=>d.health>0)?'Recall':'Pods '+w.pods;
   }
-  if(k.id===2&&guard)return !k.docked?'Docking':w?.cooldown>t?'Ram • '+Math.ceil((w.cooldown-t)/60)+'s':'Ram ready';
+  if(k.id===2&&guard)return !k.docked?'Docking':w?.cooldown>t?'Ram • '+Math.ceil((w.cooldown-t)/60)+'s':k.rope?'Ram ready':'Find rope';
   if(k.id===3){
     if(!guard)return 'Return / Switch';
     if(!k.docked)return 'Returning';
@@ -190,6 +190,7 @@ export function switchOrder(action='return'){
   const w=wingman(),[core]=w.ranks,order=orders[k.id];
   if(r.guard){
     if(!available()||w.tow)return notice('Glitch unavailable');
+    if(k.id===2&&!k.rope)return notice('Collect rope to tow');
     if(k.id===4&&k.homeFleet)return notice('Wait for the squad to dock');
     if(k.id===4&&k.fleet.length&&!k.fleet.some(d=>d.health>0))return notice('Wait for a drone to rebuild');
     if(k.id===1&&w.phase==='return')return notice('Wait for Glitch to dock');
@@ -207,7 +208,7 @@ export function switchOrder(action='return'){
       w.anchor=point(p,0,0);
       Object.assign(g,w.anchor);
     }
-    if(k.id===2){launchCable(w);w.anchor=point(p,p.rotation,235+50*core);w.boreHits=new Set();}
+    if(k.id===2){k.rope--;launchCable(w);w.anchor=point(p,p.rotation,235+50*core);w.boreHits=new Set();}
 
     notice(order.name.toUpperCase()+'  /  '+order.desc);
     sfx('switch');return;

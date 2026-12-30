@@ -9,7 +9,7 @@ const lessons=[
    'Dock to refill ammo, fly faster and block shots.'],
   ['Panels charge up, then zap nearby ships. Shots add time.',
    'Closed panels? Recall for 50 boost. Dock for a shield.'],
-  ['Launch Glitch. Protect the cable or lose the tow!',
+  ['Spend 1 rope to launch. Protect the cable!',
    'Dock to ram! Orange darts skip shields.'],
   ['Leave Glitch as bait. Fly away while foes aim at it.',
    'Return calls Glitch back. Switch jumps you to Glitch.'],
@@ -35,7 +35,7 @@ function film(c,id,x,y,w){
       const v=document.createElement('video');
       if(v.canPlayType?.('video/mp4')){
         player=v;v.muted=true;v.playsInline=true;v.loop=true;
-        v.src=new URL('./clips/'+id+'.mp4?v='+(id===3?109:id===2?106:id===4?105:id===1?100:id===0?93:91),import.meta.url).href;
+        v.src=new URL('./clips/'+id+'.mp4?v=110',import.meta.url).href;
         v.play().catch(()=>{}); // A paused video can still display its frames.
       }
     }

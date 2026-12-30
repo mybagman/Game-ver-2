@@ -22,7 +22,8 @@ export const boosts=[
   {name:'REPAIR',detail:'Repair 5 hull',color:'#44ffde'},
   {get name(){return s.run.kit?.id===1?'PWR':'BOOST';},detail:'Restore 25 charge',color:'#bf97ff'},
   {name:'STORM',detail:'Firestorm',color:'#ff6889'},
-  {name:'AMMO',detail:'Extra gun magazines',color:'#ffb649'}
+  {name:'AMMO',detail:'Extra gun magazines',color:'#ffb649'},
+  {name:'ROPE',detail:'One Tow launch',color:'#ffcb68'}
 ];
 export const goals=[12,30,54,84];
 export const rank=id=>s.run.boosts?.[id]||0;
@@ -55,7 +56,10 @@ export function dropOnLoss(){
       type:'combat',size:26,active:true,recovery:true});
   });
 }
-const standard=[0,1,2,3,4],ballistic=[5,5,2,5,4],energy=[3,2,4];
+const standard=[0,1,2,3,4],ballistic=[5,5,2,5,4],energy=[3,2,4],heavy=[6,3,4],evasion=[2,3];
+export const ropeCap=5;
+const rotations=[ballistic,energy,heavy,evasion,standard];
+export const pickupSlots=id=>id===0?[5,2,4]:rotations[id]||standard;
 export function startFlight(){
   const k=s.run.kit;
   if(k?.id===0){
@@ -70,13 +74,14 @@ export function dropBoost(e,x,y){
   if(!r.chapter||e.fromBoss||e.woven||e.sawDrone||e.servo)return;
   const count=r.dropCount=(r.dropCount||0)+1;
   if(count%3===0)return;
-  const rotation=r.kit?.id===0?ballistic:r.kit?.id===1?energy:standard;
+  const rotation=rotations[r.kit?.id]||standard;
   for(let i=0;i<rotation.length;i++){
     const index=r.nextDrop||0,id=rotation[index];
     r.nextDrop=(index+1)%rotation.length;
     if(id===5&&r.kit.mounts.length===1)continue;
     if(id===4&&count<r.stormDropAt)continue;
     const pending=s.powerUps.filter(p=>p.type==='combat'&&p.boost===id).length;
+    if(id===6&&r.kit.rope+pending>=ropeCap)continue;
     if(rank(id)+pending>=(id===4?1:5))continue;
     if(id===4)r.stormDropAt=count+9;
     s.pushPowerUp({x:x+(x>s.canvas.width/2?-30:30),y:Math.max(26,y),boost:id,
@@ -86,12 +91,16 @@ export function dropBoost(e,x,y){
 }
 export function collectBoost(id){
   if(s.run.kit?.id===0)id=ballistic[id]??id;
-  else if(id===5)return;
+  else if(!pickupSlots(s.run.kit?.id).includes(id))return;
+  if(id===6&&s.run.kit?.id!==2)return;
   const r=s.run,b=boosts[id],n=rank(id)+1;
   if(!b||n>(id===4?1:5))return;
   const p=s.player;
   r.flashAt=s.frameCount+30;r.flashColor=b.color;
-  if(id===5){
+  if(id===6){
+    r.kit.rope=Math.min(ropeCap,r.kit.rope+1);
+    r.boostText='ROPE  '+r.kit.rope+'/'+ropeCap;
+  }else if(id===5){
     const added=supply(r.kit);
     r.boostText=added?'AMMO  +'+added+(added===1?' MAG':' MAGS'):'AMMO FULL';
   }else if(id===2){

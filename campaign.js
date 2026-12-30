@@ -1,10 +1,11 @@
+import {drawWingman} from './drawing/wingman.js';
 import {fitArmour} from './heavyGlitch.js';
 import {briefing,stopFilm,notes,tabs,tips} from './briefing.js';
 import {orderName,orders,maxRank,resetStation,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
 import {specialtyItems,fusionEffect,shieldGain} from './specialty.js';
-import {spec,colors,linked,hasPickups,boosts,goals,rank,loadout,clearPickups} from './progression.js';
+import {spec,colors,linked,hasPickups,boosts,goals,pickupSlots,rank,loadout,clearPickups} from './progression.js';
 import {piercingRanks} from './railgun.js';
 import {touch} from './touch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
@@ -175,6 +176,7 @@ export function workshopChoices(){
     return picks.length?picks:[{name:'Fleet complete',complete:true,desc:'All drones fully upgraded.',hint:'Ready for launch.'}];
   }
   const items=[...specialtyItems(),...weapons(),...equipment()].filter(item=>{
+    if(k.id===0&&item.key==='ramLevel')return false;
     if(k.id<=1&&item.key==='blueCannonLevel')return false;
     if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
     if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
@@ -591,7 +593,8 @@ function choiceCard(c,item,count){
   const path=r.path;
   if(item.support){
     const scheme=orders[r.kit.id];
-    mask(c,500,241,80,true,1,path,r,s.goldStarAura.level);
+    const ranks=wingman().ranks;
+    drawWingman(c,r.kit.id,ranks,500,242,2.12,s.frameCount);
     for(let i=0;i<scheme.nodes.length;i++){
       const x=[500,302,698,302,698][i],y=i>=3?274:i?229:168;
       if(i&&i<3){
@@ -607,7 +610,7 @@ function choiceCard(c,item,count){
     const gear=item.weapon&&!item.special&&item.key!=='level'?{...r,[item.key]:item.rank+1}:r;
     const aura=item.key==='level'?item.rank+1:s.goldStarAura.level;
     drawPlayer8Bit(c,{x:423,y:211,rotation:-Math.PI/2,size:80,preview:path,gear,aura,classId:item.classId});
-    mask(c,578,211,101,true,1,path,gear,aura);
+    drawWingman(c,r.kit.id,r.kit.wingman?.ranks,578,211,2.45,s.frameCount);
     if(item.droneType)previewSquad(c,item.type);
   }
   c.restore();
@@ -671,7 +674,8 @@ export function dock(c,w,h){
   text('HULL '+Math.ceil(s.player.health)+'/'+s.player.maxHealth+'    GLITCH '+Math.ceil(Math.max(0,s.goldStar.health))+'    LIVES '+s.player.lives,550,99,16,dim,400);
   text(route?'NEXT SIX MISSIONS':item.name,550,134,21,gold,400);
   drawPlayer8Bit(c,{x:665,y:243,rotation:-Math.PI/2,size:118});
-  mask(c,866,243,156,true);
+  if(r.kit)drawWingman(c,r.kit.id,r.kit.wingman?.ranks,866,243,3.6,s.frameCount);
+  else mask(c,866,243,156,true);
   text(item.desc,550,425,18,pale,400);
   text(r.message||'',550,504,16,mint,400);
   if(touch.enabled){
@@ -755,16 +759,16 @@ export function status(ctx,w,h) {
       ctx.fillStyle=i<r.marks?'#ffdb68':'#41546c';
       ctx.fillRect(w/2+88+i*21,base-14,17,9);
     }
-    const slots=r.kit?.id===0?[5,2,4]:r.kit?.id===1?[3,2,4]:[0,1,2,3,4];
+    const slots=pickupSlots(r.kit?.id);
     let x=w/2-35.5*slots.length;
     for(const id of slots){
-      const b=boosts[id],n=rank(id),instant=id===2||id===3||id===5;
+      const b=boosts[id],n=id===6?r.kit.rope:rank(id),instant=id===2||id===3||id===5;
       ctx.fillStyle='#081328ed';ctx.fillRect(x,base-48,68,25);
       ctx.fillStyle=instant||n&&online?b.color:'#8490a6';
-      const label=id===5?'AMMO +1':instant?(id===2?'HP +5':b.name+'+25'):id===4?(n?(!online?'STORED':touch.enabled?'READY':'F READY'):'STORM'):(id===1&&n>=3?'SEEK':b.name)+' '+n;
+      const label=id===6?'ROPE '+n:id===5?'AMMO +1':instant?(id===2?'HP +5':b.name+'+25'):id===4?(n?(!online?'STORED':touch.enabled?'READY':'F READY'):'STORM'):(id===1&&n>=3?'SEEK':b.name)+' '+n;
       ctx.fillText(label,x+34,base-31,65);
       for(let j=0;j<(instant?0:id===4?1:5);j++){
-        ctx.fillStyle=j<n?(online?b.color:'#8897aa'):'#43546b';ctx.fillRect(x+14*j,base-26,id===4?68:12,3);
+        ctx.fillStyle=j<n?(online||id===6?b.color:'#8897aa'):'#43546b';ctx.fillRect(x+14*j,base-26,id===4?68:12,3);
       }
       x+=71;
     }

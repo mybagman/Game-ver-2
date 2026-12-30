@@ -277,7 +277,8 @@ function fireWeapons(gs){
   // blue cannon firing logic with turret deploy animation
   const gun=state.run.kit?.id===0?0:gunRank();
   if (gun > 0) {
-    gs.cannonCooldown = (gs.cannonCooldown || 0) + 1;
+    const rank=state.run.kit?.id===3&&deployed()?state.run.kit.wingman.ranks[2]:0;
+    gs.cannonCooldown = (gs.cannonCooldown || 0) + 1+.2*rank;
     
     // Deploy turret animation (quick deploy/retract)
     if (gs.cannonCooldown > 45 && gs.cannonCooldown <= 50) {

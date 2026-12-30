@@ -14,6 +14,8 @@ export function attached(){
   return r.kit?.id===3&&r.kit.docked&&r.guard&&g.alive&&g.health>0&&!g.voltronMerged&&
     !p.voltronMode&&!(r.empUntil>s.frameCount);
 }
+export const cyberRadius=235;
+export const bombTicks=26;
 export const jamTime=n=>60+30*n;
 export const retaliationTime=n=>90+30*n;
 export const salvo=n=>2+2*n;
@@ -21,9 +23,9 @@ export const spoofTime=n=>45+30*n;
 export const sight=n=>440-60*n;
 export function upgradeText(i,n){
   return [
-    'Return: small blast. Stop regular foes for '+jamTime(n)/60+'s.',
+    'Return: stun normal foes within '+cyberRadius+' px for '+jamTime(n)/60+'s.',
     'Switch: +'+15*n+'% fire rate and damage for '+retaliationTime(n)/60+'s.',
-    'Return or Switch: fire '+salvo(n)+' short-range bombs.',
+    'Return or Switch: fire '+salvo(n)+' bombs. Glitch fires '+20*n+'% faster when deployed.',
     'Docked: a fake ship draws fire for '+spoofTime(n)/60+'s every 6s.',
     'Docked: foes see you at '+sight(n)+' px and aim worse. Bosses ignore it.'
   ][i];
@@ -73,8 +75,8 @@ export function finishDecoy(k,w,swap){
     if(flag)k.retaliateUntil=t+retaliationTime(flag);
     blast(k,p,75,'#a4ffff');
   }else if(cyber){
-    blast(k,site,155,'#7bfff8');
-    targets(site,155,e=>{
+    blast(k,site,cyberRadius,'#7bfff8');
+    targets(site,cyberRadius,e=>{
       if(!boss(e)){
         e.jammedUntil=t+jamTime(cyber);
         if(e.woven){e.lock=e.healing=null;e.screen=0;}
@@ -88,7 +90,7 @@ export function finishDecoy(k,w,swap){
     const count=salvo(weapons);
     k.bombs=Array.from({length:count},(_,i)=>{
       const a=p.rotation+i*Math.PI*2/count;
-      return {...site,dx:7*Math.cos(a),dy:7*Math.sin(a),end:t+15};
+      return {...site,dx:7*Math.cos(a),dy:7*Math.sin(a),end:t+bombTicks};
     });
     sfx('launch');
   }
@@ -112,8 +114,8 @@ export function deceptionTick(k,t){
     let hit=false;
     targets(b,5,()=>{hit=true;});
     if(!hit&&t<b.end)return true;
-    blast(k,b,42,'#ffb756');
-    targets(b,42,e=>s.damageEnemy(e,12,'ballistic',{glitchShot:true}));
+    blast(k,b,56,'#ffb756');
+    targets(b,56,e=>s.damageEnemy(e,12,'ballistic',{glitchShot:true}));
     sfx('blast');return false;
   });
 }
