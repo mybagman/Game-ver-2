@@ -280,12 +280,24 @@ export function pushEnemy(e) {
   assignPilot(e);
   enemies.push(e);
 }
+// Break the resistance source first, then keep pressure on the engineer.
+// Break the resistance aura and rebuild loop before returning fire on H.
+export function lunarFocus(){
+  const g=run.trio,pair=run.pair?.page?.id===2?run.pair:null;
+  if((!g||g.done)&&!pair)return null;
+  const [l,a,m]=g&&!g.done?g.ships:[];
+  return [a,m,l,pair?.pilot,pair?.ai].find(e=>e?.health>0&&!e.shift&&enemies.includes(e));
+}
 // Only acquisition uses the hologram. Collisions still use the real ship.
 export function phased(){
-  return run.kit?.id===3&&frameCount<run.kit.phase;
+  const k=run.kit;
+  if(k?.id===2)return !!k.wingman?.tow&&frameCount<k.wingman.tow.until&&!(run.empUntil>frameCount);
+  return k?.id===3&&frameCount<k.phase;
 }
 export function aimTarget(){
   const k=run.kit;
+  if(k?.id===3&&!run.guard&&goldStar.alive&&goldStar.health>0&&frameCount<k.wingman?.baitUntil&&
+    !(run.empUntil>frameCount)&&!player.voltronMode&&!enteringBattle())return goldStar;
   return k?.id===3&&k.decoy?.end>frameCount&&frameCount<k.cloak?k.decoy:player;
 }
 export function aimPoint(){
@@ -350,7 +362,7 @@ export function pushLightning(l) { lightning.push(l); }
 export function pushExplosion(e) { if(explosions.length<280||e.radius>=12)explosions.push(e); }
 // Only live simulation ticks count toward the five-second collection window.
 export const pickupLifetime=5*60;
-export function pushPowerUp(p) { p.lifetime=pickupLifetime;powerUps.push(p); }
+export function pushPowerUp(p) { p.lifetime=p.type==='salvage'?8*60:pickupLifetime;powerUps.push(p); }
 export function pushTunnel(t) { tunnels.push(t); }
 export function pushDiamond(d) { diamonds.push(d); }
 export function pushTank(t) { tanks.push(t); }
@@ -478,6 +490,7 @@ export function resetGame() {
   player.weapons.goldStar.lastFired = 0;
   gameState.ui.weaponStatus.goldStar.cooldown = 0;
   gameState.game.paused = false;
+  player.serviceAt=goldStar.serviceAt=0;
   player.health = player.maxHealth = 100;
   player.lives = 3;
   player.invulnerable = false;
@@ -721,7 +734,7 @@ export function damageEnemy(e,amount,weapon,shot){
   const k=run.kit;
   if(k?.tank==='Sustain'&&weapon!=='reactor'&&!e.flyby&&before>0&&e.health<before&&player.health>0){
     const rank=k.mods[11]||0;
-    k.drain=Math.min(3+rank,k.drain+(before-Math.max(0,e.health))*(4+rank)/100);
+    k.drain=Math.min(2+.5*rank,k.drain+(before-Math.max(0,e.health))*(4+rank)/100);
   }
   // Keep the same target for the wave and scoring systems. Resolve the
   // lethal hit before exposing the new health pool to any other projectile.
@@ -759,7 +772,7 @@ function resolveDamage(e,amount,shot){
   // Collision damage, splash and drone fire retain their existing rules.
   const breached=run.kit?.tank==='Soak'&&shot?.owner==='player'&&frameCount<e.breachEnd;
   // The microwave already trades range for power at the source.
-  if(!shot?.sonic&&closeRange(e)&&!breached&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
+  if(!shot?.tow&&!shot?.sonic&&closeRange(e)&&!breached&&!(run.kit?.id===3&&shot?.pilotShot))amount*=.12;
   if(e.coreShip||e.turret){
     const pair=run.pair;
     if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;
@@ -788,7 +801,7 @@ function resolveDamage(e,amount,shot){
   }
   if(e.superMode)amount*=.75;
   // Projected shields absorb damage at the recipient, including splash and rail shots.
-  const lunar=run.pair?.page.id===2?run.pair:null;
+  const lunar=run.pair?.page?.id===2?run.pair:null;
   const spiral=lunar?.spiral;
   if(spiral?.shield>0&&spiral.pilots.includes(e)&&spiral.pilots.every(p=>p.health>0)){
     const block=Math.min(spiral.shield,amount);
@@ -796,9 +809,11 @@ function resolveDamage(e,amount,shot){
     if(amount<=0)return;
   }
   if(e.lam||lunar&&(e===lunar.pilot||e===lunar.ai)){
+    let budget=amount*.45;
     for(const fleet of [run.trio,lunar])for(const d of fleet?.drones||[]){
       if(d.ward!==e||d.health<=0||!d.screen||!enemies.includes(d))continue;
-      const absorbed=Math.min(amount,d.screen);
+      const absorbed=Math.min(budget,d.screen);
+      budget-=absorbed;
       d.screen-=absorbed;amount-=absorbed;d.flash=9;
       if(amount<=0)return;
     }

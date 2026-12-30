@@ -1,3 +1,4 @@
+import {resetStation,deployed,gunRank} from './glitch.js';
 // goldstar.js
 import {collectBoost,bank} from './progression.js';
 import * as state from './state.js';
@@ -31,6 +32,7 @@ function collect(items) {
 }
 
 export function performRedPunch() {
+  if(!deployed())return;
   // Read the goldStar object from state. Do NOT reassign state.goldStar (exports are read-only).
   const gs = state.goldStar;
   if (!gs) {
@@ -127,6 +129,8 @@ export function updateGoldStar() {
 
   // respawn handling
   if (!gs.alive) {
+    if(state.run.kit)state.run.guard=true;
+    resetStation();
     gs.respawnTimer = (gs.respawnTimer || 0) + 1;
     if ((gs.respawnTimer || 0) >= 300) safeCall(respawnGoldStar);
     return;
@@ -144,6 +148,15 @@ export function updateGoldStar() {
         item.y+=(gs.y-item.y)/d;
       }
     }
+  }
+
+  // Class orders steer and fire in specialtyTick. Tractor nearby drops into
+  // the formation without interrupting an anchored gun or chasing a pickup.
+  if(state.run.kit&&!state.run.guard&&!gs.voltronMerged){
+    gs.collecting=false;gs.collectTimer=0;gs.targetPowerUp=null;
+    const picked=state.powerUps.filter(item=>Math.hypot(gs.x-item.x,gs.y-item.y)<40);
+    if(picked.length){collect(picked);state.filterPowerUps(item=>!picked.includes(item));}
+    return fireWeapons(gs);
   }
 
   // collecting power-up handling
@@ -233,9 +246,13 @@ export function updateGoldStar() {
   gs.x = Math.max(20, Math.min((state.canvas && state.canvas.width) ? state.canvas.width - 20 : (gs.x || 50), gs.x));
   gs.y = Math.max(20, Math.min((state.canvas && state.canvas.height) ? state.canvas.height - 20 : (gs.y || 50), gs.y));
 
+  fireWeapons(gs);
+}
+
+function fireWeapons(gs){
   if(state.enteringBattle())return;
   // red punch auto-fire with charging animation
-  if ((gs.redPunchLevel || 0) > 0) {
+  if (deployed() && gs.redPunchLevel > 0) {
     gs.punchCooldown = (gs.punchCooldown || 0) + 1;
     
     // Start charging animation 30 frames before firing
@@ -256,7 +273,8 @@ export function updateGoldStar() {
   }
 
   // blue cannon firing logic with turret deploy animation
-  if ((gs.blueCannonLevel || 0) > 0) {
+  const gun=gunRank();
+  if (gun > 0) {
     gs.cannonCooldown = (gs.cannonCooldown || 0) + 1;
     
     // Deploy turret animation (quick deploy/retract)
@@ -292,24 +310,24 @@ export function updateGoldStar() {
         }
         const target = closestTarget;
         const dx = (target.x || 0) - (gs.x || 0), dy = (target.y || 0) - (gs.y || 0), mag = Math.hypot(dx, dy) || 1;
-        if (gs.blueCannonLevel === 1) safeCall(state.pushBullet, { x: gs.x, y: gs.y, dx: (dx / mag) * 8, dy: (dy / mag) * 8, size: 8, owner: "gold" });
-        else if (gs.blueCannonLevel === 2) {
+        if (gun === 1) safeCall(state.pushBullet, { x: gs.x, y: gs.y, dx: (dx / mag) * 8, dy: (dy / mag) * 8, size: 8, owner: "gold" });
+        else if (gun === 2) {
           safeCall(state.pushBullet, { x: gs.x, y: gs.y - 5, dx: (dx / mag) * 8, dy: (dy / mag) * 8, size: 8, owner: "gold" });
           safeCall(state.pushBullet, { x: gs.x, y: gs.y + 5, dx: (dx / mag) * 8, dy: (dy / mag) * 8, size: 8, owner: "gold" });
         }
-        else if (gs.blueCannonLevel === 3) {
+        else if (gun === 3) {
           for (let i = -1; i <= 1; i++) {
             const angle = Math.atan2(dy, dx) + i * 0.3;
             safeCall(state.pushBullet, { x: gs.x, y: gs.y, dx: Math.cos(angle) * 8, dy: Math.sin(angle) * 8, size: 8, owner: "gold" });
           }
         }
-        else if (gs.blueCannonLevel === 4) {
+        else if (gun === 4) {
           for (let i = -2; i <= 2; i++) {
             const angle = Math.atan2(dy, dx) + i * 0.25;
             safeCall(state.pushBullet, { x: gs.x, y: gs.y, dx: Math.cos(angle) * 8, dy: Math.sin(angle) * 8, size: 8, owner: "gold" });
           }
         }
-        else if (gs.blueCannonLevel === 5) {
+        else if (gun === 5) {
           // Kamehameha-style energy wave (concentrated beam)
           for (let i = 0; i < 8; i++) {
             safeCall(state.pushBullet, { 
@@ -331,7 +349,7 @@ export function updateGoldStar() {
   }
 
   // EMP firing logic based on reflector level
-  if ((state.player.reflectorLevel || 0) > 0) {
+  if (deployed() && state.player.reflectorLevel > 0) {
     gs.empCooldown = (gs.empCooldown || 0) + 1;
     
     // EMP charges animation before firing

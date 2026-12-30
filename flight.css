@@ -11,6 +11,8 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 #controls .play button{opacity:var(--alpha);font-size:clamp(10px,calc(2.8 * var(--unit)),15px)}
 #controls .play .cool{opacity:.37}
 #controls .play button.over-ship{opacity:.16}
+#controls .play .bank button.over-ship{opacity:max(.5,var(--alpha))}
+#controls .play .bank button.ready{opacity:1}
 #pause,.intro,#config,#expand{top:max(5px,env(safe-area-inset-top));right:var(--edge);min-width:44px}
 #config{top:auto;bottom:var(--base)}
 #shop,.end{top:29%;left:50%;transform:translateX(-50%);color:#ffdb66;padding:0 20px}
@@ -23,12 +25,14 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 .stick.dragging{transform:translate(calc(-50% + var(--dx)),var(--dy))}
 .stick.dragging span{opacity:0}
 .stick.dragging::before{display:none}
-.bank{bottom:var(--base);display:flex;flex-direction:column-reverse;gap:4px}
+.bank{bottom:calc(var(--base) + 12%);display:flex;flex-direction:column-reverse;gap:4px}
 .bank.left{left:var(--edge)}
 .bank.right{right:var(--edge)}
 #controls .bank button{position:static;min-width:clamp(60px,calc(16 * var(--unit)),90px);min-height:clamp(40px,calc(11 * var(--unit)),58px);padding:0 4px}
 #reload.ready{background:#85ffd6;color:#041428;border-color:white}
 #mask{color:#ffdc83}
+#mask.ready{color:#07132a;border-color:white;background:#ffce50}
+#switchTree{color:#90f1ff;border-color:#52c8db;background:#153650}
 #settings{position:absolute;inset:0;z-index:6;background:#040a20ee;text-align:center;overflow:auto}
 #settings div{max-width:510px;margin:auto;padding:3vh 14px}
 #settings label,#settings button{display:inline-block;width:46%;margin:3px}
@@ -54,7 +58,6 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 #flightMenu[data-page=stages] button:first-child{grid-column:1/-1}
 #flightMenu[data-page=stages] button:nth-child(2){order:1;grid-column:1/-1}
 #flightMenu[data-page=options] button{padding:0 5px;font-size:clamp(11px,calc(3 * var(--unit)),18px)}
-#flightMenu[data-page=options] button:last-child{grid-column:span 2}
 #flightMenu[data-page=demo]{width:auto;left:auto;right:5%;bottom:max(54px,12%)}
 .mobile.portrait canvas{position:absolute;top:10%;height:var(--arena)}
 .portrait #flightMenu{left:5%;width:90%;bottom:max(15%,64px);gap:8px}

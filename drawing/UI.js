@@ -1,3 +1,4 @@
+import {deployed,gunRank} from '../glitch.js';
 import {touch} from '../touch.js';
 import * as state from '../state.js';
 
@@ -530,8 +531,9 @@ export function drawUI() {
   ctx.fillStyle='#ffcf64';
   const mask=state.goldStar;
   ctx.fillText(mask.alive?'GLITCH   '+Math.ceil(mask.health)+' HP':'GLITCH REBOOTING',weaponPanelX+9,weaponPanelY+20);
-  const gear=[['Auto gun',mask.blueCannonLevel],['Shockwave',mask.redPunchLevel],
-    ['Piercing shot',mask.railGunLevel],['Stun pulse',state.player.reflectorLevel]];
+  const active=deployed();
+  const gear=[['Auto gun',gunRank()],['Shockwave',active?mask.redPunchLevel:0],
+    ['Piercing shot',mask.railGunLevel],['Stun pulse',active?state.player.reflectorLevel:0]];
   gear.forEach(([name,lv],i)=>{
     ctx.fillStyle=lv?'#fff1cd':'#919aa9';
     ctx.fillText(name,weaponPanelX+9,weaponPanelY+42+i*19);

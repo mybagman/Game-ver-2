@@ -1,3 +1,4 @@
+import {orderName,orders,recallReady} from './glitch.js';
 import {timing} from './arsenal.js';
 import {jumpStars} from './king.js';
 import {active} from './progression.js';
@@ -79,6 +80,15 @@ export function viewport(){
 }
 export function aim(){
   if(s.waveTransition)return null;
+  const focus=s.lunarFocus();
+  if(focus){
+    const x=focus.x-s.player.x,y=focus.y-s.player.y;
+    // Lead the orbit, leaving dodges and sharp turns for the pilot to handle.
+    const speed=s.run.kit?.id===1?18:10+2*s.run.velocity;
+    const lead=Math.min(28,Math.hypot(x,y)/speed);
+    return {x:x+Math.max(-6,Math.min(6,focus.orbitX||0))*lead,
+      y:y+Math.max(-6,Math.min(6,focus.orbitY||0))*lead};
+  }
   const protectedShips=new Set(s.enemies.filter(e=>e.shieldActive&&e.ward&&e.health>0).map(e=>e.ward));
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
@@ -290,7 +300,10 @@ export function touchFrame(){
   const storm=el('firestorm'),disabled=!active(4);
   if(storm.disabled!==disabled)storm.disabled=disabled;
   storm.classList.toggle('cool',disabled);
-  const guard=el('guard'),label=s.run.kit?(s.run.guard?'HOLD':'ROAM'):(s.run.guard?'GUARD':'SCOUT');
+  const guard=el('guard'),w=r.kit?.wingman;
+  const label=!r.kit?orderName():r.guard?(w?.cooldown>s.frameCount?
+    Math.ceil((w.cooldown-s.frameCount)/60)+'s':orders[r.kit.id].name.toUpperCase()):'RECALL';
+  el('mask').classList.toggle('ready',recallReady());
   if(guard.textContent!==label)guard.textContent=label;
   return false;
 }

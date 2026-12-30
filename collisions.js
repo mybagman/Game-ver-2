@@ -1,3 +1,4 @@
+import {capture} from './glitch.js';
 import {bypass} from './ballistics.js';
 import {denial} from './lunar.js';
 import {landed,trackedDamage,breakStreak,beamStep} from './arsenal.js';
@@ -22,6 +23,7 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true) {
   const before=state.player.health;
   damage=defend(damage,guaranteed);
   if(!damage)return;
+  if(state.run.kit?.id===2)state.run.kit.shieldAt=state.frameCount+180;
   breakStreak();
   const absorbedShield=state.player.shieldActive?state.player.shieldHealth:0;
   sfx('hit');
@@ -62,6 +64,7 @@ export function updateLightning() {
     const {run:r,goldStar:g,goldStarAura:a}=state;
     const slow=r.slow;
     const link=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? Math.max(.25,1-.12*slow) : 1;
+    if(capture(l))return false;
     const factor=link*specialField(l);
     if(!factor)return false;
     if(l.destination)return advanceShell(l,factor);

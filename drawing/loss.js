@@ -1,3 +1,4 @@
+import {resetStation} from '../glitch.js';
 import {dropOnLoss} from '../progression.js';
 import * as s from '../state.js';
 import {engine,scene,sfx,dialogue} from '../sound.js';
@@ -12,6 +13,7 @@ export function beginLoss(live=false){
   if(s.run.loss)return;
   const p=s.player;
   dropOnLoss();
+  if(s.run.kit){resetStation();s.run.guard=true;}
   p.health=0;p.lives=Math.max(0,p.lives-1);
   const r=s.run,g=r.trio;
   const calls=['Cheetah! Cheetahhhhhh!','It’s not over yet!','Stay with me, Cheetah!','Cheetah? Answer me.'];
@@ -21,7 +23,8 @@ export function beginLoss(live=false){
     g.losses=(g.losses||0)+1;
     if(g.losses>=2&&!g.hinted&&g.ships[2].health>0&&p.lives){
       hint=g.hinted=true;
-      line='M seems to be the key to their survival. Take her down and we can defeat the rest.';
+      line=g.ships[1].health>0?'Take out A to drop their resistance. Then hit M before she rebuilds.':
+        'Hit M while she rebuilds to interrupt the repair.';
     }
   }
   if(live){
