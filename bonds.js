@@ -24,7 +24,7 @@ const moves=['Royal advance','Magnifier','Denial','Crusher','Deep anchor',
 
 export function deployPair(pilot){
   const page=pilot.page,id=page.id;
-  const hp=Math.round((240+id*24)*(s.run.hard?1.15:1));
+  const hp=Math.round((id===2?190:240+id*24)*(s.run.hard?1.15:1));
   const ai={type:'heirloom',size:54,health:hp,maxHealth:hp,fromBoss:true,
     x:s.canvas.width*(pilot.x<s.canvas.width*.5?.78:.22),y:s.canvas.height*.42,
     pilot:names[id],bond:page.item,awakened:false,guard:0};
@@ -148,6 +148,7 @@ export function updatePair(hurt){
     if(page.id===2)s.filterEnemies(e=>!pair.drones.includes(e));
     s.run.pair=null;return;
   }
+  const ax=ai.x,ay=ai.y,px=pilot.x,py=pilot.y;
   pair.clock++;
   if(machine&&page.id){
     if(ai.guard>0)ai.guard--;
@@ -202,7 +203,12 @@ export function updatePair(hurt){
     crusher(pair,hurt);
     if(pair.reactor||!machine){pair.cast=null;pair.beat=0;return;}
   }
-  if(page.id===2){pinTurn(pair,hurt);return;}
+  if(page.id===2){
+    pinTurn(pair,hurt);
+    ai.orbitX=ai.x-ax;ai.orbitY=ai.y-ay;
+    pilot.orbitX=pilot.x-px;pilot.orbitY=pilot.y-py;
+    return;
+  }
   if(page.id===1)spectaclesTurn(pair,hurt);
   if(page.id===1&&human){
     brockTurn(pair,hurt);

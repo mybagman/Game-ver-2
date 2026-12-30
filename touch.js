@@ -86,8 +86,8 @@ export function aim(){
     // Lead the orbit, leaving dodges and sharp turns for the pilot to handle.
     const speed=s.run.kit?.id===1?18:10+2*s.run.velocity;
     const lead=Math.min(28,Math.hypot(x,y)/speed);
-    return {x:x+Math.max(-2,Math.min(2,focus.orbitX||0))*lead,
-      y:y+Math.max(-2,Math.min(2,focus.orbitY||0))*lead};
+    return {x:x+Math.max(-6,Math.min(6,focus.orbitX||0))*lead,
+      y:y+Math.max(-6,Math.min(6,focus.orbitY||0))*lead};
   }
   const protectedShips=new Set(s.enemies.filter(e=>e.shieldActive&&e.ward&&e.health>0).map(e=>e.ward));
   let best=null,dist=Infinity;

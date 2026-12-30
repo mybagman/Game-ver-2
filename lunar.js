@@ -89,7 +89,7 @@ function evade(a,g,w){
     const time=(dx*b.dx+dy*b.dy)/(b.dx*b.dx+b.dy*b.dy||1);
     if(time>0&&time<21&&Math.hypot(dx-time*b.dx,dy-time*b.dy)<39){
       a.slide=(a.x<126?1:a.x>w-126?-1:dx-time*b.dx<0?-1:1)*9;
-      a.dodge=11;a.ready=g.tick+(g.link?24:48);break;
+      a.dodge=7;a.ready=g.tick+(g.link?68:100);break;
     }
   }
 }
@@ -135,7 +135,7 @@ function engineer(g,m,alive){
     s.filterEnemies(e=>!g.drones.includes(e));g.drones=[];return;
   }
   if(!g.rebuild&&g.tick>=(g.nextDeploy||180)){
-    addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?160:g.boost?210:250);
+    addDrone(g,m,g.returned?2:4);g.nextDeploy=g.tick+(g.link?160:g.boost?210:250);
   }
   const pair=g.returned?s.run.pair:null;
   const allies=pair?formation(pair,g):alive;
@@ -152,7 +152,7 @@ function engineer(g,m,alive){
         if(!g.rebuild&&g.tick%98===19){
           d.healing=[...allies,...g.drones].filter(e=>e!==d&&live(e)&&e.health<e.maxHealth)
             .sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
-          if(d.healing)d.healing.health=Math.min(d.healing.maxHealth,d.healing.health+(g.link?12:7));
+          if(d.healing)d.healing.health=Math.min(d.healing.maxHealth,d.healing.health+(g.link?6:3));
         }
         if(g.tick%98===44||!live(d.healing))d.healing=null;
       }
@@ -216,6 +216,7 @@ export function fateTurn(){
 export function finishFate(pair){
   const g=pair.fate.group;
   pair.fate=null;pair.clock=0;s.run.rewindAt=s.frameCount;
+  s.filterEnemies(e=>!pair.drones.includes(e));pair.drones=[];
   deployTrio(g);
   s.run.glideX=s.run.glideY=0;
   s.run.notice='L   /   A   /   M';s.run.until=s.frameCount+98;
@@ -320,7 +321,7 @@ export function friendsTurn(){
   if(alive.includes(m)){
     if(f===95&&!g.rebuild){
       const q=alive.filter(e=>e!==m&&e.health<e.maxHealth).sort((u,v)=>u.health/u.maxHealth-v.health/v.maxHealth)[0];
-      if(q){q.health=Math.min(q.maxHealth,q.health+(g.link?28:12));g.repair=q;}
+      if(q){q.health=Math.min(q.maxHealth,q.health+(g.link?10:4));g.repair=q;}
     }
     if(f===123||g.repair?.health<=0)g.repair=null;
     if(f===10||f===130||g.boost&&f===84)for(let j=-1;j<=1;j++)bolt(m,m.heading+j*.26,g.boost?5:4,g.boost?9:7,m.color);
@@ -362,7 +363,7 @@ export function denial(b){
   return .48;
 }
 export function initFortress(pair){
-  for(let i=0;i<4;i++)addDrone(pair,pair.pilot,4);
+  for(let i=0;i<2;i++)addDrone(pair,pair.pilot,2);
   orbitShields(pair);
 }
 function orbitShields(pair){
@@ -371,12 +372,12 @@ function orbitShields(pair){
   if(p.health<=0){
     s.filterEnemies(e=>!pair.drones.includes(e));pair.drones=[];return;
   }
-  if(t&&t%270===0)addDrone(pair,p,4);
+
   const allies=formation(pair,s.run.trio);
   for(const [i,d] of pair.drones.entries()){
-    const a=t*.022+d.index*Math.PI/2;
+    const a=t*.022+d.index*Math.PI;
     if(t%175===0)d.screen=18;
-    if(ai.health>0&&t%260===188)d.screen=38;
+    if(ai.health>0&&t%260===188)d.screen=20;
     const ward=allies[(i+Math.floor(t/165))%allies.length]||p;
     const radius=ward===ai?87:113;
     shield(d,ward,ward.x+radius*Math.cos(a),ward.y+radius*.82*Math.sin(a));
@@ -420,7 +421,7 @@ function unfold(wall,origin){
   wall.age++;
   wall.x+=(origin.x-wall.x)*.09;
   wall.y+=(origin.y-wall.y)*.09;
-  const span=146*smooth(wall.age/17)*smooth((73-wall.age)/13);
+  const span=146*smooth(wall.age/17)*smooth((44-wall.age)/13);
   wall.points=Array.from({length:17},(_,i)=>{
     const offset=(i-8)/8;
     return {x:wall.x+offset*span,y:wall.y+wall.side*(78-38*offset*offset)*span/146};
@@ -446,12 +447,12 @@ function fortress(pair,together,hurt){
   const origin=p.health>0?centre:ai;
   if(f===188){
     pair.reinforce=28;
-    pair.wall={...origin,side:q.y>origin.y?1:-1,hp:65,age:0};
+    pair.wall={...origin,side:q.y>origin.y?1:-1,hp:35,age:0};
     sfx('overdrive');
   }
   if(pair.wall)unfold(pair.wall,origin);
   if(f===232)pair.reinforce=0;
-  if(f===0||pair.wall?.hp<=0)pair.wall=null;
+  if(f===0||pair.wall?.age>=44||pair.wall?.hp<=0)pair.wall=null;
   if(!together){
     pair.combo=null;
     if(p.health<=0||p.shift)pair.pull=null;
@@ -471,7 +472,8 @@ function fortress(pair,together,hurt){
       if(hit&&!s.phased()&&!q.invulnerable&&!q.boosting&&!q.dashing&&!q.ramMode){
         if(cast.emp){
           deactivateVoltron();
-          s.run.empUntil=s.frameCount+180;q.boostMeter=Math.max(0,q.boostMeter-50);
+          s.run.empUntil=s.frameCount+90;
+          if(s.run.kit?.id!==1)q.boostMeter=Math.max(0,q.boostMeter-35);
           s.goldStarAura.active=s.run.drawingCharge=false;
           q.fireRateBoost=1;q.auraDamageReduction=0;
         }else pair.pull=240;
@@ -491,7 +493,7 @@ function spiralTurn(pair,hurt){
     if(p.shift||pair.clock<(pair.nextSpiral||1))return false;
     const [l,a,m]=g.ships;
     const pilots=[p,m,a,l];
-    pair.spiral={pilots,start:pilots.map(({x,y})=>({x,y})),age:0,shield:160,
+    pair.spiral={pilots,start:pilots.map(({x,y})=>({x,y})),age:0,shield:60,
       x:s.canvas.width*.5,y:s.canvas.height*.4,trails:pilots.map(()=>[])};
     pair.nextSpiral=pair.clock+1800;
     pair.spiral.speak=!pair.spoken;

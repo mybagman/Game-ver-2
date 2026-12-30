@@ -44,6 +44,13 @@ function move(goal,speed){
   const g=s.goldStar,u=Math.min(1,speed/(distance(g,goal)||1));
   g.x+=(goal.x-g.x)*u;g.y+=(goal.y-g.y)*u;
 }
+export function deployed(){
+  return !!s.run.kit&&!s.run.guard&&available();
+}
+export function gunRank(){
+  const rank=s.goldStar.blueCannonLevel||0;
+  return deployed()?rank:Math.min(1,rank);
+}
 function available(){
   const {run:r,frameCount:t,player:p,goldStar:g}=s;
   return g.alive&&g.health>0&&p.health>0&&!p.voltronMode&&!g.voltronMerged&&!r.page&&!s.waveTransition&&

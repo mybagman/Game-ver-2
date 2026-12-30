@@ -11,6 +11,9 @@ export function muster(){
   const cap=fleetLevel();
   for(const e of units){
     if(e.level||e.flyby||!Number.isFinite(e.health)||e.health<=0)continue;
+    // These formations already scale through shared shields and repairs.
+    const pair=s.run.pair;
+    if(e.lam||e.woven||pair?.page?.id===2&&(e===pair.pilot||e===pair.ai)){e.level=1;continue;}
     const chief=e.page||e.stage||e.rook||e.goody||e.operator||e.lam||e.type==='heirloom';
     const level=e.level=Math.max(1,cap-(!chief&&e.serial%4===0?1:0));
     const rank=level-1;

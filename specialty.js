@@ -628,7 +628,7 @@ export function specialtyTick(){
     if(k.arcBeam&&(t-k.arcBeam.at>9||k.ventTime||k.empty||r.empUntil>t||s.enteringBattle()))k.arcBeam=null;
     if(r.empUntil>t&&r.empUntil!==k.empEnd){
       const scale=1-.24*level(7);
-      p.boostMeter=Math.max(0,p.boostMeter-65*scale);
+      p.boostMeter=Math.max(0,p.boostMeter-(r.pair?.page?.id===2?35:65)*scale);
       r.empUntil=k.empEnd=t+Math.ceil((r.empUntil-t)*scale);
       powerOffline(true);
     }

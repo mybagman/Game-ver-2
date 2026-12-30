@@ -1,3 +1,4 @@
+import {deployed,gunRank} from '../glitch.js';
 import {drawOrder} from '../glitch.js';
 import {hasPickups,depth} from '../progression.js';
 import { mask } from './ronin.js';
@@ -7,6 +8,7 @@ export function drawGoldStar() {
   if (!state.goldStar.alive || state.goldStar.voltronMerged) return;
   
   const gs = state.goldStar;
+  const gun=gunRank(),shock=deployed()?gs.redPunchLevel:0;
   const ctx = state.ctx;
   
   drawOrder(ctx);
@@ -22,13 +24,13 @@ export function drawGoldStar() {
   }
   
   // === RED PUNCH POWER-UP VISUAL EFFECTS ===
-  if (gs.redPunchLevel > 0) {
+  if (shock > 0) {
     gs.redPunchAnimation.active = true;
     gs.redPunchAnimation.frame++;
     
     // Level 1: Red glowing aura particles orbiting Gold Star (8 particles, radius 50px)
-    if (gs.redPunchLevel >= 1) {
-      const particleCount = gs.redPunchLevel === 1 ? 8 : gs.redPunchLevel === 2 ? 12 : 16;
+    if (shock >= 1) {
+      const particleCount = shock === 1 ? 8 : shock === 2 ? 12 : 16;
       const orbitRadius = 50;
       for (let i = 0; i < particleCount; i++) {
         const angle = (i / particleCount) * Math.PI * 2 + gs.redPunchAnimation.frame * 0.03;
@@ -45,7 +47,7 @@ export function drawGoldStar() {
     }
     
     // Level 2: Add red trailing effect behind Gold Star movement
-    if (gs.redPunchLevel >= 2) {
+    if (shock >= 2) {
       const trailLength = 3;
       for (let i = 0; i < trailLength; i++) {
         const opacity = 0.3 * (1 - i / trailLength);
@@ -57,7 +59,7 @@ export function drawGoldStar() {
     }
     
     // Level 3: Pulsing red energy waves emanating every 30 frames, red afterimage trail
-    if (gs.redPunchLevel >= 3) {
+    if (shock >= 3) {
       if (gs.redPunchAnimation.frame % 30 === 0) {
         // Create pulsing wave
         ctx.save();
@@ -101,14 +103,14 @@ export function drawGoldStar() {
   }
   
   // === BLUE CANNON POWER-UP VISUAL EFFECTS ===
-  if (gs.blueCannonLevel > 0) {
+  if (gun > 0) {
     gs.blueCannonAnimation.active = true;
     gs.blueCannonAnimation.frame++;
     
     // Level 1: Cyan/blue energy lines connecting from center to 4 cardinal points, rotating slowly
-    if (gs.blueCannonLevel >= 1) {
-      const lineCount = gs.blueCannonLevel === 1 ? 4 : gs.blueCannonLevel === 2 ? 8 : 12;
-      const rotationSpeed = gs.blueCannonLevel >= 2 ? 0.02 : 0.01;
+    if (gun >= 1) {
+      const lineCount = gun === 1 ? 4 : gun === 2 ? 8 : 12;
+      const rotationSpeed = gun >= 2 ? 0.02 : 0.01;
       const lineLength = 40;
       
       ctx.save();
@@ -138,7 +140,7 @@ export function drawGoldStar() {
     }
     
     // Level 2: Blue particle stream from wing tips
-    if (gs.blueCannonLevel >= 2) {
+    if (gun >= 2) {
       for (let side = -1; side <= 1; side += 2) {
         const wingX = gs.x + side * (gs.size / 2);
         const wingY = gs.y;
@@ -153,7 +155,7 @@ export function drawGoldStar() {
     }
     
     // Level 3: Blue electric arcs jumping between points, cyan glow aura
-    if (gs.blueCannonLevel >= 3) {
+    if (gun >= 3) {
       // Cyan glow aura
       ctx.save();
       // shadowBlur removed for performance
@@ -282,7 +284,7 @@ export function drawGoldStar() {
   }
   
   // === COMBINED POWER-UPS: Prismatic aura at maximum power ===
-  if (gs.redPunchLevel >= 3 && gs.blueCannonLevel >= 3 && gs.homingMissileLevel >= 3) {
+  if (shock >= 3 && gun >= 3 && gs.homingMissileLevel >= 3) {
     // Rainbow prismatic aura effect
     const prismaticPulse = Math.sin(state.frameCount * 0.1);
     const hue = (state.frameCount * 2) % 360;
@@ -308,7 +310,7 @@ export function drawGoldStar() {
   ctx.translate(gs.x, gs.y);
   
   // === RED PUNCH CHARGING ANIMATION ===
-  if (gs.redPunchCharging && gs.redPunchLevel > 0) {
+  if (gs.redPunchCharging && shock > 0) {
     const chargeProgress = gs.redPunchChargeTimer / 30;
     // Energy rings forming around the drone
     for (let i = 0; i < 3; i++) {
@@ -323,7 +325,7 @@ export function drawGoldStar() {
   }
   
   // === BLUE CANNON TURRET ANIMATION ===
-  if (gs.blueCannonTurretDeployed && gs.blueCannonLevel > 0) {
+  if (gs.blueCannonTurretDeployed && gun > 0) {
     const deployProgress = Math.min(1, gs.blueCannonTurretDeployTimer / 5);
     // Draw mechanical turret extending from drone
     ctx.fillStyle = `rgba(100, 200, 255, ${0.9 * deployProgress})`;
@@ -400,13 +402,13 @@ export function drawGoldStar() {
   
   // Calculate size multiplier based on power-up levels (moved earlier for visual additions)
   let sizeMultiplier = 1.0;
-  if (gs.redPunchLevel === 2) sizeMultiplier = 1.1; // 10% larger at level 2
-  else if (gs.redPunchLevel >= 3) sizeMultiplier = 1.2; // 20% larger at level 3+
+  if (shock === 2) sizeMultiplier = 1.1; // 10% larger at level 2
+  else if (shock >= 3) sizeMultiplier = 1.2; // 20% larger at level 3+
   
   const effectiveSize = gs.size * sizeMultiplier;
   
   // === BLUE CANNON TURRET VISUAL ===
-  if (gs.blueCannonLevel > 0) {
+  if (gun > 0) {
     // Draw a turret mounted on top of the Gold Star
     const turretY = -effectiveSize/2 - 8;
     
@@ -425,7 +427,7 @@ export function drawGoldStar() {
     // shadowBlur removed for performance
     
     // Level indicators
-    for (let i = 0; i < gs.blueCannonLevel; i++) {
+    for (let i = 0; i < gun; i++) {
       ctx.fillStyle = "rgba(100, 200, 255, 0.9)";
       ctx.fillRect(-5 + i * 3, turretY + 6, 2, 2);
     }
@@ -463,7 +465,7 @@ export function drawGoldStar() {
   }
   
   // Rotating outer ring (mechanical) - Only show when upgraded
-  const hasUpgrades = gs.redPunchLevel > 0 || gs.blueCannonLevel > 0 || gs.homingMissileLevel > 0;
+  const hasUpgrades = shock > 0 || gun > 0 || gs.homingMissileLevel > 0;
   if (hasUpgrades) {
     const ringRotation = state.frameCount * 0.02;
     ctx.rotate(ringRotation);

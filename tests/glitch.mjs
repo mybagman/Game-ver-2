@@ -112,3 +112,20 @@ for(let i=0;i<5;i++){
   tap();assert.equal(node('guard').textContent,'RECALL');tap();assert(s.run.guard);
 }
 console.log('PASS mobile deploy and recall');
+
+start(1);
+const dummy=s.enemies[0];
+dummy.y=380;
+Object.assign(g,{blueCannonLevel:2,redPunchLevel:2});
+p.reflectorLevel=1;
+for(const [shots,pulses,hp] of [[1,0,300],[2,1,290.4],[1,1,290.4]]){
+  Object.assign(g,{cannonCooldown:50,punchCooldown:299,empCooldown:200});
+  s.clearBullets();step(1);
+  assert.equal(s.bullets.length,shots);
+  assert.equal(s.empProjectiles.length,pulses);
+  assert.equal(dummy.health,hp);
+  assert.equal(g.punchCooldown,s.run.guard?299:0);
+  assert.equal(g.empCooldown,s.run.guard?200:0);
+  switchOrder();
+}
+console.log('PASS advanced Glitch weapons only fire while deployed');

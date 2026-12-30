@@ -106,7 +106,7 @@ function equipment(){
   return [...ship(),...parts()].map(([name,prices,target,key,describe,point,apply])=>{
     const rank=target[key],max=prices.length;
     return {name,key,rank,max,cost:prices[rank],desc:describe(Math.min(max,rank+1)),
-      hint:point?'Glitch upgrade':'Ship upgrade',
+      hint:['blueCannonLevel','redPunchLevel','reflectorLevel'].includes(key)?'Glitch • Deployed only':point?'Glitch upgrade':'Ship upgrade',
       install(){target[key]++;apply?.();}};
   });
 }
