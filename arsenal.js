@@ -122,19 +122,44 @@ export function landed(b,e,oldHP){
     k.lock=e;k.lockUntil=t+30;
   }
   if(!k.mods[8])return;
-  if(b.sticky&&e.health>0){
-    k.charges??=new Map();
-    k.charges.set(e,t+150);
-  }else if(b.igniter&&k.charges?.get(e)>t){
-    k.charges.delete(e);
-    const radius=88+18*(k.mods[5]||0);
-    k.effects.push({x:e.x,y:e.y,r:radius,color:'#ffac46',t});
-    for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
-      for(const q of group)if(q.health>0&&!q.flyby&&Math.hypot(e.x-q.x,e.y-q.y)<radius)
-        s.damageEnemy(q,(q===e?12:26)*s.run.damage,'ballistic');
-    }
-    sfx('airburst');
+  k.charges??=new Map();
+  const charge=k.charges.get(e);
+  if(charge){
+    if(++charge.hits>=3||e.health<=0)discharge(k,e,t);
+  }else if(b.sticky){
+    k.charges.set(e,{hits:0,expires:t+60});
+    if(e.health<=0)discharge(k,e,t);
   }
+}
+export function tickCaster(k,t){
+  if(!k.charges)return;
+  for(const [e,charge] of k.charges){
+    if(e.health<=0||t>=charge.expires)discharge(k,e,t);
+  }
+}
+function discharge(k,origin,t){
+  k.charges.delete(origin);
+  const radius=128+18*(k.mods[5]||0),path=[origin];
+  const groups=[s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships];
+  for(let i=0;i<4;i++){
+    const e=path[i];
+    if(e.health>0)s.damageEnemy(e,(i?24:35)*s.run.damage,'ballistic');
+    const r=i?35:radius*.55;
+    k.effects.push({x:e.x,y:e.y,r,color:'#ffb550',t});
+    // Burn a small corridor through ordinary incoming fire along the chain.
+    s.filterLightning(l=>l.destination||l.wait>0||Math.hypot(l.x-e.x,l.y-e.y)>r);
+    if(i===3)break;
+    let next,best=radius;
+    for(const group of groups)for(const q of group){
+      if(q.health<=0||q.entry||q.shift||q.flyby||path.includes(q))continue;
+      const d=Math.hypot(e.x-q.x,e.y-q.y);
+      if(d<best){best=d;next=q;}
+    }
+    if(!next)break;
+    path.push(next);
+  }
+  k.discharge={path:path.map(({x,y})=>({x,y})),t};
+  sfx('airburst');
 }
 export function trackedDamage(b,e){
   const k=s.run.kit;
@@ -225,9 +250,22 @@ export function drawArsenal(c,k,p,t,arc,hud=true){
     arc(q,9+3*Math.sin(t*.35),'#86faff',.9);
   }
   if(k.lock?.health>0&&t<k.lockUntil)arc(k.lock,(k.lock.size||24)/2+7,'#ffcf70',.9,-Math.PI/2,Math.PI*(k.focus/5-.5),3);
-  if(k.charges)for(const [e,end] of k.charges)if(e.health>0&&t<end){
-    arc(e,13+3*Math.sin(t*.4),'#ff6d3a',1,0,Math.PI*2,3);
-    arc(e,4,'#fff5ae',1,0,Math.PI*2,4);
+  if(k.charges)for(const [e,q] of k.charges){
+    arc(e,16,'#ff6837',1,-Math.PI/2,Math.PI*(2*(q.hits+1)/3-.5),3);
+    arc(e,5,'#fff5ae',1,0,Math.PI*2,4);
+  }
+  if(k.discharge&&t-k.discharge.t<12){
+    const {path}=k.discharge;
+    c.save();c.globalAlpha=1-(t-k.discharge.t)/12;
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      c.beginPath();c.moveTo(a.x,a.y);
+      for(let j=1;j<7;j++)c.lineTo(a.x+(b.x-a.x)*j/7+6*Math.cos(j*7+t),a.y+(b.y-a.y)*j/7+6*Math.sin(j*3+t));
+      c.lineTo(b.x,b.y);
+      c.lineWidth=6;c.strokeStyle='#f75c1f';c.stroke();
+      c.lineWidth=2;c.strokeStyle='#fffbc9';c.stroke();
+    }
+    c.restore();
   }
   if(!hud)return;
   const x=s.canvas.width/2;

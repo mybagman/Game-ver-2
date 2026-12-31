@@ -7,7 +7,7 @@ const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const alive=e=>e?.health>0&&s.enemies.includes(e);
 export const clamp=x=>Math.min(1,Math.max(0,x));
 export function belt(){
-  return {tick:0,scroll:0,cave:0,chamber:0,escape:0,fracture:0,rocks:[],dust:[],mines:[],smoke:[],copies:[],nextRock:460,serial:0};
+  return {tick:0,scroll:0,cave:0,chamber:0,escape:0,fracture:0,rocks:[],dust:[],mines:[],smoke:[],copies:[],ready:{[-1]:65,1:65},squad:[],nextRock:460,serial:0};
 }
 function say(name,text,frames=195){
   s.run.radio=name+'   /   '+text;s.run.radioUntil=s.frameCount+frames;
@@ -16,12 +16,12 @@ function craft(kind,x,y,size,hp,pilot){
   const e={type:kind,boss:kind==='lang'||kind==='disciple',raider:true,x,y,size,health:hp,maxHealth:hp,pilot,level:1,heading:Math.PI/2};
   s.pushEnemy(e);return e;
 }
-function guns(e,count,spread,speed,damage,missile=false){
+function guns(e,count,spread,speed,damage,missile=false,art=missile?"rocket":e.lang||e.type==="projection"?"lance":null){
   const a=angle(e,s.aimTarget());
   for(let i=0;i<count;i++){
     const dir=a+(i-(count-1)/2)*spread;
     s.pushLightning({x:e.x,y:e.y,dx:speed*Math.cos(dir),dy:speed*Math.sin(dir),
-      damage,size:missile?10:7,bondColor:missile?'#ff6435':'#ffca73',seeking:missile?95:0});
+      art,damage,size:missile?10:7,bondColor:missile?'#ff6435':'#ffca73',seeking:missile?95:0});
   }
 }
 export function guideRocket(l){
@@ -34,9 +34,11 @@ export function disciplePass(){
   const z=s.run.belt;
   if(!z.disciple){
     if(s.enemies.some(e=>!e.emplacement&&e.health>0))return true;
-    z.disciple=craft('disciple',s.canvas.width/2,-42,63,1150,'Vale');
-    z.disciple.clock=0;
-    say('VALE','Lang taught us to fly without a machine in our heads.');
+    // Approach beside the central HUD before turning into the head-on run.
+    const lane=s.player.x<s.canvas.width/2 ? .74 : .26;
+    z.disciple=craft('disciple',s.canvas.width*lane,-42,88,3200,'Sax');
+    Object.assign(z.disciple,{clock:0,power:0,photon:48,guards:[-1,1].map(side=>({side,ready:0}))});
+    say('SAX','We have pushed past our limits!',125);
     return true;
   }
   if(alive(z.disciple))return true;
@@ -52,13 +54,37 @@ function mine(z,e){
   z.mines.push({x:e.x,y:e.y,dx:Math.cos(a)*1.8,dy:Math.sin(a)*1.8,age:0});
 }
 function disciple(z,e){
-  const t=++e.clock,{width:w,height:h}=s.canvas;
-  e.x=w*(.5+.28*Math.sin(t*.016));e.y=Math.min(-42+t*4,h*(.27+.09*Math.sin(t*.024)));
-  e.heading=angle(e,s.aimTarget());
-  if(t<60||jammed(e))return;
-  if(t%61===0)guns(e,5,.19,4.7,10);
-  if(t%136===0)mine(z,e);
-  if(t%210===0)guns(e,2,.95,4,13,true);
+  const t=++e.clock,{height:h}=s.canvas,p=s.player;
+  const phase=t%320,closing=phase>=66&&phase<242;
+  const d=dist(e,p),a=angle(e,p);
+  if(t===126)say('GLITCH','Sax flew with Lang for years. The wars left him a shell.');
+  const speed=closing?Math.min(5.2,Math.max(0,(d-100)*.075)):0;
+  if(t>=66)e.x+=closing?speed*Math.cos(a):Math.max(-3,Math.min(3,(p.x-e.x)*.055));
+  e.y+=closing?speed*Math.sin(a):Math.max(-4,Math.min(4,h*.17-e.y));
+  e.heading=angle(e,p);
+  e.drain=0;
+  if(t<40||jammed(e))return;
+  const close=dist(e,p)<195;
+  if(close&&!s.phased()&&!p.invulnerable&&!p.voltronMode){
+    e.drain=Math.min(.58,Math.max(0,p.boostMeter));
+    p.boostMeter-=e.drain;
+  }
+  e.power=Math.min(1,Math.max(0,e.power+e.drain/50-(close?0:.006)));
+  if(close){
+    if(t%8===0&&t%72<48)guns(e,1,0,8,5+5*e.power,false,'laser');
+  }else if(t>=e.photon){
+    guns(e,1,0,6,18+10*e.power,false,'photon');e.photon=t+64;
+  }
+  // Each shoulder battery can stop one approaching round per cooldown.
+  for(const gun of e.guards){
+    if(t<gun.ready)continue;
+    const x=e.x-gun.side*34*Math.sin(e.heading),y=e.y+gun.side*34*Math.cos(e.heading);
+    const i=s.bullets.findIndex(b=>!b.arc&&b.owner==='player'&&dist(b,e)<132&&
+      (e.x-b.x)*b.dx+(e.y-b.y)*b.dy>0);
+    if(i<0)continue;
+    const [b]=s.bullets.splice(i,1);
+    Object.assign(gun,{x,y,tx:b.x,ty:b.y,flash:t+5,ready:t+34});
+  }
 }
 export function chamber(){
   const r=s.run,z=r.belt;
@@ -73,11 +99,58 @@ export function chamber(){
   scene('boss',4);sfx('intercept');say('Lang','I am unrelenting.');
 }
 function projections(z,e){
-  for(const q of z.copies)q.health=0;
-  z.copies=[-1,1].map(side=>{
-    const q=craft('projection',e.x,e.y,e.size,105,'Lang');
-    q.side=side;q.paid=true;return q;
-  });
+  const t=e.clock,p=s.aimTarget(),{width:w,height:h}=s.canvas;
+  for(const q of z.copies)if(!alive(q))z.ready[q.side]=t+748;
+  z.copies=z.copies.filter(alive);
+  for(const side of [-1,1]){
+    if(!e.shift&&t>=z.ready[side]&&!z.copies.some(q=>q.side===side)){
+      const q=craft('projection',e.x,e.y,e.size,105,'Lang');
+      Object.assign(q,{side,paid:true,born:t});z.copies.push(q);
+    }
+  }
+  for(const q of z.copies){
+    const x=Math.max(38,Math.min(w-38,p.x+q.side*w*.34));
+    const y=Math.max(45,Math.min(h-45,p.y-75+q.side*65*Math.sin(t*.022)));
+    q.x+=(x-q.x)*.085;q.y+=(y-q.y)*.085;
+    q.heading=angle(q,p);
+    if(!e.shift&&t-q.born>=32&&(t%374)%60===(q.side<0?38:54))guns(q,3,.15,5.3,7);
+  }
+}
+// Pick the first trap from the pilot's position, then alternate tactics.
+// Commit at cloak, deploy after a variable delay and wait for a clear field.
+function reserves(z,e,phase){
+  const {width:w,height:h}=s.canvas,p=s.player;
+  z.squad=z.squad.filter(alive);
+  if(phase===255&&!z.squad.length&&!z.rocks.length){
+    const edge=Math.abs(p.x-w/2)>w*.28;
+    const type=z.lastTrap?(z.lastTrap==='wing'?'battery':'wing'):edge?'battery':'wing';
+    z.plan={type,x:e.x,y:e.y,due:e.clock+32+Math.floor(Math.random()*30),side:p.x<w/2?-1:1};
+  }
+  if(z.plan&&e.clock>=z.plan.due){
+    const {type,x,y,side}=z.plan;
+    z.lastTrap=type;z.plan=null;
+    if(type==='wing'){
+      for(let i=-2;i<=2;i++){
+        const q=craft('ambusher',x,y,i?27:35,i?42:85,'Free company');
+        Object.assign(q,{slot:i,born:e.clock,paid:true});z.squad.push(q);
+      }
+    }else{
+      for(const flank of [-1,1]){
+        const r=Math.min(w*.14,h*.18),x=flank<0?0:w,y=-r-(flank===side?0:h*.14);
+        const gun=craft(flank===side?'rack':'sentry',x-flank*r,y,34,130,'Free company');
+        Object.assign(gun,{emplacement:true,next:z.tick+72,paid:true});
+        z.rocks.push({x,y,r,side:flank,seed:z.tick+flank,gun,drift:(h+2*r)/300});
+      }
+    }
+  }
+  for(const q of z.squad){
+    const age=e.clock-q.born;
+    q.x+=(w*(.5+.145*q.slot+.14*Math.sin(age*.025))-q.x)*.041;
+    q.y+=age<205?(h*(.2+.08*Math.abs(q.slot))-q.y)*.04:-6;
+    q.heading=angle(q,s.aimTarget());
+    if(age<205&&age%85===52+q.slot*6&&!jammed(q))guns(q,1,0,4.4,8);
+    if(q.y<-24)q.health=0;
+  }
 }
 function ambush(z,e){
   const t=++e.clock,{width:w,height:h}=s.canvas;
@@ -103,19 +176,11 @@ function ambush(z,e){
     const gain=Math.min(.55,e.repairs,e.maxHealth-e.health);
     e.health+=gain;e.repairs-=gain;
   }
-  if(phase===65)projections(z,e);
-  z.copies=z.copies.filter(alive);
-  for(const q of z.copies){
-    const a=t*.022+(q.side<0?Math.PI:0);
-    q.x+=(Math.max(38,Math.min(w-38,e.x+Math.cos(a)*w*.27))-q.x)*.09;
-    q.y+=(Math.max(42,e.y+Math.sin(a)*h*.18)-q.y)*.09;
-    q.heading=angle(q,s.aimTarget());
-  }
+  projections(z,e);
+  reserves(z,e,phase);
+  if(phase===119||phase===192)guns(e,2,.92,4,12,true);
   if(t<50||retreat)return;
-  if(phase===12||phase===26||phase===40||phase===98||phase===158||phase===218){
-    guns(e,3,.15,5.3,14);
-    for(const q of z.copies)guns(q,3,.15,5.3,7);
-  }
+  if([12,26,40,98,158,218].includes(phase))guns(e,3,.15,5.3,14);
   if(phase===80||phase===150||phase===230)mine(z,e);
 }
 function obstacles(z,hurt){
@@ -138,7 +203,7 @@ function obstacles(z,hurt){
     z.rocks.push(rock);z.nextRock=z.tick+(z.inside?170:245);
   }
   z.rocks=z.rocks.filter(b=>{
-    b.y+=Math.max(1,h/(z.inside?386:490));
+    b.y+=b.drift||Math.max(1,h/(z.inside?386:490));
     const e=b.gun;
     if(alive(e)){
       e.y=b.y;e.x=b.x-b.side*b.r;e.heading=angle(e,s.aimTarget());
@@ -167,7 +232,7 @@ export function beltTurn(hurt){
   z.cave=clamp(z.cave+(z.inside?1/165:0));
   if(z.entered)z.chamber=clamp(z.chamber+1/175);
   z.scroll+=z.escape?Math.min(16,2+z.escape*.08):.6+z.cave*1.4-z.chamber*1.65;
-  if(!z.entered)obstacles(z,hurt);
+  if(!z.entered||z.rocks.length)obstacles(z,hurt);
   const pilot=z.lang||z.disciple;
   const x=pilot?.x,y=pilot?.y;
   if(alive(z.disciple))disciple(z,z.disciple);
@@ -175,7 +240,8 @@ export function beltTurn(hurt){
     if(alive(z.lang))ambush(z,z.lang);
     else{
       z.finished=true;s.addScore(500);
-      for(const q of z.copies)q.health=0;
+      for(const q of [...z.copies,...z.squad,...z.rocks.map(b=>b.gun)])q.health=0;
+      z.rocks=[];z.squad=[];z.plan=null;
       z.mines=[];z.smoke=[];s.clearLightning();sfx('rupture');
       say('Lang',s.run.chapter.end);s.run.clearAt=s.frameCount+150;return;
     }

@@ -262,14 +262,14 @@ export function friendsTurn(){
       for(const q of [s.player,s.goldStar]){
         if(q===s.goldStar&&(!q.alive||q.voltronMerged))continue;
         const d=dist(wave,q);
-        if(wave.hit.has(q)||Math.abs(wave.radius-d)>22)continue;
+        if(d>180||wave.hit.has(q)||Math.abs(wave.radius-d)>22)continue;
         wave.hit.add(q);
         if(q===s.player&&(s.phased()||q.ramMode||q.dashing))continue;
         const a=aim(wave,q);
         q.x=clip(q.x+Math.cos(a)*118,w);q.y=clip(q.y+Math.sin(a)*118,h);
         if(q===s.player){r.glideX=Math.cos(a)*7;r.glideY=Math.sin(a)*7;}
       }
-      if(wave.radius>Math.hypot(w,h))g.repulse=null;
+      if(wave.radius>=180)g.repulse=null;
     }
   }
   g.boost=alive.includes(a)&&alive.length>1;

@@ -1,3 +1,4 @@
+import {auxiliaries,batteryStep,rearMine} from './ordnance.js';
 import {step,foreground} from './ultimate.js';
 import {rechargeShield} from './shields.js';
 import {actionLabel,beamTick,drawCannon,canOvercharge} from './classActions.js';
@@ -5,8 +6,8 @@ import {deceptionTick,drawDeception} from './subterfuge.js';
 import {fitArmour,ramTick,heavyDocked,bowBlock} from './heavyGlitch.js';
 import {syncBattery,recoveryRate,energyPower,hullDocked} from './tesla.js';
 import {deploy,orderStatus,dockWingman,wingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
-import {arm,cool,recoil,finishReload} from './ballistics.js';
-import {tether,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
+import {arm,cool,recoil,finishReload,flankSpeed} from './ballistics.js';
+import {tether,tickCaster,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
 import {respawnRate,commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
@@ -36,9 +37,10 @@ const modules=[
     ['Extended magazine','+25% rounds per rank.'],['Fast reload','−15% reload time per rank.'],
     ['Piercing rounds','Pass through one more enemy per rank.'],['Explosive ammo','Adds blast damage to direct hits.'],
     ['Fragmentation','Two extra fragments per impact per rank.'],
-    ['Blast radius','+18px to explosions per rank.'],['Side cannons','Fire a lateral pair every few volleys.'],
+    ['Blast radius','+18px to explosions per rank.'],['Side missiles','Launch homing missiles from both sides. Faster per rank.'],
     ['Bullet hose','Faster light rounds. Track one target at 100–360px for up to +55%.',1],
-    ['Arc caster','Stick a charge, then auto-fire an igniter for a wide blast.',1]
+    ['Arc caster','Stick a charge. Three follow-up hits chain a blast through four foes and erase nearby shots.',1],
+    ['Rockets','Single rocket → twin rockets → heavy twins.']
   ],[
     ['Boost capacity','+30 maximum charge per rank.'],['Regeneration','+30% charge recovery per rank.'],
     ['Efficiency','−15% weapon drain per rank.'],['Penetration','Pass through one extra enemy per rank.'],
@@ -125,7 +127,8 @@ function choose(id){
     blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
   if(id===2){hull(80);s.run.kit.rope=2;}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
-  if(id===4){s.miniDrones.length=0;s.run.kit.types=[];}
+  s.miniDrones.length=0;
+  if(id===4)s.run.kit.types=[];
 }
 function upgrade(id,i){
   const k=kit(),p=s.player;
@@ -169,6 +172,7 @@ export function specialtyItems(){
     const rank=level(i);
     const next=Math.min(rank+1,max);
     const hint=id===3&&i===4?(2+next)+' shots • '+(1.5+(next-1)*.5)+'s lure • auto every '+(6-next)+'s':name+' • '+ai;
+    if(id===0&&i===9)desc=['','Fire a forward rocket every 1.2s.','Fire twin rockets together.','Larger twin rockets with more damage and blast radius.'][next];
     list.push(row(title,desc,hint,lane,rank,max,rank<max?[20,35,55][rank]:undefined,()=>upgrade(id,i)));
   });
   return list;
@@ -250,9 +254,7 @@ export function primary(a,boost,fused=false){
   // frame would speed up other guns whenever the main magazine runs dry.
   if(k.empty&&!fused)return -1;
   if(!fired)return -cycle;
-  k.salvos=(k.salvos||0)+1;
-  if(!k.id&&level(6)&&k.salvos%(6-level(6))===0)
-    for(const side of [-1,1])shot(p,a+side*Math.PI/2,4);
+  if(!k.id&&!fused)auxiliaries(k,p,a);
   if(k.id&&fused){
     for(let j=-2;j<=2;j++)shot(s.goldStar,a+j*.18,3,{color:'#ed99ff',size:8});
     shot(p,a,9,{beam:true,color:'#fff',pierces:3},20);
@@ -291,10 +293,9 @@ export function primary(a,boost,fused=false){
         mount.wait=0;mount.capacity=capacity(i);sfx('magazine');
       }
       const sticky=!i&&level(8)&&(mount.sequence=(mount.sequence||0)+1)%9===1;
-      const igniter=!i&&level(8)&&mount.sequence%9===2;
-      if(sticky||igniter){
-        shot(p,aim,(sticky?.18:1)*dmg*power,{mountShot:true,gun:i,sticky,igniter,size:sticky?11:8,
-          color:sticky?'#ff5637':'#fffaa5'},Math.min(17,13+2*r.velocity));
+      if(sticky){
+        shot(p,aim,dmg*power,{mountShot:true,gun:i,sticky:true,size:11,
+          color:'#ff5637'},Math.min(17,13+2*r.velocity));
         return;
       }
       fan(i===2?5+n:n,i===2?.13:n===2?0:.115,dmg,{
@@ -358,7 +359,8 @@ export function mobility(){
   const k=kit();
   if(k?.id===3&&s.frameCount<k.strideEnd)return 1.4*(1+.2*level(11));
   const thrust=s.frameCount<k?.recoil&&!s.player.dashing?.65:1;
-  const dockSpeed=k?.id===1&&hullDocked() ? .85 : 1;
+  const flanking=k?.id===0&&!s.run.guard&&s.goldStar.alive&&!s.player.voltronMode;
+  const dockSpeed=flanking?flankSpeed(k,s.run,s.player):k?.id===1&&hullDocked() ? .85 : 1;
   return dockSpeed*(s.overcharging() ? .55 : 1)*thrust*engineSpeed(k)*([0.85,1,0.7,1.4,1][k?.id]??1);
 }
 function positionEcho(d,p){
@@ -601,7 +603,11 @@ export function specialtyTick(){
   const k=kit(),p=s.player,g=s.goldStar,r=s.run,t=s.frameCount;
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
-  if(k.ultimate)step(k,p,s.enteringBattle()?null:target(p,true),pulse);
+  if(k.ultimate){
+    const enemy=s.enteringBattle()?null:target(p,true);
+    step(k,p,enemy,pulse);
+    if(k.id===0)batteryStep(k,p,enemy,target);
+  }
   if(k.id===2)fitArmour(k);
   if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
   else{
@@ -616,12 +622,12 @@ export function specialtyTick(){
   if(online&&!k.sync&&!laserDrawing())recharge(.12*recoveryRate());
   if(k.id===0){
     if(k.lock&&t>=k.lockUntil){k.focus=0;k.lock=null;}
-    if(k.charges)for(const [e,end] of k.charges)
-      if(t>=end||e.health<=0)k.charges.delete(e);
+    tickCaster(k,t);
+    if(!k.ultimate&&r.rear)rearMine(k,p,t);
     for(const m of k.mounts){
       cool(m);
-      if(!m.reload||p.voltronMode)continue;
-      m.reload=Math.max(0,m.reload-reloadRate(k));
+      if(!m.reload)continue;
+      m.reload=Math.max(0,m.reload-(p.voltronMode?2.5:reloadRate(k)));
       if(!m.reload){finishReload(m);sfx('magazine');}
     }
     if(online&&r.guard&&k.docked&&!p.voltronMode)coverFire();
@@ -722,6 +728,7 @@ export function drawSpecialty(c,hud=true){
   if(!k.id&&!p.voltronMode){
     const heat=Math.ceil(Math.max(...k.mounts.map(m=>m.heat)));
     status='Mags ∞'+k.mounts.slice(1).map(m=>'/'+m.spares).join('')+' • Heat '+heat+'%';
+    if(!s.run.guard&&s.goldStar.alive)status+=' • Speed '+Math.round(100*flankSpeed(k,s.run,p))+'%';
   }
   if(k.tank==='Sustain')status='Blood reactor '+Math.floor((k.reactor||0)*100/12)+'%';
   if(k.tank==='Barrier')status='Kinetic cannon '+Math.floor((k.kinetic||0)*100/24)+'%';

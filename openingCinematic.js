@@ -621,9 +621,9 @@ function showcase(c){
   c.drawImage(frame,0,0);
   if(i!==2||t>=132){
     rect(c,'#040920ef',0,0,960,57);
-    label(c,['01   /   GLITCH GUARD  +  SEEKER  +  DRONES','02   /   EMP  +  REAR GUNS  +  QUAD SHOT','03   /   GLITCH  +  50 CHARGE  /  TAP FUSION'][i],35,37,22,'#ffda73');
+    label(c,['01   /   DRONE COMMANDER  +  ATTACK DRONES','02   /   EVASION  +  REAR GUNS  +  QUAD SHOT','03   /   BALLISTICS  +  AUTONOMOUS GHOST'][i],35,37,22,'#ffda73');
     rect(c,'#040920ef',0,479,960,61);
-    label(c,['Hold the gold ring to guide one round per volley.','Stun the lead ship. Fire both ways through the ambush.','Close the gap to Glitch and unleash the five-shot fan.'][i],30,517,18,'#fff',635);
+    label(c,['Only Drone Commander launches a fleet. Send Glitch to hunt.','Stun the lead ship. Fire both ways through the ambush.','Tap Fusion at 50 charge. Glitch flanks and drops turret pods.'][i],30,517,18,'#fff',635);
     label(c,'TAP / KEY   •   MENU',705,517,17,'#83faff');
   }
   if(t<14&&i>0)rect(c,'rgba(124,211,255,'+(.4*(1-t/14))+')',0,0,960,540);

@@ -12,7 +12,6 @@ import {touch} from './touch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import * as s from './state.js';
 import { mask } from './drawing/ronin.js';
-import { spawnMiniDrone } from './minidrones.js';
 import { respawnGoldStar } from './utils.js';
 import {transmission,transit,controls} from './drawing/transit.js';
 import { scene, sfx, soundLabel,nextTrack,trackName } from './sound.js';
@@ -22,10 +21,8 @@ import {apex} from './voltron.js';
 function parts(){
   const r=s.run,p=s.player,g=s.goldStar,a=s.goldStarAura;
   return [
-    ['Drone guns',[25,45,75],r,'relayGun',n=>'Escort damage +'+25*n+'%.',[-42,-6]],
     ['Bullet slow',[25,35,50,70,95],r,'slow',n=>'Link to slow shots '+12*n+'% near Glitch.',[42,-6]],
     ['Repair field',[20,35,50,70,90],r,'heal',n=>n+' HP/sec to both in ring.'+(n===5?' Armour + active shield regen.':n===4?' +15% armour.':''),[-58,22]],
-    ['Escort drones',[35,60,100],r,'escorts',n=>n+(n===1?' escort':' escorts')+'. Replaced each wave.',[58,22]],
     ['Auto gun',[0,35,60,85,115],g,'blueCannonLevel',n=>['Offline','Single shot','Twin shots','Triple spread','Five-shot fan','Energy burst'][n]+' at nearest enemy.',[-65,-44]],
     ['Shockwave',[25,35,55,75,105],g,'redPunchLevel',n=>40*n+' damage to nearby ships.',[65,-44]],
     ['Piercing shot',[40,70,110],g,'railGunLevel',n=>piercingRanks[n].damage+' dmg • '+piercingRanks[n].pierceCount+' targets • −25% per hit • 1.5s',[0,39]],
@@ -52,6 +49,7 @@ function ship(){
     ['Shield battery',[40,70,105],r,'shield',n=>shieldGain()*n+' shield/wave. Bomb fires on shield break.',null,()=>{
       p.maxShieldHealth+=shieldGain();p.shieldHealth+=shieldGain();p.shieldActive=true;
     }],
+    r.kit?.id===0?['Seeker mines',[35,65,100],r,'rear',n=>'Drop a rear mine every '+(4-n*.75)+'s. It hunts nearby enemies.']:
     ['Rear guns',[35,65,100],r,'rear',n=>['','Single','Twin','Triple'][n]+' shot behind your aim while firing.'],
     ['EMP blast',[25,35,65],p,'empLevel',n=>'Auto EMP. Slow '+(30+n*10)+'% for '+(1+n)+'s in '+(55+25*n)+'px.'],
     ['Speed boost',[20,30,55],p,'speedLevel',n=>(touch.enabled?'Tap Boost':'B')+' while moving. '+(1.75+.25*n)+'x speed, 0.4s protection, 12 charge.'],
@@ -73,11 +71,11 @@ const starters=['gun','gun','hull','hull'];
 const lessons=[
   [
     ['Bullet hose','Siege railgun','Arc caster'],
-    ['Gatling cannon','Piercing rounds','Extended magazine'],
+    ['Gatling cannon','Rockets','Extended magazine'],
     ['Heavy autocannon','Accelerator','Crossfire'],
     ['Explosive cannon','Fragmentation','Rapid fire'],
-    ['Scatter cannon','Explosive ammo','Rear guns'],
-    ['Side cannons','Fast reload','Siege railgun']
+    ['Scatter cannon','Explosive ammo','Seeker mines'],
+    ['Side missiles','Fast reload','Siege railgun']
   ],[
     ['Plasma cannon','Tether beam','Overcharger'],
     ['Special Beam Cannon','Lightning beam','Boost capacity'],
@@ -97,7 +95,7 @@ const lessons=[
 const followUps=new Map([
   ['Bullet hose','Extended magazine'],['Siege railgun','Fast reload'],['Arc caster','Blast radius'],
   ['Tether beam','Regeneration'],['Overcharger','Efficiency'],
-  ['Scatter cannon','Fragmentation'],['Side cannons','Crossfire'],['Fast reload','Gatling cannon'],
+  ['Scatter cannon','Fragmentation'],['Side missiles','Crossfire'],['Fast reload','Gatling cannon'],
   ['Gatling cannon','Extended magazine'],['Heavy autocannon','Piercing rounds'],
   ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],
   ['Microwave','Wave width'],['Expanding aura','Aura radius'],['Efficiency','Particle beam'],
@@ -184,7 +182,6 @@ export function workshopChoices(){
     if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
     if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
     if(item.name==='Blast radius'&&!k.mods[8]&&!k.mods[3]&&!k.mounts.some(m=>m.i===4))return false;
-    if(item.key==='relayGun'&&!r.escorts)return false;
     if(item.lock||item.cost==null)return false;
     return true;
   });
@@ -276,7 +273,7 @@ function openDock(supplies=false){
   }
   for(const key of Object.keys(s.keys))s.keys[key]=false;
   Object.assign(s.player,{boosting:false,boostTimer:0,megaCannonCharging:false,megaCannonChargeTime:0});
-  scene('dock');
+  if(!r.travel)scene('dock');
 }
 export function cleared(){
   const r=s.run,n=s.wave+1;
@@ -289,14 +286,13 @@ export function cleared(){
   if(!r.chapter&&n%3===0)openDock();
 }
 export function launch(){
-  const r=s.run,p=s.player,g=s.goldStar;
+  const r=s.run,p=s.player;
   if(r.launched===s.wave)return;
   r.launched=s.wave;resetStation();
   if(r.kit)r.guard=true;
   if(r.shield||p.maxShieldHealth){
     p.shieldHealth=Math.max(p.shieldHealth,p.maxShieldHealth);p.shieldActive=true;
   }
-  if(g.alive&&r.kit?.id!==4)for(let i=s.miniDrones.length;i<r.escorts;i++)spawnMiniDrone(g.x,g.y);
 }
 export function beginTravel(next,advance){
   const r=s.run;
@@ -306,7 +302,7 @@ export function beginTravel(next,advance){
   for(const key of Object.keys(s.keys))s.keys[key]=false;
   Object.assign(s.player,{boosting:false,megaCannonCharging:false,megaCannonChargeTime:0});
   s.setWaveTransition(true);s.setWaveTransitionTimer(0);
-  scene('dock');
+  scene('travel');
 }
 function travelAction(i){
   const r=s.run;

@@ -46,8 +46,8 @@ export let waveTransition = false;
 export let waveTransitionTimer = 0;
 export const WAVE_BREAK_MS = 4200;
 function newRun() {
-  return { path:[],specialBeam:0,twin:0,triple:0,quad:0,seeker:0,arc:0,plasma:0,repulsor:0,velocity:0,relayGun:0,recycler:0,weaponVolley:0,crossfire:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,crossfireCount:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
-    hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0,
+  return { path:[],specialBeam:0,twin:0,triple:0,quad:0,seeker:0,arc:0,plasma:0,repulsor:0,velocity:0,recycler:0,weaponVolley:0,crossfire:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,crossfireCount:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
+    hard:false, damage:1, regen:1, rate:1, armour:0,
     pending:[], notice:'', until:0, objective:null };
 }
 export let run = newRun();
@@ -334,10 +334,11 @@ export function droneOverclock(){
       k.docked&&k.master?.some(d=>d.role===k.clockRole))
     ? (k.clockRole===5 ? .18 : .12) : 0;
 }
+const supportRound=b=>b.drone||b.glitchShot||b.podShot;
 export function pushBullet(b) {
   if((b.owner==='player'||b.owner==='gold')&&enteringBattle())return;
   const k=run.kit;
-  if(k?.id===3&&b.owner==='player'&&!b.drone&&!b.rear&&!b.fragment){
+  if(k?.id===3&&b.owner==='player'&&!supportRound(b)&&!b.rear&&!b.fragment){
     b.pilotShot=true;
     if(k.mods[11]&&frameCount>=(k.strideAt||0)){
       k.strideAt=frameCount+18;k.strideEnd=frameCount+10;
@@ -355,7 +356,7 @@ export function pushBullet(b) {
       }
     }
   }
-  if (b.owner === 'player' && !b.drone) {
+  if (b.owner === 'player' && !supportRound(b)) {
     // The gun tradeoff follows the loadout, even while attack bits rebuild.
     const attackWing=k?.id===4&&k.types.some(i=>i===0||i===3);
     const pilotPower=(attackWing ? .65 : 1)*(1+droneOverclock());
@@ -373,10 +374,9 @@ export function pushBullet(b) {
     }else if(!b.ballistic)sfx('droneGun');
   }else if(!b.ballistic&&b.owner==='gold'){
     sfx('glitchGun');
-  }else if(!b.ballistic&&b.drone){
+  }else if(!b.ballistic&&supportRound(b)){
     sfx('droneGun');
   }
-  if(b.drone&&run.relayGun)b.damage=(b.damage||6)*(1+.25*run.relayGun);
   bullets.push(b);
 }
 export function isKinetic(shot){
@@ -749,7 +749,7 @@ export function coreDrag(shot){
 export function weaponType(b){
   if(!b)return;
   if(b.owner==='player'&&run.kit?.id===0)return 'ballistic';
-  return damageType(b)??(b.owner==='player'&&!b.drone&&run.kit?.id===1?'energy':undefined);
+  return damageType(b)??(b.owner==='player'&&!supportRound(b)&&run.kit?.id===1?'energy':undefined);
 }
 export function overcharging(){
   return run.kit?.id===1&&frameCount<run.kit.overUntil;

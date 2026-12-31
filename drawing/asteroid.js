@@ -137,6 +137,40 @@ export function asteroidSky(c,z,w,h){
   for(const d of z.dust)stone(c,d.x,d.y,d.r,31);
   c.restore();
 }
+// Armoured knuckles, a folded thumb pod and a narrow engine cuff.
+function gauntlet(c,e){
+  const ink='#100f22',red='#af3035',edge='#f57850';
+  const plate=(color,...points)=>shape(c,color,...points);
+  for(const side of [-1,1]){
+    const x=side*12;
+    plate('#27d6ff',x-7,33,x+7,33,x,55+4*Math.sin(s.frameCount*.37));
+    plate('#e9ffff',x-4,33,x+4,33,x,47);
+  }
+  plate(ink,-25,6,23,6,23,40,-25,40);
+  plate('#858da6',-21,17,19,17,19,36,-21,36);
+  c.fillStyle='#272439';c.fillRect(-21,23,40,9);
+  for(let j=0;j<6;j++){c.fillStyle='#6ce7ff';c.fillRect(-18+j*6,25,3,5);}
+  plate(ink,-34,-7,-36,-26,-27,-41,-9,-47,12,-46,26,-38,31,-19,26,9,18,21,-22,21);
+  plate(red,-30,-7,-32,-25,-24,-37,-7,-43,10,-42,22,-35,27,-18,21,6,15,17,-18,17);
+  plate(edge,-30,-22,-23,-36,-8,-41,9,-40,20,-34,6,-35,-16,-32);
+  plate('#641b32',-30,-9,-12,1,13,-6,19,11,13,16,-18,16);
+  // The battered thumb is an offset shield over the starboard mount.
+  plate(ink,8,7,21,-18,34,-24,41,-19,43,-5,37,8,19,20);
+  plate(red,14,7,24,-15,34,-20,38,-16,39,-5,34,6,20,15);
+  plate(edge,18,3,25,-14,34,-18,28,-10);
+  plate(ink,-24,-24,-11,-15,-16,-15,-6,-3,-22,-14,-17,-14);
+  plate(ink,-11,5,-8,-10,7,-10,10,5,4,11,-5,11);
+  plate('#5beaff',-7,3,-4,-7,4,-7,6,1);
+  for(const g of e.guards){
+    const x=g.side*31;
+    disk(c,x,0,9,ink);disk(c,x,0,6,g.ready>e.clock?'#575066':'#6cfaff');
+    c.fillStyle='#abb4c5';c.fillRect(x-2,-13,4,12);
+    c.fillStyle=ink;c.fillRect(g.side*14-3,-42,6,17);
+    c.fillStyle='#78eeff';c.fillRect(g.side*14-1.5,-43,3,10);
+  }
+  disk(c,0,-27,11,ink);disk(c,0,-27,5+5*e.power,'#ff9632');
+  disk(c,0,-27,3+3*e.power,'#fffaba');
+}
 function fighter(c,e){
   const copy=e.type==='projection',ace=e.lang||copy;
   const glow=ace?'#ff6039':'#55dbec';
@@ -161,6 +195,7 @@ function fighter(c,e){
     return;
   }
   const scale=e.size/80;c.scale(scale,scale);
+  if(e.guards){gauntlet(c,e);c.restore();return;}
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
     shape(c,glow,5,15,17,15,10,35+Math.sin(s.frameCount*.41)*6);
@@ -181,11 +216,35 @@ function fighter(c,e){
 }
 export function pirateFleet(c,z){
   c.save();
+  const sax=z.disciple;
+  if(sax?.health>0){
+    for(const g of sax.guards)if(g.flash>sax.clock){
+      c.strokeStyle='#afffff';c.lineWidth=2;c.beginPath();c.moveTo(g.x,g.y);c.lineTo(g.tx,g.ty);c.stroke();
+      disk(c,g.tx,g.ty,5,'#fff6cc');
+    }
+    if(sax.drain){
+      for(let j=0;j<10;j++){
+        const f=(j*.1+sax.clock*.024)%1;
+        disk(c,s.player.x+(sax.x-s.player.x)*f,s.player.y+(sax.y-s.player.y)*f,2+3*f,'#ffa846');
+      }
+    }
+  }
   for(const e of s.enemies)if(e.raider&&e.health>0)fighter(c,e);
   for(const m of z.mines){
     c.save();c.translate(m.x,m.y);c.rotate(m.age*.033);
-    for(let j=0;j<8;j++){c.rotate(tau/8);shape(c,'#f3aa70',-3,7,0,15,3,7);}
-    disk(c,0,0,10,'#120f21');disk(c,0,0,m.fuse?8:5,m.age<50?'#dfa452':m.fuse?'#fff':'#ff324f');c.restore();
+    const glow=m.age<50?'#ebb350':m.fuse?'#fff':'#ff2853';
+    disk(c,0,0,11,'#090e1e');
+    for(let j=0;j<4;j++){
+      c.rotate(tau/4);
+      shape(c,'#8993ac',-7,7,-4,14,4,14,7,7);
+      shape(c,glow,-3,10,0,17,3,10);
+    }
+    disk(c,0,0,5+2*Math.sin(m.age*.23),glow);
+    if(m.fuse){
+      c.strokeStyle='#ff385f';c.lineWidth=2;c.beginPath();
+      c.arc(0,0,68,0,tau*m.fuse/18);c.stroke();
+    }
+    c.restore();
   }
   for(const m of z.smoke){
     for(let j=0;j<10;j++){
@@ -204,6 +263,6 @@ export function pirateStatus(c,z,w){
   c.fillStyle='#070a19eb';c.fillRect(-156,0,312,30);
   c.fillStyle='#ff9f54';c.fillRect(-150,18,300*e.health/e.maxHealth,4);
   c.fillStyle='#70dcff';c.fillRect(-150,24,300*(e.shieldHealth||0)/700,2);
-  c.fillStyle='#fff3de';c.fillText(e.lang?'LANG   /   '+(e.repairing?'REPAIRING':e.shift?'CLOAKED':z.escape>=330?'OPEN SPACE':z.escape?'BREAKOUT':'THE CHAMBER'):'VALE   /   FIRST DISCIPLE',0,13);
+  c.fillStyle='#fff3de';c.fillText(e.lang?'LANG   /   '+(e.repairing?'REPAIRING':e.shift?'CLOAKED':z.escape>=330?'OPEN SPACE':z.escape?'BREAKOUT':'THE CHAMBER'):'SAX   /   '+(e.drain?'BOOST DRAIN':'CANNON')+'   +'+Math.round(100*e.power)+'%',0,13);
   c.restore();
 }

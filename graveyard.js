@@ -126,11 +126,11 @@ function mistTurn(y,hurt){
   const d=distance(m,q),angle=Math.cos(aim(m,q)-m.gap);
   const inBand=Math.abs(d-m.radius)<(m.raj?12:23);
   // Raj leaves two opposite escape lanes and a clear space near the source.
-  const exposed=m.raj?d>38&&Math.abs(angle)<Math.cos(m.halfGap):angle<Math.cos(m.halfGap);
+  const exposed=m.raj?d>38&&d<=180&&Math.abs(angle)<Math.cos(m.halfGap):angle<Math.cos(m.halfGap);
   if(!m.hit&&m.age>m.delay&&inBand&&exposed&&canHit(q)){
     hurt(m.raj?8:12,false,true,m);m.hit=true;y.mistSlow=m.raj?24:55;
   }
-  if(m.radius>Math.hypot(s.canvas.width,s.canvas.height)+30)y.mist=null;
+  if(m.raj?m.radius>=180:m.radius>Math.hypot(s.canvas.width,s.canvas.height)+30)y.mist=null;
 }
 function rangiGuard(y,hook,t){
   const phase=(t-1)%210;

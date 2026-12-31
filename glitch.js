@@ -9,7 +9,7 @@ const rocketNames=['','Rocket','Twin rockets','Homing twins'];
 export function gunName(){return gunNames[wingman().ranks[0]];}
 
 export const orders=[
-  {name:'Flank',color:'#ffb25a',desc:'Glitch attacks from the side. Call back for ammo.',
+  {name:'Flank',color:'#ffb25a',desc:'Glitch flanks. Heavy loadouts slow you. Recall for ammo.',
    nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst'],
      ['Enhance Systems','Fly faster, reload sooner and speed up bullets'],['Point defence','Hold: block shots more often']]},
   {name:'Tesla',color:'#56f5d5',desc:'Panels closed? Recall for 50 boost.',
@@ -96,8 +96,8 @@ const limit=(x,max)=>Math.max(20,Math.min(max-20,x));
 function point(o,a,d){
   return {x:limit(o.x+d*Math.cos(a),s.canvas.width),y:limit(o.y+d*Math.sin(a),s.canvas.height)};
 }
-function move(goal,speed){
-  const g=s.goldStar,u=Math.min(1,speed/(distance(g,goal)||1));
+function move(goal,speed,g=s.goldStar){
+  const u=Math.min(1,speed/(distance(g,goal)||1));
   g.x+=(goal.x-g.x)*u;g.y+=(goal.y-g.y)*u;
 }
 // The docking point moves with the hull. Only attach once Glitch reaches it.
@@ -145,7 +145,7 @@ function notice(message){
 }
 function fire(o,a,damage,color,extra={}){
   s.pushBullet({x:o.x,y:o.y,dx:14*Math.cos(a),dy:14*Math.sin(a),
-    owner:'player',drone:true,glitchShot:true,size:7,color,damage,...extra});
+    owner:'player',glitchShot:true,size:7,color,damage,...extra});
 }
 
 export function recallReady(){
@@ -162,7 +162,7 @@ export function orderStatus(){
   if(!k)return orderName();
   const w=k.wingman,t=s.frameCount;
   if(!s.goldStar.alive||s.run.empUntil>t)return 'Offline';
-  if(s.player.voltronMode)return 'Fusion';
+  if(s.player.voltronMode)return k.id===0?['','Saturation','Fast Attack','Autonomous Ghost'][k.ultimate?.n||1]:'Fusion';
   if(w?.tow)return 'Towing';
   if(k.id===0){
     if(guard)return k.docked?'Hold':'Returning';
@@ -244,8 +244,8 @@ export function armed(){
   const k=s.run.kit;
   return k?.id!==0||(deployed()&&wingman().ammo>0);
 }
-function burst(w,e){
-  const g=s.goldStar,t=s.frameCount;
+function burst(w,e,g){
+  const t=s.frameCount;
   const gun=w.ranks[0],rack=w.ranks[1];
   const a=Math.atan2(e.y-g.y,e.x-g.x);
   if(w.ammo&&t>=w.next){
@@ -293,8 +293,8 @@ export function coverFire(){
   w.intercept={x:hit.x,y:hit.y,t};
   s.run.kit.effects.push({...w.intercept,r:19,color:orders[k.id].color});
 }
-function flank(w,target){
-  const p=s.player,g=s.goldStar;
+export function flank(w,target,g=s.goldStar){
+  const p=s.player;
   // Stick to the same enemy so a closer passer-by cannot pull Glitch off its flank.
   const old=w.lock;
   if(!old||old.health<=0||old.shift||old.releasing||old.flyby||old.entry||
@@ -327,8 +327,8 @@ function flank(w,target){
     const retreat=point(e,away,radius);
     if(distance(retreat,e)>d+8)goal=retreat;
   }
-  move(goal,8);
-  if(distance(g,p)>40&&distance(g,e)<=radius+85)burst(w,e);
+  move(goal,8,g);
+  if(distance(g,p)>40&&distance(g,e)<=radius+85)burst(w,e,g);
 }
 export function deploy(e){
   if(!available()||s.run.guard)return;

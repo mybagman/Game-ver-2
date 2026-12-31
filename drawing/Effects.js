@@ -1,3 +1,4 @@
+import {shape} from './ronin.js';
 import * as state from '../state.js';
 
 let tunnelCollisions = [];
@@ -23,6 +24,28 @@ export function drawTunnels() {
   }); 
 }
 
+function ordnance(c,l){
+  c.save();c.translate(l.x,l.y);c.rotate(Math.atan2(l.dy,l.dx));
+  if(l.art==='rocket'){
+    shape(c,'#ff6328',-5,-3,-21-Math.sin(state.frameCount)*4,0,-5,3);
+    shape(c,'#ffcf56',-7,-6,4,0,-7,6);
+    shape(c,'#edfaff',-6,-2,4,-2,9,0,4,2,-6,2);
+    c.fillStyle='#e53628';c.fillRect(2,-2,3,4);
+  }else if(l.art==='photon'){
+    for(const [r,color] of [[15,'#ff8d393b'],[9,'#ff7730'],[6,'#fffad6']]){
+      c.fillStyle=color;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();
+    }
+    c.rotate(state.frameCount*.14);c.strokeStyle='#ffe598';c.lineWidth=2;
+    c.beginPath();c.ellipse(0,0,13,5,0,0,Math.PI*2);c.stroke();
+  }else if(l.art==='laser'){
+    c.fillStyle='#1ce8ff';c.fillRect(-14,-2,19,4);
+    c.fillStyle='white';c.fillRect(-10,-1,15,2);
+  }else{
+    shape(c,'#fa2357',-21,-5,8,0,-21,5,-9,0);
+    shape(c,'#fff6ce',-7,-2,7,0,-7,2);
+  }
+  c.restore();
+}
 export function drawLightning() { 
   state.lightning.forEach(l => {
     if(l.wait>0){
@@ -44,6 +67,7 @@ export function drawLightning() {
       c.fillStyle='#fff4b3';c.fill();c.strokeStyle='#ff721b';c.lineWidth=2;c.stroke();
       c.restore();return;
     }
+    if(l.art)return ordnance(state.ctx,l);
     if(l.bondColor){
       const c=state.ctx;
       if(l.destination){

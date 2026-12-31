@@ -4,6 +4,7 @@ import { createExplosion } from './utils.js';
 
 // Mini-drones follow gold star and shoot at enemies
 export function spawnMiniDrone(goldStarX, goldStarY) {
+  if(state.run.kit?.id!==4)return;
   const angle = Math.random() * Math.PI * 2;
   const dist = 50;
   
@@ -40,6 +41,7 @@ export function spawnMiniDrone(goldStarX, goldStarY) {
 }
 
 export function updateMiniDrones() {
+  if(state.run.kit?.id!==4){state.miniDrones.length=0;return;}
   // Remove drones if gold star is dead
   if (!state.goldStar.alive) {
     state.miniDrones.forEach(drone => {
@@ -195,7 +197,7 @@ export function updateMiniDrones() {
 }
 
 export function drawMiniDrones(ctx) {
-  if (!state.miniDrones) return;
+  if(state.run.kit?.id!==4||!state.miniDrones)return;
   
   state.miniDrones.forEach(drone => {
     if (!drone.alive) return;

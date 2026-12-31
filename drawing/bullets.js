@@ -221,6 +221,17 @@ export function drawBullets() {
     const b = state.bullets[i];
     if (!b) continue;
 
+    if(b.seekerMine){
+      const c=state.ctx;
+      c.save();c.translate(b.x,b.y);c.rotate(b.age*.095);
+      c.beginPath();c.arc(0,0,8,0,7);c.fillStyle='#131d33';c.fill();
+      for(let j=0;j<4;j++){
+        c.rotate(Math.PI/2);c.fillStyle='#dfac67';c.fillRect(-3,-9,6,4);
+      }
+      c.fillStyle=b.armed?'#a6ffff':'#ffc035';
+      c.beginPath();c.arc(0,0,3+Math.sin(b.age*.24),0,7);c.fill();
+      c.restore();continue;
+    }
     if(b.ballistic&&!b.missile){
       drawSlug(state.ctx,b,Math.atan2(b.dy,b.dx),b.heavy||b.megaCannon);
       continue;
@@ -248,8 +259,9 @@ export function drawBullets() {
     if(b.missile){
       const c=state.ctx;
       c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.dy,b.dx));
+      if(b.heavyRocket)c.scale(1.55,1.55);
       c.fillStyle='#ff5e26';c.beginPath();c.moveTo(-4,-3);c.lineTo(-15-(state.frameCount%4),0);c.lineTo(-4,3);c.fill();
-      c.fillStyle='#ffcd4b';c.fillRect(-6,-4,4,8);
+      c.fillStyle=b.sideLaunch?'#74ecff':'#ffcd4b';c.fillRect(-6,-4,4,8);
       c.fillStyle='#fffada';c.beginPath();c.moveTo(-4,-2);c.lineTo(3,-2);c.lineTo(7,0);c.lineTo(3,2);c.lineTo(-4,2);c.fill();
       c.restore();continue;
     }

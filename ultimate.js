@@ -1,4 +1,6 @@
+import {saturation,startBattery} from './ordnance.js';
 import * as s from './state.js';
+import {drawWingman} from './drawing/wingman.js';
 import {mask,shape} from './drawing/ronin.js';
 
 export const tiers=['AI Contract','AI Fusion','True Fusion'];
@@ -8,7 +10,7 @@ export const lore=[
   'Human and superintelligence are 100% integrated, working as one.'
 ];
 export const effects=[
-  ['Autocannon pods','Four rotary guns and guided shells','Siege battery • explosive broadsides'],
+  ['Saturation • slow, unlimited siege and rockets','Fast Attack • speed and seeker mines','Autonomous Ghost • Glitch flanks and deploys turrets'],
   ['Capacitor wings','Twin piercing plasma arrays','Reactor core • piercing beams and plasma'],
   ['Armoured sponsons','Fortress guns and shield pulses','Siege ram • impact shockwaves and armour'],
   ['Phase blades','Mirrored crossfire and phasing','Phase echoes draw fire and crossfire'],
@@ -20,6 +22,7 @@ export const seconds=n=>8+4*n;
 export function launch(k,n){
   // In Commander tier three the pilot collision body follows Glitch. The station is scenery only.
   k.ultimate={n,age:0,x:s.player.x,y:s.player.y,bombers:[],volley:0};
+  if(k.id===0)startBattery(k,k.ultimate,s.player);
   if(k.id===4&&n===3){
     const p=s.player,g=s.goldStar;
     k.ultimate.hull={health:p.health,maxHealth:p.maxHealth,shieldHP:p.shieldHP,shieldOn:p.shieldOn};
@@ -51,17 +54,12 @@ export function barrage(k,a){
   };
   const rocket={missile:true,size:9,homing:n>1,homingStrength:.105,color:'#ffcc65'};
   const gun={color:'#fff1bc',size:4};
+  if(id===0)return saturation(u,a,volley);
   const beat=u.volley++;
   if(id===4){
     if(n===1||beat%3===0)volley(n===3?2:4,n===1?19:12,14,10,rocket,.08);
     if(n>1)volley(n===2?4:1,21,20,5,gun);
     return n===1?8:4;
-  }
-  if(id===0){
-    volley(n===2?4:2,14,21,7,gun);
-    if(n>1&&beat%4===0)volley(2,28,15,21,rocket);
-    if(n===3&&beat%5===0)volley(6,16,17,31,{heavy:true,plasma:true,aoeRadius:58,size:11},.10);
-    return n===3?3:4;
   }
   if(id===1){
     volley(n===2?4:2,15,18,13,{beam:true,pierces:3,size:9,emitter:'ionLaser'});
@@ -116,6 +114,87 @@ export function step(k,p,enemy,pulse){
   }
 }
 
+function batteryHull(c,n,t,open){
+  const ink='#080e1e',steel='#617891',silver='#dce8f2',amber='#ffbb46';
+  const panel=(color,...v)=>shape(c,color,...v);
+  const bar=(color,...v)=>{c.fillStyle=color;c.fillRect(...v);};
+  const disc=(color,x,y,r)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    panel(ink,0,-43,15,-21,30,-14,39,23,11,30,0,24);
+    panel(steel,0,-37,13,-16,24,-11,31,19,0,21);
+    panel('#9e382a',0,-28,11,-8,9,20,0,15);
+    panel(amber,3,23,12,22,8,34+3*Math.sin(t*.53));
+    c.translate(open*(n===3?9:5),0);
+    if(n===2){
+      // Swept launch rails and twin high-output drives.
+      panel(ink,4,-20,32,0,51,34,9,21);
+      panel('#ca4b2b',8,-12,30,3,45,29,9,13);
+      bar(ink,18,9,15,21);bar(steel,20,12,11,15);
+      panel('#48d8ff',19,28,32,28,26,47+5*Math.sin(t*.52));
+      panel('#f5ffff',22,28,29,28,26,40);
+    }
+    if(n===3){
+      panel(ink,0,-18,44,-26,51,11,38,27,0,19);
+      panel(steel,3,-16,40,-22,47,10,35,22,2,15);
+      bar(ink,35,-17,7,31);
+      for(let i=0;i<4;i++)bar(amber,36,i*7-15,5,4);
+      bar(silver,12,-42,2,34);bar(ink,10,-33,6,15);
+      disc(t%30<15?'#ff5837':silver,13,-42,3);
+      c.strokeStyle='#58edff';c.lineWidth=1.5;
+      c.beginPath();c.arc(13,-42,5+(t%30)*.4,-1.35,.22);c.stroke();
+    }
+    // Twin barrels on each side. Contract rotates the mounts aft.
+    c.save();c.translate(26,n===1?6:-6);c.rotate(n===1?open*Math.PI:0);
+    for(const x of [-4,4]){
+      const y=-35+(t%9<3?4:0);
+      bar(ink,x-3.5,y,7,36);bar(silver,x-1.7,y+2,3.4,27);
+      bar(amber,x-3,y+3,6,3);
+    }
+    bar(ink,-10,-12,20,23);bar(steel,-8,-9,16,13);
+    for(let i=0;i<3;i++)bar('#233451',-6,-7+i*4,12,2);
+    c.restore();
+    if(n<3){
+      disc(ink,11,4,12);disc('#a25227',11,4,10);
+      for(let j=0;j<8;j++){
+        const a=t*.065+j*Math.PI/4;disc(amber,11+7*Math.cos(a),4+7*Math.sin(a),1.8);
+      }
+      disc(silver,11,4,3);
+      c.save();c.translate(n===1?28:38,n===1?-20:2);
+      bar(ink,-7,-10,14,22);
+      for(const x of [-3,3]){
+        bar(silver,x-2,-7,4,14);panel('#ff6334',x-2,-7,x,-13,x+2,-7);
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  if(n===3){
+    panel(ink,0,-27,15,-2,11,18,-11,18,-15,-2);
+    panel('#7bdcff',0,-21,10,-3,0,2,-10,-3);
+    for(let j=0;j<3;j++)bar(amber,-7,6+j*4,14,2);
+  }else mask(c,0,n===1?-28:0,29,true);
+}
+function drawBattery(c,u){
+  for(const q of u.pods){
+    c.save();c.translate(q.x,q.y);c.rotate(q.heading);
+    const tint=q.glitch?'#69f3ff':'#ffba51';
+    shape(c,'#101629',-12,-6,-3,-12,8,-7,8,7,-3,12,-12,6);
+    c.fillStyle=tint;c.fillRect(-9,-5,4,10);
+    c.fillStyle='#d6e7fe';
+    if(q.gun>=6){
+      for(const y of [-5,2])c.fillRect(-1,y,13,4);
+    }else c.fillRect(0,-2,q.gun===5?19:13,4);
+    c.fillStyle='#617d99';c.beginPath();c.arc(0,0,5,0,7);c.fill();
+    c.restore();
+  }
+  const g=u.ghost;
+  if(g){
+    const angle=g.lock?Math.atan2(g.lock.y-g.y,g.lock.x-g.x)+Math.PI/2:0;
+    drawWingman(c,0,g.ranks,g.x,g.y,1.05,u.age,angle);
+  }
+}
+
 function station(c,id,t,r){
   const col=colors[id];
   c.save();c.rotate(t*.006);
@@ -134,6 +213,11 @@ function station(c,id,t,r){
 }
 export function hardware(c,id,n,t,u){
   const col=colors[id],open=u?1-Math.pow(1-clamp(u.age/28),3):1;
+  if(id===0){
+    batteryHull(c,n,t,open);
+    if(!u&&n===3)drawWingman(c,0,[2,3,3,3,3],-48,-35,.77,t,-.3);
+    return;
+  }
   if(id!==4){chassis(c,id,n,t,open);return;}
   if(n===3){
     if(!u)station(c,id,t,51);
@@ -169,6 +253,7 @@ export function core(c,id,n,t){
 export function foreground(c,k){
   const u=k?.ultimate;if(!u)return;
   c.save();
+  if(k.id===0)drawBattery(c,u);
   for(const d of u.echoes||[]){
     c.globalAlpha=.46;c.save();c.translate(d.x,d.y);c.rotate(s.player.rotation+Math.PI/2);
     chassis(c,3,u.n,u.age,1);c.restore();
@@ -203,17 +288,7 @@ function chassis(c,id,n,t,open){
     poly(steel,0,-30,15,-6,12,23,0,15);
     poly(glow,5,20,14,21,10,34+4*Math.sin(t*.4));
     c.translate(9*open,0);
-    if(id===0){
-      for(let i=0;i<n;i++){
-        c.save();c.translate(11+i*14,5*i);
-        c.fillStyle=ink;c.fillRect(-9,-23,18,46);
-        c.fillStyle=steel;c.fillRect(-6,-20,12,36);
-        c.fillStyle=light;c.fillRect(-3,-42+(t%8),6,27);
-        c.fillStyle=glow;
-        for(let j=0;j<4;j++)c.fillRect(-5,j*6-7,10,3);
-        c.restore();
-      }
-    }else if(id===1){
+    if(id===1){
       for(let j=0;j<n;j++){
         c.strokeStyle=j===0?light:glow;c.lineWidth=3;c.beginPath();
         c.ellipse(10,0,10+j*8,28+j*5,Math.sin(t*.08)*.32,0,Math.PI*2);c.stroke();

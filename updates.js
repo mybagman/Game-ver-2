@@ -1,3 +1,4 @@
+import {steerMine} from './ordnance.js';
 import {barrage} from './ultimate.js';
 import {bypassesShield} from './shields.js';
 import {recoveryRate} from './tesla.js';
@@ -109,7 +110,10 @@ export function updatePlayerMovement() {
       speedMultiplier = BOOST_SPEED_MULTIPLIER + .25*(state.player.speedLevel-1);
     }
     
-    if (state.player.voltronMode) speedMultiplier *= state.run.kit?.id===4?[1,.75,1,1.25][state.run.kit.ultimate?.n||1]:1.25;
+    if(state.player.voltronMode){
+      const k=state.run.kit,n=k?.ultimate?.n||1;
+      speedMultiplier*=k?.id===0?[1,.72,1.4,1][n]:k?.id===4?[1,.75,1,1.25][n]:1.25;
+    }
     speedMultiplier *= slowMultiplier*mobility()*(state.run.kit?.id===2&&pilot.dashing?.85:1);
     
     const effectiveSpeed = state.player.speed * speedMultiplier * (touch.move?.speed ?? 1);
@@ -418,7 +422,7 @@ export function handleShooting() {
     }
     if(trigger){
       // Independent rear guns cover the blind side, including outside the aura.
-      for(let i=0;i<state.run.rear;i++){
+      if(r.kit?.id!==0)for(let i=0;i<state.run.rear;i++){
         const angle=baseAngle+Math.PI+(i-(state.run.rear-1)/2)*.24;
         state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*10,dy:Math.sin(angle)*10,
           size:5,owner:'player',damage:8,color:'#68eaff',rear:true});
@@ -447,7 +451,8 @@ export function updateBullets() {
   let targets;
   state.filterBullets(b => {
     if(b.arc)return true; // Resolved along its entire length in the collision pass.
-    if(b.homing && b.owner==='player'){
+    const ejecting=b.sideLaunch&&++b.age<=3;
+    if((b.homing||b.seekerMine)&&!ejecting&&b.owner==='player'){
       // Share one snapshot across the volley. Keep missed lists lazy.
       if(!targets){
         targets=[];
@@ -458,10 +463,19 @@ export function updateBullets() {
       }
       let closest=null,best=Infinity,x=0,y=0;
       for(const e of targets){
+        if((b.seekerMine||b.sideLaunch)&&(e.entry||e.shift||e.flyby))continue;
         const dx=e.x-b.x,dy=e.y-b.y,d=dx*dx+dy*dy;
         if(d<best&&!b.missedEnemies?.includes(e)){closest=e;best=d;x=dx;y=dy;}
       }
-      if(closest&&best>0){
+      if(b.seekerMine){
+        if(!steerMine(b,closest,best))return false;
+      }else if(b.sideLaunch&&closest&&best>0){
+        // Turn even when the target is directly behind the launch tube.
+        const a=Math.atan2(b.dy,b.dx),delta=Math.atan2(y,x)-a;
+        const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+        const heading=a+Math.max(-.26,Math.min(.26,turn));
+        b.dx=10*Math.cos(heading);b.dy=10*Math.sin(heading);
+      }else if(closest&&best>0){
         if(best<6400&&x*b.dx+y*b.dy<0){
           (b.missedEnemies??=[]).push(closest);
         }else{

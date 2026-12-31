@@ -47,3 +47,11 @@ export function flight(b,speed,wave,span,frame){
   }
   return true;
 }
+
+// Five ranks per band. Utility, hull and Glitch purchases carry no weight.
+export function flankSpeed(k,r,p){
+  const load=k.mounts.length-1+k.mods.reduce((n,v)=>n+v,0)+p.megaCannonLevel+
+    r.twin+r.triple+r.quad+r.seeker+r.arc+r.plasma+r.repulsor+r.velocity+
+    r.crossfire+r.rear+r.gun+r.rapid;
+  return load<=5?1:load<=10?.95:load<=15?.90:.80;
+}
