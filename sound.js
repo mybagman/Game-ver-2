@@ -93,6 +93,7 @@ export function beginTitle(){
   if(touchAudio())loadVoices();
   else if(typeof window!=='undefined')unlock();
 }
+const defeatTheme=clipFor('SECOND WIND');
 const menuTheme=clipFor("RAIN CIRCUIT");
 let prologue=false, speaking=false;
 export function beginPrologue(){
@@ -233,7 +234,7 @@ function schedule() {
       overture(beat++,next);next+=.25;
       continue;
     }
-    if(mode!=='end'&&!tracks[track].failed)return;
+    if(mode==='defeat' ? !defeatTheme.failed : mode!=='end'&&!tracks[track].failed)return;
     playStep(beat,next);next+=step;beat=(beat+1)%512;
   }
 }
@@ -358,7 +359,7 @@ function loadClip(clip){
     .then(data=>context.decodeAudioData(data))
     .then(buffer=>{
       // A quick skip may finish decoding after the user has moved on.
-      if(clip===menuTheme&&title||clip===bossTheme||clip===ascent&&bossTheme.failed||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
+      if(clip===defeatTheme&&mode==='defeat'||clip===menuTheme&&title||clip===bossTheme||clip===ascent&&bossTheme.failed||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
       mix();
     })
     .catch(()=>{
@@ -390,12 +391,13 @@ function upcoming(){return tracks[(track+1)%tracks.length];}
 function mixScore(){
   const theme=bossTheme.failed?ascent:bossTheme;
   if(channels.music&&(mode==='battle'||boss))loadClip(theme);
-  const playlist=!title&&!prologue&&mode!=='end';
+  const defeated=mode==='defeat';
+  const playlist=!title&&!prologue&&!defeated&&mode!=='end';
   // Skip unavailable recordings without recursing when the device is offline.
   if(playlist&&!boss)for(let n=0;n<tracks.length&&tracks[track].failed;n++){
     track=(track+1)%tracks.length;
   }
-  const clip=title?menuTheme:boss&&!theme.failed?theme:playlist?tracks[track]:null;
+  const clip=defeated?defeatTheme:title?menuTheme:boss&&!theme.failed?theme:playlist?tracks[track]:null;
   if(paused||muted||!channels.music||!clip){stopRecording();return;}
   // If a boss arrives before decoding finishes, let the level keep playing.
   if(clip===theme&&!clip.buffer){loadClip(clip);return;}
@@ -420,7 +422,7 @@ function mixScore(){
     return;
   }
   const source=ac.createBufferSource(),gain=ac.createGain();
-  source.buffer=clip.buffer;source.loop=clip===theme||clip===menuTheme;
+  source.buffer=clip.buffer;source.loop=clip===theme||clip===menuTheme||clip===defeatTheme;
   if(source.loop&&clip.loopStart&&clip.buffer.duration>clip.loopStart){
     source.loopStart=clip.loopStart;
     source.loopEnd=Math.min(clip.loopEnd,clip.buffer.duration);
@@ -472,7 +474,11 @@ export function scene(name,stage) {
     bossTheme=selected;
   }
   boss=inBattle;
+  const leavingDefeat=mode==='defeat'&&name!=='defeat';
   mode=name;mix();engine(false);
+  if(leavingDefeat){
+    defeatTheme.buffer=null;defeatTheme.offset=0;defeatTheme.failed=false;
+  }
 }
 // Thrust is an ignition transient with a falling air tail. No sustained oscillator.
 let thrust=0, heading=null, lastBank=0;

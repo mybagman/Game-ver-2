@@ -130,7 +130,7 @@ export function gameLoop(now) {
       state.run.loss=null;
       if(!state.player.lives){
         state.setLastDeathWave(state.wave);state.setGameOver(true);
-        scene('end');sfx('loss');saveHighScoresOnGameOver();showGameOverUI();touchFrame();
+        scene('defeat');sfx('loss');saveHighScoresOnGameOver();showGameOverUI();touchFrame();
         return;
       }
       respawnPlayer();
@@ -250,7 +250,7 @@ export function gameLoop(now) {
   const isGameOver = (typeof state.getGameOver === 'function') ? state.getGameOver() : Boolean(state.gameOver);
   if (isGameOver) {
     touchFrame();
-    scene('end'); sfx(victory?'win':'loss');
+    scene(victory?'end':'defeat'); sfx(victory?'win':'loss');
     try {
       if (state.ctx && state.canvas) {
         state.ctx.save();
