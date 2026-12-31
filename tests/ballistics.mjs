@@ -8,6 +8,7 @@ import {wingman} from '../glitch.js';
 import {activateVoltron,updateVoltron,deactivateVoltron} from '../voltron.js';
 import {updateBullets,handleShooting} from '../updates.js';
 import {checkBulletCollisions} from '../collisions.js';
+import {belt} from '../asteroid.js';
 s.setCanvas({width:960,height:540});
 const up=-Math.PI/2;
 function start(id=0){
@@ -58,6 +59,29 @@ s.clearBullets();s.run.rear=1;specialtyTick();
 const mine=s.bullets.find(b=>b.seekerMine);assert(mine.dy>0);
 for(let i=0;i<90;i++){updateBullets();checkBulletCollisions();}
 assert(mine.armed&&s.enemies[0].health<10000);
+// No targets: every mine survives to overlap the next salvo. Lang's field
+// is independent, and the ship and Glitch keep sharing slots after fusion.
+const seekers=()=>s.bullets.filter(b=>b.seekerMine);
+for(const n of [2,3]){
+  k=start();s.run.fusion=n;s.run.rear=3;
+  s.run.belt=belt();
+  for(let i=0;i<5;i++)s.run.belt.mines.push({x:50+i*40,y:70,age:90});
+  assert(activateVoltron());
+  for(let tick=1;tick<=193;tick++){
+    advance();
+    const live=seekers();
+    assert(live.length<=5);
+    if(tick===1)assert.equal(live.length,4);
+    if(tick===49)assert.equal(live.filter(b=>b.glitchShot).length,n===3?1:0);
+    if(tick>=97)assert.equal(live.length,tick>150&&tick<193?3:5);
+    if(tick===150)for(const b of live.slice(0,2))b.age=270;
+  }
+  assert.equal(seekers().filter(b=>b.age===1).length,2);
+  deactivateVoltron();advance();assert.equal(seekers().length,5);
+  seekers()[0].age=270;advance();assert.equal(seekers().length,4);
+  advance();assert.equal(seekers().length,5);
+  assert.equal(s.run.belt.mines.length,5);
+}
 k=start();buy('Arc caster');
 for(let i=0;i<4;i++)s.enemies.push(foe(460+i*105,210));
 s.pushLightning({x:468,y:212,dx:1,dy:0});s.pushLightning({x:30,y:30,dx:1,dy:0});

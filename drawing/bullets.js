@@ -1,3 +1,4 @@
+import {shape} from './ronin.js';
 import * as state from '../state.js';
 
 // Helper: draw a soft glowing trail for a bullet (if bullet has trail[]), otherwise just a subtle glow behind it.
@@ -216,22 +217,55 @@ export function drawSlug(c,b,angle,heavy=false){
   c.beginPath();c.moveTo(length*.25,-r);c.lineTo(length*.67,0);c.lineTo(length*.25,r);c.fill();
   c.restore();
 }
+function beacon(c,r,color){
+  c.fillStyle=color;c.beginPath();c.arc(0,-15,r,0,Math.PI*2);c.fill();
+}
+export function drawBuoy(c,m){
+  const friendly=m.owner==='player',tau=Math.PI*2;
+  c.save();c.translate(m.x,m.y);
+  if(friendly){
+    c.scale(.72,.72);
+    if(m.armed){
+      c.save();c.rotate(Math.atan2(m.dy,m.dx));
+      shape(c,'#33cdff94',-5,-5,-31,0,-5,5);
+      shape(c,'#caffff',-6,-2,-23,0,-6,2);
+      c.restore();
+    }
+  }else if(m.fuse){
+    c.strokeStyle='#ff385f';c.lineWidth=2;c.beginPath();
+    c.arc(0,0,68,-tau/4,tau*(m.fuse/18-.25));c.stroke();
+  }
+  // Keep the beacon upright, even while the mine drifts into position.
+  c.rotate(.1*Math.sin(m.age*.065));
+  const ink='#100f22',armed=friendly?m.armed:m.age>50;
+  const paint=friendly?'#137dfa':m.fuse?'#ff2040':'#ff751b';
+  const lamp=friendly?(armed?'#51ffff':'#38afff'):(armed?'#ff2648':'#ffca38');
+  const pulse=.5+.5*Math.sin(m.age*(m.fuse ? .95 : .17));
+  const r=(m.fuse?18:10)+6*pulse;
+  const halo=c.createRadialGradient(0,-15,2,0,-15,r);
+  halo.addColorStop(0,lamp+'ec');halo.addColorStop(1,lamp+'00');
+  beacon(c,r,halo);
+  // Keel, reflective mast, flared float and retroreflective waterline.
+  shape(c,ink,-5,9,5,9,3,19,-3,19);
+  c.fillStyle='#bedfff';c.fillRect(-1.5,12,3,5);
+  shape(c,ink,-9,-1,-5,-14,5,-14,9,-1);
+  shape(c,friendly?'#6de5ff':'#ffcb54',-7,-2,-3,-13,3,-13,7,-2);
+  shape(c,ink,-4,-3,0,-11,4,-3);
+  shape(c,ink,-16,2,-9,-5,9,-5,16,2,12,10,6,14,-6,14,-12,10);
+  shape(c,paint,-13,3,-8,-3,8,-3,13,3,10,9,5,12,-5,12,-10,9);
+  shape(c,friendly?'#a6fcff':'#ffed99',-13,3,-8,-3,8,-3,10,-1,-6,-1,-9,3);
+  shape(c,friendly?'#2044ae':'#a62928',-10,8,10,8,5,12,-5,12);
+  shape(c,'#ffffff',-14,3,14,3,12,7,-12,7);
+  beacon(c,5.5,ink);beacon(c,4.3,lamp);
+  beacon(c,m.fuse?3.8:1.4+1.5*pulse,friendly?'#eeffff':'#fffde5');
+  c.restore();
+}
 export function drawBullets() {
   for (let i = 0; i < state.bullets.length; i++) {
     const b = state.bullets[i];
     if (!b) continue;
 
-    if(b.seekerMine){
-      const c=state.ctx;
-      c.save();c.translate(b.x,b.y);c.rotate(b.age*.095);
-      c.beginPath();c.arc(0,0,8,0,7);c.fillStyle='#131d33';c.fill();
-      for(let j=0;j<4;j++){
-        c.rotate(Math.PI/2);c.fillStyle='#dfac67';c.fillRect(-3,-9,6,4);
-      }
-      c.fillStyle=b.armed?'#a6ffff':'#ffc035';
-      c.beginPath();c.arc(0,0,3+Math.sin(b.age*.24),0,7);c.fill();
-      c.restore();continue;
-    }
+    if(b.seekerMine){drawBuoy(state.ctx,b);continue;}
     if(b.ballistic&&!b.missile){
       drawSlug(state.ctx,b,Math.atan2(b.dy,b.dx),b.heavy||b.megaCannon);
       continue;

@@ -7,6 +7,7 @@ export function setCanvas(c) { canvas = c; }
 export function setCtx(c) { ctx = c; }
 
 export let cloudParticles = [];
+export const mineLimit=5; // Per side. Glitch shares the player's slots.
 export let bullets = [];
 export let enemies = [];
 export let diamonds = [];

@@ -1,3 +1,4 @@
+import {drawBuoy} from './bullets.js';
 import * as s from '../state.js';
 import {shape} from './ronin.js';
 import {clamp} from '../asteroid.js';
@@ -231,36 +232,6 @@ function fighter(c,e){
   }
   c.restore();
 }
-function buoy(c,m){
-  c.save();c.translate(m.x,m.y);
-  if(m.fuse){
-    c.strokeStyle='#ff385f';c.lineWidth=2;c.beginPath();
-    c.arc(0,0,68,-tau/4,tau*(m.fuse/18-.25));c.stroke();
-  }
-  // Keep the beacon upright, even while the mine drifts into position.
-  c.rotate(.1*Math.sin(m.age*.065));
-  const ink='#100f22',armed=m.age>50;
-  const paint=m.fuse?'#ff2040':'#ff751b',lamp=armed?'#ff2648':'#ffca38';
-  const pulse=.5+.5*Math.sin(m.age*(m.fuse ? .95 : .17));
-  const r=(m.fuse?18:10)+6*pulse;
-  const halo=c.createRadialGradient(0,-15,2,0,-15,r);
-  halo.addColorStop(0,lamp+'ec');halo.addColorStop(1,lamp+'00');
-  disk(c,0,-15,r,halo);
-  // Keel, reflective mast, flared float and retroreflective waterline.
-  shape(c,ink,-5,9,5,9,3,19,-3,19);
-  c.fillStyle='#bedfff';c.fillRect(-1.5,12,3,5);
-  shape(c,ink,-9,-1,-5,-14,5,-14,9,-1);
-  shape(c,'#ffcb54',-7,-2,-3,-13,3,-13,7,-2);
-  shape(c,ink,-4,-3,0,-11,4,-3);
-  shape(c,ink,-16,2,-9,-5,9,-5,16,2,12,10,6,14,-6,14,-12,10);
-  shape(c,paint,-13,3,-8,-3,8,-3,13,3,10,9,5,12,-5,12,-10,9);
-  shape(c,'#ffed99',-13,3,-8,-3,8,-3,10,-1,-6,-1,-9,3);
-  shape(c,'#a62928',-10,8,10,8,5,12,-5,12);
-  shape(c,'#ffffff',-14,3,14,3,12,7,-12,7);
-  disk(c,0,-15,5.5,ink);disk(c,0,-15,4.3,lamp);
-  disk(c,0,-15,m.fuse?3.8:1.4+1.5*pulse,'#fffde5');
-  c.restore();
-}
 export function pirateFleet(c,z){
   c.save();
   const sax=z.disciple;
@@ -287,7 +258,7 @@ export function pirateFleet(c,z){
     }
   }
   c.restore();
-  for(const m of z.mines)buoy(c,m);
+  for(const m of z.mines)drawBuoy(c,m);
   c.restore();
 }
 export function pirateStatus(c,z,w){

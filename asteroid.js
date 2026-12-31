@@ -49,7 +49,7 @@ export function disciplePass(){
   return false;
 }
 function mine(z,e){
-  if(z.mines.length>=5)return;
+  if(z.mines.length>=s.mineLimit)return;
   const a=angle(e,s.aimTarget());
   z.mines.push({x:e.x,y:e.y,dx:Math.cos(a)*1.8,dy:Math.sin(a)*1.8,age:0});
 }

@@ -49,7 +49,7 @@ function ship(){
     ['Shield battery',[40,70,105],r,'shield',n=>shieldGain()*n+' shield/wave. Bomb fires on shield break.',null,()=>{
       p.maxShieldHealth+=shieldGain();p.shieldHealth+=shieldGain();p.shieldActive=true;
     }],
-    r.kit?.id===0?['Seeker mines',[35,65,100],r,'rear',n=>'Drop a rear mine every '+(4-n*.75)+'s. It hunts nearby enemies.']:
+    r.kit?.id===0?['Seeker mines',[35,65,100],r,'rear',n=>'Rear homing mine every '+(4-n*.75)+'s. Max '+s.mineLimit+' including Glitch.']:
     ['Rear guns',[35,65,100],r,'rear',n=>['','Single','Twin','Triple'][n]+' shot behind your aim while firing.'],
     ['EMP blast',[25,35,65],p,'empLevel',n=>'Auto EMP. Slow '+(30+n*10)+'% for '+(1+n)+'s in '+(55+25*n)+'px.'],
     ['Speed boost',[20,30,55],p,'speedLevel',n=>(touch.enabled?'Tap Boost':'B')+' while moving. '+(1.75+.25*n)+'x speed, 0.4s protection, 12 charge.'],
