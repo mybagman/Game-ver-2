@@ -121,6 +121,16 @@ export function aim(){
       if(e.partType==='core'&&e.parts.some(part=>part.health>0))continue;
       let x=e.x-s.player.x,y=e.y-s.player.y;
       const d=x*x+y*y;
+      if(e.emplacement&&!visible(e))continue;
+      if(s.run.belt&&e.escort&&e.broken){
+        const lead=Math.min(16,Math.sqrt(d)/(s.run.kit?.id===1?18:10+2*s.run.velocity));
+        x+=(e.flockX||0)*lead;y+=(e.flockY||0)*lead;
+      }
+      if(e.raider&&e.flightX!=null){
+        const lead=Math.min(24,Math.sqrt(d)/(s.run.kit?.id===1?18:10+2*s.run.velocity));
+        x+=lead*Math.max(-5,Math.min(5,e.flightX));
+        y+=lead*Math.max(-5,Math.min(5,e.flightY));
+      }
       if(e.servo&&!e.arm){
         // Lead the rotating wrist through the slow field.
         const a=pair.clock*.012+e.side*Math.PI/2+.012*(Math.sqrt(d)/10+6);

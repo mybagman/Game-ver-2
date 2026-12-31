@@ -1,3 +1,4 @@
+import {belt,disciplePass,chamber} from './asteroid.js';
 import {approachBoss} from './encounter.js';
 import {friendsTurn,fateTurn} from './lunar.js';
 import {bankDrops} from './goldstar.js';
@@ -82,6 +83,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   const r=state.run;
   state.filterPowerUps(p=>p.type!=='combat');
   startFlight();
+  r.belt=waveIndex===4?belt():null;
   r.impactReady=0;r.yard=waveIndex===3?{tick:0,scrap:[],energy:0}:null;
   r.arrival=null;r.trio=null;r.empUntil=0;r.surgeReady=0;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);
@@ -242,9 +244,9 @@ function missionTick(){
   }
   const next=r.pending[0],now=state.frameCount;
   if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
-  const active=state.enemies.length+state.tanks.length+state.walkers.length+state.mechs.length;
+  const active=(r.belt?state.enemies.filter(e=>!e.emplacement).length:state.enemies.length)+state.tanks.length+state.walkers.length+state.mechs.length;
   const hold=next.group.flight===8&&next.at<=now&&
-    ((state.wave===3&&crewPass())||(state.wave===1&&interception())||(state.wave===2&&friendsTurn()));
+    ((state.wave===4&&disciplePass())||(state.wave===3&&crewPass())||(state.wave===1&&interception())||(state.wave===2&&friendsTurn()));
   if(hold||next.at<=now && active>=(next.group.escorts?4:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
     r.stageStart++;
@@ -259,7 +261,7 @@ function missionTick(){
       if(state.wave===0&&sector===2){r.sector=sector;return r.pending.length>0;}
       r.sector=sector;
       const climb=['','ŌTAUTAHI  /  CHRISTCHURCH','PACIFIC OCEAN','ATMOSPHERIC ASCENT'];
-      const route=state.wave===3?['SCRAP FIELD','BREAKERS’ YARD','SHATTERED KEEL','WARSHIP GRAVE']:state.wave===2?['LOW EARTH ORBIT','CISLUNAR SPACE','LUNAR TRANSFER','LUNAR ORBIT']:state.wave===1?['','POLAR STORM','RELAY WRECKAGE','HIGH ORBIT']:['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
+      const route=state.wave===4?['ASTEROID TRAIL','OUTER CRUST','THE BREACH','INNER PASSAGE']:state.wave===3?['SCRAP FIELD','BREAKERS’ YARD','SHATTERED KEEL','WARSHIP GRAVE']:state.wave===2?['LOW EARTH ORBIT','CISLUNAR SPACE','LUNAR TRANSFER','LUNAR ORBIT']:state.wave===1?['','POLAR STORM','RELAY WRECKAGE','HIGH ORBIT']:['','OUTER PATROL','INTERCEPTION','COMMAND GUARD'];
       r.notice=(state.wave===0?climb:route)[sector]+'    /    '+(sector+1)+' OF 4';
       r.until=now+145;
 
@@ -591,11 +593,13 @@ export function tryAdvanceWave() {
     engine(false);
     return;
   }
+  if(state.run.belt?.lang&&!state.run.belt.finished)return;
   const allEnemiesClear = state.enemies.length === 0 && state.diamonds.length === 0 && state.tunnels.length === 0 && 
                           state.tanks.length === 0 && state.walkers.length === 0 && state.mechs.length === 0;
 
   if (allEnemiesClear && !state.waveTransition) {
     if(state.player.health<=0||state.frameCount<state.run.clearAt) return;
+    if(state.run.belt&&!state.run.deployed){chamber();return;}
     if(state.run.chapter&&!state.run.deployed){arrive();return;}
     if (state.run.objective?.hp>0) state.run.cash+=80;
     state.run.objective=null;

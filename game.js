@@ -1,3 +1,4 @@
+import {asteroidSky,pirateFleet,pirateStatus} from './drawing/asteroid.js';
 import {specialtyTick,drawSpecialty} from './specialty.js';
 import {chaseSky} from './drawing/descent.js';
 import {drawRegions} from './patrol.js';
@@ -285,7 +286,8 @@ export function renderFrame(hud=true) {
   const squad=run.squad;
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
   const chase=run.pair?.page.id===0?run.pair.chase:0;
-  if(!chase||chase<260)
+  if(run.belt)asteroidSky(ctx,run.belt,canvas.width,canvas.height);
+  else if(!chase||chase<260)
     scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0,run.scenery);
   if(chase)chaseSky(ctx,canvas.width,canvas.height,chase,run.scenery);
   if(wave===11||wave===12)drawReentryEffects();
@@ -307,6 +309,7 @@ export function renderFrame(hud=true) {
   drawRegions(ctx);
   radioPanel(ctx,canvas.width,canvas.height);
   drawBursts(ctx);
+  if(run.belt)pirateFleet(ctx,run.belt);
   // 5) Enemies / bullets / dropships / mechs / tanks / walkers
   if (typeof drawEnemies === 'function') {
     try { drawEnemies(state.enemies,hud); } catch (e) {}
@@ -392,6 +395,7 @@ export function renderFrame(hud=true) {
     try { drawUI(); } catch (e) {}
   }
   
+  if(run.belt)pirateStatus(ctx,run.belt,canvas.width);
   // 9.5) Voltron UI overlay
   try {
     drawVoltronUI(state.ctx);

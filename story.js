@@ -6,7 +6,7 @@ export const pages=[
 ['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','I can feel the evil in my heart awakening.','Glasses protects Brock. Take out the lenses.','The glare fades. A hidden relay comes into view.'],
 ['Threads of home','H','Pin','Denial','H and her friends guard the route to the Moon. Release thrust early to coast.','Who invades my fortress!','Break Pin’s threads. Fire when the red field falls.','Pin caught a transmission. A girl counting to nine.'],
 ['Spacecraft Graveyard','Kharn','Claw','Crusher','We are entering a ship graveyard. Watch out for floating debris.','I know every inch of this wreck.','Keep clear of Claw. Break the plates between throws.','Beneath the armour we find a lifeboat beacon. Dock Nine.'],
-['The empty berth','Orrin Fox','Harbour chain','Anchor pull','An empty lifeboat drifts past us. Dock Nine is burnt into its hull.','I hauled that boat out myself. Where were you?','Thrust away from the anchor before it collapses.','A name is scratched inside. Kestrel.'],
+['Journey through the Asteroid','Lang','Smoke screen','Ghost wing','Lang trained these pirates to hate AI. They fly by hand, in formation.','I am unrelenting.','His projections hit at half strength. Keep pressure on him to stop repairs.','Get my people out. Leave me the sky.'],
 ['Red knuckles','Rin Okada','Sun Gauntlet','Solar lance','Vesper’s vanguard turns to face us. One pilot drops her guns.','Ten years in the ring. I only need one clean hit.','Dodge the charge. Fire while Rin brakes.','Rin opens a channel. Elias lost his daughter at Dock Nine.'],
 ['Black box','Jules Aran','Spool earring','Playback','We intercept the order to seal the dock. The signature is missing.','I learnt every voice on that tape. Even yours.','The second burst repeats the first aim. Keep moving.','My own voice comes back. I was begging them to open it.'],
 ['Borrowed faces','Asha Noor','Echo Prism','Triplicate','Three identical ships answer our hail in one voice.','This prism remembers Mum. Can your mask do that?','Shoot the solid prism among the echoes.','Two faces fade. Asha transmits a family photo.'],
@@ -171,7 +171,7 @@ export function portrait(c,{id,color},t,mood){
   if(id===0)return julius(c,color,mood);
   if(id===33){c.translate(-480,-215);admiral(c,t);return;}
   const ink='#100e22',skin=['#f6ab77','#bd684c','#904e44','#ffd6af'][id%4];
-  const hair=['#392848','#cf5342','#222543','#a7c8df','#5a3143','#18465c'][id%6];
+  const hair=id===4?'#c5cbd2':['#392848','#cf5342','#222543','#a7c8df','#5a3143','#18465c'][id%6];
   const p=(...v)=>shape(c,...v);
   p(ink,-235,180,-185,96,-70,62,60,60,214,99,264,180);
   p('#30344e',-230,176,-170,104,-86,80,-16,156,105,71,193,105,245,176);
@@ -215,6 +215,18 @@ export function portrait(c,{id,color},t,mood){
     for(const x of [-1,1]){
       c.save();c.scale(x,1);p(hair,80,-98,151,-52,128,18,181,105,106,49,89,80);
       p(color,90,-66,134,-41,110,26);c.restore();
+    }
+  }
+  if(id===4){
+    p('#818a99',-79,9,-44,57,-6,75,51,45,76,9,63,72,5,129,-56,94);
+    p(hair,-68,39,-8,82,59,46,31,99,1,128,-41,92);
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      p('#ecedf0',0,36,37,45,56,69,9,52,0,46);
+      p('#f6f1dd',7,-16,55,-43,79,-40,21,-12);
+      p('#854845',18,13,68,0,51,12);
+      p('#854845',8,-43,52,-56,14,-49);
+      c.restore();
     }
   }
   if(id%3===0)p('#932e47',-57,-54,-35,13,-21,49,-28,45);

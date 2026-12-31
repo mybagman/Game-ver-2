@@ -1,5 +1,6 @@
 import {jammed,lost,lockTarget} from './subterfuge.js';
 import {updatePatrols} from './patrol.js';
+import {beltTurn} from './asteroid.js';
 import {yardTurn} from './graveyard.js';
 function hullContact(e){
   const p=state.player,r=state.run;
@@ -1053,7 +1054,7 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
-    if(jammed(e))return true;
+    if(e.raider||jammed(e))return true;
     if(e.sawDrone||e.operator||e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
     if(e.entry){flyIn(e);return true;}
     if(e.escort||e.attachedTo||e.type==='battery')return true;
@@ -1164,11 +1165,12 @@ export function updateEnemies() {
     return true;
   });
 
-  if(state.wave<4)updatePatrols();
+  if(state.wave<=4)updatePatrols();
+  if(state.run.belt)beltTurn(applyPlayerDamage);
   updatePair(applyPlayerDamage);
   if(state.wave===3)yardTurn(applyPlayerDamage);
   for(const e of state.enemies){
-    if(e.health>0&&!jammed(e)&&!e.ramming&&!e.flyby&&!e.attachedTo&&!e.entry&&!e.gone)hullContact(e);
+    if(!(e.lang&&e.shift)&&e.health>0&&!jammed(e)&&!e.ramming&&!e.flyby&&!e.attachedTo&&!e.entry&&!e.gone)hullContact(e);
   }
   updateTanks();
   updateWalkers();

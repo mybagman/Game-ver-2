@@ -1,3 +1,4 @@
+import {rockHit,guideRocket} from './asteroid.js';
 import {damageType,drainShield,bypassesShield,shieldCost} from './shields.js';
 import {railWake} from './classActions.js';
 import {frontal,heavyDocked,cableHit} from './heavyGlitch.js';
@@ -72,8 +73,10 @@ export function updateLightning() {
     const factor=link*specialField(l);
     if(!factor)return false;
     if(l.destination)return advanceShell(l,factor);
+    if(l.seeking>0)guideRocket(l);
     const x0=l.x,y0=l.y;
     l.x += l.dx*factor; l.y += l.dy*factor;
+    if(state.run.belt&&rockHit(l))return false;
     if(state.run.yard&&coverAt(l))return false;
     if(mirrorHit(l,l.damage||15))return false;
     if(r.kit?.id===2&&cableHit(l,x0,y0))return false;
@@ -147,7 +150,7 @@ function createSparkEffect(x, y, count = 6) {
 
 // Helper function to apply knockback from repulsor bullets
 function applyKnockback(entity, bullet, force = 8) {
-  if (!bullet.repulsor || entity.servo || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
+  if (!bullet.repulsor || entity.raider || entity.servo || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
   
   const dx = entity.x - bullet.x;
   const dy = entity.y - bullet.y;
@@ -311,7 +314,7 @@ export function checkBulletCollisions() {
   }
   function checkStep(b,bi){
     const damage = getBulletDamage(b);
-    if(strikeStar(b)||hitWreck(b,b.heavy?damage*3:damage)){
+    if(rockHit(b)||strikeStar(b)||hitWreck(b,b.heavy?damage*3:damage)){
       applyPlasmaAOE(b);
       state.bullets.splice(bi,1);return;
     }
@@ -437,7 +440,7 @@ export function checkBulletCollisions() {
 
     if(state.bullets[bi]!==b)return;
     for (let ei = state.enemies.length-1; ei >= 0; ei--) {
-      const e = state.enemies[ei]; if (!e||b.struck?.has(e)) continue;
+      const e = state.enemies[ei]; if (!e||e.lang&&e.shift||b.struck?.has(e)) continue;
 
       if (e.type === "mother-core") {
         for (let ci = e.cores.length - 1; ci >= 0; ci--) {

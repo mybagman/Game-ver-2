@@ -804,6 +804,10 @@ export function damageEnemy(e,amount,weapon,shot){
   }
 }
 function resolveDamage(e,amount,shot,weapon){
+  if(e.lang){
+    if(e.shift)return;
+    e.lastHit=e.clock;e.repairing=false;
+  }
   const pierce=bypassesShield(weapon),energy=weapon==='energy';
   if(e.shieldActive&&e.shieldHealth>0){
     const hit=drainShield(e,'shieldHealth',amount,weapon);
@@ -884,6 +888,13 @@ function resolveDamage(e,amount,shot,weapon){
       e.health=e.maxHealth/2;e.awakened=true;e.guard=30;
       sfx('overdrive');
     }
+    return;
+  }
+  if(e.lang){
+    // Reserve the final hull segment for open space, even after a burst.
+    const exit=run.belt.escape;
+    const floor=exit>=330?0:e.maxHealth*.16;
+    e.health=Math.max(floor,e.health-amount);
     return;
   }
   if(!e.stage){e.health-=amount;return;}

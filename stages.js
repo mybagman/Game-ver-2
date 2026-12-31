@@ -30,7 +30,7 @@ export function planStage(index,wave){
   });
   const spacing=index===0?240:252;
   const schedule=[];
-  if(index<4){
+  if(index<=4){
     // Keep the original route, captain lessons and mid-boss beats. Fold the
     // other scheduled craft into the escort wing and retain their drop slots.
     flights.forEach((flight,i)=>{

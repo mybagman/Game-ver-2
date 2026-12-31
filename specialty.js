@@ -7,7 +7,7 @@ import {syncBattery,recoveryRate,energyPower,hullDocked} from './tesla.js';
 import {deploy,orderStatus,dockWingman,wingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
 import {arm,cool,recoil,finishReload} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
-import {commanderItems,fleet,blockShot,drawFleet} from './commander.js';
+import {respawnRate,commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
@@ -714,7 +714,7 @@ export function drawSpecialty(c,hud=true){
       'Barrier • Plates '+k.plates.filter(o=>o.hp>0).length+'/'+k.plates.length):
     k.id===3?'Beam '+(t<k.beamAt?Math.ceil((k.beamAt-t)/60)+'s':'ready')+
       ' • Save '+(t<k.saveAt?Math.ceil((k.saveAt-t)/60)+'s':'ready'):
-    (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.health>0&&!d.stowed).length+'/'+(k.fusionBay?.cap||k.fleet.length);
+    (k.formation||'Orbit')+' '+k.fleet.filter(d=>d.health>0&&!d.stowed).length+'/'+(k.fusionBay?.cap||k.fleet.length)+' • Rebuild '+Math.round(respawnRate(k)*100)+'%';
   c.font='bold 13px monospace';c.textAlign='center';
   const w=Math.min(290,s.canvas.width-12),x=s.canvas.width/2;
   c.fillStyle='#040d20dc';c.fillRect(x-w/2,139,w,20);

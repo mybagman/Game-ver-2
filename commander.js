@@ -63,7 +63,7 @@ export function commanderItems(k,row){
             if(d.health>0)d.health++;
           }
           if(id===14){
-            if(d.ready)d.ready=Math.max(s.frameCount,d.ready-60);
+            if(d.ready)d.ready=Math.max(s.frameCount,d.ready-60/(d.buildRate||1));
             if(d.remaining)d.remaining=Math.max(0,d.remaining-60);
           }
         }
@@ -209,16 +209,33 @@ function counterfire(k,active,enemy,t,shot,pulse){
 }
 // Both forms of a drone pay the same reconstruction cost. A mode switch
 // pauses unfinished work, including a completed build waiting for boost.
+// Measure work in base frames. A changing roster only affects unfinished work.
+// Temporary bonus drones cannot slow down the permanent fleet.
+export function respawnRate(k){
+  let alive=0,total=0;
+  for(const d of k.fleet){
+    if(d.bonus)continue;
+    total++;
+    if(d.health>0&&!d.stowed)alive++;
+  }
+  const fraction=alive/(k.fusionBay?.cap||(k.homeFleet?total:capacity(k))||1);
+  return fraction<=.25?1.5:fraction<=.5?1.25:fraction<=.75?1:.8;
+}
+function workLeft(d,t){
+  return Math.max(0,(d.ready-t)*(d.buildRate||1));
+}
 function pauseBuild(d,t){
-  if(d.ready){d.remaining=Math.max(0,d.ready-t);d.ready=0;}
+  if(d.ready){d.remaining=workLeft(d,t);d.ready=0;}
 }
 function rebuild(k,d,t){
-  const rank=mod(k,14),cost=14-3*rank;
-  if(!d.ready){
-    d.ready=t+(d.remaining??(330-60*rank));
+  const rank=mod(k,14),cost=14-3*rank,rate=k.buildRate;
+  if(!d.ready||d.buildRate!==rate){
+    const work=d.ready?workLeft(d,t):(d.remaining??(330-60*rank));
+    d.ready=t+work/rate;
+    d.buildRate=rate;
     d.remaining=null;
   }
-  if(t<d.ready||s.player.boostMeter<cost||s.player.voltronMode)return false;
+  if(t+1e-8<d.ready||s.player.boostMeter<cost||s.player.voltronMode)return false;
   s.player.boostMeter-=cost;
   d.ready=0;
   return true;
@@ -301,13 +318,15 @@ function launchFused(k,p,t,instant=false){
   let slot=k.fleet.findIndex(d=>d.health<=0);
   if(slot<0)slot=k.fleet.length;
   if(slot>=bay.cap)return;
-  if(slot<6){k.fleet[slot]=guardian(slot,p,t);bay.next=t+6;return;}
+  // The initial launch cadence stays fixed. Replacements use the active fleet rate.
+  const rate=slot<k.fleet.length?k.buildRate:1;
+  if(slot<6){k.fleet[slot]=guardian(slot,p,t);bay.next=t+6/rate;return;}
   const side=bay.side,a=p.rotation+(instant&&bay.n===2?(slot-17.5)*.1:0),dx=Math.cos(a),dy=Math.sin(a);
   const x=p.x+dx*18-dy*side*29,y=p.y+dy*18+dx*side*29;
   k.fleet[slot]={index:slot,slot,hunter:true,fused:true,role:6,team:0,
     health:4,maxHealth:4,x,y,flockX:dx*8-dy*side*4,flockY:dy*8+dx*side*4,
     heading:a,strikeAt:t+5,launched:t};
-  bay.side=-side;bay.next=t+launchDelay;
+  bay.side=-side;bay.next=t+launchDelay/rate;
   if(k.effects.length<20)k.effects.push({x,y,t,r:29,color:fusionColor});
 }
 function huntWing(k,g,t,speed,shot,pulse,fusedTarget){
@@ -371,6 +390,7 @@ export function productionWindow(k,t){
 }
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
+  k.buildRate=respawnRate(k);
   if(k.terminal?.length)guide(k,t,target,pulse);
   if(k.fusionBay){
     if(!g.alive||g.health<=0||s.run.empUntil>t)return;
@@ -412,6 +432,7 @@ export function fleet(k,p,t,shot,target,pulse){
   for(const d of k.fleet)if(d.stowed){
     Object.assign(d,{stowed:false,x:p.x,y:p.y,flockX:0,flockY:0,bankUntil:0});
   }
+  k.buildRate=respawnRate(k);
   const canBuild=s.run.guard&&k.docked&&!p.voltronMode&&!g.voltronMerged;
   const initial=!k.fleet.length;
   const active=k.drones??=[];
