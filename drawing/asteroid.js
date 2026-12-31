@@ -176,16 +176,96 @@ function gauntlet(c,e){
 function plating(c,e,copy){
   const y=33*Math.sin(s.frameCount*.036+e.heading);
   const g=c.createLinearGradient(-8,y-18,8,y+18);
-  g.addColorStop(0,copy?'#65c7fa':e.lang?'#b1cde4':'#ffb753');
-  g.addColorStop(.4,copy?'#b6faff':e.lang?'#e0f4ff':'#ffe6ac');
+  g.addColorStop(0,copy?'#65c7fa':e.lang?'#b7c3ba':'#ffb753');
+  g.addColorStop(.4,copy?'#b6faff':e.lang?'#fff4d7':'#ffe6ac');
   g.addColorStop(.5,'#ffffff');
-  g.addColorStop(.68,copy?'#4595d6':e.lang?'#7290b3':'#cd672e');
-  g.addColorStop(1,copy?'#91eaff':e.lang?'#cfecff':'#ffd882');
+  g.addColorStop(.68,copy?'#4595d6':e.lang?'#889893':'#cd672e');
+  g.addColorStop(1,copy?'#91eaff':e.lang?'#dae1d4':'#ffd882');
   return g;
 }
-function fighter(c,e){
+const fieldPaint={base:'#d9c389',olive:'#82894e',shade:'#414f38',stripe:'#f34f20',glass:'#ff9d28',light:'#ffefaa'};
+const echoPaint={base:'#acd5ea',olive:'#549fc3',shade:'#224e72',stripe:'#4ffaff',glass:'#54deff',light:'#deffff'};
+
+// Swing wings pivot under the engine shoulders. The roundel is on the port wing only.
+function swingWing(c,side,sweep,metal,paint){
+  const {base,olive,shade,stripe}=paint;
+  c.save();c.translate(13,-4);c.rotate(.08+.41*sweep);
+  shape(c,'#0a1120',-5,-11,4,-10,35,7,35,16,24,16,4,12,-5,14);
+  shape(c,base,-3,-9,4,-8,33,8,33,14,25,14,2,10,-3,11);
+  shape(c,olive,1,-8,14,-2,16,3,24,6,22,13,4,10);
+  shape(c,shade,2,6,17,9,25,14,3,11);
+  shape(c,metal,3,-9,33,8,32,10,11,-1,3,-4);
+  shape(c,'#fcffed',5,-8,24,2.5,18,.4,7,-5);
+  shape(c,stripe,25,4,31,7,29,14,23,13);
+  shape(c,'#fff9da',23,3,25,4,23,13,21,13);
+  if(side<0){
+    disk(c,14.5,5.5,4.3,'#182439');disk(c,14.5,5.5,3.1,'#fff8df');disk(c,14.5,5.5,1.9,stripe);
+  }else{
+    // Painted 05 marking, legible without loading a stencil font.
+    c.save();c.translate(11.5,1.6);c.rotate(.23);
+    c.strokeStyle='#172429';c.lineWidth=1.25;c.strokeRect(0,0,3,5);
+    shape(c,'#172429',9,-.6,9,.6,6,.6,6,1.8,9,1.8,9,5.6,4.8,5.6,4.8,4.4,7.8,4.4,7.8,3,4.8,3,4.8,-.6);
+    c.restore();
+  }
+  disk(c,32,9,1.45,'#f4ffff');
+  c.restore();
+}
+function interceptor(c,copy,sweep,metal){
+  const paint=copy?echoPaint:fieldPaint;
+  const {base,olive,shade,stripe,glass,light}=paint,ink='#0a1120';
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    swingWing(c,side,sweep,metal,paint);
+    // Clipped tailplanes, canted fins and paired ion nozzles.
+    shape(c,ink,8,9,17,14,29,27,29,35,10,30);
+    shape(c,olive,12,13,27,28,27,33,15,30);
+    shape(c,metal,15,14,27,27,27,30,17,21);
+    shape(c,stripe,23,25,26,28,26,32,22,31);
+    const jet=46+4*sweep+2.5*Math.sin(s.frameCount*.35+side);
+    shape(c,'#168bff88',6,30,20,30,17,42,13,jet+5,9,42);
+    shape(c,'#48edff',7,32,19,32,13,jet);
+    shape(c,'#f2ffff',9,32,17,32,13,jet-5);
+    shape(c,ink,5,-14,17,-19,21,-13,19,25,20,34,6,34);
+    shape(c,'#52677a',7,19,18,19,18,32,8,32);
+    shape(c,'#253245',14,19,18,19,18,32,14,32);
+    for(let i=0;i<3;i++){
+      c.fillStyle=metal;c.fillRect(8,22+i*3,10,1.4);
+    }
+    c.fillStyle='#93ffff';c.fillRect(8,31,10,2);
+    shape(c,metal,6,-12,16,-17,19,-12,18,19,7,23);
+    shape(c,ink,8,-11,16,-15,18,-10,9,-7);
+    shape(c,olive,8,-4,18,-8,17,13,13,20,7,18);
+    shape(c,shade,14,-6,18,-8,17,13,14,17);
+    shape(c,base,8,-4,14,5,13,9,8,6);
+    shape(c,'#c7ffff',11,-6,17,-8,16,-6,11,-5);
+    shape(c,shade,8,13,14,11,14,15,8,17);
+    shape(c,ink,14,4,17,7,21,28,16,25);
+    shape(c,metal,15,8,17,11,20,26,17,24);
+    shape(c,stripe,16,14,18,16,19,21,17,20);
+    c.restore();
+  }
+  // Long radar nose, anti-glare panel and a two-pane amber canopy.
+  shape(c,ink,0,-49,6,-35,9,-17,11,3,5,23,0,30,-5,23,-11,3,-9,-17,-6,-35);
+  shape(c,metal,0,-45,5,-31,8,-14,9,3,3,22,0,26,-3,22,-9,3,-8,-14,-5,-31);
+  shape(c,base,0,-36,5,-29,7,-12,8,2,0,22,-6,6,-5,-25);
+  shape(c,olive,1,-34,6,-23,8,3,2,21,-3,11,2,2,-1,-7);
+  shape(c,shade,-7,-6,0,0,7,-5,4,11,0,19,-4,10);
+  shape(c,'#243041',0,-46,4,-33,-4,-33);
+  shape(c,'#fcf8da',0,-45,-1,-34,-3,-34);
+  shape(c,ink,0,-32,5,-24,6,-11,3,-4,-3,-4,-6,-11,-5,-24);
+  shape(c,glass,0,-29,3,-23,4,-18,-4,-18,-3,-23);
+  shape(c,glass,-4,-16,4,-16,4,-11,2,-7,-2,-7,-4,-11);
+  shape(c,'#20153066',1,-28,3,-23,4,-18,1,-18);
+  shape(c,'#20153066',2,-16,4,-16,4,-11,2,-7,-2,-7,1,-10);
+  shape(c,light,0,-28,-1,-19,-3,-19,-2,-23);
+  shape(c,light,-3,-15,1,-15,-2,-9);
+  c.fillStyle=ink;c.fillRect(-3.8,1,7.6,10);
+  for(let j=0;j<3;j++){
+    c.fillStyle=j===2?'#75edff':metal;c.fillRect(-3,2+3*j,6,1.5);
+  }
+}
+function fighter(c,e,sweep){
   const copy=e.type==='projection',ace=e.lang||copy;
-  const glow=ace?'#ff6039':'#55dbec';
   c.save();c.translate(e.x,e.y);c.rotate(e.heading+Math.PI/2);
   if(copy)c.globalAlpha=.84;
   if(e.shift)c.globalAlpha=.13;
@@ -209,6 +289,16 @@ function fighter(c,e){
   const scale=e.size/80;c.scale(scale,scale);
   if(e.guards){gauntlet(c,e);c.restore();return;}
   const metal=plating(c,e,copy);
+  if(ace)interceptor(c,copy,sweep,metal);
+  else ambusher(c,metal);
+  if(e.shieldActive||e.repairing){
+    c.strokeStyle=e.repairing?'#6effb5':'#6de4ff';c.lineWidth=2;
+    for(let j=0;j<6;j++){const a=s.frameCount*.02+j*tau/6;c.beginPath();c.arc(0,0,49,a,a+.82);c.stroke();}
+  }
+  c.restore();
+}
+function ambusher(c,metal){
+  const glow='#55dbec';
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
     shape(c,glow,5,15,17,15,10,35+Math.sin(s.frameCount*.41)*6);
@@ -216,7 +306,7 @@ function fighter(c,e){
     shape(c,'#090e20',0,-44,54,25,35,20,27,32,18,23,0,28);
     shape(c,metal,0,-40,48,20,34,16,27,27,18,19,0,24);
     shape(c,'#f6ffff',0,-40,48,20,32,5,6,-26);
-    shape(c,ace?'#354d70':'#813f2c',0,-37,14,-1,42,18,20,14,0,22);
+    shape(c,'#813f2c',0,-37,14,-1,42,18,20,14,0,22);
     shape(c,'#101931',13,1,39,17,20,13);
     shape(c,glow,22,8,39,17,27,15);
     shape(c,metal,10,-3,17,11,8,21);
@@ -226,11 +316,6 @@ function fighter(c,e){
   shape(c,'#111322',0,-29,9,0,0,13,-9,0);
   shape(c,glow,0,-24,5,-4,0,1,-5,-4);
   shape(c,'#fff6d1',0,-20,2,-6,-2,-4);
-  if(e.shieldActive||e.repairing){
-    c.strokeStyle=e.repairing?'#6effb5':'#6de4ff';c.lineWidth=2;
-    for(let j=0;j<6;j++){const a=s.frameCount*.02+j*tau/6;c.beginPath();c.arc(0,0,49,a,a+.82);c.stroke();}
-  }
-  c.restore();
 }
 export function pirateFleet(c,z){
   c.save();
@@ -247,7 +332,9 @@ export function pirateFleet(c,z){
       }
     }
   }
-  for(const e of s.enemies)if(e.raider&&e.health>0)fighter(c,e);
+  // The projections mirror Lang's wing position even while flanking.
+  const sweep=z.lang?clamp((Math.hypot(z.lang.flightX||0,z.lang.flightY||0)-1)/5):0;
+  for(const e of s.enemies)if(e.raider&&e.health>0)fighter(c,e,sweep);
   c.save();
   for(const m of z.smoke){
     for(let j=0;j<10;j++){
