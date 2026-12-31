@@ -1,3 +1,4 @@
+import {activateVoltron} from './voltron.js';
 import {activateSpecial} from './classActions.js';
 import {switchOrder} from './glitch.js';
 import {blinkDash} from './specialty.js';
@@ -74,6 +75,7 @@ export function setupInputHandlers() {
     }
     // Steering and firing never activate speed boost.
     const p = state.player;
+    if(key==="g"){activateVoltron();return;}
     const moving=touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d;
     if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
     if(key==='b'){

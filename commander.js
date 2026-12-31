@@ -56,7 +56,7 @@ export function commanderItems(k,row){
     const a=row(title,desc,type==='fleet'?'All drones':roles[type][0]+' drones',2,rank,max,
       rank<max?[20,35,55][rank]:undefined,()=>{
         k.mods[id]=rank+1;
-        if(k.fusionBay&&id===12)k.fusionBay.cap=capacity(k);
+        if(k.fusionBay?.n===1&&id===12)k.fusionBay.cap=6+capacity(k);
         for(const d of [...(k.fusionBay?.stored||k.fleet),...(k.homeFleet||[])]){
           if(id===22){
             d.maxHealth++;
@@ -257,11 +257,13 @@ const fusionColor='#ffce58';
 // loses changes the pilot's roster, pod budget or pending paid rebuilds.
 export function beginFleetFusion(k,t){
   for(const d of k.fleet)pauseBuild(d,t);
-  k.fusionBay={stored:k.fleet,cap:capacity(k),next:t,side:-1};
+  const n=k.ultimate.n;
+  k.fusionBay={stored:k.fleet,n,cap:6+[0,capacity(k),24,18][n],next:t,side:-1};
   k.fleet=[];k.drones=[];k.docked=false;
   k.formation='Hunt';
-  launchFused(k,s.player,t);
-  k.drones.push(k.fleet[0]);
+  for(let role=0;role<6;role++)k.fleet.push(guardian(role,s.player,t));
+  for(let i=0;i<(n===2?24:1);i++)launchFused(k,s.player,t,true);
+  k.drones.push(...k.fleet);
 }
 export function endFleetFusion(k){
   const bay=k.fusionBay;
@@ -272,19 +274,41 @@ export function endFleetFusion(k){
   }
   k.drones=k.fleet.filter(d=>d.health>0&&!d.stowed);
 }
-function launchFused(k,p,t){
+function guardian(role,p,t){
+  return {index:role,slot:role,escort:true,role,x:p.x,y:p.y,health:4,maxHealth:4,
+    next:t+role*2,block:0,charge:0,heading:p.rotation};
+}
+function guardWing(k,d,t,enemy,shot){
+  const p=s.player,front=k.fusionBay.n===2;
+  const a=front?p.rotation+(d.role-2.5)*.44:t*.035+d.role*Math.PI/3;
+  const radius=front?92:58;
+  steer(d,p.x+radius*Math.cos(a),p.y+radius*Math.sin(a),12,p);
+  if(d.role%3===1){d.ward=p;chargeShield(k,d,t);}
+  else if(t>=d.next){
+    if(d.role%3===2){
+      if(service(k,d,p,k.fleet,3,d.role===5,t))d.next=t+90;
+    }else if(enemy){
+      const siege=d.role===3;
+      d.heading=Math.atan2(enemy.y-d.y,enemy.x-d.x);
+      shot(d,d.heading,siege?30:10,{drone:true,missile:siege,homing:siege,color:roles[d.role][2]});
+      d.next=t+(siege?35:10);
+    }
+  }
+}
+function launchFused(k,p,t,instant=false){
   const bay=k.fusionBay;
-  if(t<bay.next)return;
+  if(!instant&&t<bay.next)return;
   let slot=k.fleet.findIndex(d=>d.health<=0);
   if(slot<0)slot=k.fleet.length;
   if(slot>=bay.cap)return;
-  const side=bay.side,a=p.rotation,dx=Math.cos(a),dy=Math.sin(a);
+  if(slot<6){k.fleet[slot]=guardian(slot,p,t);bay.next=t+6;return;}
+  const side=bay.side,a=p.rotation+(instant&&bay.n===2?(slot-17.5)*.1:0),dx=Math.cos(a),dy=Math.sin(a);
   const x=p.x+dx*18-dy*side*29,y=p.y+dy*18+dx*side*29;
   k.fleet[slot]={index:slot,slot,hunter:true,fused:true,role:6,team:0,
     health:4,maxHealth:4,x,y,flockX:dx*8-dy*side*4,flockY:dy*8+dx*side*4,
     heading:a,strikeAt:t+5,launched:t};
   bay.side=-side;bay.next=t+launchDelay;
-  k.effects.push({x,y,t,r:29,color:fusionColor});
+  if(k.effects.length<20)k.effects.push({x,y,t,r:29,color:fusionColor});
 }
 function huntWing(k,g,t,speed,shot,pulse,fusedTarget){
   const bay=k.fusionBay,w=k.wingman;
@@ -311,19 +335,24 @@ function huntWing(k,g,t,speed,shot,pulse,fusedTarget){
       pulse(g,30,huntColor);
     }
     active.push(d);
+    if(d.escort){guardWing(k,d,t,enemy,shot);continue;}
     const a=d.index*2*Math.PI/(bay?.cap||k.fleet.length)+t*.027;
     const radius=enemy?(enemy.size||30)/2+77:bay?105:58;
     const leader=enemy||g;
-    steer(d,leader.x+radius*Math.cos(a),leader.y+radius*Math.sin(a),7.5+speed,leader);
+    if(bay?.n===2){
+      const row=Math.floor((d.index-6)/8),side=((d.index-6)%8-3.5)*29;
+      const dir=g.rotation,dx=Math.cos(dir),dy=Math.sin(dir),ahead=128+row*31;
+      steer(d,g.x+ahead*dx-side*dy,g.y+ahead*dy+side*dx,13,g);
+    }else steer(d,leader.x+radius*Math.cos(a),leader.y+radius*Math.sin(a),7.5+speed,leader);
     evade(k,d,t,speed,command);
-    if(enemy&&t>=d.strikeAt&&dist(d,enemy)<=radius+72+30*protocol){
+    if(enemy&&t>=d.strikeAt&&(bay?.n===2||dist(d,enemy)<=radius+72+30*protocol)){
       d.heading=Math.atan2(enemy.y-d.y,enemy.x-d.x);
       shot(d,d.heading,9+3*protocol,{drone:true,glitchShot:true,size:7,color:bay?fusionColor:huntColor},15);
       d.strikeAt=t+30;
     }
   }
-  k.formation=enemy?'Hunt':'Seeking';
-  flock(active,s.canvas,47);
+  k.formation=bay?.n===2?'Vanguard':enemy?'Hunt':'Seeking';
+  flock(active,s.canvas,bay?25:47);
 }
 function carrierDrone(k,i,g,t){
   return {index:i,slot:i,role:k.types[i%k.types.length],x:g.x+44*Math.cos(i*2),y:g.y+44*Math.sin(i*2),
@@ -337,6 +366,7 @@ export function productionWindow(k,t){
 }
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
+  if(k.terminal?.length)guide(k,t,target,pulse);
   if(k.fusionBay){
     if(!g.alive||g.health<=0||s.run.empUntil>t)return;
     launchFused(k,p,t);
@@ -526,18 +556,34 @@ export function blockShot(k,l,t,pulse){
     d.links=null;d.charge=0;
     if(d.hunter){
       const blast=d.fused||k.wingman.ranks[2]===3;
-      pulse(d,blast?105:43,huntColor);
-      if(blast){
-        const targets=new Set([...s.enemies,...s.diamonds,...s.tanks,...s.walkers,...s.mechs,...s.dropships]);
-        for(const e of targets)if(e.health>0&&!e.flyby&&!e.entry&&!e.shift&&dist(d,e)<=105+(e.size||0)/2)
-          s.damageEnemy(e,30,'ballistic',{drone:true,glitchShot:true});
-      }
+      pulse(d,32,huntColor);
+      if(blast)(k.terminal??=[]).push({x:d.x,y:d.y,until:t+100});
     }else pulse(d,43,roles[d.role][2]);
     sfx('blast');return 0;
   }
   return 1;
 }
+function guide(k,t,target,pulse){
+  k.terminal=k.terminal.filter(m=>{
+    if(t>=m.until)return false;
+    if(!m.lock||m.lock.health<=0||m.lock.shift||m.lock.entry||m.lock.flyby)m.lock=target(m,true);
+    const e=m.lock;
+    if(!e)return true;
+    const r=dist(m,e);
+    if(r>18+(e.size||0)/2){
+      m.x+=15*(e.x-m.x)/r;m.y+=15*(e.y-m.y)/r;return true;
+    }
+    pulse(m,105,huntColor);
+    for(const q of new Set([...s.enemies,...s.diamonds,...s.tanks,...s.walkers,...s.mechs,...s.dropships,e]))
+      if(q.health>0&&!q.flyby&&!q.entry&&!q.shift&&dist(m,q)<=105+(q.size||0)/2)
+        s.damageEnemy(q,30,'ballistic',{drone:true,glitchShot:true});
+    return false;
+  });
+}
 export function drawFleet(c,k,t,arc){
+  for(const m of k.terminal||[]){
+    arc(m,7,huntColor,.95,0,Math.PI*2,3);arc(m,3,'#fff',1);
+  }
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return;
   if(k.wing&&!k.fusionBay)drawRecall(c,k.wing);
   const hit=k.fusionBay?.intercept;

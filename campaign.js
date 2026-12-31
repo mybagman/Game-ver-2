@@ -1,10 +1,11 @@
+import {tiers,lore,effects,seconds} from './ultimate.js';
 import {drawWingman} from './drawing/wingman.js';
 import {fitArmour} from './heavyGlitch.js';
 import {briefing,stopFilm,notes,tabs,tips} from './briefing.js';
 import {orderName,orders,maxRank,resetStation,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
-import {specialtyItems,fusionEffect,shieldGain} from './specialty.js';
+import {specialtyItems,shieldGain} from './specialty.js';
 import {spec,colors,linked,hasPickups,boosts,goals,pickupSlots,rank,loadout,clearPickups} from './progression.js';
 import {piercingRanks} from './railgun.js';
 import {touch} from './touch.js';
@@ -16,7 +17,7 @@ import { respawnGoldStar } from './utils.js';
 import {transmission,transit,controls} from './drawing/transit.js';
 import { scene, sfx, soundLabel,nextTrack,trackName } from './sound.js';
 
-import {apex,forms} from './voltron.js';
+import {apex} from './voltron.js';
 // Price ladder, live rank, purchase action, description and corresponding mask facet.
 function parts(){
   const r=s.run,p=s.player,g=s.goldStar,a=s.goldStarAura;
@@ -114,7 +115,7 @@ function equipment(){
   });
 }
 function weapons(){
-  const r=s.run,root=r.path[0]?.lane,form=forms[root];
+  const r=s.run,root=r.path[0]?.lane;
   const pattern=r.kit.id>=2&&(r.twin||r.triple||r.quad);
   const nodes=[
     ['Twin shot','twin',n=>'Two parallel rounds. '+(11+n)+' combined damage.'],
@@ -126,7 +127,7 @@ function weapons(){
     ['Firepower aura','level',n=>'Near Glitch, fire '+5*n+'% faster. Uses boost.'],
     ['Repulsor','repulsor',n=>'Push back attackers every '+(10-n)+' volleys.'],
     ['Accelerator','velocity',n=>'Main shots travel '+20*n+'% faster.'],
-    [form?.name||'Fusion','fusion',n=>form?(fusionEffect()||form.effect)+' '+(4+2*n)+'s at 100 charge.':'Class fusion.']
+    [tiers[Math.min(2,r.fusion)],'fusion',n=>lore[n-1]]
   ];
   if(r.kit.id===1)nodes[1]=['Special Beam Cannon','specialBeam',
     n=>'Charge for 1s. Pierce a whole line for 1.5s. '+(3+2*n)+' damage per pulse.'];
@@ -139,7 +140,7 @@ function weapons(){
     const prices=ultimate?[110,145,190]:i===6?[25,40,55,70,90]:i<3?[30,50,80]:[40,65,95];
     const max=prices.length,cost=prices[rank],closed=i<3&&!!pattern&&!rank;
     const lock=closed?'Other pattern chosen':ultimate&&r.kit.purchases<5?'Requires five upgrades':'';
-    const hint=lock||(ultimate?'Auto vs bosses or 4+ foes near Glitch at 50 charge':i<3?(r.kit.id<2?'Adds to your existing firing patterns.':'Choose one pattern for this run.'):'Stacks with your other weapons. Fires automatically.');
+    const hint=lock||(ultimate?effects[r.kit.id][Math.min(2,rank)]+' • '+seconds(Math.min(3,rank+1))+'s at 100 charge':i<3?(r.kit.id<2?'Adds to your existing firing patterns.':'Choose one pattern for this run.'):'Stacks with your other weapons. Fires automatically.');
     return {name,key,rank,max,cost,lock,closed,owned:rank>0,weapon:true,ultimate,lane:ultimate?root??0:i%3,
       desc:key!=='specialBeam'&&i<3&&r.kit.id<2?['Parallel shots','Triple spread','Four-shot fan'][i]+' • +'+6*(rank+1)+'% weapon damage.':describe(Math.min(rank+1,max)),hint,
       install(){target[key]++;}};
@@ -165,14 +166,14 @@ export function workshopChoices(){
     const pool=specialtyItems().filter(a=>a.cost!=null);
     if(k.types.length<2)return pool;
     const fusion=weapons().find(a=>a.ultimate&&!a.lock&&a.cost!=null);
-    if(fusion)pool.push({...fusion,name:'Fleet Fusion',desc:'Launch maxed Hunt drones. Lost drones are replaced free for '+(6+2*r.fusion)+'s at full charge.'});
+    if(fusion)pool.push(fusion);
     // Give each selected type a slot, then rotate fleet-wide upgrades.
     const age=a=>k.shown?.[a.name]??-1;
     pool.sort((a,b)=>age(a)-age(b)||a.rank-b.rank);
-    const picks=[];
+    const picks=fusion&&(k.purchases-5)%3===0?[fusion]:[];
     for(const type of [...k.types,'fleet']){
       const pick=pool.find(a=>(a.type??'fleet')===type);
-      if(pick)picks.push(pick);
+      if(pick&&picks.length<3&&!picks.includes(pick))picks.push(pick);
     }
     for(const a of pool)if(picks.length<3&&!picks.includes(a))picks.push(a);
     return picks.length?picks:[{name:'Fleet complete',complete:true,desc:'All drones fully upgraded.',hint:'Ready for launch.'}];
@@ -193,7 +194,7 @@ export function workshopChoices(){
   }
   const byName=name=>items.find(a=>a.name===name);
   const fusion=items.find(a=>a.ultimate);
-  if(fusion&&r.fusion===0&&k.purchases>=5&&(k.purchases-5)%3===0)add(fusion);
+  if(fusion&&k.purchases>=5&&(k.purchases-5)%3===0)add(fusion);
   const lesson=lessons[k.id][step]||[];
   const first=byName(lesson[0]);
   if(first&&!first.rank)add(first);
@@ -607,7 +608,7 @@ function choiceCard(c,item,count){
       const limit=maxRank(r.kit.id,i);
       for(let j=0;j<limit;j++)box(x-(limit===3?25:16)+j*18,y+7,14,6,j<wingman().ranks[i]?gold:'#43546b');
     }
-  }else if(item.ultimate)apex(c,500,211,1.35,performance.now()/17);
+  }else if(item.ultimate)apex(c,500,211,1.15,performance.now()/17,1,item.rank+1);
   else{
     const gear=item.weapon&&!item.special&&item.key!=='level'?{...r,[item.key]:item.rank+1}:r;
     const aura=item.key==='level'?item.rank+1:s.goldStarAura.level;

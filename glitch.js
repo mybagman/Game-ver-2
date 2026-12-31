@@ -23,7 +23,7 @@ export const orders=[
      ['Retractable Weapons','More bombs and faster Glitch fire'],['Spoofing','Docked: a fake ship draws fire'],
      ['Dazzle Camo','Docked: normal foes lose sight and aim']]},
   {name:'Hunt',color:'#ff91d9',desc:'One hunter per living drone.',
-   nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','Hit harder and farther. Max: blast on death'],
+   nodes:[['Drone Pods','Replace 1 more lost hunter'],['Command Glitch','Dodge faster. Glitch blocks shots'],['Hunt Protocol','Hit harder and farther. Max: guided final strike'],
      ['Tethered Uplink','Fire, block and heal faster'],['Master Drone','Glitch does each job better']]}
 ];
 export function orderName(){
@@ -56,9 +56,10 @@ export function supportChoices(){
     const rank=ranks[i]||0,hold=i>=3,locked=i>0&&!hold&&!ranks[0],max=maxRank(s.run.kit.id,i);
     if(s.run.kit.id===4){
       const next=Math.min(rank+1,max);
+      if(i===2&&next===3)name='Terminal Autonomous Guidance';
       desc=['Rebuild '+next+' hunter'+(next===1?'':'s')+' per Hunt. Uses time and boost.',
         'Dodge sooner. Block a shot every '+(blockDelay(next-1)/60).toFixed(1)+'s.',
-        (9+3*next)+' damage, +'+30*next+' range.'+(next===3?' Explode on death.':''),
+        (9+3*next)+' damage, +'+30*next+' range.'+(next===3?' On destruction, home in and explode beside an enemy.':''),
         'Fire, recharge shields and heal '+15*next+'% faster.',
         'Glitch copies each role. +'+25*next+'% damage, +'+next+' heal or blocks.'][i];
     }else if(s.run.kit.id===2){

@@ -1,3 +1,4 @@
+import {tiers,launch,recoverPilot,hardware,seconds,core} from './ultimate.js';
 import {beginFleetFusion,endFleetFusion} from './commander.js';
 import {resetStation} from './glitch.js';
 import {appearance} from './mastery.js';
@@ -12,12 +13,14 @@ export const forms=[
   {name:'Constellation Fusion',effect:'Orbiting guns and hull repair.',color:'#d69aff'}
 ];
 export const fusionLane=()=>s.run.path[0]?.lane??0;
-const fusionName=()=>s.run.kit?.id===4?'Fleet Fusion':forms[fusionLane()].name;
+const fusionName=()=>tiers[(s.run.kit?.ultimate?.n||s.run.fusion||1)-1];
 const sequence=132;
 function blocked(){
   const {run:r,player:p,goldStar:g}=s;
+  if(r.loss||r.defeat||r.arrival||r.visitor||r.pair?.dockAt!=null||r.pair?.grab?.held||
+    r.pair?.freeze?.held||r.pair?.stunUntil>s.frameCount||p.boosting||p.dashing||p.ramMode)return 'Wait for combat';
   if(r.empUntil>s.frameCount)return 'Mask offline';
-  if(r.kit&&(!r.guard||r.kit.homeFleet||r.kit.wingman?.tow))return 'Hold Glitch for fusion';
+  if(r.kit&&(!r.guard||r.kit.homeFleet||r.kit.wingman?.tow))return 'Recall Glitch for fusion';
   if(!r.fusion)return 'Unlock Fusion in Upgrades';
   if(r.kit?.id===1&&r.kit.empty)return 'Weapons offline • Recharge to full';
   if(r.cooldown)return 'Fusion recharge   '+Math.ceil(r.cooldown/60)+'s';
@@ -42,10 +45,11 @@ function ignite(){
   const p=s.player,r=s.run;
   r.transform=0;
   resetStation();
-  p.voltronMode=true;p.voltronTimer=Math.round((4+2*r.fusion)*60*p.boostMeter/100);
+  p.voltronMode=true;p.voltronTimer=Math.round(seconds(r.fusion)*60*p.boostMeter/100);
   p.voltronPowerMultiplier=r.kit?.id===4?1+.1*r.fusion:1.45+.2*r.fusion;
   p.boostMeter=0;
   Object.assign(s.goldStar,{voltronMerged:true,x:p.x,y:p.y});
+  if(r.kit)launch(r.kit,r.fusion);
   if(r.kit?.id===4)beginFleetFusion(r.kit,s.frameCount);
   s.clearLightning();sfx('cannon');
 }
@@ -54,29 +58,18 @@ export function deactivateVoltron(){
   Object.assign(s.player,{voltronMode:false,voltronTimer:0,voltronPowerMultiplier:1});
   Object.assign(s.goldStar,{voltronMerged:false,x:Math.min(s.canvas.width-20,s.player.x+45),y:s.player.y});
   if(s.run.kit?.fusionBay)endFleetFusion(s.run.kit);
+  recoverPilot(s.run.kit);
   s.run.cooldown=45*60;
 }
 export function updateVoltron(){
   const p=s.player;
   if(s.run.cooldown>0&&!s.waveTransition)s.run.cooldown--;
-  if(!p.voltronMode){
-    if(!s.run.fusion||s.run.cooldown||blocked()||s.run.loss||s.run.defeat||s.run.arrival||s.run.visitor||s.run.pair?.dockAt!=null||
-        s.run.pair?.grab?.held||s.run.pair?.freeze?.held||s.run.pair?.stunUntil>s.frameCount)return;
-    if(p.boosting||p.dashing||p.ramMode)return;
-    let count=0;
-    for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
-      for(const e of group){
-        if(!(e.health>0)||e.flyby||e.entry||e.shift||e.x<0||e.y<0||e.x>s.canvas.width||e.y>s.canvas.height)continue;
-        if(e===s.run.pair?.pilot||e===s.run.pair?.ai||e.stage||e.rook||e.goody||e.lam||e.operator||e.ace||
-           /boss|diamond|core|heirloom/.test(e.type)||++count>=4){activateVoltron();return;}
-      }
-    }
-    return;
-  }
+  if(!p.voltronMode)return;
   if(s.waveTransition)return;
   if(!s.goldStar.alive||p.health<=0||--p.voltronTimer<=0){deactivateVoltron();return;}
   s.goldStar.x=p.x;s.goldStar.y=p.y;
-  if(fusionLane()===2&&p.voltronTimer%60===0){
+  if(s.run.kit?.ultimate?.hull)s.goldStar.health=p.health;
+  else if(fusionLane()===2&&p.voltronTimer%60===0){
     s.repairHull(1+s.run.fusion);
     s.goldStar.health=Math.min(s.goldStar.maxHealth,s.goldStar.health+2);
   }
@@ -86,13 +79,13 @@ export function drawVoltronUI(c){
   c.save();c.textAlign='center';c.font='bold 14px monospace';
   const active=s.player.voltronMode;
   c.fillStyle=active?'#fff8a2':'#71f9ff';
-  c.fillText(active?fusionName()+'   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'AUTO FUSION READY   '+((4+2*s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
+  c.fillText(active?fusionName()+'   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'FUSION READY   '+(seconds(s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
   c.restore();
 }
 
 // Paired catapults align with the two physical launch points at game scale.
 // Each gold light represents a live hunter. The shop cycles a launch preview.
-function fleetCarrier(c,t,spread,wings){
+function fleetCarrier(c,t,spread,wings,n){
   const bay=s.run.kit.fusionBay,roster=s.run.kit.fleet;
   const ink='#0c0b24',metal='#ede6ff',shadow=wings?.shade||'#422574';
   const paint=wings?.paint||'#9150cf',ion=wings?.trail||'#ff76de',gold='#ffc54c';
@@ -137,15 +130,20 @@ function fleetCarrier(c,t,spread,wings){
     }
     c.restore();c.restore();
   }
-  mask(c,0,-1,31);
+  core(c,4,n,t);
 }
 
-export function apex(c,x,y,size,t,spread=1){
+export function apex(c,x,y,size,t,spread=1,preview=0){
   c.save();c.translate(x,y);c.scale(size,size);
+  const k=s.run.kit,n=preview||k?.ultimate?.n;
+  if(k&&n){
+    hardware(c,k.id,n,t,preview?null:k.ultimate);
+    if(k.id!==4||n===3){c.restore();return;}
+  }
   const lane=fusionLane(),scheme=appearance(s.run.kit?.id);
   const wings=scheme?.count>=10?scheme:null;
   if(s.run.kit?.id===4){
-    fleetCarrier(c,t,spread,wings);
+    fleetCarrier(c,t,spread,wings,n);
     c.restore();return;
   }
   const color=wings?.trail||forms[lane].color;
@@ -191,7 +189,7 @@ export function apex(c,x,y,size,t,spread=1){
     p(wings?.paint||'#f44c21',1,-18,5,-5,4,11,0,13);
     c.restore();
   }
-  mask(c,0,0,27);c.restore();
+  core(c,k?.id??0,n,t);c.restore();
 }
 export function fusionFrame(c,w,h){
   const t=sequence-s.run.transform,k=Math.min(w/960,h/540);

@@ -621,7 +621,7 @@ function showcase(c){
   c.drawImage(frame,0,0);
   if(i!==2||t>=132){
     rect(c,'#040920ef',0,0,960,57);
-    label(c,['01   /   GLITCH GUARD  +  SEEKER  +  DRONES','02   /   EMP  +  REAR GUNS  +  QUAD SHOT','03   /   FULL CHARGE  +  GLITCH  =  INFERNO FUSION'][i],35,37,22,'#ffda73');
+    label(c,['01   /   GLITCH GUARD  +  SEEKER  +  DRONES','02   /   EMP  +  REAR GUNS  +  QUAD SHOT','03   /   GLITCH  +  50 CHARGE  /  TAP FUSION'][i],35,37,22,'#ffda73');
     rect(c,'#040920ef',0,479,960,61);
     label(c,['Hold the gold ring to guide one round per volley.','Stun the lead ship. Fire both ways through the ambush.','Close the gap to Glitch and unleash the five-shot fan.'][i],30,517,18,'#fff',635);
     label(c,'TAP / KEY   •   MENU',705,517,17,'#83faff');
@@ -710,7 +710,7 @@ function menu(c,t){
   }else{
     label(c,seq.menu==='manual'?'FLIGHT MANUAL':seq.menu==='stages'?'STAGE SELECT':'OPTIONS',36,130,44);
     if(seq.menu==='manual'){
-      const lines=touch.enabled?['CENTRE   Drag gently for fine dodges','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','WEAPONS   All guns fire automatically','GLITCH   Tap for Hold / class order','BOOST    Tap while moving • costs 12','Tap Firestorm to clear the screen.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','AUTO FIRE    Arrows override aim','AUTO     Ram, cannon, EMP and Fusion','Q        Hold / class order','U        Upgrades • G swaps trees','B   Boost    F   Firestorm','UPGRADES   Pick a skill','Stay close to Glitch for auras.'];
+      const lines=touch.enabled?['CENTRE   Drag gently for fine dodges','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','WEAPONS   All guns fire automatically','GLITCH   Tap for Hold / class order','BOOST    Tap while moving • costs 12','Tap Fusion at 50 charge with Glitch.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','AUTO FIRE    Arrows override aim','G   Fusion • 50 charge + Glitch','Q        Hold / class order','U        Upgrades • G swaps trees','B   Boost    F   Firestorm','UPGRADES   Pick a skill','Stay close to Glitch for auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
     }else if(seq.menu==='stages')label(c,'Stage '+(seq.startStage+1)+' of '+waves.length+'   /   Choose loadout',40,170,17,'#9feaff');
     else label(c,'Cosmetics unlock as you clear missions',40,170,16,'#94c2cf');

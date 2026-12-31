@@ -310,6 +310,7 @@ export function phased(){
 }
 export function aimTarget(){
   const k=run.kit;
+  if(k?.id===3&&k.ultimate?.n===3&&k.ultimate.echoes)return k.ultimate.echoes[(frameCount>>5)%2];
   if(k?.id===3&&!run.guard&&goldStar.alive&&goldStar.health>0&&k.wingman?.anchor&&
     !(run.empUntil>frameCount)&&!player.voltronMode&&!enteringBattle())return goldStar;
   if(k?.id===3&&run.guard&&k.docked&&goldStar.alive&&goldStar.health>0&&!player.voltronMode&&!(run.empUntil>frameCount)&&k.spoof?.end>frameCount)return k.spoof;

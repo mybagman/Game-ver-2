@@ -1,3 +1,4 @@
+import {barrage} from './ultimate.js';
 import {bypassesShield} from './shields.js';
 import {recoveryRate} from './tesla.js';
 import {towStep} from './glitch.js';
@@ -108,7 +109,7 @@ export function updatePlayerMovement() {
       speedMultiplier = BOOST_SPEED_MULTIPLIER + .25*(state.player.speedLevel-1);
     }
     
-    if (state.player.voltronMode) speedMultiplier *= 1.25;
+    if (state.player.voltronMode) speedMultiplier *= state.run.kit?.id===4?[1,.75,1,1.25][state.run.kit.ultimate?.n||1]:1.25;
     speedMultiplier *= slowMultiplier*mobility()*(state.run.kit?.id===2&&pilot.dashing?.85:1);
     
     const effectiveSpeed = state.player.speed * speedMultiplier * (touch.move?.speed ?? 1);
@@ -350,6 +351,10 @@ export function handleShooting() {
     const baseAngle = Math.atan2(dirY, dirX);
     
     if(p.voltronMode){
+      if(r.kit?.ultimate){
+        state.setShootCooldown(barrage(r.kit,baseAngle));
+        return;
+      }
       const special=primary(baseAngle,1,true);
       if(special){state.setShootCooldown(Math.abs(special));return;}
       const lane=fusionLane(),fleet=r.kit?.id===4,count=fleet?3:[7,3,5][lane];

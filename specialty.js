@@ -1,3 +1,4 @@
+import {step,foreground} from './ultimate.js';
 import {rechargeShield} from './shields.js';
 import {actionLabel,beamTick,drawCannon,canOvercharge} from './classActions.js';
 import {deceptionTick,drawDeception} from './subterfuge.js';
@@ -14,10 +15,10 @@ import {sfx} from './sound.js';
 const laserCost=100/30;
 const kits=[
   ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Explosive barrage'],
-  ['Energy','Reactor',0,'Laser uses boost. Overcharge fires on empty for 3s.','Unlimited beam waves'],
-  ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Reflecting armour rings'],
-  ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Time freeze and blink strikes'],
-  ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Maxed Hunt drones launch and replace losses.']
+  ['Energy','Reactor',0,'Laser uses boost. Overcharge fires on empty for 3s.','Piercing beams and reactor bursts'],
+  ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Shield pulses and siege ram'],
+  ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Phase blades and decoy crossfire'],
+  ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Carrier → swarm → pilot Glitch.']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
@@ -468,7 +469,7 @@ export function defend(damage,contact,shield){
   const k=kit(),t=s.frameCount,p=s.player;
   if(k?.id===2){
     if(level(6)&&t>=k.reactAt){pulse(p,105,'#ffb544',15*level(6));k.reactAt=t+60;}
-    const reduced=damage*.78;
+    const reduced=damage*.78*(contact&&k.ultimate?.n===3?.15:1);
     if(k.tank==='Barrier')return Math.max(reduced*.5,reduced-1-level(10));
     if(k.tank==='Soak'&&contact)return reduced*(1-.15*level(17));
     return reduced;
@@ -600,6 +601,7 @@ export function specialtyTick(){
   const k=kit(),p=s.player,g=s.goldStar,r=s.run,t=s.frameCount;
   if(!k||s.waveTransition||p.health<=0)return;
   const online=g.alive&&g.health>0&&!(r.empUntil>t);
+  if(k.ultimate)step(k,p,s.enteringBattle()?null:target(p,true),pulse);
   if(k.id===2)fitArmour(k);
   if(online&&r.guard&&!p.voltronMode&&!g.voltronMerged)dockWingman();
   else{
@@ -654,6 +656,7 @@ export function specialtyTick(){
   }
 }
 export function drawSpecialty(c,hud=true){
+  foreground(c,kit());
   const k=kit(),p=s.player,t=s.frameCount;
   if(!k)return;
   const color=k.tint||['#ffb65a','#72ffe9','#58dcff','#bcaaff','#f69cff'][k.id];

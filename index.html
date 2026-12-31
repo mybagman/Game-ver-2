@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="./flight.css">
 </head>
 <body>
+  <button id="desktopFusion" style="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:5" hidden>FUSION [G]</button>
+
   <main id="screen">
   <canvas id="gameCanvas"></canvas>
   <nav id="flightMenu" aria-label="Game menu" hidden></nav>
@@ -44,6 +46,7 @@
       <button data-action="move" class="stick"><i></i><span>MOVE</span></button>
       <div class="bank left">
         <button data-action="q" id="mask"><b>◆</b> <span id="guard"></span></button>
+        <button data-action="g" id="ultimate" hidden>FUSION</button>
         <button data-action="x" id="swapDecoy" hidden>SWITCH</button>
 
       </div>

@@ -1,3 +1,4 @@
+import {canActivateVoltron,activateVoltron} from './voltron.js';
 import {actionLabel,canOvercharge} from './classActions.js';
 import {orderName,orders,recallReady} from './glitch.js';
 import {jumpStars} from './king.js';
@@ -306,7 +307,17 @@ function setHidden(id,value){
   if(node.hidden!==value)node.hidden=value;
 }
 export function touchFrame(){
-  if(!touch.enabled)return false;
+  if(!touch.enabled){
+    const button=el('desktopFusion'),r=s.run;
+    if(button){
+      button.hidden=!r.fusion||!!(r.page||s.waveTransition||s.cinematic.playing||s.gameOver||r.loss||r.defeat||r.arrival||s.player.voltronMode);
+      if(!button.hidden){
+        button.onclick=activateVoltron;
+        button.classList.toggle('ready',canActivateVoltron());
+      }
+    }
+    return false;
+  }
   if(touch.paused)return true;
   const r=s.run;
   setHidden('radioPad',!!(r.page||s.cinematic.playing||s.gameOver||r.transform||r.loss||r.defeat||r.arrival||!(r.radioUntil>s.frameCount)));
@@ -319,6 +330,8 @@ export function touchFrame(){
   if(mode!=='play')return false;
   const p=s.player;
   if(hp>p.health)buzz(38);hp=p.health;
+  setHidden('ultimate',!r.fusion||s.waveTransition||p.voltronMode);
+  el('ultimate').classList.toggle('ready',!!r.fusion&&canActivateVoltron());
   setHidden('shop',!s.waveTransition);
   const action=el('specialAction'),specialText=actionLabel(r.kit,s.frameCount);
   setHidden('specialAction',!specialText||s.waveTransition);

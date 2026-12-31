@@ -33,7 +33,7 @@ import { updateMiniDrones, drawMiniDrones } from './minidrones.js';
 import { tryAdvanceWave, spawnWave, renderCinematic } from './waveManager.js';
 import { updateReflectorSystem, updateHomingMissiles, drawHomingMissiles } from './homingMissiles.js';
 import { updateRailGunSystem, updateRailGunShots, drawRailGunShots } from './railgun.js';
-import { updateVoltron, drawVoltronUI } from './voltron.js';
+import { deactivateVoltron, updateVoltron, drawVoltronUI } from './voltron.js';
 import { renderOpeningCinematic, isOpeningCinematicComplete } from './openingCinematic.js';
 /* patched imports: consolidated drawing helpers from drawing.js */
 // Replace the single `from './drawing.js'` import with these direct imports:
@@ -182,6 +182,7 @@ export function gameLoop(now) {
     if(i)lastTick+=interval;
     victory=simulate();
     const r=state.run;
+    if(state.player.health<=0&&state.player.voltronMode)deactivateVoltron();
     if(state.player.health<=0){
       if(state.player.lives>1){
         beginLoss(true);
