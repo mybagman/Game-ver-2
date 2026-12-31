@@ -93,27 +93,7 @@ export function beginTitle(){
   if(touchAudio())loadVoices();
   else if(typeof window!=='undefined')unlock();
 }
-const fanfare=[
-  [76,0,73,76,81,0,80,76],[78,0,76,73,76,0,0,73],
-  [74,78,81,0,83,81,78,76],[80,0,76,0,71,73,74,76],
-  [81,0,85,0,88,85,83,81],[80,0,76,73,76,80,81,0],
-  [78,0,81,83,86,0,85,81],[83,0,80,76,0,71,73,76]
-];
-function neon(i,t){
-  const bar=Math.floor(i/8)%8,k=i%8,n=fanfare[bar][k];
-  const root=[45,42,38,40,45,37,38,40][bar];
-  const play=(m,d,v,w='triangle',delay=0)=>voice(band,w,hz(m),hz(m),t+delay,d,v);
-  if(n){
-    play(n,.39,.17,'square');play(n-12,.48,.26);
-    play(n,.28,.058,'triangle',.27);
-    if(i%128>=64)play(n+7,.28,.08,'sawtooth');
-  }
-  play(root+(k%2?12:0),.3,.32);
-  if([0,3,6].includes(k)){play(root+19,.24,.12,'sawtooth');play(root+24,.32,.12);}
-  if(k%4===0||k===5)voice(band,'sine',150,30,t,.23,.55);
-  if(k%4===2)voice(band,'noise',0,0,t,.18,.2);
-  voice(band,'noise',0,0,t+.09,.045,.064);
-}
+const menuTheme=clipFor("RAIN CIRCUIT");
 let prologue=false, speaking=false;
 export function beginPrologue(){
   title=false;prologue=true;beat=0;next=0;
@@ -248,7 +228,7 @@ function schedule() {
   if (paused || recording || ac?.state!=='running' || muted || document.hidden) return;
   if (next<ac.currentTime) next=ac.currentTime+.02;
   while (next<ac.currentTime+.14) {
-    if(title){neon(beat++,next);next+=30/148;continue;}
+    if(title)return;
     if(prologue){
       overture(beat++,next);next+=.25;
       continue;
@@ -378,7 +358,7 @@ function loadClip(clip){
     .then(data=>context.decodeAudioData(data))
     .then(buffer=>{
       // A quick skip may finish decoding after the user has moved on.
-      if(clip===bossTheme||clip===ascent&&bossTheme.failed||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
+      if(clip===menuTheme&&title||clip===bossTheme||clip===ascent&&bossTheme.failed||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
       mix();
     })
     .catch(()=>{
@@ -415,7 +395,7 @@ function mixScore(){
   if(playlist&&!boss)for(let n=0;n<tracks.length&&tracks[track].failed;n++){
     track=(track+1)%tracks.length;
   }
-  const clip=boss&&!theme.failed?theme:playlist?tracks[track]:null;
+  const clip=title?menuTheme:boss&&!theme.failed?theme:playlist?tracks[track]:null;
   if(paused||muted||!channels.music||!clip){stopRecording();return;}
   // If a boss arrives before decoding finishes, let the level keep playing.
   if(clip===theme&&!clip.buffer){loadClip(clip);return;}
@@ -430,6 +410,7 @@ function mixScore(){
   }
   // Only retain two decoded level songs on mobile, even after a full rotation.
   for(const song of tracks)if(song!==tracks[track]&&song!==upcoming())song.buffer=null;
+  if(!title)menuTheme.buffer=null;
   if(clip.failed)return;
   if(!clip.buffer){loadClip(clip);return;}
   const volume=clip===theme?1:mode==='impact' ? .12 : mode==='dock' ? .38 : 1;
@@ -439,7 +420,7 @@ function mixScore(){
     return;
   }
   const source=ac.createBufferSource(),gain=ac.createGain();
-  source.buffer=clip.buffer;source.loop=clip===theme;
+  source.buffer=clip.buffer;source.loop=clip===theme||clip===menuTheme;
   if(source.loop&&clip.loopStart&&clip.buffer.duration>clip.loopStart){
     source.loopStart=clip.loopStart;
     source.loopEnd=Math.min(clip.loopEnd,clip.buffer.duration);
@@ -454,7 +435,7 @@ function mixScore(){
   };
   recording={source,gain,clip,started:ac.currentTime,fadeEnd:ac.currentTime+blend};
   source.start(ac.currentTime,clip.offset);
-  if(clip!==theme)loadClip(upcoming());
+  if(!source.loop)loadClip(upcoming());
 }
 export function pauseScore(on){
   if(on===paused)return;
@@ -472,7 +453,7 @@ export function toggleSound() {
   if(muted){hush();session('auto');}else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':recording?.source.loop?recording.clip.name+'   /   M MUTE':title?'NEON DAWN   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track].name+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':recording?.source.loop?recording.clip.name+'   /   M MUTE':title?'RAIN CIRCUIT   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track].name+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name,stage) {
   // Only a new mission changes the score. Respawns and the impact scene
   // keep the current theme and playback position.

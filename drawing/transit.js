@@ -5,7 +5,7 @@ import {scroll} from './scroll.js';
 import {interceptor,leaderScale} from '../pilots.js';
 import {portrait} from '../story.js';
 import {heirloom} from './heirlooms.js';
-import {flightSeat,prow} from '../openingCinematic.js';
+
 import {sfx,trackName} from '../sound.js';
 
 function box(c,x,y,w,h,ink){c.fillStyle=ink;c.fillRect(x,y,w,h);}
@@ -91,16 +91,129 @@ export function flyover(c,w,h,pass){
   if(t>=102)pass.closeup=0;
 }
 
+const decks=[
+  ['#ffa447','BALLISTICS','AUTOLOADER'],
+  ['#55eeff','ENERGY','FLUX COILS'],
+  ['#71f6bd','HEAVY ARMOUR','BOW SHIELD'],
+  ['#ff78ce','EVASION','PHASE ARRAY'],
+  ['#bc99ff','DRONE COMMANDER','FLEET LINK']
+];
+function ring(c,x,y,r,color,width=2){
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+// The two nacelles also appear outside the cockpit windows.
+function equipment(c,id,t,ink){
+  const pulse=.5+.5*Math.sin(t*.12);
+  const dark='#0a1123',steel='#5a6986',light='#bdcee2';
+  const plate=(color,...pts)=>shape(c,color,...pts);
+  const bar=(x,y,w,h,color)=>box(c,x,y,w,h,color);
+  if(id===0){
+    for(const x of [65,95]){
+      bar(x,-146,20,154,dark);bar(x+4,-139,9,110,steel);
+      bar(x-3,-150,26,30,dark);bar(x,-144,20,5,ink);
+    }
+    plate(steel,45,-58,121,-58,144,-29,144,81,45,99);
+    bar(60,-41,69,110,dark);
+    for(let j=0;j<6;j++)bar(68,-36+(j*16+t*.6)%96,51,9,'#ffc263');
+    bar(131,-20,6,73,light);
+  }else if(id===1){
+    plate(steel,50,80,93,-137,120,-93,102,60);
+    plate(dark,72,55,95,-108,105,-81,99,59);
+    bar(87,-76,9,136,'#e6ffff');
+    for(let j=0;j<6;j++){
+      const radius=24+5*Math.sin(j-t*.13);
+      c.beginPath();c.ellipse(92,49-j*20,radius,9,0,0,Math.PI*2);
+      c.strokeStyle=ink;c.lineWidth=5;c.stroke();
+    }
+  }else if(id===2){
+    for(let j=0;j<4;j++){
+      const y=-122+j*53,x=44+Math.min(j,2)*14;
+      plate(dark,x,y,x+68,y,x+88,y+40,x+65,y+76,x,y+76);
+      plate(steel,x+6,y+6,x+62,y+6,x+78,y+37,x+6,y+60);
+      plate(light,x+6,y+6,x+62,y+6,x+10,y+17);
+      bar(x+15,y+27,38,6,ink);
+    }
+    c.beginPath();c.arc(0,50,205+pulse*9,-Math.PI/2,-.65);
+    c.strokeStyle=ink;c.lineWidth=4;c.stroke();
+  }else if(id===3){
+    for(let j=2;j>=0;j--){
+      const x=j*(14+10*pulse);
+      plate(j?ink+'44':steel,20,-47,180+x,123,83+x,76,49,114);
+      plate(j?ink+'77':ink,44,-11,175+x,119,109+x,76);
+    }
+  }else{
+    plate(steel,46,-74,124,-112,149,-69,149,94,51,106);
+    for(let j=0;j<3;j++){
+      const y=-63+50*j;
+      bar(68,y,72,42,dark);bar(71,y+4,6,34,ink);
+      bar(83,y+5,49,5,light);
+      const x=105+69*smooth((t%100-j*9)/42);
+      plate(ink,x,y+12,x+20,y+35,x,y+29,x-20,y+35);
+      bar(x-4,y+17,8,9,'#ffcf63');
+    }
+  }
+}
+function departure(c,id,t,x,y,k){
+  const [ink]=decks[id];
+  c.save();c.translate(x,y);c.scale(k,k);c.rotate(.22*Math.sin(t*.065));
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    shape(c,'#121d37',0,-110,58,-37,113,91,42,78,0,119);
+    shape(c,'#657699',0,-95,61,-20,85,61,0,75);
+    const length=75+15*Math.sin(t*.62)+smooth((t-53)/18)*185;
+    shape(c,ink+'88',22,72,70,72,45,95+length);
+    shape(c,'#edffff',31,73,59,73,45,85+length*.65);
+    equipment(c,id,t,ink);
+    box(c,20,51,49,42,'#11192f');
+    for(let j=0;j<3;j++)box(c,25,59+j*11,39,5,ink);
+    c.restore();
+  }
+  shape(c,'#d9e5ee',0,-158,45,-23,25,96,-25,96,-45,-23);
+  shape(c,'#263453',0,-135,33,-16,19,85,-19,85,-33,-16);
+  shape(c,ink,0,-88,25,-17,16,13,-16,13,-25,-17);
+  shape(c,'#113150',0,-73,20,-16,12,7,-11,7);
+  mask(c,0,44,37,true);
+  c.restore();
+}
+function bridge(c,id,t){
+  const [ink,name,system]=decks[id],dark='#091124';
+  const frame=[196,155,223,112,212][id];
+  for(const side of [-1,1]){
+    c.save();c.translate(480,0);c.scale(side,1);
+    c.save();c.translate(id===3?223:258,id===3?167:219);c.scale(.72,.72);equipment(c,id,t,ink);c.restore();
+    shape(c,dark,0,60,480,60,480,101,frame+42,88,384,350,325,350,frame,80,0,80);
+    shape(c,ink,frame,80,frame+9,80,341,340);
+    shape(c,dark,0,309,113,309,184,273,480,239,480,420,0,420);
+    shape(c,'#354461',123,320,191,281,480,249,480,384,151,384);
+    shape(c,ink,132,320,193,286,469,254,202,294);
+    for(let i=0;i<8;i++)box(c,207+i*26,310-i*3,18,6,i<6+Math.sin(t*.07)*2?ink:dark);
+    c.restore();
+  }
+  // Project the active system around Glitch, above the navigation console.
+  const y=208+4*Math.sin(t*.06);
+  ring(c,480,y,73,ink+'66');
+  for(let j=0;j<12;j++){
+    const a=t*.009+j*Math.PI/6;
+    box(c,478+73*Math.cos(a),y-2+73*Math.sin(a),5,5,ink);
+  }
+  mask(c,480,y,108,true);
+  shape(c,'#17233c',283,380,345,302,615,302,677,380);
+  box(c,347,312,266,60,dark);
+  c.save();c.textAlign='center';c.font='bold 20px monospace';c.fillStyle=ink;
+  c.fillText(name,480,337);c.font='bold 15px monospace';c.fillStyle='#e6faff';
+  c.fillText(system+'  /  ONLINE',480,360);c.restore();
+}
+
 export const controls=['NEXT MISSION','UPGRADES','REPAIRS & LIVES','NEXT TRACK'];
 export function transit(c,w,h,portraitMode=false){
-  const r=s.run,v=r.travel,t=v.tick++,j=v.next.id;
+  const r=s.run,v=r.travel,t=v.tick++,j=v.next.id,id=r.kit?.id??0;
   c.save();c.scale(w/960,h/540);
   if(t<96){
     const u=t/96,k=smooth(u*2);
     scroll(c,960,540,s.wave,v.start+t,1);
     if(t===1)sfx('launch');
     if(t===71)sfx('boost');
-    prow(c,480+(v.x-480)*(1-k),261+(v.y-261)*(1-k),.088+u*.4+u**7*8,t,true);
+    departure(c,id,t,480+(v.x-480)*(1-k),261+(v.y-261)*(1-k),.11+u*1.1+u**9*6);
     box(c,0,0,960,540,'rgba(226,250,255,'+smooth((t-79)/17)+')');
     c.restore();return;
   }
@@ -114,17 +227,7 @@ export function transit(c,w,h,portraitMode=false){
     const x=1060-((t*(1+i%4)+i*233)%1160);
     box(c,x,65+(i*87)%275,5+3*(i%6),1.5,'#b6edff85');
   }
-  flightSeat(c,t);
-  // Gauntlet on the control column and the mask projected above the dash.
-  shape(c,'#080f20',199,343,302,283,400,372,502,312,541,345,425,451,230,432);
-  shape(c,'#942841',225,342,309,301,395,395,474,336,494,374,408,430,254,405);
-  shape(c,'#ffb246',254,329,286,313,361,402,333,399);
-  shape(c,'#202238',497,425,517,308,539,309,529,421);
-  shape(c,'#4c546a',513,315,521,300,548,306,538,319);
-  shape(c,'#191527',468,346,494,310,533,312,546,346,507,359,491,381);
-  for(let i=0;i<3;i++)box(c,505,318+i*10,26,4,'#914056');
-  mask(c,727,214+Math.sin(t*.05)*6,113,true);
-  for(let i=0;i<3;i++)box(c,655+i*18,292+i*4,145-i*36,2,'#76faffaa');
+  bridge(c,id,t);
   box(c,0,0,960,61,'#060d20');
   text(c,'MISSION '+String(s.wave+1).padStart(2,'0')+' CLEAR',24,38,23,'#ffcd62',224);
   text(c,'NEXT   '+v.next.title.toUpperCase(),260,38,21,'#e8ffff',420);
