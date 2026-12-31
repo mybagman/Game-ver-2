@@ -171,11 +171,22 @@ function gauntlet(c,e){
   disk(c,0,-27,11,ink);disk(c,0,-27,5+5*e.power,'#ff9632');
   disk(c,0,-27,3+3*e.power,'#fffaba');
 }
+// A band of reflected light moves across the wing plates as the ships turn.
+function plating(c,e,copy){
+  const y=33*Math.sin(s.frameCount*.036+e.heading);
+  const g=c.createLinearGradient(-8,y-18,8,y+18);
+  g.addColorStop(0,copy?'#65c7fa':e.lang?'#b1cde4':'#ffb753');
+  g.addColorStop(.4,copy?'#b6faff':e.lang?'#e0f4ff':'#ffe6ac');
+  g.addColorStop(.5,'#ffffff');
+  g.addColorStop(.68,copy?'#4595d6':e.lang?'#7290b3':'#cd672e');
+  g.addColorStop(1,copy?'#91eaff':e.lang?'#cfecff':'#ffd882');
+  return g;
+}
 function fighter(c,e){
   const copy=e.type==='projection',ace=e.lang||copy;
   const glow=ace?'#ff6039':'#55dbec';
   c.save();c.translate(e.x,e.y);c.rotate(e.heading+Math.PI/2);
-  if(copy)c.globalAlpha=.74;
+  if(copy)c.globalAlpha=.84;
   if(e.shift)c.globalAlpha=.13;
   if(e.emplacement){
     disk(c,0,0,19,'#111728');disk(c,0,0,16,'#978574');disk(c,0,0,12,'#242438');
@@ -196,22 +207,58 @@ function fighter(c,e){
   }
   const scale=e.size/80;c.scale(scale,scale);
   if(e.guards){gauntlet(c,e);c.restore();return;}
+  const metal=plating(c,e,copy);
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
     shape(c,glow,5,15,17,15,10,35+Math.sin(s.frameCount*.41)*6);
-    shape(c,'#090e20',0,-43,52,23,35,18,27,31,18,22,0,27);
-    shape(c,ace?'#455069':'#925438',0,-40,48,20,30,12,9,7);
-    shape(c,'#15192b',0,-38,12,-1,41,18,18,16,0,24);
-    shape(c,'#8e9eac',0,-40,48,20,21,-10);
+    shape(c,'#fff5c5',8,20,14,20,10,30);
+    shape(c,'#090e20',0,-44,54,25,35,20,27,32,18,23,0,28);
+    shape(c,metal,0,-40,48,20,34,16,27,27,18,19,0,24);
+    shape(c,'#f6ffff',0,-40,48,20,32,5,6,-26);
+    shape(c,ace?'#354d70':'#813f2c',0,-37,14,-1,42,18,20,14,0,22);
+    shape(c,'#101931',13,1,39,17,20,13);
     shape(c,glow,22,8,39,17,27,15);
-    shape(c,'#768298',7,4,13,15,8,23);c.restore();
+    shape(c,metal,10,-3,17,11,8,21);
+    shape(c,'#f4ffff',19,15,32,16,27,24,26,19);
+    c.restore();
   }
   shape(c,'#111322',0,-29,9,0,0,13,-9,0);
   shape(c,glow,0,-24,5,-4,0,1,-5,-4);
+  shape(c,'#fff6d1',0,-20,2,-6,-2,-4);
   if(e.shieldActive||e.repairing){
     c.strokeStyle=e.repairing?'#6effb5':'#6de4ff';c.lineWidth=2;
     for(let j=0;j<6;j++){const a=s.frameCount*.02+j*tau/6;c.beginPath();c.arc(0,0,49,a,a+.82);c.stroke();}
   }
+  c.restore();
+}
+function buoy(c,m){
+  c.save();c.translate(m.x,m.y);
+  if(m.fuse){
+    c.strokeStyle='#ff385f';c.lineWidth=2;c.beginPath();
+    c.arc(0,0,68,-tau/4,tau*(m.fuse/18-.25));c.stroke();
+  }
+  // Keep the beacon upright, even while the mine drifts into position.
+  c.rotate(.1*Math.sin(m.age*.065));
+  const ink='#100f22',armed=m.age>50;
+  const paint=m.fuse?'#ff2040':'#ff751b',lamp=armed?'#ff2648':'#ffca38';
+  const pulse=.5+.5*Math.sin(m.age*(m.fuse ? .95 : .17));
+  const r=(m.fuse?18:10)+6*pulse;
+  const halo=c.createRadialGradient(0,-15,2,0,-15,r);
+  halo.addColorStop(0,lamp+'ec');halo.addColorStop(1,lamp+'00');
+  disk(c,0,-15,r,halo);
+  // Keel, reflective mast, flared float and retroreflective waterline.
+  shape(c,ink,-5,9,5,9,3,19,-3,19);
+  c.fillStyle='#bedfff';c.fillRect(-1.5,12,3,5);
+  shape(c,ink,-9,-1,-5,-14,5,-14,9,-1);
+  shape(c,'#ffcb54',-7,-2,-3,-13,3,-13,7,-2);
+  shape(c,ink,-4,-3,0,-11,4,-3);
+  shape(c,ink,-16,2,-9,-5,9,-5,16,2,12,10,6,14,-6,14,-12,10);
+  shape(c,paint,-13,3,-8,-3,8,-3,13,3,10,9,5,12,-5,12,-10,9);
+  shape(c,'#ffed99',-13,3,-8,-3,8,-3,10,-1,-6,-1,-9,3);
+  shape(c,'#a62928',-10,8,10,8,5,12,-5,12);
+  shape(c,'#ffffff',-14,3,14,3,12,7,-12,7);
+  disk(c,0,-15,5.5,ink);disk(c,0,-15,4.3,lamp);
+  disk(c,0,-15,m.fuse?3.8:1.4+1.5*pulse,'#fffde5');
   c.restore();
 }
 export function pirateFleet(c,z){
@@ -230,22 +277,7 @@ export function pirateFleet(c,z){
     }
   }
   for(const e of s.enemies)if(e.raider&&e.health>0)fighter(c,e);
-  for(const m of z.mines){
-    c.save();c.translate(m.x,m.y);c.rotate(m.age*.033);
-    const glow=m.age<50?'#ebb350':m.fuse?'#fff':'#ff2853';
-    disk(c,0,0,11,'#090e1e');
-    for(let j=0;j<4;j++){
-      c.rotate(tau/4);
-      shape(c,'#8993ac',-7,7,-4,14,4,14,7,7);
-      shape(c,glow,-3,10,0,17,3,10);
-    }
-    disk(c,0,0,5+2*Math.sin(m.age*.23),glow);
-    if(m.fuse){
-      c.strokeStyle='#ff385f';c.lineWidth=2;c.beginPath();
-      c.arc(0,0,68,0,tau*m.fuse/18);c.stroke();
-    }
-    c.restore();
-  }
+  c.save();
   for(const m of z.smoke){
     for(let j=0;j<10;j++){
       const x=m.x+Math.cos(j*2.4)*m.age*.85,y=m.y+Math.sin(j*2.4)*m.age*.6;
@@ -254,6 +286,8 @@ export function pirateFleet(c,z){
       c.globalAlpha=.58*(1-m.age/145);disk(c,x,y,r,g);
     }
   }
+  c.restore();
+  for(const m of z.mines)buoy(c,m);
   c.restore();
 }
 export function pirateStatus(c,z,w){

@@ -37,7 +37,7 @@ export function disciplePass(){
     // Approach beside the central HUD before turning into the head-on run.
     const lane=s.player.x<s.canvas.width/2 ? .74 : .26;
     z.disciple=craft('disciple',s.canvas.width*lane,-42,88,3200,'Sax');
-    Object.assign(z.disciple,{clock:0,power:0,photon:48,guards:[-1,1].map(side=>({side,ready:0}))});
+    Object.assign(z.disciple,{clock:0,power:0,guards:[-1,1].map(side=>({side,ready:0}))});
     say('SAX','We have pushed past our limits!',125);
     return true;
   }
@@ -49,7 +49,7 @@ export function disciplePass(){
   return false;
 }
 function mine(z,e){
-  if(z.mines.length>=10)return;
+  if(z.mines.length>=5)return;
   const a=angle(e,s.aimTarget());
   z.mines.push({x:e.x,y:e.y,dx:Math.cos(a)*1.8,dy:Math.sin(a)*1.8,age:0});
 }
@@ -64,16 +64,19 @@ function disciple(z,e){
   e.heading=angle(e,p);
   e.drain=0;
   if(t<40||jammed(e))return;
-  const close=dist(e,p)<195;
+  const range=dist(e,p),close=range<195;
   if(close&&!s.phased()&&!p.invulnerable&&!p.voltronMode){
-    e.drain=Math.min(.58,Math.max(0,p.boostMeter));
+    e.drain=Math.min(.9,Math.max(0,p.boostMeter));
     p.boostMeter-=e.drain;
   }
   e.power=Math.min(1,Math.max(0,e.power+e.drain/50-(close?0:.006)));
-  if(close){
-    if(t%8===0&&t%72<48)guns(e,1,0,8,5+5*e.power,false,'laser');
-  }else if(t>=e.photon){
-    guns(e,1,0,6,18+10*e.power,false,'photon');e.photon=t+64;
+  // Recompute the gap every tick as Sax approaches his 100 px standoff.
+  // Share the last shot across weapons so crossing the boundary can't double-fire.
+  const gap=close?4+4*clamp((range-100)/95):36+28*clamp((range-195)/325);
+  if(t>=48&&(e.lastShot==null||t-e.lastShot>=Math.round(gap))&&(!close||t%72<48)){
+    if(close)guns(e,1,0,8,5+5*e.power,false,'laser');
+    else guns(e,1,0,6,18+10*e.power,false,'photon');
+    e.lastShot=t;
   }
   // Each shoulder battery can stop one approaching round per cooldown.
   for(const gun of e.guards){
