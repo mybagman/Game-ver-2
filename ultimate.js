@@ -12,7 +12,7 @@ export const effects=[
   ['Capacitor wings','Twin piercing plasma arrays','Reactor core • piercing beams and plasma'],
   ['Armoured sponsons','Fortress guns and shield pulses','Siege ram • impact shockwaves and armour'],
   ['Phase blades','Mirrored crossfire and phasing','Phase echoes draw fire and crossfire'],
-  ['Slow carrier, quad rockets and escorts','24 hunters, quad seekers and four guns','Pilot Glitch with escorts and bomber support']
+  ['Slow carrier, quad rockets and escorts','24 auto-Hunt drones, quad seekers and four guns','Pilot Glitch with escorts and bomber support']
 ];
 const colors=['#ff9740','#48e6ff','#8fffc4','#ff69be','#ba88ff'];
 const clamp=u=>Math.max(0,Math.min(1,u));

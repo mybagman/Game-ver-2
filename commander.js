@@ -336,14 +336,19 @@ function huntWing(k,g,t,speed,shot,pulse,fusedTarget){
     }
     active.push(d);
     if(d.escort){guardWing(k,d,t,enemy,shot);continue;}
-    const a=d.index*2*Math.PI/(bay?.cap||k.fleet.length)+t*.027;
-    const radius=enemy?(enemy.size||30)/2+77:bay?105:58;
     const leader=enemy||g;
+    const radius=enemy?(enemy.size||30)/2+77:bay?105:58;
     if(bay?.n===2){
-      const row=Math.floor((d.index-6)/8),side=((d.index-6)%8-3.5)*29;
-      const dir=g.rotation,dx=Math.cos(dir),dy=Math.sin(dir),ahead=128+row*31;
-      steer(d,g.x+ahead*dx-side*dy,g.y+ahead*dy+side*dx,13,g);
-    }else steer(d,leader.x+radius*Math.cos(a),leader.y+radius*Math.sin(a),7.5+speed,leader);
+      // Six escort slots stay on the carrier. Two counter-rotating
+      // flights of twelve hunters converge on the shared Hunt target.
+      const slot=d.index-6,outer=slot>=12;
+      const angle=slot*Math.PI/6+(outer?Math.PI/12-t*.032:t*.046);
+      const orbit=radius+(outer?18:-18);
+      steer(d,leader.x+orbit*Math.cos(angle),leader.y+orbit*Math.sin(angle),13,leader);
+    }else{
+      const a=d.index*2*Math.PI/(bay?.cap||k.fleet.length)+t*.027;
+      steer(d,leader.x+radius*Math.cos(a),leader.y+radius*Math.sin(a),7.5+speed,leader);
+    }
     evade(k,d,t,speed,command);
     if(enemy&&t>=d.strikeAt&&(bay?.n===2||dist(d,enemy)<=radius+72+30*protocol)){
       d.heading=Math.atan2(enemy.y-d.y,enemy.x-d.x);
@@ -351,7 +356,7 @@ function huntWing(k,g,t,speed,shot,pulse,fusedTarget){
       d.strikeAt=t+30;
     }
   }
-  k.formation=bay?.n===2?'Vanguard':enemy?'Hunt':'Seeking';
+  k.formation=enemy?'Hunt':'Seeking';
   flock(active,s.canvas,bay?25:47);
 }
 function carrierDrone(k,i,g,t){

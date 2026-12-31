@@ -40,6 +40,23 @@ for(let id=0;id<5;id++)for(let n=1;n<=3;n++){
  if(id===4){
    assert(k.fleet.every(q=>Number.isFinite(q.x)));
    assert.equal(k.fleet.filter(d=>d.escort).length,6);
+   if(n===2){
+     const hunters=k.fleet.filter(q=>q.hunter);
+     assert.equal(hunters.length,24);
+     const tick=()=>{s.incrementFrameCount();a.specialtyTick();};
+     const first=s.enemies[0];
+     assert.equal(k.formation,'Hunt');
+     assert(hunters.every(q=>q.flockLeader===first));
+     first.health=0;tick();
+     assert.equal(k.formation,'Seeking');
+     assert(hunters.every(q=>q.flockLeader===p));
+     const next={...first,health:10000,x:805,y:290};
+     s.enemies.push(next);
+     for(let f=0;f<100;f++)tick();
+     assert(hunters.every(q=>q.flockLeader===next&&Math.hypot(q.x-next.x,q.y-next.y)<170));
+     assert(k.fleet.filter(q=>q.escort).every(q=>q.flockLeader===p));
+     s.enemies.pop();first.health=10000;
+   }
    if(n===3){assert(k.ultimate.bombers.length);p.health=40;}
    const drone=k.fleet[6];drone.health=1;drone.x=100;drone.y=90;
    d.blockShot(k,{x:100,y:90,kinetic:true},s.frameCount,()=>{});
