@@ -13,7 +13,14 @@
   <link rel="stylesheet" href="./flight.css">
 </head>
 <body>
-  <button id="desktopFusion" style="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:5" hidden>FUSION [G]</button>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <path id="coilTrace" pathLength="100" d="M9 5 20 4 28 7 27 2 42 5 51 3 62 6 69 2 68 6 83 4 92 5 96 11 94 19 99 17 95 28 97 38 91 45 80 44 72 48 73 43 58 46 46 44 35 48 36 43 23 46 10 45 4 39 6 29 1 31 5 21 3 12Z"/>
+  </svg>
+  <button id="desktopFusion" style="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:5" hidden>FUSION [G]
+          <svg class="fusion-coil" aria-hidden="true" viewBox="0 0 100 50" preserveAspectRatio="none">
+            <use href="#coilTrace"/><use href="#coilTrace" class="spark"/>
+          </svg>
+        </button>
 
   <main id="screen">
   <canvas id="gameCanvas"></canvas>
@@ -46,7 +53,11 @@
       <button data-action="move" class="stick"><i></i><span>MOVE</span></button>
       <div class="bank left">
         <button data-action="q" id="mask"><b>◆</b> <span id="guard"></span></button>
-        <button data-action="g" id="ultimate" hidden>FUSION</button>
+        <button data-action="g" id="ultimate" hidden>FUSION
+          <svg class="fusion-coil" aria-hidden="true" viewBox="0 0 100 50" preserveAspectRatio="none">
+            <use href="#coilTrace"/><use href="#coilTrace" class="spark"/>
+          </svg>
+        </button>
         <button data-action="x" id="swapDecoy" hidden>SWITCH</button>
 
       </div>
@@ -60,7 +71,7 @@
   <section id="settings" hidden>
     <div>
       <strong>SOUL // CIRCUIT &nbsp; · &nbsp; CONTROLS</strong>
-      <p>Choose your free ship class in Upgrades. It lasts for the run. Choose one of three skills to reveal the next set. Five paid upgrades unlock fusion. Ballistics and Energy weapons fire together. Stay near Glitch to power Rapid, Rockets and Firestorm. Rockets progress from one to two, then one guided missile, two guided missiles and finally proximity blasts. Repair restores 5 hull. Boost restores 25 charge. Energy calls it PWR and only gets PWR, Repair and Firestorm. Energy, Heavy and Evasion bank salvage automatically. Heavy gets Rope, Boost and Firestorm. Each Tow launch costs one rope. Evasion gets Repair and Boost. Collect at full charge for up to 50 extra. Tap Firestorm to spend your bomb. When the laser shuts down, tap Overcharge (V). Fire for 3 seconds at lower speed. PWR stays at zero until it ends. With Glitch docked, tap +1 Drone (V) in the last second of a rebuild. The extra drone lasts 10 seconds or until Hunt. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Weapons fire automatically. Tap Glitch to switch between Hold and your class order. Hold recalls Glitch. With Subterfuge, use Decoy to draw fire. Return (Q) calls Glitch back. Switch (X) jumps to Glitch. Upgrade the order in Glitch upgrades between missions. Once purchased, fusion activates near Glitch with 50 charge against bosses or four enemies. Move away to recharge.</p>
+      <p>Choose your free ship class in Upgrades. It lasts for the run. Choose one of three skills to reveal the next set. Five paid upgrades unlock fusion. Ballistics and Energy weapons fire together. Stay near Glitch to power Rapid, Rockets and Firestorm. Rockets progress from one to two, then one guided missile, two guided missiles and finally proximity blasts. Repair restores 5 hull. Boost restores 25 charge. Energy calls it PWR and only gets PWR, Repair and Firestorm. Energy, Heavy and Evasion bank salvage automatically. Heavy gets Rope, Boost and Firestorm. Each Tow launch costs one rope. Evasion gets Repair and Boost. Collect at full charge for up to 50 extra. Tap Firestorm to spend your bomb. When the laser shuts down, tap Overcharge (V). Fire for 3 seconds at lower speed. PWR stays at zero until it ends. With Glitch docked, tap +1 Drone (V) in the last second of a rebuild. The extra drone lasts 10 seconds or until Hunt. Drag to steer for free. Tap Boost while moving for a protected burst (12 charge). Double-tap and drag to dash. Weapons fire automatically. Tap Glitch to switch between Hold and your class order. Hold recalls Glitch. With Subterfuge, use Decoy to draw fire. Return (Q) calls Glitch back. Switch (X) jumps to Glitch. Upgrade the order in Glitch upgrades between missions. After buying AI Contract, recall Glitch and build up at least 50 charge. When lightning surrounds Fusion, tap it or press G.</p>
       <p id="fitHelp" hidden>Playing in the visible browser area. For a larger view, use Add to Home Screen and open the game from its icon.</p>
       <label>Stick size <input id="size" type="range" min=".8" max="1.2" step=".05"></label>
       <label>Opacity <input id="opacity" type="range" min=".35" max="1" step=".05"></label>

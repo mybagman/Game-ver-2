@@ -102,3 +102,23 @@ button:active,.ready,#resume{background:#ffce50;color:#16132e;box-shadow:0 0 16p
 #gameover-screen{box-sizing:border-box;max-height:94dvh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
 .score-link{display:block;padding:13px 12px;margin:8px 0 12px;border:1px solid #5fe9e2;border-radius:9px;background:#0a283c;color:#96fff5;font:bold 14px monospace;text-align:center;text-decoration:none;touch-action:manipulation}
 .score-link:hover,.score-link:focus-visible{background:#98fff3;color:#051326}
+
+/* The same readiness check drives the desktop and touch controls. */
+#controls .bank #ultimate{position:relative}
+.fusion-coil{display:none;pointer-events:none}
+:is(#ultimate,#desktopFusion).ready{
+  background:#09294b;color:#fff;border-color:#8defff;
+  text-shadow:0 0 5px #00cfff;
+  box-shadow:inset 0 0 12px #008affad,0 0 10px #00cfff80;
+}
+.ready>.fusion-coil{
+  display:block;position:absolute;left:-7%;top:-15%;width:114%;height:130%;
+  overflow:visible;fill:none;stroke:#45dfff;stroke-width:2;stroke-linejoin:round;
+  filter:drop-shadow(0 0 2px #009aff);
+}
+.fusion-coil .spark{
+  stroke:white;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:12 3 2 33;
+  animation:coil-current 1.3s linear infinite;
+}
+@keyframes coil-current{to{stroke-dashoffset:-100}}
+@media (prefers-reduced-motion:reduce){.fusion-coil .spark{animation:none}}
