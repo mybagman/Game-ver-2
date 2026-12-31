@@ -181,7 +181,7 @@ export function drawSpring(c,length,radius,phase,color,steps=42,taper=.56){
 }
 
 // A travelling compression wave runs along the spring. The bright tip
-// stays on the projectile's actual collision centre, including bank shots.
+// stays on the projectile's actual collision centre.
 function coil(c,b){
   const age=state.frameCount-b.coilStart+1,phase=age*.39;
   const orb=b.plasma||b.megaCannon,arc=b.emitter==='arcPulse';

@@ -473,14 +473,6 @@ export function updateBullets() {
     if(b.gun!=null&&!flight(b,speed,state.wave,Math.max(state.canvas.width,state.canvas.height),state.frameCount))return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     
-    if(b.bounces>0&&(b.x<0||b.x>state.canvas.width||b.y<0||b.y>state.canvas.height)){
-      if(b.x<0||b.x>state.canvas.width)b.dx*=-1;
-      if(b.y<0||b.y>state.canvas.height)b.dy*=-1;
-      b.x=Math.max(0,Math.min(state.canvas.width,b.x));
-      b.y=Math.max(0,Math.min(state.canvas.height,b.y));
-      b.bounces--;
-      if(b.mountShot){b.damage*=1.2;b.color='#dd9bff';}
-    }
     // Track distance traveled for range-limited bullets
     if (b.repulsor && b.range) {
       if (!b.startX) {

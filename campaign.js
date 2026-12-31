@@ -95,7 +95,7 @@ const lessons=[
 ];
 const followUps=new Map([
   ['Bullet hose','Extended magazine'],['Siege railgun','Fast reload'],['Arc caster','Blast radius'],
-  ['Tether beam','Regeneration'],['Overcharger','Efficiency'],['Bank shots','Particle beam'],
+  ['Tether beam','Regeneration'],['Overcharger','Efficiency'],
   ['Scatter cannon','Fragmentation'],['Side cannons','Crossfire'],['Fast reload','Gatling cannon'],
   ['Gatling cannon','Extended magazine'],['Heavy autocannon','Piercing rounds'],
   ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],

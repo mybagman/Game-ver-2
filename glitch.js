@@ -299,6 +299,12 @@ function flank(w,target){
   if(!old||old.health<=0||old.shift||old.releasing||old.flyby||old.entry||
      ![s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships].some(group=>group.includes(old)))
     w.lock=target;
+  // Break the lock only for the projector shielding this specific target.
+  if(w.lock&&w.lock.type!=='reflector'){
+    const projector=s.enemies.find(q=>q.type==='reflector'&&q.health>0&&q.shieldActive&&
+      q.ward===w.lock&&!q.entry&&!q.shift&&!q.flyby);
+    if(projector)w.lock=projector;
+  }
   const e=w.lock;
   if(!e)return;
   const radius=135+(e.size||30)/2;

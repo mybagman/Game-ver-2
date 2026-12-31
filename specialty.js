@@ -1,8 +1,8 @@
 import {rechargeShield} from './shields.js';
-import {actionLabel,beamTick,drawCannon} from './classActions.js';
+import {actionLabel,beamTick,drawCannon,canOvercharge} from './classActions.js';
 import {deceptionTick,drawDeception} from './subterfuge.js';
 import {fitArmour,ramTick,heavyDocked,bowBlock} from './heavyGlitch.js';
-import {syncBattery,recoveryRate,energyPower} from './tesla.js';
+import {syncBattery,recoveryRate,energyPower,hullDocked} from './tesla.js';
 import {deploy,orderStatus,dockWingman,wingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
 import {arm,cool,recoil,finishReload} from './ballistics.js';
 import {tether,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
@@ -44,8 +44,7 @@ const modules=[
     ['Wave width','Wider crescents and more wave shots.'],['Aura radius','+35px energy field radius per rank.'],
     ['Absorption','Grazing a shot restores charge.'],['EMP resistance','Reduces extra drain and EMP duration.'],
     ['Overcharger','Start at 75% power. Hits build fire rate. Split at 60% momentum. Damage resets it.',1],
-    ['Tether beam','Drain boost to lock on within 215px. Cover breaks the link.',1],
-    ['Bank shots','Laser and particle shots bounce once per rank. +20% damage per bounce.',2]
+    ['Tether beam','Drain boost to lock on within 215px. Cover breaks the link.',1]
   ],[
     ['Reinforced hull','+25 hull and repair per rank.'],['Shield generators','+20 boost and shield capacity per rank.'],
     ['Chaff','Deflect incoming shells and aimed rounds.'],['Orbital armour','More hits per armour plate.'],
@@ -189,7 +188,7 @@ function target(o,priority=false,side=false){
   let best,score=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      if(!(e.health>0)||e.flyby||e.entry||e.shift||e.type==='reflector')continue;
+      if(!(e.health>0)||e.flyby||e.entry||e.shift||e.type==='reflector'&&kit().id!==0)continue;
       let d=distance(e,o);
       if(priority&&(e.stage||e.ace||e.health>200))d*=.35;
       if(side&&Math.cos(bearing(o,e)-kit().angle)>.5)d*=4;
@@ -339,7 +338,7 @@ export function primary(a,boost,fused=false){
       const wave=i===3,spread=wave ? .14+.016*level(4) : n===2?0:.105;
       fan(wave?5+n+level(4):n,spread,wave?d*2:d,{
         emitter,sonic:wave?{x:p.x,y:p.y,angle:a,spread,born:s.frameCount}:null,
-        bounces:i===0||i===5?level(10):0,size:wave?11:i===1?23:7,color:wave?'#88ffed':'#73caff',plasma:i===1,aoeRadius:i===1?85:0,
+        size:wave?11:i===1?23:7,color:wave?'#88ffed':'#73caff',plasma:i===1,aoeRadius:i===1?85:0,
         pierces:level(3)+(i===5||i===1?2:0),beam:i===0||i===5},wave?10:i===1?6:18);
     }
   }
@@ -358,7 +357,8 @@ export function mobility(){
   const k=kit();
   if(k?.id===3&&s.frameCount<k.strideEnd)return 1.4*(1+.2*level(11));
   const thrust=s.frameCount<k?.recoil&&!s.player.dashing?.65:1;
-  return (s.overcharging() ? .55 : 1)*thrust*engineSpeed(k)*([0.85,1,0.7,1.4,1][k?.id]??1);
+  const dockSpeed=k?.id===1&&hullDocked() ? .85 : 1;
+  return dockSpeed*(s.overcharging() ? .55 : 1)*thrust*engineSpeed(k)*([0.85,1,0.7,1.4,1][k?.id]??1);
 }
 function positionEcho(d,p){
   const {width,height}=s.canvas;
@@ -700,7 +700,9 @@ export function drawSpecialty(c,hud=true){
     c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,139,150,20);
     c.fillStyle=color;c.fillText('ENERGY / TESLA',s.canvas.width/2,153);
     c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,159,150,17);
-    c.fillStyle=color;c.fillText('V '+actionLabel(k,t),s.canvas.width/2,172,146);
+    const ready=canOvercharge(k,t);
+    c.fillStyle=ready||s.overcharging()?color:'#a0b2c8';
+    c.fillText((ready?'V ':'')+actionLabel(k,t),s.canvas.width/2,172,146);
     c.restore();return;
   }
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(60*reloadRate(k))):m.ammo).join(' / ')):

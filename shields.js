@@ -3,7 +3,7 @@
 // Owners control geometry, cooldowns and effects. Only absorbed damage is
 // spent. A penetrating hit carries the remainder in original damage units.
 export function bypassesShield(type){
-  return type==='kinetic'||type==='ballistic';
+  return type==='kinetic';
 }
 export function damageType(shot){
   if(shot?.kinetic||shot?.damageType==='kinetic')return 'kinetic';
@@ -12,7 +12,8 @@ export function damageType(shot){
   if(shot?.emitter||shot?.beam||shot?.plasma)return 'energy';
 }
 export function shieldCost(type){
-  return bypassesShield(type)?0:type==='energy'?2:1;
+  if(bypassesShield(type))return 0;
+  return type==='energy'||type==='ballistic'?2:1;
 }
 export function shieldHit(capacity,damage,type,limit=damage){
   capacity=Math.max(0,capacity??0);

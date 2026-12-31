@@ -1,4 +1,4 @@
-import {actionLabel} from './classActions.js';
+import {actionLabel,canOvercharge} from './classActions.js';
 import {orderName,orders,recallReady} from './glitch.js';
 import {jumpStars} from './king.js';
 import {active} from './progression.js';
@@ -89,22 +89,27 @@ export function aim(){
     return {x:x+Math.max(-6,Math.min(6,focus.orbitX||0))*lead,
       y:y+Math.max(-6,Math.min(6,focus.orbitY||0))*lead};
   }
-  const ballistic=s.run.kit?.id===0;
+  const visible=e=>e.x>=0&&e.x<=s.canvas.width&&e.y>=0&&e.y<=s.canvas.height;
+  let enemyOnScreen=false;
   const protectedShips=new Set(s.enemies.filter(e=>e.shieldActive&&e.ward&&e.health>0).map(e=>e.ward));
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
+      if(s.run.yard){
+        if(!visible(e))continue;
+        if(e.health>0&&!e.flyby)enemyOnScreen=true;
+      }
       // Spectacles can be shot through its own moving shield. Only redirect
       // fire away from the protected pilot, never from the projector itself.
       const pair=s.run.pair;
-      if(!ballistic&&e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
+      if(e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
       // Keep tracking solo Spectacles through its brief awakening immunity.
       const soloSpectacles=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
       // A renewable escort should not consume every auto-fire lock.
       if(e.sawDrone&&pair?.pilot.turret&&pair.pilot.health>0)continue;
       if(e===pair?.ai&&pair.pilot.turret&&pair.pilot.health>0&&s.enemies.includes(pair.pilot))continue;
       if(e.turret&&pair?.servos?.some(u=>u.health>0))continue;
-      if(e.health<=0||(ballistic?e.type==="reflector":e.collecting||protectedShips.has(e))||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
+      if(e.health<=0||e.collecting||protectedShips.has(e)||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
           const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;
@@ -131,19 +136,21 @@ export function aim(){
     const x=star.x-s.player.x,y=star.y-s.player.y,d=x*x+y*y;
     if(d<dist){best={x,y};dist=d;}
   }
-  // Keep the enemy lock unless debris is about to cross the pilot's path.
+  // Never leave a visible enemy to shoot scrap. In a lull, give
+  // approaching hazards first priority, then clear the nearest wreck.
   const yard=s.run.yard;
-  if(yard){
+  if(yard&&!best&&!enemyOnScreen){
     let soonest=Infinity;
     for(const b of [...yard.scrap,...(yard.gate?.plates||[])]){
-      if(!b.hp||b.y<0)continue;
+      if(!(b.hp>0)||!visible(b))continue;
       const x=b.x-s.player.x,y=b.y-s.player.y,dx=b.dx??0,dy=b.dy??6;
       const time=-(x*dx+y*dy)/(dx*dx+dy*dy||1);
       const radius=b.r??b.width/2;
-      if(time<0||time>soonest||Math.hypot(x+dx*time,y+dy*time)>radius+19)continue;
-      if(time>60&&best)continue;
-      const lead=Math.min(time,Math.hypot(x,y)/(10+Math.hypot(dx,dy)));
-      soonest=time;best={x:x+dx*lead,y:y+dy*lead};
+      const threat=time>=0&&Math.hypot(x+dx*time,y+dy*time)<=radius+19;
+      const eta=threat?time:Infinity,d=Math.hypot(x,y);
+      if(eta>soonest||eta===soonest&&d>=dist)continue;
+      const lead=Math.min(eta,d/(10+Math.hypot(dx,dy)));
+      soonest=eta;dist=d;best={x:x+dx*lead,y:y+dy*lead};
     }
   }
   return best;
@@ -316,8 +323,9 @@ export function touchFrame(){
   const action=el('specialAction'),specialText=actionLabel(r.kit,s.frameCount);
   setHidden('specialAction',!specialText||s.waveTransition);
   if(action.textContent!==specialText)action.textContent=specialText;
-  action.disabled=r.kit?.id===1&&s.frameCount<r.kit.overReady;
+  action.disabled=r.kit?.id===1&&!canOvercharge(r.kit,s.frameCount);
   action.classList.toggle('ready',!!specialText&&!action.disabled);
+  action.classList.toggle('cool',action.disabled&&!s.overcharging());
   setHidden('boost',!p.speedLevel);
   el('boost').classList.toggle('cool',p.boostCooldown>0||p.boostMeter<12||p.ramMode||p.dashing||p.voltronMode||s.waveTransition);
   setHidden('firestorm',!s.run.boosts?.[4]);

@@ -37,8 +37,8 @@ for(let id=0;id<5;id++){
 const heavy=start(2);specialtyItems()[0].install();
 const charge=p.boostMeter;
 applyPlayerDamage(10,false,true,{ballistic:true});
-assert.equal(p.boostMeter,charge);assert.equal(heavy.kinetic,0);
-assert.equal(p.health,93.2);assert.equal(s.shieldDelay(),180);
+assert.equal(p.boostMeter,charge-13.6);assert(Math.abs(heavy.kinetic-6.8)<1e-8);
+assert.equal(p.health,100);assert.equal(s.shieldDelay(),180);
 const evasion=start(3);p.health=5;
 applyPlayerDamage(10,false,true,{damageType:'kinetic'});
 assert.equal(p.health,5);assert.equal(p.shieldHealth,75);assert(evasion.saveAt>s.frameCount);

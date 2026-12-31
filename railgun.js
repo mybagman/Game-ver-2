@@ -24,8 +24,8 @@ export function updateRailGunSystem() {
   
   // Fire rail gun from gold star based on railGunLevel
   if (armed() && state.goldStar.alive && state.goldStar.railGunLevel > 0 && state.goldStar.railGunCooldown === 0) {
-    // Find valid targets (non-reflector enemies)
-    const validTargets = state.enemies.filter(e => e.health>0 && e.type !== "reflector" && !e.shift && !e.guard);
+    // Ballistics can target the projector directly.
+    const validTargets = state.enemies.filter(e => e.health>0 && (state.run.kit?.id===0||e.type !== "reflector") && !e.shift && !e.guard);
     
     if (validTargets.length > 0) {
       // Find nearest enemy to aim at
@@ -71,10 +71,10 @@ export function updateRailGunShots() {
     }
     
     // Update position
-    const drag=shot.ballistic?1:state.coreDrag(shot);
+    const drag=state.coreDrag(shot);
     shot.x += shot.vx*drag;
     shot.y += shot.vy*drag;
-    if(!shot.ballistic&&(mirrorHit(shot,shot.damage)||interceptLight(shot,shot.damage,"energy")))return false;
+    if(mirrorHit(shot,shot.damage)||interceptLight(shot,shot.damage,shot.damageType))return false;
     const wreck=hitWreck(shot,shot.damage);
     if(strikeStar(shot)&&--shot.pierceCount<=0)return false;
     if(wreck){shot.hitEnemies.push(wreck);shot.damage*=.75;
@@ -93,7 +93,7 @@ export function updateRailGunShots() {
       const enemy = state.enemies[i];
       
       // Skip if already hit this enemy
-      if (shot.ballistic&&enemy.type==="reflector"||enemy.health<=0 || shot.hitEnemies.includes(enemy)) continue;
+      if (enemy.health<=0 || shot.hitEnemies.includes(enemy)) continue;
       
       const enemySize = enemy.size || 30;
       const dist = Math.hypot(enemy.x - shot.x, enemy.y - shot.y);

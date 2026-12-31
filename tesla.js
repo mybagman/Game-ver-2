@@ -48,7 +48,7 @@ export function dockCoil(w){
   const p=s.player;
   if(w.phase==='return'){
     const gain=w.returnBoost;
-    if(gain&&p.boostMeter<p.maxBoostMeter){
+    if(gain&&!s.overcharging()&&p.boostMeter<p.maxBoostMeter){
       p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+gain);
       s.run.notice='Glitch docked • Boost restored';s.run.until=s.frameCount+80;
     }

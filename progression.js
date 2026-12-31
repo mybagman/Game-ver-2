@@ -106,6 +106,8 @@ export function collectBoost(id){
   }else if(id===2){
     const gain=s.repairHull(5);
     r.boostText=gain?'REPAIR  +'+Math.ceil(gain)+' HP':'HULL FULL';
+  }else if(id===3&&s.overcharging()){
+    r.boostText='PWR LOCKED';
   }else if(id===3){
     const limit=p.maxBoostMeter+(p.boostMeter>=p.maxBoostMeter?50:0);
     const gain=Math.min(25,limit-p.boostMeter);

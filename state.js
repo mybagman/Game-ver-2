@@ -70,6 +70,7 @@ export let cinematic = {
   openingPlayed: false // Track if opening cinematic has been shown
 };
 
+let boostCharge=100;
 export let player = {
   activeWeapon: null,
   weapons: {
@@ -100,7 +101,10 @@ export let player = {
   dashCooldown: 0,
   // Boost meter system properties
   boosting: false,
-  boostMeter: 100, empLevel:0, speedLevel:0, chargeLevel:0,
+  // Lock every source of boost, including pickups, battery returns and regen.
+  get boostMeter(){return boostCharge;},
+  set boostMeter(value){boostCharge=overcharging()?0:value;},
+  empLevel:0, speedLevel:0, chargeLevel:0,
   maxBoostMeter: 100,
   boostTimer:0, boostCooldown:0,
   // Rank zero is locked until purchased.

@@ -3,6 +3,11 @@ import {productionWindow} from './commander.js';
 import {sfx} from './sound.js';
 import {energyPower} from './tesla.js';
 
+export function canOvercharge(k,t){
+  const p=s.player;
+  return k?.id===1&&!p.voltronMode&&!(t<k.overReady)&&!(t<k.overUntil)&&
+    (p.boostMeter<1e-8||!!k.empty&&p.boostMeter<p.maxBoostMeter);
+}
 export function actionLabel(k,t){
   if(k?.id===1){
     if(t<k.overUntil)return 'LIVE '+Math.ceil((k.overUntil-t)/60)+'s';
@@ -16,9 +21,10 @@ export function activateSpecial(){
   const k=s.run.kit,t=s.frameCount;
   if(s.waveTransition||s.run.page||s.player.health<=0||s.enteringBattle())return;
   if(k?.id===1){
-    if(t<k.overReady)return;
+    if(!canOvercharge(k,t))return;
     k.overUntil=t+180;k.overReady=t+720;
-    k.resumeShutdown=k.empty||s.player.boostMeter<=0;
+    s.player.boostMeter=0;
+    k.resumeShutdown=true;
     k.empty=s.run.burnout=false;
   }else{
     const slot=productionWindow(k,t);

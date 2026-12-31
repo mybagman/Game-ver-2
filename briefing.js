@@ -8,7 +8,7 @@ const lessons=[
   ['Glitch fires from the side. Upgrade its guns and rockets.',
    'Dock to refill ammo, fly faster and block shots.'],
   ['Panels charge up, then zap nearby ships. Shots add time.',
-   'Closed panels? Recall for 50 boost. Dock for a shield.'],
+   'Closed panels? Recall for 50 boost. Dock for a shield but fly 15% slower.'],
   ['Spend 1 rope to launch. Protect the cable!',
    'Dock to ram! Orange darts skip shields.'],
   ['Leave Glitch as bait. Fly away while foes aim at it.',
