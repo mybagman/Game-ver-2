@@ -39,7 +39,7 @@ function sweep(from,to,radius,visit){
   }
 }
 function strike(e,damage){
-  s.damageEnemy(e,damage,'ram',{tow:true,glitchShot:true});
+  s.damageEnemy(e,damage,'kinetic',{tow:true,glitchShot:true});
 }
 export function bore(w,from){
   const rank=w.ranks[1];
@@ -155,7 +155,7 @@ export function ramTick(k,w,shot){
 }
 export function bowBlock(k,l){
   const w=k.wingman,rank=w?.ranks[3],t=s.frameCount,p=s.player;
-  if(!rank||!heavyDocked()||!advancing()||t<w.bowAt||l.destination)return false;
+  if(s.isKinetic(l)||!rank||!heavyDocked()||!advancing()||t<w.bowAt||l.destination)return false;
   const x=l.x-p.x,y=l.y-p.y,d=Math.hypot(x,y);
   if(d>65||forward(x,y)<=d*.5||x*l.dx+y*l.dy>=0)return false;
   w.bowAt=t+bowDelay(rank);w.bowFlash=t;

@@ -56,7 +56,11 @@ export function laserDrawing(){
 // Only a depleted boost gauge locks the reactor until full recharge.
 export function powerOffline(){
   const {run:r,player:p}=s,k=r.kit;
-  if(k?.id!==1||p.voltronMode)return false;
+  if(k?.id!==1||p.voltronMode||s.overcharging())return false;
+  if(k.resumeShutdown){
+    k.resumeShutdown=false;
+    if(p.boostMeter<p.maxBoostMeter)k.empty=r.burnout=true;
+  }
   if(k.empty&&p.boostMeter>=p.maxBoostMeter&&!(r.empUntil>s.frameCount)){
     k.empty=r.burnout=false;
     k.laserUntil=0;
@@ -173,7 +177,7 @@ export function tether(k,p,t){
   const cost=.24*(1-.15*(k.mods[2]||0));
   const previous=k.link;
   k.link=null;
-  if(k.empty||s.run.empUntil>t||(!p.voltronMode&&p.boostMeter<cost))return;
+  if(k.empty||s.run.empUntil>t||(!p.voltronMode&&!s.overcharging()&&p.boostMeter<cost))return;
   let best=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
@@ -186,7 +190,7 @@ export function tether(k,p,t){
   }
   if(!k.link)return;
   if(!previous||t%11===0)sfx('tetherHum');
-  if(!p.voltronMode){p.boostMeter-=cost;}
+  if(!p.voltronMode&&!s.overcharging()){p.boostMeter-=cost;}
   if(t%6===0)s.damageEnemy(k.link,2.4*s.run.damage*energyPower(k)*transmission(Math.hypot(k.link.x-p.x,k.link.y-p.y))*dwell(k,k.link),'energy');
 }
 function lightning(c,p,tip,t){

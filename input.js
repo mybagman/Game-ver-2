@@ -1,3 +1,4 @@
+import {activateSpecial} from './classActions.js';
 import {switchOrder} from './glitch.js';
 import {blinkDash} from './specialty.js';
 import {active} from './progression.js';
@@ -96,6 +97,7 @@ export function setupInputHandlers() {
     if (e.key === "ArrowRight") state.keys["arrowright"] = true;
     
     if(key==='x'&&state.run.kit?.id===3){switchOrder('switch');return;}
+    if(key==='v'){if(!e.repeat)activateSpecial();return;}
     if(key==='q'){
       switchOrder();
       return;

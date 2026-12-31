@@ -1,3 +1,4 @@
+import {drainShield} from './shields.js';
 import {jammed,lost,lockTarget} from './subterfuge.js';
 import {approachBoss} from './encounter.js';
 import {flock,steer,recall,drawRecall} from './boids.js';
@@ -223,6 +224,7 @@ export function interception(){
   return true;
 }
 export function interceptDroneShield(b,damage){
+  const weapon=s.weaponType(b);
   const g=s.run.squad;
   if(!g?.chief||g.done||g.reveal||g.chief.health<=0||b.megaCannon)return false;
   for(const d of g.drones){
@@ -231,10 +233,12 @@ export function interceptDroneShield(b,damage){
       if(q.health<=0)continue;
       const x=b.x-q.x,y=b.y-q.y,dist=Math.hypot(x,y);
       if(Math.abs(dist-r)>8||x*Math.cos(a)+y*Math.sin(a)<dist*Math.cos(span))continue;
-      d.charge=Math.max(0,d.charge-damage);
+      const hit=drainShield(d,'charge',damage,weapon);
+      if(!hit.spent)return false;
       d.flash=s.frameCount+5;
-      if(!d.charge)sfx('switch');
-      return true;
+      if(hit.broken)sfx('switch');
+      if(hit.remaining)b.damage=hit.remaining;
+      return !hit.remaining;
     }
   }
   return false;

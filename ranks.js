@@ -79,7 +79,7 @@ export function deflect(b,damage){
     if(Math.abs(d-radius(e))>8)continue;
     const a=Math.atan2(s.player.y-e.y,s.player.x-e.x);
     if(x*Math.cos(a)+y*Math.sin(a)<d*Math.cos(.47+.19*e.level))continue;
-    e.plate=Math.max(0,e.plate-damage);
+    e.plate=Math.max(0,e.plate-damage*(s.weaponType(b)==="energy"?.8:1));
     return true;
   }
   return false;

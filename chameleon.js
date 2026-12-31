@@ -1,3 +1,4 @@
+import {drainShield,bypassesShield} from './shields.js';
 import {beamHit,temporalSpeed} from './specialty.js';
 import * as s from './state.js';
 import {dialogue,sfx} from './sound.js';
@@ -80,7 +81,7 @@ function screens(pair){
 }
 export function interceptLight(b,damage,weapon){
   const pair=s.run.pair;
-  if(!pair?.screens||pair.ai.health<=0)return false;
+  if(bypassesShield(weapon)||!pair?.screens||pair.ai.health<=0)return false;
   for(const {unit,radius,a,closed} of pair.screens){
     if(!unit.barrier||unit.health<=0)continue;
     const dx=b.x-unit.x,dy=b.y-unit.y,d=Math.hypot(dx,dy);
@@ -88,8 +89,11 @@ export function interceptLight(b,damage,weapon){
     const vx=b.dx??b.vx??0,vy=b.dy??b.vy??0;
     if(Math.abs(d-radius)>8&&(d>radius||Math.hypot(dx-vx,dy-vy)<radius))continue;
     if(!closed&&dx*Math.cos(a)+dy*Math.sin(a)<d*Math.cos(1.13))continue;
-    s.drainLightBarrier(unit,s.weaponDamage(unit,damage,weapon),b);
-    return true;
+    const scaled=s.weaponDamage(unit,damage,weapon);
+    const hit=s.drainLightBarrier(unit,scaled,b,weapon);
+    if(!hit.remaining)return true;
+    b.damage=damage*hit.remaining/scaled;
+    return false;
   }
   return false;
 }
@@ -162,7 +166,7 @@ function superTurn(pair,hurt){
       // shot. Each mirror claims a different projectile for this tick.
       let best=Infinity;
       for(const group of incoming)for(const b of group){
-        if(assigned.has(b)||b.reflected)continue;
+        if(assigned.has(b)||b.reflected||bypassesShield(s.weaponType(b)))continue;
         const vx=b.dx??b.vx,vy=b.dy??b.vy,v2=vx*vx+vy*vy;
         if(!v2)continue;
         const px=p.x-b.x,py=p.y-b.y;
@@ -207,9 +211,16 @@ function superTurn(pair,hurt){
 // it or doubling damage a second time. Only the bright leading edge hits.
 export function mirrorHit(shot,damage){
   const pair=s.run.pair;
-  if(!pair?.mirrors||pair.pilot.health<=0||shot.reflected)return false;
+  if(bypassesShield(s.weaponType(shot))||!pair?.mirrors||pair.pilot.health<=0||shot.reflected)return false;
   const m=pair.mirrors.find(m=>m.age>=28&&!m.cool&&!m.laser&&Math.hypot(shot.x-m.x,shot.y-m.y)<26);
   if(!m)return false;
+  m.integrity??=60;
+  const hit=drainShield(m,'integrity',damage,s.weaponType(shot));
+  if(hit.broken){
+    m.cool=150;m.integrity=60;sfx('rupture');
+    if(hit.remaining)shot.damage=hit.remaining;
+    return !hit.remaining;
+  }
   m.laser={x:m.x,y:m.y,damage:3*damage,wait:12,last:m.slot,hops:0,trail:[]};
   m.cool=40;
   sfx('switch');return true;

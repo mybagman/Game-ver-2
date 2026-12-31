@@ -531,3 +531,21 @@ for(let id=0;id<5;id++){
   fingers('touchend',[12,25]);
 }
 console.log('PASS two-finger steering, deploy, recall and cancellation');
+
+node('specialAction').dataset.action='v';
+document.elementFromPoint=x=>({closest:()=>x>230?node('specialAction'):stick});
+for(const id of [1,4]){
+  const k=start(id);
+  if(id===4){
+    k.types=[0,2];step(12);
+    Object.assign(k.fleet[0],{health:0,ready:s.frameCount+45});
+  }else{p.boostMeter=0;k.empty=true;}
+  touchFrame();assert(!node('specialAction').hidden);
+  fingers('touchstart',[7,150]);fingers('touchmove',[7,182]);
+  fingers('touchstart',[9,250]);touchFrame();
+  assert(touch.move.x>0);
+  if(id===1)assert(s.overcharging()&&!k.empty);
+  else assert(k.fleet[0].doubleBuild);
+  fingers('touchend',[9,250],[7,182]);
+}
+console.log('PASS tap Overcharge and bonus production while steering');

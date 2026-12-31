@@ -1,3 +1,4 @@
+import {shieldHit,damageType} from './shields.js';
 // Panel charge is measured in ticks of base coil runtime. Each solar tick
 // supplies four ticks of power, and each absorbed shot adds another second.
 import * as s from './state.js';
@@ -60,10 +61,14 @@ export function absorb(k,w,l){
   if(s.run.guard){
     if(!k.docked||w.missing>=maxShield(w)||Math.hypot(l.x-s.player.x,l.y-s.player.y)>shieldRadius)return false;
     if(!w.missing)w.repair=0;
-    w.missing=(w.missing||0)+1;w.flash=s.frameCount;
+    const hit=shieldHit(maxShield(w)-(w.missing||0),1,damageType(l));
+    if(!hit.spent)return false;
+    w.missing=maxShield(w)-hit.left;w.flash=s.frameCount;
   }else{
     if(w.phase!=='panels'||w.absorbed>=3||Math.hypot(l.x-s.goldStar.x,l.y-s.goldStar.y)>panelRadius)return false;
-    w.absorbed++;
+    const hit=shieldHit(3-w.absorbed,1,damageType(l));
+    if(!hit.spent)return false;
+    w.absorbed=3-hit.left;
   }
   return true;
 }

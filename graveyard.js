@@ -1,3 +1,4 @@
+import {drainShield,shieldCost,shieldHit} from './shields.js';
 import {jammed,lost,lockTarget} from './subterfuge.js';
 import {approachBoss} from './encounter.js';
 import {beamHit} from './specialty.js';
@@ -142,6 +143,8 @@ function rangiGuard(y,hook,t){
   });
 }
 function guardLinks(y,source,t,r){
+  if(t<source.linksOffline){y.links=[];return;}
+  source.linkPower??=80;
   y.links=Array.from({length:18},(_,i)=>{
     const a=t*.029+Math.floor(i/9)*Math.PI+(i%9)*.175;
     return {...point(source,a,r),a};
@@ -351,7 +354,7 @@ function cannonTurn(pair,hurt){
 function spikeTurn(pair,hurt){
   const {ai,clock:t}=pair,q=s.player;
   if(!alive(ai)){pair.spikes=[];return;}
-  if(t%224===22&&!pair.grab){
+  if(t%320===22&&!pair.grab){
     pair.spikeHit=false;
     pair.spikes=Array.from({length:ai.awakened?5:3},(_,i)=>({
       x:ai.x,y:ai.y,age:0,index:i,angle:i*Math.PI*2/(ai.awakened?5:3)
@@ -387,13 +390,23 @@ function reflectShot(b,source){
   source.flash=12;
 }
 export function servoField(b){
+  const weapon=s.weaponType(b);
+  const factor=shieldCost(weapon);
+  if(!factor)return 1;
   const y=s.run.yard,hook=s.run.pair?.pilot.turret?s.run.pair.pilot:y?.crew?.[0];
   if(!b.megaCannon&&alive(hook)&&y.links?.some(link=>distance(link,b)<13)){
     if(hook===y.crew?.[0]){
       if(y.age<hook.reflectAt)return 1;
       hook.reflectAt=y.age+15;
-      hook.blocks=(hook.blocks||0)+1;
-      if(hook.blocks>=3)y.links=[];
+      const hit=shieldHit(3-(hook.blocks||0),1,weapon);
+      hook.blocks=3-hit.left;
+      if(hit.broken)y.links=[];
+    }else{
+      const hit=drainShield(hook,'linkPower',b.damage||10,weapon);
+      if(hit.broken){
+        y.links=[];hook.linksOffline=s.run.pair.reactor.age+90;hook.linkPower=80;
+        if(hit.remaining){b.damage=hit.remaining;return 1;}
+      }
     }
     reflectShot(b,hook);return 0;
   }
@@ -402,13 +415,14 @@ export function servoField(b){
   const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy);
   if(d>228||dx*b.dx+dy*b.dy>=0)return 1;
   if(p.absorbing&&d<195&&d>145){
-    y.energy=Math.min(100,y.energy+Math.max(8,b.damage||10)*1.6);
+    y.energy=Math.min(100,y.energy+Math.max(8,b.damage||10)*1.6*factor);
     p.flash=8;return 0;
   }
   for(const unit of pair.servos){
     if(unit.health<=0||unit.arm||unit.cool||!unit.end||distance(b,unit.end)>(unit.reflector?29:54))continue;
-    unit.charge-=Math.max(8,b.damage||10);
-    if(unit.charge<=0)unit.cool=120;
+    const hit=drainShield(unit,'charge',b.damage||10,weapon);
+    if(hit.broken)unit.cool=120;
+    if(hit.remaining){b.damage=hit.remaining;return 1;}
     reflectShot(b,unit);
     return 0;
   }
@@ -492,7 +506,7 @@ function strike(ai,f,q,canGrab){
   }
   if(age===31)sfx('launch');
   f.angle=aim(ai,f);
-  f.speed=Math.min(22,2+.20*(age-30)**2);
+  f.speed=Math.min(15,2+.13*(age-30)**2);
   const gap=distance(ai,f);
   Object.assign(ai,point(ai,f.angle,Math.min(gap,f.speed)));
   if(distance(ai,q)<25&&canGrab){
@@ -518,7 +532,7 @@ function recoil(ai,f){
 function freezeTurn(pair,k,hurt){
   const ai=pair.ai,q=s.player;
   if(!alive(ai)||s.phased()||q.invulnerable||q.health<=0){pair.freeze=null;return false;}
-  if(k%315===204&&!ai.guard){
+  if(k%420===204&&!ai.guard){
     pair.freeze={...s.aimPoint(),age:0};
   }
   const f=pair.freeze;
@@ -542,7 +556,7 @@ function reactorTurn(pair,y,hurt){
   p.releasing=false;
   p.x=core.x=w/2;p.y=core.y=h/2;
   if(!freezeTurn(pair,k,hurt)&&alive(pair.ai)){
-    steer(pair.ai,p.x+158*Math.cos(k*.022),p.y+120*Math.sin(k*.022),7);
+    steer(pair.ai,p.x+158*Math.cos(k*.016),p.y+120*Math.sin(k*.016),4.5);
   }
   spikeTurn(pair,hurt);
   servoTurn(pair,hurt);
@@ -646,12 +660,12 @@ function coreFlight(pair,w,h){
   const {pilot:p,clock:t}=pair;
   if(pair.ejection)return;
   const gate=s.run.yard.gate;
-  // Double both pursuit speed and the rate at which the flight path changes.
+  // Smooth the turn before limiting pursuit speed.
   const age=t-pair.fighterStart;
   if(!pair.grab?.held){
-    const x=gate?gate.x:w*(.5+.32*Math.cos(age*.054));
-    const y=h*(.32+.14*Math.sin(age*.086));
-    const step=Math.min(.17,12/(Math.hypot(x-p.x,y-p.y)||1));
+    const x=gate?gate.x:w*(.5+.26*Math.cos(age*.028));
+    const y=h*(.32+.10*Math.sin(age*.04));
+    const step=Math.min(.10,6/(Math.hypot(x-p.x,y-p.y)||1));
     p.x+=(x-p.x)*step;p.y+=(y-p.y)*step;
   }
   p.slowRadius=155*Math.min(1,age/24);
@@ -720,7 +734,7 @@ export function crusher(pair,hurt){
     pair.grab=null;return;
   }
   if(!pair.grab){
-    steer(ai,p.x+114*Math.cos(t*.026),p.y+88*Math.sin(t*.026),5);
+    steer(ai,p.x+114*Math.cos(t*.019),p.y+88*Math.sin(t*.019),3.5);
     ai.x=clamp(ai.x,w);ai.y=clamp(ai.y,h);
     if(!q.invulnerable&&!pair.arm?.close&&!pair.shells.length&&t>=(pair.ready||45)&&(distance(p,q)<235||t%390>=260)){
       pair.arm=null;if(!p.coreShip)pair.servos=[];
@@ -728,22 +742,22 @@ export function crusher(pair,hurt){
     }
     return;
   }
-  if(s.phased()||q.invulnerable){pair.grab=null;pair.ready=t+112;return;}
+  if(s.phased()||q.invulnerable){pair.grab=null;pair.ready=t+158;return;}
   const g=pair.grab;
   if(!g.held&&strike(ai,g,q,!q.ramMode&&!q.dashing&&!q.boosting&&!q.voltronMode)==='miss'){
-    pair.grab=null;pair.ready=t+112;return;
+    pair.grab=null;pair.ready=t+158;return;
   }
   if(g.held){
     const a=aim(p,ai),mouth=point(p,a,42);
     if(g.held<=13)recoil(ai,g);
-    else steer(ai,mouth.x,mouth.y,9);
+    else steer(ai,mouth.x,mouth.y,7);
     q.x=ai.x;q.y=ai.y;q.vx=q.vy=0;
     if(++g.held>=52){
       hurt(43,true,true,p,false,'kinetic');sfx('cannon');
       const eject=point(p,a,175);
       q.x=clamp(eject.x,w);q.y=clamp(eject.y,h);
       s.run.impactReady=s.frameCount+54;
-      pair.grab=null;pair.ready=t+168;
+      pair.grab=null;pair.ready=t+240;
     }
   }
 }

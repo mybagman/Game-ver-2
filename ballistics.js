@@ -47,4 +47,3 @@ export function flight(b,speed,wave,span,frame){
   }
   return true;
 }
-export const bypass=b=>b?.gun==null?0:b.spent ? .1 : .25;

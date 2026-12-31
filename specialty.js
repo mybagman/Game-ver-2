@@ -1,3 +1,5 @@
+import {rechargeShield} from './shields.js';
+import {actionLabel,beamTick,drawCannon} from './classActions.js';
 import {deceptionTick,drawDeception} from './subterfuge.js';
 import {fitArmour,ramTick,heavyDocked,bowBlock} from './heavyGlitch.js';
 import {syncBattery,recoveryRate,energyPower} from './tesla.js';
@@ -12,10 +14,10 @@ import {sfx} from './sound.js';
 const laserCost=100/30;
 const kits=[
   ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Explosive barrage'],
-  ['Energy','Reactor',0,'Laser uses boost. Empty? Wait for a full charge.','Unlimited beam waves'],
+  ['Energy','Reactor',0,'Laser uses boost. Overcharge fires on empty for 3s.','Unlimited beam waves'],
   ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Reflecting armour rings'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Time freeze and blink strikes'],
-  ['Drone Commander','Commander',2,'Pick drones to fight, shield or heal.','Fleet swarm']
+  ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Fleet swarm']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
@@ -25,7 +27,7 @@ const guns=[
 ];
 // Charge per volley, frames, base damage. Cost is shared across installed emitters.
 const beams=[
-  ['Laser beam',4.5,5,12],['Plasma cannon',0,300,92],['Lightning beam',4,5,9],
+  ['Laser beam',4.5,5,12],['Plasma cannon',0,300,92],['Lightning beam',4,5,6],
   ['Microwave',17,16,46],['Expanding aura',28,28,44],['Particle beam',3.3,3,6]
 ];
 const modules=[
@@ -158,7 +160,7 @@ export function specialtyItems(){
   if(id===4)return commanderItems(k,row);
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
-    list.push(row(title,id?['','Uses no boost. Curves up in air and spreads in space.','Continuous fire builds to 3× damage in 1.2s. Breaks reset it.','Strongest up close. Fades to zero at 320px.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Single shot • Pierces 3 foes • '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
+    list.push(row(title,id?['','Uses no boost. Curves up in air and spreads in space.','Hold the beam on target for 1.2s to reach 2.4× power.','Strongest up close. Fades to zero at 320px.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Pierces 3 foes. Shock wave hits nearby ships. '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
       id?i===1?b/60+'s independent recharge • Heavy recoil':a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
         k.mounts.push(id?{i,ammo:0,reload:0,wait:0}:arm(i,capacity(i)));
       }));
@@ -220,9 +222,9 @@ export function primary(a,boost,fused=false){
   const hot=k.id&&level(8);
   const cycle=hose||k.mounts.some(m=>(k.id?beams[m.i][2]:guns[m.i][3])===3)?3:5;
   // All learned patterns contribute to one fan, with a bounded projectile count.
-  const n=1+(r.twin?1:0)+(r.triple?2:0)+(r.quad?3:0);
-  const pattern=boost*(1+.06*(r.twin+r.triple+r.quad))*(fused?2:1);
-  k.angle=a;
+  const n=1+(r.twin?1:0)+(k.id?0:(r.triple?2:0)+(r.quad?3:0));
+  const pattern=boost*(1+.06*(r.twin+(k.id?0:r.triple+r.quad)))*(fused?2:1);
+  k.angle=a;k.triggerAt=s.frameCount;
   if(k.id&&!fused&&powerOffline())return -1;
   if(k.id&&!fused&&r.empUntil>s.frameCount){
     shot(p,a,4,{color:'#adb7c9',emitter:'backupPulse'});return -2;
@@ -307,9 +309,9 @@ export function primary(a,boost,fused=false){
     const stock=i===0&&boostCount===1;
     const drain=(stock?laserCost:cost)*(1-.15*level(2))*share;
     // The basic beam spends the last fraction. Other emitters wait for enough boost.
-    if(!fused&&(k.empty||(i!==0&&p.boostMeter+1e-8<drain)))return;
+    if(!fused&&!s.overcharging()&&(k.empty||(i!==0&&p.boostMeter+1e-8<drain)))return;
     fired=true;
-    if(!fused){
+    if(!fused&&!s.overcharging()){
       p.boostMeter=Math.max(0,p.boostMeter-drain);
       if(p.boostMeter<1e-8)p.boostMeter=0;
       if(stock)k.laserUntil=t+10;
@@ -327,7 +329,7 @@ export function primary(a,boost,fused=false){
       const elapsed=last?t-last.at:Infinity;
       const charge=elapsed<=9?Math.min(72,last.charge+elapsed):0;
       const arc=k.arcBeam={at:t,charge,x:p.x,y:p.y};
-      shot(p,a,d*power*(1+2*charge/72),{arc,emitter,mountShot:true,
+      shot(p,a,d*power*(1+1.4*charge/72),{arc,emitter,mountShot:true,
         pierces:level(3),color:'#cb9fff',size:6},9);
     }else if(i===4){
       sfx(emitter);
@@ -356,7 +358,7 @@ export function mobility(){
   const k=kit();
   if(k?.id===3&&s.frameCount<k.strideEnd)return 1.4*(1+.2*level(11));
   const thrust=s.frameCount<k?.recoil&&!s.player.dashing?.65:1;
-  return thrust*engineSpeed(k)*([0.85,1,0.7,1.4,1][k?.id]??1);
+  return (s.overcharging() ? .55 : 1)*thrust*engineSpeed(k)*([0.85,1,0.7,1.4,1][k?.id]??1);
 }
 function positionEcho(d,p){
   const {width,height}=s.canvas;
@@ -532,7 +534,7 @@ function armour(k,p,t){
 }
 function restoreShield(n){
   const p=s.player;
-  if(p.shieldHealth<p.maxShieldHealth)p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+n);
+  rechargeShield(p,'shieldHealth',p.maxShieldHealth,n);
   p.shieldActive=p.shieldHealth>0;
 }
 // Called before enemy displacement. Zero consumes the round.
@@ -634,7 +636,8 @@ export function specialtyTick(){
       powerOffline();
     }
     if(k.sync&&!laserDrawing())recharge(.12*recoveryRate());
-    if(k.empty)powerOffline();
+    powerOffline();
+    beamTick(k,p,t);
   }else if(k.id===2)armour(k,p,t);
   else if(k.id===3){
     const d=k.decoy;
@@ -659,6 +662,7 @@ export function drawSpecialty(c,hud=true){
     c.strokeStyle=col;c.globalAlpha=alpha;c.lineWidth=width;c.beginPath();c.arc(o.x,o.y,r,start,end);c.stroke();c.globalAlpha=1;
   }
   chargeGlows(arc);
+  if(k.id===1)drawCannon(c,k,p,t);
   if(k.id===3)drawDeception(c,k,t);
   if(k.id<2)drawArsenal(c,k,p,t,arc,hud);
   k.effects=k.effects.filter(f=>t-f.t<18);
@@ -695,6 +699,8 @@ export function drawSpecialty(c,hud=true){
     c.font='bold 13px monospace';c.textAlign='center';
     c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,139,150,20);
     c.fillStyle=color;c.fillText('ENERGY / TESLA',s.canvas.width/2,153);
+    c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,159,150,17);
+    c.fillStyle=color;c.fillText('V '+actionLabel(k,t),s.canvas.width/2,172,146);
     c.restore();return;
   }
   const detail=k.id===0?(p.voltronMode?'Unlimited ammo':k.mounts.map(m=>m.vent?'VENT':m.reload?'R'+Math.ceil(m.reload/(60*reloadRate(k))):m.ammo).join(' / ')):
@@ -721,6 +727,11 @@ export function drawSpecialty(c,hud=true){
       k.types.includes(1)?'Counter '+Math.min(k.counter||0,k.types.length===1?2:3)+'/'+(k.types.length===1?2:3):'',
       k.types.includes(1)&&k.types.includes(2)?'Link '+(k.network||0)+'/4':'',
       t<k.marked?.siegeMark&&k.marked.health>0?'Siege lock +30%':''].filter(Boolean).join(' • ');
+  }
+  if(k.id===4){
+    if(actionLabel(k,t))status='V • BONUS DRONE NOW';
+    else if(k.fleet.some(d=>d.doubleBuild))status='Bonus drone queued';
+    else if(k.fleet.at(-1)?.bonus)status='Extra drone • '+Math.ceil((k.fleet.at(-1).until-t)/60)+'s';
   }
   if(k.id===2&&k.wingman?.cable){
     const line=k.wingman.cable;

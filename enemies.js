@@ -446,7 +446,7 @@ export function updateMechs() {
         const dist = Math.hypot(b.x - mech.x, b.y - mech.y);
         if (dist < (mech.size || 28)) {
           state.bullets.splice(bi,1);
-          mech.health -= b.damage || 10;
+          state.damageEnemy(mech,b.damage||10,state.weaponType(b),b);
           state.pushExplosion({ x: b.x, y: b.y, dx: 0, dy: 0, radius: 3, color: "yellow", life: 12 });
         }
       }
@@ -491,14 +491,7 @@ export function updateMechs() {
     if (distToPlayer < collisionDist) {
       if (state.player.ramMode) {
         // Ram Mode: Player damages mech heavily
-        if (mech.shieldActive && mech.shieldHealth > 0) {
-          mech.shieldHealth -= 100;
-          if (mech.shieldHealth <= 0) {
-            mech.shieldActive = false;
-          }
-        } else {
-          mech.health -= 100;
-        }
+        state.damageEnemy(mech,100,'kinetic');
         createExplosion(mech.x, mech.y, "yellow");
       } else {
         hullContact(mech);
@@ -1252,7 +1245,7 @@ export function updateDropships() {
       const dist = Math.hypot(b.x - dropship.x, b.y - dropship.y);
       if (dist < dropship.size / 2) {
         state.bullets.splice(bi, 1);
-        dropship.health -= b.damage || 10;
+        state.damageEnemy(dropship,b.damage||10,state.weaponType(b),b);
         state.pushExplosion({ x: b.x, y: b.y, dx: 0, dy: 0, radius: 3, color: "yellow", life: 12 });
       }
     }

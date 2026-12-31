@@ -1,3 +1,4 @@
+import {railWake} from './classActions.js';
 import {armed,wingman} from './glitch.js';
 import {strikeStar} from './king.js';
 import {hitWreck} from './graveyard.js';
@@ -70,10 +71,10 @@ export function updateRailGunShots() {
     }
     
     // Update position
-    const drag=state.coreDrag(shot);
+    const drag=shot.ballistic?1:state.coreDrag(shot);
     shot.x += shot.vx*drag;
     shot.y += shot.vy*drag;
-    if(mirrorHit(shot,shot.damage)||interceptLight(shot,shot.damage,shot.ballistic?'ballistic':'energy'))return false;
+    if(!shot.ballistic&&(mirrorHit(shot,shot.damage)||interceptLight(shot,shot.damage,"energy")))return false;
     const wreck=hitWreck(shot,shot.damage);
     if(strikeStar(shot)&&--shot.pierceCount<=0)return false;
     if(wreck){shot.hitEnemies.push(wreck);shot.damage*=.75;
@@ -86,12 +87,13 @@ export function updateRailGunShots() {
       return false;
     }
     
+    if(shot.ballistic&&!wreck)railWake(shot);
     // Check collision with enemies (piercing damage)
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const enemy = state.enemies[i];
       
       // Skip if already hit this enemy
-      if (enemy.health<=0 || shot.hitEnemies.includes(enemy)) continue;
+      if (shot.ballistic&&enemy.type==="reflector"||enemy.health<=0 || shot.hitEnemies.includes(enemy)) continue;
       
       const enemySize = enemy.size || 30;
       const dist = Math.hypot(enemy.x - shot.x, enemy.y - shot.y);

@@ -1,3 +1,4 @@
+import {drainShield} from './shields.js';
 import {jammed,lost,lockTarget} from './subterfuge.js';
 // Hollow flight doctrine. Timers advance in simulation frames.
 import * as s from './state.js';
@@ -129,11 +130,13 @@ export function support(e){
   let echo=null;
   for(let i=s.bullets.length-1;i>=0;i--){
     const b=s.bullets[i];
-    if(distance(ward,b)>46 || b.megaCannon)continue;
-    s.bullets.splice(i,1);
+    if(distance(ward,b)>46||b.megaCannon)continue;
+    const hit=drainShield(e,'integrity',b.damage||10,s.weaponType(b));
+    if(!hit.spent)continue;
+    if(hit.remaining)b.damage=hit.remaining;
+    else s.bullets.splice(i,1);
     echo=b;
-    e.integrity=Math.max(0,e.integrity-(b.damage||10));
-    if(!e.integrity){
+    if(hit.broken){
       e.overload=120;e.shieldActive=false;e.ward=null;
       break;
     }

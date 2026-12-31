@@ -1,3 +1,4 @@
+import {rechargeShield} from './shields.js';
 import {depth,hasPickups} from './progression.js';
 import * as state from './state.js';
 
@@ -143,7 +144,7 @@ export function applyGoldStarAuraEffects() {
     if(unit===p)state.repairHull(hp);else unit.health=Math.min(unit.maxHealth,unit.health+hp);
     unit.healAccumulator-=hp;
   }
-  if(r.heal===5 && !state.shieldDelay() && p.shieldActive && p.shieldHealth<p.maxShieldHealth) p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+.05);
+  if(r.heal===5 && !state.shieldDelay() && p.shieldActive && p.shieldHealth<p.maxShieldHealth) rechargeShield(p,'shieldHealth',p.maxShieldHealth,.05);
 }
 
 export function updateGoldStarAura() {

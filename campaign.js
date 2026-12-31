@@ -79,7 +79,7 @@ const lessons=[
     ['Side cannons','Fast reload','Siege railgun']
   ],[
     ['Plasma cannon','Tether beam','Overcharger'],
-    ['Bank shots','Lightning beam','Boost capacity'],
+    ['Special Beam Cannon','Lightning beam','Boost capacity'],
     ['Expanding aura','Penetration','Regeneration'],
     ['Particle beam','EMP resistance','Reserve power'],
     ['Efficiency','Microwave','Firepower aura'],
@@ -128,6 +128,8 @@ function weapons(){
     ['Accelerator','velocity',n=>'Main shots travel '+20*n+'% faster.'],
     [form?.name||'Fusion','fusion',n=>form?(fusionEffect()||form.effect)+' '+(4+2*n)+'s at 100 charge.':'Class fusion.']
   ];
+  if(r.kit.id===1)nodes[1]=['Special Beam Cannon','specialBeam',
+    n=>'Charge for 1s. Pierce a whole line for 1.5s. '+(3+2*n)+' damage per pulse.'];
   return nodes.map(([name,key,describe],i)=>{
     if(r.kit.id===0){
       name=({arc:'Double tap',plasma:'Blast shells',repulsor:'Concussion rounds'})[key]||name;
@@ -139,9 +141,9 @@ function weapons(){
     const lock=closed?'Other pattern chosen':ultimate&&r.kit.purchases<5?'Requires five upgrades':'';
     const hint=lock||(ultimate?'Auto vs bosses or 4+ foes near Glitch at 50 charge':i<3?(r.kit.id<2?'Adds to your existing firing patterns.':'Choose one pattern for this run.'):'Stacks with your other weapons. Fires automatically.');
     return {name,key,rank,max,cost,lock,closed,owned:rank>0,weapon:true,ultimate,lane:ultimate?root??0:i%3,
-      desc:i<3&&r.kit.id<2?['Parallel shots','Triple spread','Four-shot fan'][i]+' • +'+6*(rank+1)+'% weapon damage.':describe(Math.min(rank+1,max)),hint,
+      desc:key!=='specialBeam'&&i<3&&r.kit.id<2?['Parallel shots','Triple spread','Four-shot fan'][i]+' • +'+6*(rank+1)+'% weapon damage.':describe(Math.min(rank+1,max)),hint,
       install(){target[key]++;}};
-  });
+  }).filter(item=>r.kit.id!==1||item.key!=="quad");
 }
 export function workshopChoices(){
   const r=s.run,k=r.kit;
@@ -176,7 +178,7 @@ export function workshopChoices(){
     return picks.length?picks:[{name:'Fleet complete',complete:true,desc:'All drones fully upgraded.',hint:'Ready for launch.'}];
   }
   const items=[...specialtyItems(),...weapons(),...equipment()].filter(item=>{
-    if(k.id===0&&item.key==='ramLevel')return false;
+    if(k.id<=1&&item.key==='ramLevel')return false;
     if(k.id<=1&&item.key==='blueCannonLevel')return false;
     if(item.name==='Wave width'&&!k.mounts.some(m=>m.i===3))return false;
     if(item.name==='Aura radius'&&!k.mounts.some(m=>m.i===4))return false;
@@ -213,7 +215,7 @@ export function workshopChoices(){
   for(const a of items)add(a);
   if(r.preflight&&step===0)return choices.map(a=>{
     const hint=k.id===0?'Main gun reloads itself. Grab ammo for extra guns.':
-      k.id===1?'Laser uses boost. Empty? Wait for a full charge.':a.hint;
+      k.id===1?'Tap Overcharge to fire on empty for 3s. You fly slower.':a.hint;
     return {...a,cost:0,hint};
   });
   return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];

@@ -1,3 +1,4 @@
+import {bypassesShield} from './shields.js';
 import {recoveryRate} from './tesla.js';
 import {towStep} from './glitch.js';
 import {flight} from './ballistics.js';
@@ -465,7 +466,7 @@ export function updateBullets() {
       }
     }
 
-    const speed=state.wave===3?servoField(b)*state.coreDrag(b):royalField(b) ? .48 : denial(b);
+    const speed=bypassesShield(state.weaponType(b))?1:state.wave===3?servoField(b)*state.coreDrag(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
     if((b.sonic||b.emitter==='fluxOrb')&&!disperse(b,speed))return false;
     if(b.mountShot&&b.beam&&!beamStep(b,speed))return false;

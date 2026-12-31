@@ -1,6 +1,7 @@
+import {damageType,drainShield,bypassesShield,shieldCost} from './shields.js';
+import {railWake} from './classActions.js';
 import {frontal,heavyDocked,cableHit} from './heavyGlitch.js';
 import {capture} from './glitch.js';
-import {bypass} from './ballistics.js';
 import {denial} from './lunar.js';
 import {landed,trackedDamage,breakStreak,beamStep} from './arsenal.js';
 import {strikeStar} from './king.js';
@@ -23,8 +24,8 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true, source=null,
   damage *= (1-state.run.armour)*(1-(state.player.auraDamageReduction||0))*(state.player.voltronMode ? (state.run.path[0]?.lane===1 ? .1 : .25) : 1);
   const before=state.player.health;
   // Only a shield that can stop this hit counts toward lethal-hit checks or leech.
-  const kinetic=kind==='kinetic'||state.isKinetic(source);
-  const absorbedShield=!kinetic&&state.player.shieldActive?state.player.shieldHealth:0;
+  const type=kind||damageType(source);
+  const absorbedShield=!bypassesShield(type)&&state.player.shieldActive?state.player.shieldHealth/shieldCost(type):0;
   damage=defend(damage,guaranteed,absorbedShield);
   if(frontal(source,projectile))damage*=.9;
   if(!damage)return;
@@ -33,11 +34,10 @@ function applyPlayerDamage(damage, guaranteed=false, canLeech=true, source=null,
   sfx('hit');
   
   if (absorbedShield > 0) {
-    const absorbed=Math.min(damage,state.player.shieldHealth);
-    absorb(absorbed);
-    state.player.shieldHealth-=absorbed;
-    state.player.health-=damage-absorbed;
-    if (state.player.shieldHealth <= 0) {
+    const hit=drainShield(state.player,'shieldHealth',damage,type);
+    absorb(hit.absorbed);
+    state.player.health-=hit.remaining;
+    if (hit.broken) {
       if(state.run.shield&&state.player.health>0&&!state.player.megatonneBombCooldown)state.player.fireMegatonneBomb=true;
       state.player.shieldActive = false;
       state.player.shieldHealth = 0;
@@ -122,10 +122,7 @@ export function updateLightning() {
 }
 
 // Helper function to get bullet damage
-function weaponType(b){
-  if(b.missile||b.ballistic)return 'ballistic';
-  if(b.emitter||b.beam||b.plasma||b.owner==='player'&&!b.drone&&state.run.kit?.id===1)return 'energy';
-}
+const weaponType=state.weaponType;
 function getBulletDamage(bullet) {
   return bullet.damage || 10;
 }
@@ -208,7 +205,7 @@ function applyPlasmaAOE(bullet,direct=null) {
   state.tanks.forEach(tank => {
     const dist = Math.hypot(tank.x - bullet.x, tank.y - bullet.y);
     if (dist <= aoeRadius) {
-      tank.health -= aoeDamage;
+      state.damageEnemy(tank,aoeDamage,weaponType(bullet));
       if (hasEMP) {
         tank.slowTimer = bullet.empDuration;
         tank.slowedBy = bullet.empStrength;
@@ -220,7 +217,7 @@ function applyPlasmaAOE(bullet,direct=null) {
   state.walkers.forEach(walker => {
     const dist = Math.hypot(walker.x - bullet.x, walker.y - bullet.y);
     if (dist <= aoeRadius) {
-      walker.health -= aoeDamage;
+      state.damageEnemy(walker,aoeDamage,weaponType(bullet));
       if (hasEMP) {
         walker.slowTimer = bullet.empDuration;
         walker.slowedBy = bullet.empStrength;
@@ -232,14 +229,7 @@ function applyPlasmaAOE(bullet,direct=null) {
   state.mechs.forEach(mech => {
     const dist = Math.hypot(mech.x - bullet.x, mech.y - bullet.y);
     if (dist <= aoeRadius) {
-      if (mech.shieldActive && mech.shieldHealth > 0) {
-        mech.shieldHealth -= aoeDamage;
-        if (mech.shieldHealth <= 0) {
-          mech.shieldActive = false;
-        }
-      } else {
-        mech.health -= aoeDamage;
-      }
+      state.damageEnemy(mech,aoeDamage,weaponType(bullet));
       if (hasEMP) {
         mech.slowTimer = bullet.empDuration;
         mech.slowedBy = bullet.empStrength;
@@ -267,8 +257,7 @@ function pawnMirror(b,damage){
   const pawn=state.run.pair?.ai,shield=pawn?.mirror;
   if(!shield?.active||pawn.health<=0||b.megaCannon||Math.hypot(b.x-pawn.x,b.y-pawn.y)>40)return false;
   if(pawn.ramming)return true;
-  const absorbed=Math.min(shield.charge,damage);
-  shield.charge-=absorbed;
+  const {absorbed}=drainShield(shield,'charge',damage,weaponType(b));
   const speed=Math.hypot(b.dx,b.dy);
   if(!shield.echo&&speed){
     state.pushLightning({x:b.x,y:b.y,dx:-5*b.dx/speed,dy:-5*b.dy/speed,
@@ -278,7 +267,7 @@ function pawnMirror(b,damage){
   if(!shield.charge){
     shield.active=false;
     createSparkEffect(b.x,b.y,10);
-    if(damage>absorbed)state.damageEnemy(pawn,damage-absorbed);
+    if(damage>absorbed)state.damageEnemy(pawn,damage-absorbed,weaponType(b),b);
   }
   return true;
 }
@@ -326,16 +315,20 @@ export function checkBulletCollisions() {
       applyPlasmaAOE(b);
       state.bullets.splice(bi,1);return;
     }
-    if(mirrorHit(b,damage)||interceptDroneShield(b,damage)||interceptLight(b,damage,weaponType(b))||pawnMirror(b,damage)||deflect(b,damage)){
+    const weapon=weaponType(b);
+    const stopped=!bypassesShield(weapon)&&(mirrorHit(b,damage)||interceptDroneShield(b,getBulletDamage(b))||
+      interceptLight(b,getBulletDamage(b),weapon)||pawnMirror(b,getBulletDamage(b)));
+    if(stopped||deflect(b,getBulletDamage(b))){
       state.bullets.splice(bi,1);
       return;
     }
 
+    if(b.gun===5)railWake(b);
     for (let ti = state.tanks.length - 1; ti >= 0; ti--) {
       const tank = state.tanks[ti];
       if (hits(b,tank,30)) {
         const before=tank.health;
-        tank.health -= getBulletDamage(b)*trackedDamage(b,tank);
+        state.damageEnemy(tank,getBulletDamage(b)*trackedDamage(b,tank),weaponType(b),b);
         landed(b,tank,before);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
@@ -363,7 +356,7 @@ export function checkBulletCollisions() {
       const walker = state.walkers[wi];
       if (hits(b,walker,25)) {
         const before=walker.health;
-        walker.health -= getBulletDamage(b)*trackedDamage(b,walker);
+        state.damageEnemy(walker,getBulletDamage(b)*trackedDamage(b,walker),weaponType(b),b);
         landed(b,walker,before);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
@@ -390,23 +383,9 @@ export function checkBulletCollisions() {
     for (let mi = state.mechs.length - 1; mi >= 0; mi--) {
       const mech = state.mechs[mi];
       if (hits(b,mech,45)) {
-        if (mech.shieldActive && mech.shieldHealth > 0) {
-          const damage=getBulletDamage(b)*trackedDamage(b,mech);
-          const hull=damage*bypass(b);
-          mech.shieldHealth-=damage-hull;
-          if(hull){
-            const before=mech.health;
-            mech.health-=hull;
-            landed(b,mech,before);
-          }
-          if (mech.shieldHealth <= 0) {
-            mech.shieldActive = false;
-          }
-        } else {
-          const before=mech.health;
-          mech.health -= getBulletDamage(b)*trackedDamage(b,mech);
-          landed(b,mech,before);
-        }
+        const before=mech.health;
+        state.damageEnemy(mech,getBulletDamage(b)*trackedDamage(b,mech),weaponType(b),b);
+        landed(b,mech,before);
         createSparkEffect(b.x, b.y, 10); // Add spark effects on impact
         // Add smoke particles on damage
         for (let i = 0; i < 4; i++) {
@@ -433,7 +412,7 @@ export function checkBulletCollisions() {
       const dropship = state.dropships[di];
       if (hits(b,dropship,35)) {
         const before=dropship.health;
-        dropship.health -= getBulletDamage(b)*trackedDamage(b,dropship);
+        state.damageEnemy(dropship,getBulletDamage(b)*trackedDamage(b,dropship),weaponType(b),b);
         landed(b,dropship,before);
         createSparkEffect(b.x, b.y, 8); // Add spark effects on impact
         // Add smoke particles on damage
@@ -491,9 +470,10 @@ export function checkBulletCollisions() {
       }
 
       if (e.type === "reflector") {
+        if(bypassesShield(weapon))continue;
         if (hits(b,e,Math.max(e.width,e.height)*.6)) {
           state.bullets.splice(bi,1);
-          e.health -= getBulletDamage(b)*trackedDamage(b,e);
+          state.damageEnemy(e,getBulletDamage(b)*trackedDamage(b,e),weapon,b);
           applyPlasmaAOE(b,e);
           if (e.health <= 0) { 
             createExplosion(e.x, e.y, "purple"); 
@@ -611,7 +591,7 @@ export function updateLightningStrikes() {
         if(state.enemies.includes(target)||state.diamonds.includes(target)||state.tanks.includes(target)||
            state.walkers.includes(target)||state.mechs.includes(target)||state.dropships.includes(target)){
           // Apply continuous damage
-          const damagePerFrame = state.run.kit?.id===1 ? .52 : 1;
+          const damagePerFrame = state.run.kit?.id===1 ? .35 : 1;
           state.damageEnemy(target,damagePerFrame,strike.ballistic?'ballistic':'energy');
           
           // Visual feedback
@@ -716,7 +696,7 @@ export function checkRamModeCollisions() {
     const dist = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
     
     if (dist < state.player.size + (enemy.size || 30) / 2) {
-      state.damageEnemy(enemy,ramDamage);
+      state.damageEnemy(enemy,ramDamage,'kinetic');
       hitEnemies.push(enemy);
       
       // Knockback
@@ -741,7 +721,7 @@ export function checkRamModeCollisions() {
   if(soak)for(const d of state.diamonds){
     if(struck?.has(d)||d.health<=0||d.type==='diamond'&&!d.vulnerable)continue;
     if(Math.hypot(d.x-state.player.x,d.y-state.player.y)<state.player.size+d.size/2){
-      state.damageEnemy(d,ramDamage);hitEnemies.push(d);
+      state.damageEnemy(d,ramDamage,'kinetic');hitEnemies.push(d);
     }
   }
   // Check collision with tanks
@@ -789,14 +769,7 @@ export function checkRamModeCollisions() {
     const dist = Math.hypot(mech.x - state.player.x, mech.y - state.player.y);
     
     if (dist < state.player.size + 40) {
-      if (mech.shieldActive && mech.shieldHealth > 0) {
-        mech.shieldHealth -= ramDamage;
-        if (mech.shieldHealth <= 0) {
-          mech.shieldActive = false;
-        }
-      } else {
-        mech.health -= ramDamage;
-      }
+      state.damageEnemy(mech,ramDamage,'kinetic');
       hitEnemies.push(mech);
       
       // Knockback
@@ -850,7 +823,7 @@ export function checkRamModeCollisions() {
       if(struck?.has(enemy))continue;
       const dist = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
       if (dist < shockwaveRadius && dist > state.player.size + (enemy.size || 30) / 2) {
-        state.damageEnemy(enemy,shockwaveAOEDamage);
+        state.damageEnemy(enemy,shockwaveAOEDamage,'kinetic');
         struck?.add(enemy);
         createExplosion(enemy.x, enemy.y, "orange");
       }
@@ -883,11 +856,7 @@ export function checkRamModeCollisions() {
       if(struck?.has(mech))continue;
       const dist = Math.hypot(mech.x - state.player.x, mech.y - state.player.y);
       if (dist < shockwaveRadius && dist > state.player.size + 40) {
-        if (mech.shieldActive && mech.shieldHealth > 0) {
-          mech.shieldHealth -= shockwaveAOEDamage;
-        } else {
-          mech.health -= shockwaveAOEDamage;
-        }
+        state.damageEnemy(mech,shockwaveAOEDamage,'kinetic');
         struck?.add(mech);
         createExplosion(mech.x, mech.y, "orange");
       }

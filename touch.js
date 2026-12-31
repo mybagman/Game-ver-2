@@ -1,3 +1,4 @@
+import {actionLabel} from './classActions.js';
 import {orderName,orders,recallReady} from './glitch.js';
 import {jumpStars} from './king.js';
 import {active} from './progression.js';
@@ -88,6 +89,7 @@ export function aim(){
     return {x:x+Math.max(-6,Math.min(6,focus.orbitX||0))*lead,
       y:y+Math.max(-6,Math.min(6,focus.orbitY||0))*lead};
   }
+  const ballistic=s.run.kit?.id===0;
   const protectedShips=new Set(s.enemies.filter(e=>e.shieldActive&&e.ward&&e.health>0).map(e=>e.ward));
   let best=null,dist=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
@@ -95,14 +97,14 @@ export function aim(){
       // Spectacles can be shot through its own moving shield. Only redirect
       // fire away from the protected pilot, never from the projector itself.
       const pair=s.run.pair;
-      if(e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
+      if(!ballistic&&e===pair?.pilot&&e.barrier>0&&pair.ai.health>0&&!pair.ai.guard&&s.enemies.includes(pair.ai))continue;
       // Keep tracking solo Spectacles through its brief awakening immunity.
       const soloSpectacles=pair?.page.id===1&&e===pair.ai&&pair.pilot.health<=0;
       // A renewable escort should not consume every auto-fire lock.
       if(e.sawDrone&&pair?.pilot.turret&&pair.pilot.health>0)continue;
       if(e===pair?.ai&&pair.pilot.turret&&pair.pilot.health>0&&s.enemies.includes(pair.pilot))continue;
       if(e.turret&&pair?.servos?.some(u=>u.health>0))continue;
-      if(e.health<=0||e.collecting||protectedShips.has(e)||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
+      if(e.health<=0||(ballistic?e.type==="reflector":e.collecting||protectedShips.has(e))||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
           const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;
@@ -311,6 +313,11 @@ export function touchFrame(){
   const p=s.player;
   if(hp>p.health)buzz(38);hp=p.health;
   setHidden('shop',!s.waveTransition);
+  const action=el('specialAction'),specialText=actionLabel(r.kit,s.frameCount);
+  setHidden('specialAction',!specialText||s.waveTransition);
+  if(action.textContent!==specialText)action.textContent=specialText;
+  action.disabled=r.kit?.id===1&&s.frameCount<r.kit.overReady;
+  action.classList.toggle('ready',!!specialText&&!action.disabled);
   setHidden('boost',!p.speedLevel);
   el('boost').classList.toggle('cool',p.boostCooldown>0||p.boostMeter<12||p.ramMode||p.dashing||p.voltronMode||s.waveTransition);
   setHidden('firestorm',!s.run.boosts?.[4]);

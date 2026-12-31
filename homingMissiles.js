@@ -1,7 +1,6 @@
 import {strikeStar} from './king.js';
 import {sfx} from './sound.js';
 import {hitWreck,splashWreck} from './graveyard.js';
-import {mirrorHit} from './chameleon.js';
 // homingMissiles.js - Homing missile system for reflector power-up
 import * as state from './state.js';
 import { createExplosion } from './utils.js';
@@ -98,10 +97,8 @@ export function updateHomingMissiles() {
     }
     
     // Update position
-    const drag=state.coreDrag(missile);
-    missile.x += missile.vx*drag;
-    missile.y += missile.vy*drag;
-    if(mirrorHit(missile,AOE_DAMAGE))return false;
+    missile.x += missile.vx;
+    missile.y += missile.vy;
     if(strikeStar(missile)||hitWreck(missile,AOE_DAMAGE)){
       applyAOEDamage(missile.x,missile.y,AOE_RADIUS,AOE_DAMAGE);return false;
     }

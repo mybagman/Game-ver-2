@@ -1,4 +1,4 @@
-import {bypass} from './ballistics.js';
+import {bypassesShield,damageType,drainShield,shieldCost} from './shields.js';
 import { sfx } from './sound.js';
 // == Globals and initial state ==
 export let canvas, ctx;
@@ -46,7 +46,7 @@ export let waveTransition = false;
 export let waveTransitionTimer = 0;
 export const WAVE_BREAK_MS = 4200;
 function newRun() {
-  return { path:[],twin:0,triple:0,quad:0,seeker:0,arc:0,plasma:0,repulsor:0,velocity:0,relayGun:0,recycler:0,weaponVolley:0,crossfire:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,crossfireCount:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
+  return { path:[],specialBeam:0,twin:0,triple:0,quad:0,seeker:0,arc:0,plasma:0,repulsor:0,velocity:0,relayGun:0,recycler:0,weaponVolley:0,crossfire:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,crossfireCount:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
     hard:false, damage:1, regen:1, rate:1, escorts:0, armour:0,
     pending:[], notice:'', until:0, objective:null };
 }
@@ -375,7 +375,7 @@ export function pushBullet(b) {
   bullets.push(b);
 }
 export function isKinetic(shot){
-  return !!(shot?.kinetic||shot?.ballistic||shot?.damageType==='kinetic');
+  return bypassesShield(damageType(shot));
 }
 export function pushLightning(l) { lightning.push(l); }
 export function pushExplosion(e) { if(explosions.length<280||e.radius>=12)explosions.push(e); }
@@ -394,9 +394,10 @@ export function pushReflectionEffect(r) { reflectionEffects.push(r); }
 export function pushRedPunchEffect(e) { redPunchEffects.push(e); }
 export function pushAuraSpark(s) { auraSparks.push(s); }
 export function pushAuraShockwave(s) { auraShockwaves.push(s); }
-export function pushHomingMissile(m) { sfx('rocket');homingMissiles.push(m); }
+export function pushHomingMissile(m) { m.damageType='ballistic';sfx('rocket');homingMissiles.push(m); }
 export function pushRailGunShot(r) {
   r.ballistic=run.kit?.id===0;
+  r.damageType=r.ballistic?'ballistic':'energy';
   sfx(r.ballistic?'siegeGun':'rail');railGunShots.push(r);
 }
 export function pushEmpProjectile(e) {
@@ -710,7 +711,9 @@ export function weaponDamage(e,amount,weapon){
   if(pair?.page?.id===1&&(e===pair.pilot||e===pair.ai))return amount*.7;
   return amount;
 }
-export function drainLightBarrier(unit,amount,shot){
+export function drainLightBarrier(unit,amount,shot,weapon){
+  const hit=drainShield(unit,'barrier',amount,weapon);
+  if(!hit.spent)return hit;
   // Reflect a volley as one readable, dodgeable return. The remaining
   // rounds still wear down the barrier, even while its emitter resets.
   if(shot&&!shot.reflected&&frameCount>=(unit.returnAt??0)){
@@ -721,9 +724,9 @@ export function drainLightBarrier(unit,amount,shot){
         size:9,bondColor:'#ff92cd',reflected:true,damage:Math.min(18,Math.max(4,amount))});
     }
   }
-  unit.barrier=Math.max(0,unit.barrier-amount);
   unit.flashAt=run.pair.clock;
-  if(!unit.barrier)sfx('switch');
+  if(hit.broken)sfx('switch');
+  return hit;
 }
 // Stock cannons need standoff distance. Ram and fusion have reinforced hulls.
 export function closeRange(e){
@@ -738,7 +741,20 @@ export function coreDrag(shot){
   const approaching=x*(shot.dx??shot.vx)+y*(shot.dy??shot.vy)<0;
   return approaching&&x*x+y*y<p.slowRadius**2 ? .5 : 1;
 }
+export function weaponType(b){
+  if(!b)return;
+  if(b.owner==='player'&&run.kit?.id===0)return 'ballistic';
+  return damageType(b)??(b.owner==='player'&&!b.drone&&run.kit?.id===1?'energy':undefined);
+}
+export function overcharging(){
+  return run.kit?.id===1&&frameCount<run.kit.overUntil;
+}
 export function damageEnemy(e,amount,weapon,shot){
+  weapon??=weaponType(shot);
+  if(e.type==='reflector'||e.reflector){
+    if(bypassesShield(weapon))return;
+    amount*=shieldCost(weapon);
+  }
   amount=weaponDamage(e,amount,weapon);
   if(weapon&&e.resist===weapon&&e.team?.health>0){
     amount*=.6;e.resistFlash=frameCount+7;
@@ -748,7 +764,7 @@ export function damageEnemy(e,amount,weapon,shot){
     e.resistUntil=frameCount+7;
   }
   const before=e.health;
-  resolveDamage(e,amount,shot);
+  resolveDamage(e,amount,shot,weapon);
   // Drain only real HP loss. Ignore absorbed damage, flybys and overkill.
   const k=run.kit;
   if(k?.tank==='Sustain'&&weapon!=='reactor'&&!e.flyby&&before>0&&e.health<before&&player.health>0){
@@ -782,7 +798,14 @@ export function damageEnemy(e,amount,weapon,shot){
     sfx('rupture');
   }
 }
-function resolveDamage(e,amount,shot){
+function resolveDamage(e,amount,shot,weapon){
+  const pierce=bypassesShield(weapon),energy=weapon==='energy';
+  if(e.shieldActive&&e.shieldHealth>0){
+    const hit=drainShield(e,'shieldHealth',amount,weapon);
+    if(hit.broken)e.shieldActive=false;
+    amount=hit.remaining;
+    if(!amount)return;
+  }
   // The coastal encounter strips his escort armour and forces an early exit.
   if(e.ramming)return;
   if(e.flyby){e.health=Math.max(1,e.health-amount);return;}
@@ -795,9 +818,9 @@ function resolveDamage(e,amount,shot){
   if(e.coreShip||e.turret){
     const pair=run.pair;
     if(e.releasing||e.turret&&pair?.servos?.some(u=>u.health>0))return;
-    const blocked=Math.min(e.coreShield,amount*(1-bypass(shot)));
-    e.coreShield-=blocked;amount-=blocked;
-    if(blocked&&!e.coreShield)sfx('rupture');
+    const hit=drainShield(e,'coreShield',amount,weapon);
+    amount=hit.remaining;
+    if(hit.broken)sfx('rupture');
     e.health=Math.max(0,e.health-amount);
     if(!e.health&&e.turret&&pair){
       pair.ai.health=0;
@@ -808,13 +831,13 @@ function resolveDamage(e,amount,shot){
     }
     return;
   }
-  if(e.collecting){
-    run.yard.energy=Math.min(100,run.yard.energy+amount*1.4);
+  if(e.collecting&&!pierce){
+    run.yard.energy=Math.min(100,run.yard.energy+amount*shieldCost(weapon)*1.4);
     e.flash=9;return;
   }
   if(e.plates?.length&&!e.exposed){
     const i=e.plates.length-1;
-    e.plates[i]-=shot?.gun<3?amount*.8:amount;
+    e.plates[i]-=energy||shot?.gun<3?amount*.8:amount;
     if(e.plates[i]<=0){e.plates.pop();e.exposed=105;sfx('overdrive');}
     return;
   }
@@ -822,25 +845,26 @@ function resolveDamage(e,amount,shot){
   // Projected shields absorb damage at the recipient, including splash and rail shots.
   const lunar=run.pair?.page?.id===2?run.pair:null;
   const spiral=lunar?.spiral;
-  if(spiral?.shield>0&&spiral.pilots.includes(e)&&spiral.pilots.every(p=>p.health>0)){
-    const block=Math.min(spiral.shield,amount);
-    spiral.shield-=block;amount-=block;
+  if(!pierce&&spiral?.shield>0&&spiral.pilots.includes(e)&&spiral.pilots.every(p=>p.health>0)){
+    amount=drainShield(spiral,'shield',amount,weapon).remaining;
     if(amount<=0)return;
   }
-  if(e.lam||lunar&&(e===lunar.pilot||e===lunar.ai)){
+  if(!pierce&&(e.lam||lunar&&(e===lunar.pilot||e===lunar.ai))){
     let budget=amount*.45;
     for(const fleet of [run.trio,lunar])for(const d of fleet?.drones||[]){
       if(d.ward!==e||d.health<=0||!d.screen||!enemies.includes(d))continue;
-      const absorbed=Math.min(budget,d.screen);
-      budget-=absorbed;
-      d.screen-=absorbed;amount-=absorbed;d.flash=9;
+      const hit=drainShield(d,'screen',amount,weapon,budget);
+      budget-=hit.absorbed;amount=hit.remaining;d.flash=9;
       if(amount<=0)return;
     }
   }
   // Also protect against point-blank rounds, rams, splash and instant hits.
-  if(e===run.pair?.pilot&&e.barrier>0&&run.pair.ai.health>0){
-    drainLightBarrier(e,amount,shot);return;
+  if(!pierce&&e===run.pair?.pilot&&e.barrier>0&&run.pair.ai.health>0){
+    amount=drainLightBarrier(e,amount,shot,weapon).remaining;
+    if(!amount)return;
   }
+  if(energy&&(e.armour||e.armored||e.armourCap||e.ace?.item==='gauntlet'&&!e.braking||
+      tanks.includes(e)||walkers.includes(e)||mechs.includes(e)||dropships.includes(e)))amount*=.8;
   if(e.type==='heirloom'){
     if(e.guard)return;
     if(e.parryChance&&amount>0){

@@ -1,3 +1,4 @@
+import {drainShield} from './shields.js';
 import {jammed,lost,lockTarget} from './subterfuge.js';
 import {approachBoss} from './encounter.js';
 import {beamHit} from './specialty.js';
@@ -58,9 +59,9 @@ export function wind(t){
   return smooth(t/150)*(.0024+.0005*Math.sin(t*.009));
 }
 const friends=[
-  ['L',218,'#58e4ff','There’s no way you’re defeating us!','Naaargghh!'],
-  ['A',162,'#ffc768','L, M. Routing power to your engines and guns.','I’m going down!'],
-  ['M',148,'#9bffaf','I’ve come this far, you cannot stop us!','Noooooo!']
+  ['L',330,'#58e4ff','There’s no way you’re defeating us!','Naaargghh!'],
+  ['A',250,'#ffc768','L, M. Routing power to your engines and guns.','I’m going down!'],
+  ['M',230,'#9bffaf','I’ve come this far, you cannot stop us!','Noooooo!']
 ];
 const live=e=>e?.health>0&&s.enemies.includes(e);
 function addDrone(group,owner,cap){
@@ -71,7 +72,7 @@ function addDrone(group,owner,cap){
   const role=group.ships?['shield','shield','gun','repair'][index]:'shield';
   const slot={shield:3,gun:0,repair:6}[role];
   const d={type:'woven',woven:true,role,slot,index,x:clip(owner.x+(index%2?32:-32),s.canvas.width),y:owner.y,
-    health:24,maxHealth:24,size:38,fromBoss:true,screen:role==='shield'?20:0};
+    health:42,maxHealth:42,size:38,fromBoss:true,screen:role==='shield'?20:0};
   drones.push(d);s.pushEnemy(d);
 }
 function shield(d,ward,x,y){
@@ -136,7 +137,7 @@ function engineer(g,m,alive){
     s.filterEnemies(e=>!g.drones.includes(e));g.drones=[];return;
   }
   if(!g.rebuild&&g.tick>=(g.nextDeploy||180)){
-    addDrone(g,m,g.returned?2:4);g.nextDeploy=g.tick+(g.link?160:g.boost?210:250);
+    addDrone(g,m,4);g.nextDeploy=g.tick+(g.link?160:g.boost?210:250);
   }
   const pair=g.returned?s.run.pair:null;
   const allies=pair?formation(pair,g):alive;
@@ -188,7 +189,7 @@ function engineer(g,m,alive){
 function squad(returned){
   const {width:w,height:h}=s.canvas;
   const ships=friends.map(([pilot,base,color,line,last],i)=>{
-    const health=returned?Math.ceil(base*.45):base;
+    const health=returned?Math.ceil(base*.52):base;
     return {type:'lunar-wing',pilot,health,maxHealth:health,color,line,last,lam:true,
       nationality:i===1?'Chinese':undefined,rebuilt:returned,paid:returned,
       id:40+i,x:w*(.22+.28*i),y:returned?h*.27:46,size:i?56:78,heading:Math.PI/2};
@@ -198,7 +199,7 @@ function squad(returned){
 function deployTrio(g){
   s.run.trio=g;
   for(const e of g.ships)s.pushEnemy(e);
-  for(let i=0;i<2;i++)addDrone(g,g.ships[2],4);
+  for(let i=0;i<4;i++)addDrone(g,g.ships[2],4);
 }
 export const fateLine='I’ll undo the thread of fate!';
 export function fateTurn(){
@@ -340,17 +341,22 @@ export function denial(b){
   const pair=s.run.pair;
   if(pair?.page.id!==2||b.megaCannon)return 1;
   const {pilot:p,ai,threads}=pair;
+  function screen(owner,key){
+    const hit=drainShield(owner,key,b.damage||10,s.weaponType(b));
+    if(hit.remaining)b.damage=hit.remaining;
+    return hit.remaining?1:0;
+  }
   const wall=pair.wall;
   if(ai.health>0&&wall?.hp>0&&wall.points.some((v,i)=>i&&segmentDistance(b,wall.points[i-1],v)<11)){
-    wall.hp=Math.max(0,wall.hp-(b.damage||10));return 0;
+    return screen(wall,'hp');
   }
   if(ai.health>0&&pair.reinforce>0&&dist(b,ai)<47){
-    pair.reinforce=Math.max(0,pair.reinforce-(b.damage||10));return 0;
+    return screen(pair,'reinforce');
   }
   if(threads?.active&&ai.health>0&&threads.hp>0){
     for(const tip of threads.tips){
       if(segmentDistance(b,ai,tip)<8&&dist(b,ai)>26){
-        threads.hp=Math.max(0,threads.hp-(b.damage||10));return 0;
+        return screen(threads,'hp');
       }
     }
   }
@@ -365,7 +371,10 @@ export function denial(b){
   return .48;
 }
 export function initFortress(pair){
-  for(let i=0;i<2;i++)addDrone(pair,pair.pilot,2);
+  for(const unit of [pair.pilot,pair.ai]){
+    unit.health=unit.maxHealth=Math.ceil(unit.health*1.25);
+  }
+  for(let i=0;i<3;i++)addDrone(pair,pair.pilot,3);
   orbitShields(pair);
 }
 function orbitShields(pair){
@@ -375,10 +384,15 @@ function orbitShields(pair){
     s.filterEnemies(e=>!pair.drones.includes(e));pair.drones=[];return;
   }
 
+  if(pair.drones.length===3)pair.nextDrone=t+300;
+  else if(t>=pair.nextDrone){
+    addDrone(pair,p,3);
+    pair.nextDrone=t+300;
+  }
   const allies=formation(pair,s.run.trio);
   for(const [i,d] of pair.drones.entries()){
     if(jammed(d))continue;
-    const a=t*.022+d.index*Math.PI;
+    const a=t*.022+d.index*2*Math.PI/3;
     if(t%175===0)d.screen=18;
     if(ai.health>0&&t%260===188)d.screen=20;
     const ward=allies[(i+Math.floor(t/165))%allies.length]||p;

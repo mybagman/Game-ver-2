@@ -144,7 +144,8 @@ export function firestorm(){
       if(!(e.health>0&&e.x>=0&&e.x<=s.canvas.width&&e.y>=0&&e.y<=s.canvas.height)||e.flyby)continue;
       const boss=e===pair?.pilot||e===pair?.ai||e.page||e.stage||e.operator||e.lam||e.goody||e.rook||
         e.ace||e.servo||e.cores||/boss|diamond|core|heirloom|battery/.test(e.type);
-      if(boss)s.damageEnemy(e,(.05+.004*r.path.length)*(e.maxHealth||e.health));
+      if(e.drone||e.woven)e.health=Math.max(1,Math.ceil(e.health/2));
+      else if(boss)s.damageEnemy(e,(.05+.004*r.path.length)*(e.maxHealth||e.health));
       else e.health=0;
       for(let j=0;j<10;j++){
         const a=j*Math.PI/5;

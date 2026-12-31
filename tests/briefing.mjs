@@ -53,7 +53,7 @@ switchOrder();
 assert(!capture({x:420,y:415}));
 assert(capture(s.goldStar));p.boostMeter=60;switchOrder();assert.equal(p.boostMeter,60);
 labels.length=0;drawSpecialty(c);
-assert.deepEqual(labels,['ENERGY / TESLA']);
+assert.deepEqual(labels,['ENERGY / TESLA','V OVERCHARGE']);
 console.log('PASS 45 shots, fractional boost, full recharge and solar panels');
 
 // Portrait uses HTML controls below the video instead of canvas buttons.

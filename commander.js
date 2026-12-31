@@ -1,3 +1,4 @@
+import {drainShield,damageType} from './shields.js';
 import * as s from './state.js';
 import {steer,flock,recall,drawRecall} from './boids.js';
 import {sfx} from './sound.js';
@@ -29,7 +30,7 @@ const tactics=[
 const shared=[
   ['Fleet capacity','Add a drone, up to six.',2],
   ['Threat sensors','Dodge incoming fire 4 frames earlier per rank.'],
-  ['Reconstruction','Rebuild faster when docked. Use less boost.'],
+  ['Mass Production','Each rank cuts 1 second and 3 boost from rebuilds.'],
   ['Flight control','Drones fly faster and dodge more often in Hold and Hunt.']
 ];
 export function commanderItems(k,row){
@@ -53,7 +54,19 @@ export function commanderItems(k,row){
   function add([title,desc,max=3],id,type){
     const rank=k.mods[id]||0;
     const a=row(title,desc,type==='fleet'?'All drones':roles[type][0]+' drones',2,rank,max,
-      rank<max?[20,35,55][rank]:undefined,()=>{k.mods[id]=rank+1;});
+      rank<max?[20,35,55][rank]:undefined,()=>{
+        k.mods[id]=rank+1;
+        for(const d of [...k.fleet,...(k.homeFleet||[])]){
+          if(id===22){
+            d.maxHealth++;
+            if(d.health>0)d.health++;
+          }
+          if(id===14){
+            if(d.ready)d.ready=Math.max(s.frameCount,d.ready-60);
+            if(d.remaining)d.remaining=Math.max(0,d.remaining-60);
+          }
+        }
+      });
     items.push({...a,type});
   }
   for(const i of types){
@@ -61,6 +74,7 @@ export function commanderItems(k,row){
     add(roles[i][3],i*2,i);add(roles[i][4],i*2+1,i);
   }
   shared.forEach((a,i)=>add(a,12+i,'fleet'));
+  add(['Heavy Drones','Each rank lets all drones take one extra hit.'],22,'fleet');
   return items;
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -230,7 +244,7 @@ function recover(k,p,speed,t){
   return !k.drones.length;
 }
 function launchHunter(source,index,origin,t){
-  return {index,slot:source.slot,source,hunter:true,role:6,team:0,health:1,maxHealth:1,
+  return {index,slot:source.slot,source,hunter:true,role:6,team:0,health:source.health,maxHealth:source.maxHealth,
     x:origin.x,y:origin.y,strikeAt:t+index*5};
 }
 function huntWing(k,g,t,speed,shot,pulse){
@@ -250,6 +264,7 @@ function huntWing(k,g,t,speed,shot,pulse){
       if(!rebuild(k,d,t))continue;
       // Spending a pod replaces this slot, never a second carrier drone.
       w.pods--;
+      d.source.health=d.source.maxHealth;
       Object.assign(d,launchHunter(d.source,d.index,g,t),{flockX:0,flockY:0,readyDodge:0,bankUntil:0});
       pulse(g,30,huntColor);
     }
@@ -270,11 +285,18 @@ function huntWing(k,g,t,speed,shot,pulse){
 }
 function carrierDrone(k,i,g,t){
   return {index:i,slot:i,role:k.types[i%k.types.length],x:g.x+44*Math.cos(i*2),y:g.y+44*Math.sin(i*2),
-    health:1,maxHealth:1,next:t+i*9,charge:0,block:0,ready:0};
+    health:1+mod(k,22),maxHealth:1+mod(k,22),next:t+i*9,charge:0,block:0,ready:0};
 }
 const huntColor='#ff72cb';
+export function productionWindow(k,t){
+  if(k?.id!==4||!linked(k)||!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t||
+      k.fleet.some(d=>d.bonus||d.doubleBuild))return;
+  return k.fleet.find(d=>d.health<=0&&d.ready>t&&d.ready<=t+60);
+}
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
+  const bonus=k.fleet.at(-1);
+  if(bonus?.bonus&&(!s.run.guard||bonus.health<=0||t>=bonus.until))k.fleet.pop();
   if(!g.alive||g.health<=0||s.run.empUntil>t||!k.types.length)return;
   const speed=mod(k,15),cruise=7.5+speed;
   const count=(k.types.length===1?3:4)+mod(k,12);
@@ -299,6 +321,7 @@ export function fleet(k,p,t,shot,target,pulse){
     for(const d of k.fleet)if(d.health<=0){
       Object.assign(d.source,{health:0,charge:0,charged:false,ready:0,remaining:d.remaining});
     }
+    for(const d of k.fleet)if(d.health>0)d.source.health=d.health;
     k.fleet=k.homeFleet;k.homeFleet=null;
     k.wingman.pods=0;
     pulse(p,42,'#69f5ff');
@@ -312,15 +335,22 @@ export function fleet(k,p,t,shot,target,pulse){
   const active=k.drones??=[];
   const wing=k.wing??={drones:[],fleet:true};
   active.length=wing.drones.length=0;
-  for(let i=0;i<count;i++){
+  // A bonus occupies only the tail slot, even if capacity changes.
+  if(k.fleet.at(-1)?.bonus&&k.fleet.length<=count)k.fleet.pop();
+  for(let i=0;i<count||k.fleet[i]?.bonus;i++){
     if(!initial&&!k.fleet[i]&&!canBuild)continue;
-    const role=k.types[i%k.types.length];
+    const role=k.fleet[i]?.bonus?k.fleet[i].role:k.types[i%k.types.length];
     const d=k.fleet[i]??=carrierDrone(k,i,g,t);
     d.role=role;d.team=0;d.ward=null;
     if(d.health<=0){
       if(!canBuild){pauseBuild(d,t);continue;}
       if(!rebuild(k,d,t))continue;
-      Object.assign(d,{x:p.x,y:p.y,health:1,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0,charged:false});
+      Object.assign(d,{x:p.x,y:p.y,health:d.maxHealth,ready:0,next:t+i*4,flockX:0,flockY:0,links:null,charge:0,charged:false});
+      if(d.doubleBuild){
+        d.doubleBuild=false;
+        k.fleet[count]={...carrierDrone(k,count,p,t),role,bonus:true,until:t+600};
+        pulse(p,65,'#a5ff8a');
+      }
       d.anchored=false;d.launchAt=0;
       pulse(d,32,roles[role][2]);
     }
@@ -432,11 +462,11 @@ function restore(n){
 export function blockShot(k,l,t,pulse){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return 1;
   // Linked shields share a recharge window. Let the drones evade while
-  // down, keeping the normal one-hit collision rule for their hulls.
+  // down. Hull hits still cost one point of armour.
   const shields=linked(k)&&k.supportUnits?k.supportUnits:k.fleet;
   if(!s.isKinetic(l))for(const d of shields)if(!d.stowed&&s.run.guard&&!k.homeFleet&&d.health>0&&d.role%3===1&&d.charge&&t>=(k.screenAt||0)&&covers(d,l)){
     if(k.types.includes(2))k.screenAt=t+interval(k,36-2*mod(k,3));
-    if(!--d.charge)d.block=t+interval(k,(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .85 : 1));
+    if(drainShield(d,'charge',1,damageType(l)).broken)d.block=t+interval(k,(d.role===1?55-10*mod(k,3):128-22*mod(k,9))*(s.player.voltronMode ? .85 : 1));
     if(d.role===1){
       k.counter=Math.min(3,(k.counter||0)+1);link(k);
       if(mod(k,17))restore(3);
@@ -445,7 +475,8 @@ export function blockShot(k,l,t,pulse){
     pulse(l,22,roles[d.role][2]);return 0;
   }
   for(const d of k.fleet)if(!d.stowed&&d.health>0&&dist(l,d)<14){
-    d.health=0;d.links=null;d.charge=0;
+    if(--d.health>0){pulse(d,16,"#ace2ff");return 0;}
+    d.links=null;d.charge=0;
     if(d.hunter){
       const blast=k.wingman.ranks[2]===3;
       pulse(d,blast?105:43,huntColor);
@@ -508,6 +539,10 @@ export function previewSquad(c,type){
 }
 function drawUnit(c,d,i,col,role){
   c.save();c.translate(d.x,d.y);
+  if(d.bonus||d.maxHealth>1){
+    c.fillStyle=d.bonus?'#a5ff8a':'#cbdcff';
+    for(let j=0;j<d.health;j++)c.fillRect((j-d.health/2)*5,-18,4,2);
+  }
   const speed=Math.hypot(d.flockX||0,d.flockY||0);
   const facing=role===0&&d.heading!=null?d.heading+Math.PI/2:
     speed>1?Math.atan2(d.flockY,d.flockX)+Math.PI/2:0;
