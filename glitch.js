@@ -134,9 +134,9 @@ export function gunRank(){
   const rank=s.goldStar.blueCannonLevel||0;
   return deployed()?rank:Math.min(1,rank);
 }
-function available(){
+function available(fused=false){
   const {run:r,frameCount:t,player:p,goldStar:g}=s;
-  return g.alive&&g.health>0&&p.health>0&&!p.voltronMode&&!g.voltronMerged&&!r.page&&!s.waveTransition&&
+  return g.alive&&g.health>0&&p.health>0&&(fused||!p.voltronMode&&!g.voltronMerged)&&!r.page&&!s.waveTransition&&
     !s.enteringBattle()&&!(r.empUntil>t)&&!r.pair?.freeze?.held&&!r.pair?.grab?.held&&!(r.pair?.stunUntil>t);
 }
 function notice(message){
@@ -268,11 +268,11 @@ function burst(w,e){
   }
 }
 export function coverFire(){
-  const w=wingman(),{kit:k,guard}=s.run,t=s.frameCount;
-  const command=k.id===4&&!guard&&k.homeFleet?w.ranks[1]:0;
+  const {kit:k,guard}=s.run,t=s.frameCount,w=k.fusionBay||wingman();
+  const command=k.fusionBay?3:k.id===4&&!guard&&k.homeFleet?w.ranks[1]:0;
   const escort=k.id===4&&guard&&k.docked&&!k.homeFleet;
-  if(!(command||escort||k.id===0&&guard&&k.docked)||!available()||t<w.coverAt)return;
-  const wards=command?[s.goldStar,...k.fleet]:[s.player];
+  if(!(command||escort||k.id===0&&guard&&k.docked)||!available(!!k.fusionBay)||t<w.coverAt)return;
+  const wards=command?[k.fusionBay?s.player:s.goldStar,...k.fleet]:[s.player];
   // Intercept one approaching round whose current path crosses the hull.
   let hit,nearest=145;
   for(const l of s.lightning){

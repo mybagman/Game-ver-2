@@ -355,9 +355,12 @@ export function handleShooting() {
       const lane=fusionLane(),fleet=r.kit?.id===4,count=fleet?3:[7,3,5][lane];
       for(let i=0;i<count;i++){
         const angle=baseAngle+(i-(count-1)/2)*.105,orbit=state.frameCount*.045+i*Math.PI/2;
-        const radius=lane===2&&i<4?42:0;
-        state.pushBullet({x:p.x+radius*Math.cos(orbit),y:p.y+radius*Math.sin(orbit),dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
-          size:8,owner:'player',color:['#ff9255','#78faff','#e6abff'][lane],damage:fleet?7:[11,14,10][lane],homing:true,homingStrength:.065});
+        const radius=fleet?0:lane===2&&i<4?42:0;
+        const offset=fleet?(i-1)*29:0;
+        const x=p.x+radius*Math.cos(orbit)-offset*Math.sin(p.rotation);
+        const y=p.y+radius*Math.sin(orbit)+offset*Math.cos(p.rotation);
+        state.pushBullet({x,y,dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
+          size:8,owner:'player',color:fleet?'#ffce58':['#ff9255','#78faff','#e6abff'][lane],damage:fleet?7:[11,14,10][lane],homing:true,homingStrength:.065});
       }
       state.setShootCooldown(fleet?10:assisted?7:6);
       return;

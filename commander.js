@@ -56,7 +56,8 @@ export function commanderItems(k,row){
     const a=row(title,desc,type==='fleet'?'All drones':roles[type][0]+' drones',2,rank,max,
       rank<max?[20,35,55][rank]:undefined,()=>{
         k.mods[id]=rank+1;
-        for(const d of [...k.fleet,...(k.homeFleet||[])]){
+        if(k.fusionBay&&id===12)k.fusionBay.cap=capacity(k);
+        for(const d of [...(k.fusionBay?.stored||k.fleet),...(k.homeFleet||[])]){
           if(id===22){
             d.maxHealth++;
             if(d.health>0)d.health++;
@@ -125,7 +126,8 @@ function incoming(d,lookahead,claimed){
   return shot;
 }
 function evade(k,d,t,speed,command=0){
-  const threat=incoming(d,22+mod(k,13)*4+command*5);
+  const sensors=d.fused?3:mod(k,13);
+  const threat=incoming(d,22+sensors*4+command*5);
   if(threat&&t>=(d.readyDodge||0)){
     d.readyDodge=t+78-speed*10-command*8;d.bankUntil=t+22;
     d.bank=Math.atan2(threat.dy,threat.dx)+(d.index%2?1:-1)*Math.PI/2;
@@ -247,16 +249,56 @@ function launchHunter(source,index,origin,t){
   return {index,slot:source.slot,source,hunter:true,role:6,team:0,health:source.health,maxHealth:source.maxHealth,
     x:origin.x,y:origin.y,strikeAt:t+index*5};
 }
-function huntWing(k,g,t,speed,shot,pulse){
-  const w=k.wingman,[,command,protocol]=w.ranks;
-  const enemy=w.lock?.health>0&&!s.enteringBattle()?w.lock:null;
+export const capacity=k=>(k.types.length===1?3:4)+mod(k,12);
+const launchDelay=12;
+const fusionColor='#ffce58';
+
+// The combined carrier has its own temporary wing. Nothing it builds or
+// loses changes the pilot's roster, pod budget or pending paid rebuilds.
+export function beginFleetFusion(k,t){
+  for(const d of k.fleet)pauseBuild(d,t);
+  k.fusionBay={stored:k.fleet,cap:capacity(k),next:t,side:-1};
+  k.fleet=[];k.drones=[];k.docked=false;
+  k.formation='Hunt';
+  launchFused(k,s.player,t);
+  k.drones.push(k.fleet[0]);
+}
+export function endFleetFusion(k){
+  const bay=k.fusionBay;
+  if(!bay)return;
+  k.fleet=bay.stored;k.fusionBay=null;k.formation='Guard';
+  for(const d of k.fleet)if(d.health>0){
+    Object.assign(d,{x:s.player.x,y:s.player.y,flockX:0,flockY:0,ward:null,links:null});
+  }
+  k.drones=k.fleet.filter(d=>d.health>0&&!d.stowed);
+}
+function launchFused(k,p,t){
+  const bay=k.fusionBay;
+  if(t<bay.next)return;
+  let slot=k.fleet.findIndex(d=>d.health<=0);
+  if(slot<0)slot=k.fleet.length;
+  if(slot>=bay.cap)return;
+  const side=bay.side,a=p.rotation,dx=Math.cos(a),dy=Math.sin(a);
+  const x=p.x+dx*18-dy*side*29,y=p.y+dy*18+dx*side*29;
+  k.fleet[slot]={index:slot,slot,hunter:true,fused:true,role:6,team:0,
+    health:4,maxHealth:4,x,y,flockX:dx*8-dy*side*4,flockY:dy*8+dx*side*4,
+    heading:a,strikeAt:t+5,launched:t};
+  bay.side=-side;bay.next=t+launchDelay;
+  k.effects.push({x,y,t,r:29,color:fusionColor});
+}
+function huntWing(k,g,t,speed,shot,pulse,fusedTarget){
+  const bay=k.fusionBay,w=k.wingman;
+  const command=bay?3:w.ranks[1],protocol=bay?3:w.ranks[2];
+  const lock=bay?fusedTarget:w.lock;
+  const enemy=lock?.health>0&&!s.enteringBattle()?lock:null;
   const active=k.drones;
   active.length=0;
   // Reserve each pod for one loss. Other slots cannot bank build time in Hunt.
-  let free=w.pods;
+  let free=bay?0:w.pods;
   for(const d of k.fleet)if(d.ready)free--;
   for(const d of k.fleet){
     if(d.health<=0){
+      if(bay)continue;
       if(!d.ready){
         if(!free)continue;
         free--;
@@ -269,14 +311,14 @@ function huntWing(k,g,t,speed,shot,pulse){
       pulse(g,30,huntColor);
     }
     active.push(d);
-    const a=d.index*2*Math.PI/k.fleet.length+t*.027;
-    const radius=enemy?(enemy.size||30)/2+77:58;
+    const a=d.index*2*Math.PI/(bay?.cap||k.fleet.length)+t*.027;
+    const radius=enemy?(enemy.size||30)/2+77:bay?105:58;
     const leader=enemy||g;
     steer(d,leader.x+radius*Math.cos(a),leader.y+radius*Math.sin(a),7.5+speed,leader);
     evade(k,d,t,speed,command);
     if(enemy&&t>=d.strikeAt&&dist(d,enemy)<=radius+72+30*protocol){
       d.heading=Math.atan2(enemy.y-d.y,enemy.x-d.x);
-      shot(d,d.heading,9+3*protocol,{drone:true,glitchShot:true,size:7,color:huntColor},15);
+      shot(d,d.heading,9+3*protocol,{drone:true,glitchShot:true,size:7,color:bay?fusionColor:huntColor},15);
       d.strikeAt=t+30;
     }
   }
@@ -295,11 +337,16 @@ export function productionWindow(k,t){
 }
 export function fleet(k,p,t,shot,target,pulse){
   const g=s.goldStar;
+  if(k.fusionBay){
+    if(!g.alive||g.health<=0||s.run.empUntil>t)return;
+    launchFused(k,p,t);
+    return huntWing(k,p,t,3,shot,pulse,target(p,true));
+  }
   const bonus=k.fleet.at(-1);
   if(bonus?.bonus&&(!s.run.guard||bonus.health<=0||t>=bonus.until))k.fleet.pop();
   if(!g.alive||g.health<=0||s.run.empUntil>t||!k.types.length)return;
   const speed=mod(k,15),cruise=7.5+speed;
-  const count=(k.types.length===1?3:4)+mod(k,12);
+  const count=capacity(k);
   if(!s.run.guard&&!p.voltronMode&&!k.homeFleet){
     if(!recover(k,p,cruise,t))return;
     // Orders can arrive before the first simulation tick creates the fleet.
@@ -478,7 +525,7 @@ export function blockShot(k,l,t,pulse){
     if(--d.health>0){pulse(d,16,"#ace2ff");return 0;}
     d.links=null;d.charge=0;
     if(d.hunter){
-      const blast=k.wingman.ranks[2]===3;
+      const blast=d.fused||k.wingman.ranks[2]===3;
       pulse(d,blast?105:43,huntColor);
       if(blast){
         const targets=new Set([...s.enemies,...s.diamonds,...s.tanks,...s.walkers,...s.mechs,...s.dropships]);
@@ -492,7 +539,12 @@ export function blockShot(k,l,t,pulse){
 }
 export function drawFleet(c,k,t,arc){
   if(!s.goldStar.alive||s.goldStar.health<=0||s.run.empUntil>t)return;
-  if(k.wing)drawRecall(c,k.wing);
+  if(k.wing&&!k.fusionBay)drawRecall(c,k.wing);
+  const hit=k.fusionBay?.intercept;
+  if(hit&&t-hit.t<5){
+    c.save();c.strokeStyle=fusionColor;c.lineWidth=2;
+    c.beginPath();c.moveTo(s.player.x,s.player.y);c.lineTo(hit.x,hit.y);c.stroke();c.restore();
+  }
   if(t<k.marked?.siegeMark&&k.marked.health>0)
     arc(k.marked,(k.marked.size||30)/2+7,roles[3][2],.95,0,Math.PI*2*(k.marked.siegeMark-t)/90,3);
   if(s.droneOverclock())arc(s.player,27,roles[k.clockRole][2],.7,t*.12,t*.12+Math.PI,3);
@@ -502,7 +554,7 @@ export function drawFleet(c,k,t,arc){
     if(u<.5)for(const d of k.drones)if(!d.stowed&&d.health>0){
       const w=u*2;
       const q=d.ward||g;
-      arc({x:q.x+(d.x-q.x)*w,y:q.y+(d.y-q.y)*w},2,d.hunter?huntColor:roles[d.role][2],.85*(1-w));
+      arc({x:q.x+(d.x-q.x)*w,y:q.y+(d.y-q.y)*w},2,d.fused?fusionColor:d.hunter?huntColor:roles[d.role][2],.85*(1-w));
     }
   }
   if(linked(k)&&k.master)for(const d of k.master){
@@ -516,7 +568,11 @@ export function drawFleet(c,k,t,arc){
       if(d.ward===s.player)pilotCover=true;
       else glitchCover=true;
     }
-    const i=d.role,col=d.hunter?huntColor:roles[i][2],role=i%3;
+    const i=d.role,col=d.fused?fusionColor:d.hunter?huntColor:roles[i][2],role=i%3;
+    if(d.fused&&t-d.launched<12){
+      const u=(t-d.launched)/12;
+      arc(d,10+15*u,fusionColor,1-u,0,Math.PI*2,2);
+    }
     if(role===1&&s.run.guard&&d.charge&&t>=(k.screenAt||0))arc(d,d.radius,col,.65,0,Math.PI*2,2+d.charge*.5);
     if(t<d.linkEnd)for(const q of d.links||[])if(q.health>0){
       c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(d.x,d.y);c.lineTo(q.x,q.y);c.stroke();
@@ -562,8 +618,13 @@ function drawUnit(c,d,i,col,role){
   shell(col,0,-length,1.5,-5,0,3,-1.5,-5);
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
+    if(d.fused){
+      shell('#240e42',5,1,17,-10,14,8,7,14);
+      shell('#ff77e4',8,1,15,-6,12,7,9,10);
+      shell('#fff4ab',10,1,14,-4,11,5);
+    }
     shell(dark,2,-length+4,wing+2,-3,wing,13,2,7);
-    shell(side<0?'#f0fbff':'#a9bfdc',3,-length+8,wing,-3,wing-1,10,3,5);
+    shell(d.fused?'#9652ce':side<0?'#f0fbff':'#a9bfdc',3,-length+8,wing,-3,wing-1,10,3,5);
     shell('#546c93',wing,-3,wing-1,10,wing-4,5);
     shell(col,3,0,wing,-3,wing,0,3,3);
     if(i>=3){
@@ -575,5 +636,5 @@ function drawUnit(c,d,i,col,role){
   if(role===2){c.fillStyle='#fff';c.fillRect(-4,0,8,2);c.fillRect(-1,-3,2,8);}
   c.restore();
   c.fillStyle='#091122';c.fillRect(d.x-11,d.y+17,22,4);
-  c.fillStyle=col;c.fillRect(d.x-10,d.y+18,20,2);
+  c.fillStyle=col;c.fillRect(d.x-10,d.y+18,20*d.health/d.maxHealth,2);
 }

@@ -1,3 +1,4 @@
+import {beginFleetFusion,endFleetFusion} from './commander.js';
 import {resetStation} from './glitch.js';
 import {appearance} from './mastery.js';
 // Gold Star ultimate. Player and mask become one original winged strike craft.
@@ -11,6 +12,7 @@ export const forms=[
   {name:'Constellation Fusion',effect:'Orbiting guns and hull repair.',color:'#d69aff'}
 ];
 export const fusionLane=()=>s.run.path[0]?.lane??0;
+const fusionName=()=>s.run.kit?.id===4?'Fleet Fusion':forms[fusionLane()].name;
 const sequence=132;
 function blocked(){
   const {run:r,player:p,goldStar:g}=s;
@@ -44,12 +46,14 @@ function ignite(){
   p.voltronPowerMultiplier=r.kit?.id===4?1+.1*r.fusion:1.45+.2*r.fusion;
   p.boostMeter=0;
   Object.assign(s.goldStar,{voltronMerged:true,x:p.x,y:p.y});
+  if(r.kit?.id===4)beginFleetFusion(r.kit,s.frameCount);
   s.clearLightning();sfx('cannon');
 }
 export function deactivateVoltron(){
   if(!s.player.voltronMode)return;
   Object.assign(s.player,{voltronMode:false,voltronTimer:0,voltronPowerMultiplier:1});
   Object.assign(s.goldStar,{voltronMerged:false,x:Math.min(s.canvas.width-20,s.player.x+45),y:s.player.y});
+  if(s.run.kit?.fusionBay)endFleetFusion(s.run.kit);
   s.run.cooldown=45*60;
 }
 export function updateVoltron(){
@@ -82,14 +86,68 @@ export function drawVoltronUI(c){
   c.save();c.textAlign='center';c.font='bold 14px monospace';
   const active=s.player.voltronMode;
   c.fillStyle=active?'#fff8a2':'#71f9ff';
-  c.fillText(active?forms[fusionLane()].name+'   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'AUTO FUSION READY   '+((4+2*s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
+  c.fillText(active?fusionName()+'   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'AUTO FUSION READY   '+((4+2*s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
   c.restore();
+}
+
+// Paired catapults align with the two physical launch points at game scale.
+// Each gold light represents a live hunter. The shop cycles a launch preview.
+function fleetCarrier(c,t,spread,wings){
+  const bay=s.run.kit.fusionBay,roster=s.run.kit.fleet;
+  const ink='#0c0b24',metal='#ede6ff',shadow=wings?.shade||'#422574';
+  const paint=wings?.paint||'#9150cf',ion=wings?.trail||'#ff76de',gold='#ffc54c';
+  const panel=(color,...v)=>shape(c,color,...v);
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    const plume=6+3*Math.sin(t*.32+side);
+    panel(ion,3,18,15,18,9,34+plume);
+    panel('#fff6d4',6,18,12,18,9,29+plume*.5);
+    panel(ink,0,-42,15,-18,27,-9,47,15,37,26,15,20,0,28);
+    panel(shadow,0,-34,14,-15,36,7,31,22,16,16,0,24);
+    panel(paint,4,-24,23,-6,20,13,8,21);
+    panel(metal,0,-37,11,-17,6,-10,0,-14);
+    panel(ion,1,-31,5,-19,1,-14);
+    panel(gold,5,14,24,2,21,9,9,19);
+    c.save();c.translate(32*spread,0);
+    panel(ink,-12,-17,-6,-32,5,-32,12,-17,11,22,4,31,-9,26);
+    panel(metal,-10,-16,-5,-29,4,-29,10,-15,9,19,4,27,-7,24);
+    panel(shadow,-7,-16,-4,-26,3,-26,7,-15,6,19,2,25,-5,20);
+    c.fillStyle=ink;c.fillRect(-4,-20,8,39);
+    c.fillStyle=ion;c.fillRect(-5,-20,1.5,35);c.fillRect(3.5,-20,1.5,35);
+    const age=bay?(bay.side===-side?t-(bay.next-12):99):(t+side*6)%24;
+    const u=Math.min(1,Math.max(0,age/12));
+    panel('#fff9db',-3,-18+32*u,0,-23+32*u,3,-18+32*u,0,-20+32*u);
+    if(u<1){
+      c.globalAlpha=1-u;
+      panel(ion,-7,-21,0,-48,7,-21);
+      panel('#fff',-3,-22,0,-38,3,-22);
+      c.globalAlpha=1;
+    }
+    for(let i=0;i<3;i++){
+      const slot=i*2+(side>0?1:0);
+      if(slot>=(bay?.cap??6))continue;
+      const lit=bay?roster[slot]?.health>0:t%96>=slot*12;
+      c.fillStyle=lit?gold:shadow;c.fillRect(7,-11+i*9,3,6);
+    }
+    panel(ion,-4,24,5,25,2,32+plume);
+    panel('#fff',-2,24,4,25,2,33);
+    if(wings){
+      panel(wings.trim,10,-3,24,-18,15,12,10,16);
+      panel(paint,11,0,20,-11,14,10,11,14);
+    }
+    c.restore();c.restore();
+  }
+  mask(c,0,-1,31);
 }
 
 export function apex(c,x,y,size,t,spread=1){
   c.save();c.translate(x,y);c.scale(size,size);
   const lane=fusionLane(),scheme=appearance(s.run.kit?.id);
   const wings=scheme?.count>=10?scheme:null;
+  if(s.run.kit?.id===4){
+    fleetCarrier(c,t,spread,wings);
+    c.restore();return;
+  }
   const color=wings?.trail||forms[lane].color;
   const p=(color,...args)=>shape(c,color,...args);
   if(lane===1){
@@ -156,7 +214,7 @@ export function fusionFrame(c,w,h){
   }
   c.fillStyle='#060617';c.fillRect(0,0,960,48);c.fillRect(0,450,960,90);
   c.textAlign='center';c.font='italic 900 39px sans-serif';c.fillStyle='#ffe895';
-  c.fillText(t<50?'TWO MINDS. ONE TARGET.':'GOLD STAR   //   '+forms[fusionLane()].name.toUpperCase(),480,501);
+  c.fillText(t<50?'TWO MINDS. ONE TARGET.':'GOLD STAR   //   '+fusionName().toUpperCase(),480,501);
   c.restore();
   if(--s.run.transform===0)ignite();
 }
