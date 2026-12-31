@@ -245,17 +245,29 @@ export function drawBuoy(c,m){
   const halo=c.createRadialGradient(0,-15,2,0,-15,r);
   halo.addColorStop(0,lamp+'ec');halo.addColorStop(1,lamp+'00');
   beacon(c,r,halo);
-  // Keel, reflective mast, flared float and retroreflective waterline.
-  shape(c,ink,-5,9,5,9,3,19,-3,19);
-  c.fillStyle='#bedfff';c.fillRect(-1.5,12,3,5);
+  // Reflective mast and painted shoulders above the charge.
   shape(c,ink,-9,-1,-5,-14,5,-14,9,-1);
   shape(c,friendly?'#6de5ff':'#ffcb54',-7,-2,-3,-13,3,-13,7,-2);
   shape(c,ink,-4,-3,0,-11,4,-3);
-  shape(c,ink,-16,2,-9,-5,9,-5,16,2,12,10,6,14,-6,14,-12,10);
-  shape(c,paint,-13,3,-8,-3,8,-3,13,3,10,9,5,12,-5,12,-10,9);
+  // Five steel contact spikes around the lower shell.
+  c.save();c.translate(0,6);c.rotate(-Math.PI/2);
+  for(let i=-2;i<=2;i++){
+    const tip=18+Math.abs(i)*1.5;
+    shape(c,ink,-6,7,0,tip+2,6,7);
+    shape(c,'#8ba8ca',-4.5,9,0,tip,4.5,9);
+    shape(c,'#efffff',-4.5,9,0,tip,0,9);
+    c.rotate(Math.PI/4);
+  }
+  c.restore();
+  shape(c,ink,-16,2,-9,-5,9,-5,16,2,12,13,6,18,-6,18,-12,13);
+  shape(c,paint,-13,3,-8,-3,8,-3,13,3,10,12,5,16,-5,16,-10,12);
   shape(c,friendly?'#a6fcff':'#ffed99',-13,3,-8,-3,8,-3,10,-1,-6,-1,-9,3);
-  shape(c,friendly?'#2044ae':'#a62928',-10,8,10,8,5,12,-5,12);
-  shape(c,'#ffffff',-14,3,14,3,12,7,-12,7);
+  shape(c,'#465779',-12,4,12,4,8,12,4,15,-4,15,-8,12);
+  shape(c,'#ffffff',-14,3,14,3,13,5,-13,5);
+  shape(c,ink,-7,5,-4,3,4,3,7,5,7,11,3,15,-3,15,-7,11);
+  const core=3.5+pulse;
+  c.fillStyle=armed?lamp:paint;c.beginPath();c.arc(0,8,core,0,tau);c.fill();
+  shape(c,'#fffde5',0,5,2,8,0,11,-2,8);
   beacon(c,5.5,ink);beacon(c,4.3,lamp);
   beacon(c,m.fuse?3.8:1.4+1.5*pulse,friendly?'#eeffff':'#fffde5');
   c.restore();
