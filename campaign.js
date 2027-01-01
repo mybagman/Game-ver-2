@@ -33,7 +33,7 @@ function parts(){
 function ship(){
   const r=s.run,p=s.player;
   return [
-    ['Crossfire',[30,50,75],r,'crossfire',n=>'Two diagonal shots every '+(8-n)+' volleys.'],
+    ['Crossfire',[30,50,75],r,'crossfire',n=>'Two diagonal '+(r.kit?.id===0?'siege shells':'shots')+' every '+(8-n)+' volleys.'],
     ['Last stand',[30,50,75],r,'lastStand',n=>'Below 35% hull, take '+10*n+'% less damage.'],
     ['Tractor field',[25,40,65],r,'tractor',n=>'Collect drops from '+24*n+'px farther away.'],
     ['Reserve power',[30,50,75],r,'overcharge',n=>'Above half charge, ship shots deal +'+8*n+'%.'],
@@ -607,7 +607,7 @@ function choiceCard(c,item,count){
       const limit=maxRank(r.kit.id,i);
       for(let j=0;j<limit;j++)box(x-(limit===3?25:16)+j*18,y+7,14,6,j<wingman().ranks[i]?gold:'#43546b');
     }
-  }else if(item.ultimate)apex(c,500,211,1.15,performance.now()/17,1,item.rank+1);
+  }else if(item.ultimate)apex(c,500,211,r.kit.id===0 ? .94 : 1.15,performance.now()/17,1,item.rank+1);
   else{
     const gear=item.weapon&&!item.special&&item.key!=='level'?{...r,[item.key]:item.rank+1}:r;
     const aura=item.key==='level'?item.rank+1:s.goldStarAura.level;

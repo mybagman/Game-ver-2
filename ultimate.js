@@ -1,4 +1,5 @@
-import {saturation,startBattery,ports,extendBattery,muzzleX} from './ordnance.js';
+import {saturation,startBattery,extendBattery} from './ordnance.js';
+import {drawGunship} from './drawing/gunship.js';
 import * as s from './state.js';
 import {drawWingman} from './drawing/wingman.js';
 import {mask,shape} from './drawing/ronin.js';
@@ -44,8 +45,9 @@ function round(o,a,v,damage,opts={}){
   s.pushBullet({x:o.x,y:o.y,dx:v*Math.cos(a),dy:v*Math.sin(a),size:5,
     owner:'player',damage,color:colors[s.run.kit.id],...opts});
 }
-export function barrage(k,a){
+export function barrage(k,a,vector){
   const u=k.ultimate,n=u.n,id=k.id,p=s.player;
+  if(id===0)return saturation(u,a,vector);
   if(id===4)return 0; // The pilot keeps the regular gun in every carrier form.
   const volley=(count,spacing,v,d,opts,fan=.024)=>{
     for(let i=0;i<count;i++){
@@ -54,7 +56,6 @@ export function barrage(k,a){
     }
   };
   const rocket={missile:true,size:9,homing:n>1,homingStrength:.105,color:'#ffcc65'};
-  if(id===0)return saturation(u,a,volley);
   const beat=u.volley++;
   if(id===1){
     volley(n===2?4:2,15,18,13,{beam:true,pierces:3,size:9,emitter:'ionLaser'});
@@ -123,94 +124,6 @@ function carrierPass(u,p,enemy,t){
   });
 }
 
-function batteryHull(c,n,t,open,u){
-  const ink='#080e1e',dark='#24324b',steel='#607994',silver='#dbe8f1',amber='#ffb339';
-  const panel=(...points)=>shape(c,...points);
-  const bar=(color,...v)=>{c.fillStyle=color;c.fillRect(...v);};
-  const disc=(color,x,y,r)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
-  const trim=[null,'#b74b2e','#f05a27','#4289b5'][n];
-  const guns=ports[n],tip=muzzleX(n,open),edge=32+open*(4+n*2),span=guns.at(-1);
-  const elapsed=u?u.age-(u.firedAt??-50):t%48;
-  const flash=Math.max(0,1-elapsed/7),kick=6*Math.max(0,1-elapsed/12);
-  for(const side of [-1,1]){
-    c.save();c.scale(side,1);
-    // Continuous armoured keel. Its side decks telescope out from underneath.
-    panel(ink,0,-64,14,-51,23,-27,31,-15,31,34,13,52,0,48);
-    panel(steel,0,-59,11,-48,21,-25,25,27,10,47,0,42);
-    panel(silver,0,-59,11,-48,19,-26,10,-35,0,-47);
-    panel(trim,0,-52,9,-43,13,-29,5,-14,0,-10);
-    panel(dark,0,-32,14,-19,17,31,9,42,0,39);
-    const flame=64+3*Math.sin(t*.37+side)+(n===2?10:0);
-    panel(n===2?'#20e6ff':amber,3,44,17,44,14,55,9,flame,5,55);
-    panel('#fffceb',6,46,14,46,9,flame-6);
-    bar(ink,2,32,15,16);bar(steel,4,33,11,12);
-    for(let i=0;i<3;i++)bar(i===2?'#aaffff':ink,4,36+i*4,11,2);
-    panel(ink,14,-span-13,edge-10,-span-13,edge+4,-span,edge+4,span,edge-9,span+14,13,span+14);
-    panel(steel,16,-span-10,edge-10,-span-10,edge+1,-span,edge+1,span,edge-10,span+11,16,span+11);
-    panel(trim,17,-span-9,edge-10,-span-9,edge,-span,edge,span,edge-10,span+9,17,span+9);
-    panel(silver,18,-span-10,edge-10,-span-10,edge,-span,edge-12,-span-6,18,-span-6);
-    // Alternating steel jackets and gold muzzle bands run down both sides.
-    bar(ink,edge-10,-span-5,13,2*span+10);
-    for(const y of guns){
-      const x=tip-kick;
-      bar(ink,edge-8,y-5,x-edge+8,10);
-      bar(steel,edge-5,y-3,x-edge+4,6);
-      bar(silver,edge-4,y-3,x-edge+2,2);
-      bar(ink,x-8,y-5,8,10);bar(amber,x-6,y-3,4,6);
-      bar(silver,x-6,y-3,4,1.5);
-      disc(dark,edge-4,y,5);disc(steel,edge-4,y,3.5);bar(silver,edge-6,y-2,4,2);
-      if(flash){
-        const reach=flash*(19+6*Math.cos(y*side));
-        panel('#ff6517c4',x,y-3,x+reach*.36,y-8,x+reach,y,x+reach*.42,y+7,x,y+3);
-        panel('#fff3ad',x,y-3,x+reach*.84,y,x,y+3);
-      }
-    }
-    // Two twin siege mounts, aft-facing on the Contract hull.
-    c.save();c.translate(21,n===1?18:-19);c.rotate(n===1?open*Math.PI:0);
-    for(const x of [-4,4]){
-      const y=-35+kick;
-      bar(ink,x-3.6,y,7.2,36);bar(silver,x-1.8,y+2,3.6,27);
-      bar(amber,x-3,y+3,6,3);
-    }
-    disc(ink,0,0,11);disc(steel,0,0,8.5);bar(dark,-7,-8,14,10);
-    for(let i=0;i<3;i++)bar(silver,-5,-6+i*3,10,1.5);
-    c.restore();
-    if(n<3){
-      disc(ink,13,0,12);disc('#a25227',13,0,10);
-      for(let j=0;j<8;j++){
-        const a=t*.065+j*Math.PI/4;disc(amber,13+7*Math.cos(a),7*Math.sin(a),1.8);
-      }
-      disc(silver,13,0,3);
-    }
-    if(n===2){
-      bar(ink,20,17,17,21);bar(steel,22,19,13,16);
-      for(let j=0;j<3;j++)bar(dark,23,21+j*5,11,2);
-      panel('#47d9ff',22,36,35,36,29,flame-10);
-      panel('#faffff',25,36,32,36,29,flame-20);
-    }else if(n===3){
-      bar(ink,15,7,14,26);bar(steel,17,10,10,20);
-      for(let j=0;j<4;j++)bar(amber,19,11+j*5,6,3);
-      bar(silver,10,-55,2,34);bar(ink,8,-33,6,15);
-      disc(t%30<15?'#ff5837':silver,11,-55,2.6);
-      c.strokeStyle='#58edff';c.lineWidth=1.5;
-      c.beginPath();c.arc(11,-55,5+(t%30)*.4,-1.35,.22);c.stroke();
-    }else{
-      bar(ink,14,-30,15,21);
-      for(const x of [18,25]){
-        bar(silver,x-2,-26,4,14);panel('#ff6334',x-2,-26,x,-33,x+2,-26);
-      }
-    }
-    c.restore();
-  }
-  const bridge=n===2?-22:9;
-  c.save();c.translate(0,bridge);
-  panel(ink,0,-20,12,-5,10,18,-10,18,-12,-5);
-  panel(steel,0,-13,9,-4,7,14,-7,14,-9,-4);
-  panel('#84efff',0,-10,9,-4,0,0,-9,-4);
-  for(let j=0;j<3;j++)bar(j===0?amber:dark,-6,3+j*4,12,2);
-  c.restore();
-  if(n<3)mask(c,0,n===1?-33:0,27,true);
-}
 function drawBattery(c,u){
   for(const q of u.pods){
     c.save();c.translate(q.x,q.y);c.rotate(q.heading);
@@ -250,8 +163,8 @@ function station(c,id,t,r){
 export function hardware(c,id,n,t,u){
   const col=colors[id],open=extendBattery(u);
   if(id===0){
-    batteryHull(c,n,t,open,u);
-    if(!u&&n===3)drawWingman(c,0,[2,3,3,3,3],-48,-35,.77,t,-.3);
+    drawGunship(c,n,t,open,u,s.run.crossfire);
+    if(!u&&n===3)drawWingman(c,0,[2,3,3,3,3],-83,-55,.70,t,-.3);
     return;
   }
   if(id!==4){chassis(c,id,n,t,open);return;}

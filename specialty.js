@@ -6,7 +6,7 @@ import {deceptionTick,drawDeception} from './subterfuge.js';
 import {fitArmour,ramTick,heavyDocked,bowBlock} from './heavyGlitch.js';
 import {syncBattery,recoveryRate,energyPower,hullDocked} from './tesla.js';
 import {deploy,orderStatus,dockWingman,wingman,coverFire,reloadRate,engineSpeed} from './glitch.js';
-import {arm,cool,recoil,finishReload,flankSpeed} from './ballistics.js';
+import {arm,cool,recoil,finishReload,flankSpeed,siegeShell} from './ballistics.js';
 import {tether,tickCaster,drawArsenal,chargeGlows,powerOffline,laserDrawing} from './arsenal.js';
 import {respawnRate,commanderItems,fleet,blockShot,drawFleet} from './commander.js';
 import * as s from './state.js';
@@ -312,11 +312,12 @@ export function primary(a,boost,fused=false){
           color:'#ff5637'},Math.min(17,13+2*r.velocity));
         return;
       }
+      if(i===5){fan(n,n===2?0:.115,dmg,siegeShell(k.mods,fused),21);return;}
       fan(i===2?5+n:n,i===2?.13:n===2?0:.115,dmg,{
-        gunSound:['rifle','rotary','buckshot','autocannon','shellGun','siegeGun'][i],
-        tracker:!i&&hose,size:[5,4,5,9,12,8][i],color:i===5?'#fff6bc':'#ff943e',plasma:blast,
+        gunSound:['rifle','rotary','buckshot','autocannon','shellGun'][i],
+        tracker:!i&&hose,size:[5,4,5,9,12][i],color:'#ff943e',plasma:blast,
         aoeRadius:blast?38+12*level(3)+18*level(5)+(i===4?38:0):0,
-        pierces:level(2)+(i===5?3:0),frags:level(4)},[hose?19:14,15,12,13,10,21][i]);
+        pierces:level(2),frags:level(4)},[hose?19:14,15,12,13,10][i]);
       return;
     }
     const [,cost,,dmg]=beams[i];
@@ -361,7 +362,7 @@ export function primary(a,boost,fused=false){
 }
 export function impact(b,e){
   if(b.frags){
-    for(let j=0;j<b.frags*2;j++)shot(e,j*Math.PI/b.frags,Math.min(2,b.damage*.12),{size:4,fragment:true});
+    for(let j=0;j<b.frags*2;j++)shot(e,j*Math.PI/b.frags,Math.min(2,b.damage*.12),{size:4,fragment:true,fusionShot:b.fusionShot});
     b.frags=0;
   }
   if(!b.pierces)return false;

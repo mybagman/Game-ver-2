@@ -102,6 +102,6 @@ export function railWake(b){
     const x=e.x-b.x,y=e.y-b.y,u=Math.max(-1,Math.min(0,(x*dx+y*dy)/len));
     if(Math.hypot(x-u*dx,y-u*dy)>56+(e.size||0)/2)continue;
     hit.add(e);
-    s.damageEnemy(e,b.damage*.3,'ballistic');
+    s.damageEnemy(e,b.damage*.3,'ballistic',{fusionShot:b.fusionShot});
   }
 }

@@ -580,7 +580,7 @@ export function blockShot(k,l,t,pulse){
     if(d.hunter){
       const blast=d.fused||k.wingman.ranks[2]===3;
       pulse(d,32,huntColor);
-      if(blast)(k.terminal??=[]).push({x:d.x,y:d.y,until:t+100});
+      if(blast)(k.terminal??=[]).push({x:d.x,y:d.y,until:t+100,fusionShot:!!d.fused});
     }else pulse(d,43,roles[d.role][2]);
     sfx('blast');return 0;
   }
@@ -599,7 +599,7 @@ function guide(k,t,target,pulse){
     pulse(m,105,huntColor);
     for(const q of new Set([...s.enemies,...s.diamonds,...s.tanks,...s.walkers,...s.mechs,...s.dropships,e]))
       if(q.health>0&&!q.flyby&&!q.entry&&!q.shift&&dist(m,q)<=105+(q.size||0)/2)
-        s.damageEnemy(q,30,'ballistic',{drone:true,glitchShot:true});
+        s.damageEnemy(q,30,'ballistic',{drone:true,glitchShot:true,fusionShot:m.fusionShot});
     return false;
   });
 }

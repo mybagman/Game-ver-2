@@ -347,6 +347,8 @@ export function droneOverclock(){
 const supportRound=b=>b.drone||b.glitchShot||b.podShot||b.carrierShot;
 export function pushBullet(b) {
   if((b.owner==='player'||b.owner==='gold')&&enteringBattle())return;
+  // A shell, missile or mine may land after the pilot has changed forms.
+  if(b.owner==='player'||b.owner==='gold')b.fusionShot??=player.voltronMode;
   const k=run.kit;
   if(k?.id===3&&b.owner==='player'&&!supportRound(b)&&!b.rear&&!b.fragment){
     b.pilotShot=true;
@@ -409,8 +411,9 @@ export function pushReflectionEffect(r) { reflectionEffects.push(r); }
 export function pushRedPunchEffect(e) { redPunchEffects.push(e); }
 export function pushAuraSpark(s) { auraSparks.push(s); }
 export function pushAuraShockwave(s) { auraShockwaves.push(s); }
-export function pushHomingMissile(m) { m.damageType='ballistic';sfx('rocket');homingMissiles.push(m); }
+export function pushHomingMissile(m) { m.fusionShot=player.voltronMode;m.damageType='ballistic';sfx('rocket');homingMissiles.push(m); }
 export function pushRailGunShot(r) {
+  r.fusionShot=player.voltronMode;
   r.ballistic=run.kit?.id===0;
   r.damageType=r.ballistic?'ballistic':'energy';
   sfx(r.ballistic?'siegeGun':'rail');railGunShots.push(r);
@@ -478,7 +481,7 @@ export function refitShips(){
   shootCooldown=waveFireRotation=firingIndicatorAngle=auraPulseTimer=0;
   clearWeaponState();
   fireLightningStrike=false;
-  Object.assign(run,{cooldown:0,transform:0,guard:true,burnout:false,empUntil:0,
+  Object.assign(run,{cooldown:0,transform:0,guard:true,burnout:false,empUntil:0,fusionResistUntil:0,
     drawingCharge:false,glideX:0,glideY:0,shotFraction:0,impactReady:0,surgeReady:0});
   Object.assign(player,{health:player.maxHealth,boostMeter:player.maxBoostMeter,
     shieldHealth:player.maxShieldHealth,shieldActive:player.maxShieldHealth>0,
@@ -796,6 +799,32 @@ export function weaponType(b){
 export function overcharging(){
   return run.kit?.id===1&&frameCount<run.kit.overUntil;
 }
+// Limit hull loss only, after any shields or breakable armour. All fusion
+// sources share one allowance per target, including pods, wakes and splash.
+// A brief volley can take 4%. Sustained fire earns more every simulation tick,
+// without banking a lethal burst during phase changes or a long cloak.
+const fusionHits=new WeakMap();
+const majorTypes=new Set(['boss','lang','mother-core','diamond','molten-diamond']);
+const minorTypes=new Set(['mini-boss','disciple','heirloom','lunar-wing','operator','command-ship']);
+function fusionDamage(e,amount,shot){
+  if(!(shot?.fusionShot??player.voltronMode)||amount<=0||e.partType==='satellite')return amount;
+  const major=e===run.pair?.pilot||e.page||e.ace||e.flagship||e.coreShip||e.lang||majorTypes.has(e.type);
+  if(!major&&!e.boss&&!e.isBoss&&!e.stage&&!e.rook&&!e.lam&&!e.goody&&!e.operator&&
+      e!==run.pair?.ai&&!minorTypes.has(e.type))return amount;
+  let hit=fusionHits.get(e);
+  if(!hit){
+    hit={at:frameCount,remaining:.04,hp:e.maxHealth||e.health};
+    fusionHits.set(e,hit);
+  }
+  const hp=e.maxHealth||hit.hp;
+  const perSecond=major ? .12 : .20;
+  const available=Math.min(.04,hit.remaining+(frameCount-hit.at)*perSecond/60);
+  const damage=Math.min(.60*amount,hp*available);
+  hit.remaining=Math.max(0,available-damage/hp);
+  hit.at=frameCount;
+  run.fusionResistUntil=frameCount+24;
+  return damage;
+}
 export function damageEnemy(e,amount,weapon,shot){
   if(protectedLang(e))return;
   weapon??=weaponType(shot);
@@ -872,7 +901,7 @@ function resolveDamage(e,amount,shot,weapon){
     const hit=drainShield(e,'coreShield',amount,weapon);
     amount=hit.remaining;
     if(hit.broken)sfx('rupture');
-    e.health=Math.max(0,e.health-amount);
+    e.health=Math.max(0,e.health-fusionDamage(e,amount,shot));
     if(!e.health&&e.turret&&pair){
       pair.ai.health=0;
       const yard=run.yard;
@@ -925,13 +954,14 @@ function resolveDamage(e,amount,shot,weapon){
       }
       e.parried=false;
     }
-    e.health=Math.max(0,e.health-amount);
+    e.health=Math.max(0,e.health-fusionDamage(e,amount,shot));
     if(!e.awakened&&e.health<=e.maxHealth/2){
       e.health=e.maxHealth/2;e.awakened=true;e.guard=30;
       sfx('overdrive');
     }
     return;
   }
+  amount=fusionDamage(e,amount,shot);
   if(e.lang){
     // Reserve the final hull segment for open space, even after a burst.
     const exit=run.belt.escape;

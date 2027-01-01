@@ -2,6 +2,14 @@
 export function arm(i,capacity){
   return {i,capacity,ammo:capacity,spares:i===0?Infinity:2,reload:0,wait:0,heat:0,vent:0};
 }
+// The siege railgun and Crossfire share the same shell, range, wake and
+// ammunition upgrades. The auxiliary pair has its own yield and cadence.
+export function siegeShell(mods,fused){
+  const blast=fused||mods[3]>0;
+  return {gun:5,gunSound:'siegeGun',heavy:true,size:8,color:'#fff6bc',
+    pierces:3+(mods[2]||0),frags:mods[4]||0,plasma:blast,
+    aoeRadius:blast?38+12*(mods[3]||0)+18*(mods[5]||0):0};
+}
 export function supply(k){
   let added=0;
   for(const m of k.mounts){

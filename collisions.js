@@ -166,6 +166,7 @@ function applyPlasmaAOE(bullet,direct=null) {
   
   const aoeRadius = bullet.aoeRadius;
   const aoeDamage = bullet.megaCannon ? (bullet.damage || 50) * 0.5 : (bullet.damage || 25) * 0.6;
+  const splash={fusionShot:bullet.fusionShot};
   
   splashWreck(bullet,aoeRadius,aoeDamage);
   // Create explosion visual
@@ -195,7 +196,7 @@ function applyPlasmaAOE(bullet,direct=null) {
     if (!e) return;
     const dist = Math.hypot(e.x - bullet.x, e.y - bullet.y);
     if (dist <= aoeRadius) {
-      if(e!==direct)state.damageEnemy(e,aoeDamage,weaponType(bullet));
+      if(e!==direct)state.damageEnemy(e,aoeDamage,weaponType(bullet),splash);
       // Apply EMP slow effect from mega cannon
       if (hasEMP) {
         e.slowTimer = bullet.empDuration;

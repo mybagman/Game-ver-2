@@ -100,7 +100,7 @@ export function updateHomingMissiles() {
     missile.x += missile.vx;
     missile.y += missile.vy;
     if(strikeStar(missile)||hitWreck(missile,AOE_DAMAGE)){
-      applyAOEDamage(missile.x,missile.y,AOE_RADIUS,AOE_DAMAGE);return false;
+      applyAOEDamage(missile,AOE_RADIUS,AOE_DAMAGE);return false;
     }
     
     // Add trail point (reduced trail length for performance)
@@ -128,7 +128,7 @@ export function updateHomingMissiles() {
       if (dist < enemySize / 2 + missile.size / 2 || (passed&&dist<=AOE_RADIUS&&enemy.health>0)) {
         sfx('airburst');
         // Hit! Apply AOE damage
-        applyAOEDamage(missile.x, missile.y, AOE_RADIUS, AOE_DAMAGE);
+        applyAOEDamage(missile,AOE_RADIUS,AOE_DAMAGE);
 
         
         // Create shockwave effect
@@ -168,12 +168,12 @@ function findNearestEnemy(x, y, enemies) {
   return nearest;
 }
 
-function applyAOEDamage(x, y, radius, damage) {
+function applyAOEDamage({x,y,fusionShot},radius,damage) {
   splashWreck({x,y},radius,damage);
   for (const enemy of state.enemies) {
     const dist = Math.hypot(enemy.x - x, enemy.y - y);
     if (dist <= radius) {
-      state.damageEnemy(enemy,damage,'ballistic');
+      state.damageEnemy(enemy,damage,'ballistic',{fusionShot});
 
     }
   }

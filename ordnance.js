@@ -1,6 +1,7 @@
 // Ballistic secondary weapons and temporary fusion batteries.
 import * as s from './state.js';
 import {flank} from './glitch.js';
+import {siegeShell} from './ballistics.js';
 
 const aim=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 function fire(o,a,speed,damage,props={}){
@@ -28,15 +29,18 @@ export function steerMine(b,target,distanceSquared){
   }
   return true;
 }
+function launchRocket(source,dir,heavy,sideLaunch,extra){
+  fire(source,dir,sideLaunch?7:12,heavy?29:16,{
+    size:heavy?14:9,missile:true,heavyRocket:heavy,plasma:true,aoeRadius:heavy?74:45,
+    homing:sideLaunch,homingStrength:.19,sideLaunch,age:0,...extra
+  });
+}
 function rockets(o,a,count,heavy=false,sideLaunch=false,extra={}){
   for(let i=0;i<count;i++){
     const lane=i-(count-1)/2,offset=lane*(count===2?20:15);
     const source={x:o.x-offset*Math.sin(a),y:o.y+offset*Math.cos(a)};
     const dir=sideLaunch?a+Math.sign(lane)*Math.PI/2:a+lane*.034;
-    fire(source,dir,sideLaunch?7:12,heavy?29:16,{
-      size:heavy?14:9,missile:true,heavyRocket:heavy,plasma:true,aoeRadius:heavy?74:45,
-      homing:sideLaunch,homingStrength:.19,sideLaunch,age:0,...extra
-    });
+    launchRocket(source,dir,heavy,sideLaunch,extra);
   }
 }
 export function auxiliaries(k,p,a){
@@ -61,29 +65,80 @@ export function startBattery(k,u,p){
     u.weapons=[...new Set([...k.mounts.map(m=>m.i),5,6,7])];
   }
 }
-// Local hull coordinates, shared with the gun deck renderer.
+// Local hull coordinates shared by the renderer and firing code. A turret
+// carries a pair or a triple group under one armoured gunhouse.
 export const batteryScale=.9;
-export const ports=[null,[-18,-6,6,18],[-24,-12,0,12,24],[-30,-18,-6,6,18,30]];
+const twin=[-3,3],triple=[-6,0,6];
+const turrets=[null,
+  [{y:-11,guns:twin},{y:9,guns:twin}],
+  [{y:-9,guns:triple},{y:13,guns:twin}],
+  [{y:-13,guns:triple},{y:11,guns:triple}]
+];
 export const extendBattery=u=>u?1-(1-Math.min(1,u.age/28))**3:1;
-export const muzzleX=(n,open)=>45+(12+4*n)*open;
-function broadside(u,p){
-  const x=muzzleX(u.n,extendBattery(u)),a=p.rotation;
-  const dx=Math.cos(a),dy=Math.sin(a);
-  u.firedAt=u.age;
-  for(const side of [-1,1])for(const y of ports[u.n]){
-    const o={x:p.x-batteryScale*(y*dx+side*x*dy),y:p.y-batteryScale*(y*dy-side*x*dx)};
-    fire(o,a+side*(Math.PI/2+y*.007),16,16,{broadside:true,heavy:true,pierces:1,size:10});
+export function gunDeck(n,open){
+  const x=39+(10+5*n)*open;
+  return {x,tip:x+22+15*open,podX:x-14,podY:n===2?-27:n===3?-35:-30,turrets:turrets[n]};
+}
+function hardpoint(p,x,y){
+  const dx=Math.cos(p.rotation),dy=Math.sin(p.rotation);
+  return {x:p.x-batteryScale*(y*dx+x*dy),y:p.y-batteryScale*(y*dy-x*dx)};
+}
+function podSalvo(u,p,target,sideLaunch){
+  const {podX,podY}=gunDeck(u.n,extendBattery(u));
+  const heavy=!sideLaunch&&s.run.kit.mods[9]>=3;
+  u[sideLaunch?'sideAt':'rocketAt']=u.age;
+  for(const side of [-1,1])for(const port of [-3,3]){
+    const x=side*(podX+(sideLaunch?8:port)),y=podY+(sideLaunch?port:-8);
+    const o=hardpoint(p,x,y);
+    const dir=sideLaunch?p.rotation+side*Math.PI/2:aim(o,target)+side*port*.004;
+    launchRocket(o,dir,heavy,sideLaunch);
   }
 }
-export function saturation(u,a,volley){
+function broadside(u,p){
+  const deck=gunDeck(u.n,extendBattery(u));
+  u.firedAt=u.age;
+  for(const side of [-1,1])for(const turret of deck.turrets)for(const offset of turret.guns){
+    const y=turret.y+offset;
+    fire(hardpoint(p,side*deck.tip,y),p.rotation+side*(Math.PI/2+y*.007),16,16,
+      {broadside:true,heavy:true,pierces:1,size:10});
+  }
+}
+export function crossfire(a,u){
+  const r=s.run;
+  if(!r.crossfire)return;
+  const interval=8-r.crossfire;
+  if(u){
+    if(u.volley%interval)return;
+    u.crossAt=u.age;
+  }else{
+    if(++r.crossfireCount<interval)return;
+    r.crossfireCount=0;
+  }
+  for(const side of [-1,1]){
+    const origin=u?hardpoint(s.player,side*26,-28):s.player;
+    fire(origin,a+side*.7,21,22,{...siegeShell(r.kit.mods,!!u),crossfire:true});
+  }
+}
+export function saturation(u,a,vector){
   const p=s.player,beat=u.volley++,rapid=u.n===2;
-  volley(2,18,21,4,{size:4,gunSound:'rotary'});
+  // Converge on the same aim point from different physical mounts, even
+  // when flying sideways. Manual fire uses a fixed convergence distance.
+  const target={x:p.x+(vector?.x??300*Math.cos(a)),y:p.y+(vector?.y??300*Math.sin(a))};
+  u.gunAt=u.age;
+  for(const x of [-4,2]){
+    const o=hardpoint(p,x,-75);
+    fire(o,aim(o,target),21,4,{size:4,gunSound:'rotary'});
+  }
   if(beat%12===0){
-    volley(4,18,19,22,{heavy:true,pierces:3,size:11},.036);
+    for(const side of [-1,1])for(const x of [17,23]){
+      const o=hardpoint(p,x*side,-43);
+      fire(o,aim(o,target)+side*(x-20)*.004,19,22,{heavy:true,pierces:3,size:11});
+    }
     broadside(u,p);
   }
-  if(beat%8===0)rockets(p,a,4,!!(s.run.kit.mods[9]>=3));
-  if(beat%10===0)rockets(p,a,4,false,true);
+  if(beat%8===0)podSalvo(u,p,target,false);
+  if(beat%10===0)podSalvo(u,p,target,true);
+  crossfire(a,u);
   return rapid?3:4;
 }
 function pod(u,o,glitch){

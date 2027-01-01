@@ -9,6 +9,7 @@ import {activateVoltron,updateVoltron,deactivateVoltron} from '../voltron.js';
 import {updateBullets,handleShooting} from '../updates.js';
 import {checkBulletCollisions} from '../collisions.js';
 import {belt} from '../asteroid.js';
+import {batteryScale,gunDeck} from '../ordnance.js';
 s.setCanvas({width:960,height:540});
 const up=-Math.PI/2;
 function start(id=0){
@@ -30,16 +31,59 @@ for(let id=0;id<4;id++){
   for(let i=0;i<200;i++){
     const list=workshopChoices();
     if(list[0].complete)break;
-    for(const a of list){seen.add(a.name);k.shown[a.name]=k.steps;}
+    for(const a of list){
+      seen.add(a.name);k.shown[a.name]=k.steps;
+      if(id===0&&a.key==='crossfire')assert(a.desc.includes('siege shells every '+(7-a.rank)));
+    }
     list[0].install();k.purchases++;k.steps++;
   }
   for(const item of ['Escort drones','Drone guns'])assert(!seen.has(item),item);
   if(id===0){
-    for(const item of ['Rockets','Seeker mines','Side missiles','Arc caster'])assert(seen.has(item),item);
+    for(const item of ['Rockets','Seeker mines','Side missiles','Arc caster','Crossfire'])assert(seen.has(item),item);
     for(const item of ['Rear guns','Side cannons'])assert(!seen.has(item),item);
   }
 }
 k=start(4);specialtyItems()[0].install();specialtyTick();assert(k.fleet.length>0);
+// The two diagonal guns are independent of the purchased forward railgun.
+// Count actual paid volleys, then verify the paired shells and their wake.
+for(let rank=1;rank<=3;rank++){
+  k=start();s.keys.arrowup=true;s.run.crossfire=rank;
+  while(s.run.weaponVolley<8-rank){
+    assert(s.frameCount<100);
+    assert(!s.bullets.some(b=>b.crossfire));
+    s.incrementFrameCount();specialtyTick();handleShooting();
+  }
+  const pair=s.bullets.filter(b=>b.crossfire);
+  assert.equal(pair.length,2);
+  assert(pair[0].dx<0&&pair[1].dx>0&&pair.every(b=>b.dy<0));
+  assert(pair.every(b=>b.gun===5&&b.heavy&&b.pierces===3&&b.ballistic==='siegeGun'));
+  assert.equal(k.mounts.length,1);
+  s.clearBullets();const b=pair[1];s.bullets.push(b);
+  const centre=foe(b.x+b.dx*5,b.y+b.dy*5);
+  const near=foe(centre.x+44,centre.y+37);
+  s.enemies.push(centre,near);
+  for(let i=0;i<6;i++){updateBullets();checkBulletCollisions();}
+  assert(b.struck.has(centre)&&!b.struck.has(near)&&b.pierces===2);
+  assert(near.health<near.maxHealth&&b.wakeHits.has(near));
+}
+for(let n=1;n<=3;n++){
+  k=start();s.run.fusion=n;s.run.crossfire=3;s.keys.arrowup=true;
+  assert(activateVoltron());
+  for(let i=0;i<25;i++){s.incrementFrameCount();specialtyTick();handleShooting();}
+  assert.equal(s.bullets.filter(b=>b.crossfire&&b.fusionShot&&b.gun===5).length,2);
+  assert.equal(k.mounts[0].ammo,30);
+  // A sideways ship aimed upward must fire out of its deployed pods and
+  // gunhouses, while the homing pair on each wing exits laterally.
+  s.clearBullets();s.player.rotation=0;k.ultimate.age=45;k.ultimate.volley=0;
+  s.setShootCooldown(0);handleShooting();
+  const deck=gunDeck(n,1),p=s.player;
+  const close=(a,b)=>Math.abs(a-b)<.001;
+  const shells=s.bullets.filter(b=>b.broadside),rockets=s.bullets.filter(b=>b.missile);
+  assert.equal(shells.length,2*(3+n));assert.equal(rockets.length,8);
+  assert(shells.every(b=>close(Math.abs(b.y-p.y),batteryScale*deck.tip)));
+  assert(rockets.filter(b=>!b.homing).every(b=>close(b.x,p.x-batteryScale*(deck.podY-8))));
+  assert(rockets.filter(b=>b.homing).every(b=>close(Math.abs(b.y-p.y),batteryScale*(deck.podX+8))));
+}
 for(let rank=1;rank<=3;rank++){
   start();
   for(let i=0;i<rank;i++)buy('Rockets');

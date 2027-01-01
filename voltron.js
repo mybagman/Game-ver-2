@@ -79,7 +79,8 @@ export function drawVoltronUI(c){
   c.save();c.textAlign='center';c.font='bold 14px monospace';
   const active=s.player.voltronMode;
   c.fillStyle=active?'#fff8a2':'#71f9ff';
-  c.fillText(active?fusionName()+'   /   '+(s.player.voltronTimer/60).toFixed(1)+'s':blocked()||'FUSION READY   '+(seconds(s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
+  const resist=s.frameCount<s.run.fusionResistUntil?'   /   BOSS RESIST':'';
+  c.fillText(active?fusionName()+'   /   '+(s.player.voltronTimer/60).toFixed(1)+'s'+resist:blocked()||'FUSION READY   '+(seconds(s.run.fusion)*s.player.boostMeter/100).toFixed(1)+'s',s.canvas.width/2,133,s.canvas.width*.56);
   c.restore();
 }
 

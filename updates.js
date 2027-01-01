@@ -1,4 +1,4 @@
-import {steerMine} from './ordnance.js';
+import {steerMine,crossfire} from './ordnance.js';
 import {barrage} from './ultimate.js';
 import {bypassesShield} from './shields.js';
 import {recoveryRate} from './tesla.js';
@@ -356,7 +356,7 @@ export function handleShooting() {
     
     if(p.voltronMode&&!carrier){
       if(r.kit?.ultimate){
-        state.setShootCooldown(barrage(r.kit,baseAngle));
+        state.setShootCooldown(barrage(r.kit,baseAngle,vector));
         return;
       }
       const special=primary(baseAngle,1,true);
@@ -432,7 +432,8 @@ export function handleShooting() {
       if(r.arc&&tick%Math.max(4,12-2*r.arc-Math.ceil(payload/2))===0)state.triggerArc(r.arc);
       if(r.plasma&&tick%8===0)volley(1,0,8,9,7*(1+.08*payload),{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma+4*payload});
       if(r.repulsor&&tick%(10-r.repulsor)===0)volley(2,.4,10,7,3,{color:'repulsor',repulsor:true,range:180});
-      if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
+      if(r.kit?.id===0)crossfire(baseAngle);
+      else if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
         state.run.crossfireCount=0;
         volley(2,1.4,11,6,6,{color:'#ffb55a'});
       }
