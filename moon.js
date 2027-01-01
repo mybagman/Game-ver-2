@@ -1,3 +1,4 @@
+import {commandSite,commandTurn,placeCommand} from './owen.js';
 // Stage six. Progress is tied to the convoy clock, motion to combat ticks.
 // Holding a flight at Moon Command never queues a second set of defenders.
 import * as s from './state.js';
@@ -35,6 +36,11 @@ export function terrain(p){
   return {side,high:ease((p-.44)/.14),dark:ease((p-.76)/.22)};
 }
 export const floorAt=(z,h)=>h*(1.22-.385*z.side);
+export const lunarTilt=z=>z.base?.command?1:z.crossing?.tilt||0;
+function flightLimit(z,h){
+  const tilt=lunarTilt(z);
+  return Math.min(h,floorAt(z,h)+h*.18*tilt);
+}
 const regions=['Lunar orbit  /  Mascons','Mare  /  Low gravity','Impact basins','Lava tubes & rilles',
   'Lunar highlands','Ascent  /  Lunar orbit','The terminator','Far side orbit'];
 function radio(name,text,frames=158){
@@ -46,6 +52,7 @@ export function moonLabel(z){
     return next?'INBOUND   /   '+sectors[next.index].toUpperCase():'BASE CLEAR   /   ASCEND';
   }
   const b=z.base;
+  if(b?.command)return (alive(b.command.hq)?'OWEN  /  HQ  '+Math.ceil(100*b.command.hq.health/b.command.hq.maxHealth)+'%':'HQ DOWN')+'    /    '+b.units.filter(alive).length+' LEFT';
   if(b)return sectors[b.index].toUpperCase()+'   /   '+b.units.filter(alive).length+' LEFT';
   return z.pull>.12?'MASCON   /   THRUST UP':regions[z.zone].toUpperCase();
 }
@@ -66,9 +73,12 @@ export function moonMotion(p,x,y){
   z.pull=burn?0:Math.min(2.35,pull);
   p.vx=r.glideX;p.vy=r.glideY+z.pull;
   p.x=x+p.vx;p.y=y+p.vy;
-  if(z.side>.01&&!input)p.targetRotation=(z.side-1)*Math.PI/2-(z.crossing?.tilt||0)*Math.PI/6;
+  if(!input){
+    if(z.battle)p.targetRotation=-Math.PI/2+(z.battle.lift||0)*Math.PI/3;
+    else if(z.side>.01)p.targetRotation=(z.side-1)*Math.PI/2-lunarTilt(z)*Math.PI/6;
+  }
   if(p.x<p.size/2||p.x>w-p.size/2)r.glideX=0;
-  if(p.y<p.size/2||p.y>Math.min(h,floorAt(z,h))-p.size/2)r.glideY=0;
+  if(p.y<p.size/2||p.y>flightLimit(z,h)-p.size/2)r.glideY=0;
 }
 function orbit(z,p,w,h){
   z.wells=z.wells.filter(q=>(q.y+=h/255)<h+q.radius);
@@ -108,17 +118,6 @@ function fireGround(e){
     case 'cannon': if(t%109===82)salvo(e,3,.2,4.2,8);break;
     case 'outpost': if(t%145===52)salvo(e,5,.22,4.5,9,'laser');break;
     case 'launcher': if([62,80].includes(t%188))salvo(e,1,0,4,11,'rocket',-Math.PI/2);break;
-    case 'hq': if(t%152===105)salvo(e,5,.31,4.9,11,'laser');break;
-    case 'mega':{
-      const beat=t%195;
-      if(beat===100)e.charging=true;
-      if(beat===152){
-        salvo(e,1,0,8.3,32,'ion');
-        e.charging=false;sfx('cannon');
-      }
-      if(e.charging)e.charge=(beat-99)/53;
-      break;
-    }
   }
 }
 
@@ -146,13 +145,15 @@ const layouts=[
   [['supply',.23,0],['magazine',.5,1],['magazine',.77,0]],
   [['dock',.3,1],['dock',.7,1],['cannon',.1,0],['launcher',.44,0],['launcher',.56,0],['cannon',.9,0]],
   [['radar',.32,1],['radar',.68,1],['launcher',.11,0],['cannon',.45,0],['cannon',.55,0],['launcher',.89,0]],
-  [['hq',.5,2],['mega',.27,1],['mega',.73,1],['cannon',.09,0],['cannon',.4,0],
-   ['cannon',.6,0],['cannon',.91,0],['launcher',.18,0],['launcher',.82,0]]
 ];
 const callsigns=['Falcon','Pike','Finch','Merlin','Kite'];
 // Draw the destination from a distance, outside targeting and collision
-// lists. The same emplacements become live when the camera levels off.
+// lists. The same emplacements become live on arrival.
 function sector(index){
+  if(index===4){
+    const command=commandSite(unit);
+    return {index,command,age:0,units:command.posts.slice(),launches:0};
+  }
   const units=layouts[index].map(([type,u,tier],slot)=>
     Object.assign(unit(type,0,0,slot),{u,tier}));
   return {index,age:0,units,rubble:[],nextLaunch:95,launches:0};
@@ -165,7 +166,11 @@ function openSector(z,b){
   const {index}=b;
   z.base=b;
   const {width:w,height:h}=s.canvas;
-  for(const e of b.units)if(e.emplacement){place(e,w,h,0);s.pushEnemy(e);}
+  if(b.command)placeCommand(b.command,w,h);
+  for(const e of b.units)if(e.emplacement){
+    if(!b.command)place(e,w,h,0);
+    s.pushEnemy(e);
+  }
   if(index===1||index===3){
     for(let i=0;i<(index===1?5:3);i++){
       const e=make(index===1?'ace':'fighter',w+34+i*37,h*.26,i);
@@ -194,12 +199,12 @@ function scramble(b){
 export const sectorSpacing=1.82; // sector centres in screen widths
 function depart(z,from,to){
   z.base=null;
-  z.crossing={from,to,tick:0,duration:from&&to?186:154,tilt:0,travel:0};
+  z.crossing={from,to,tick:0,duration:from&&to?186:154,tilt:from?.command?1:0,travel:0};
   s.run.until=0;
 }
 function cross(z,w,h){
   const q=z.crossing,f=++q.tick/q.duration;
-  q.tilt=ease(f/.34)*ease((1-f)/.34);
+  q.tilt=(q.from?.command?1:ease(f/.34))*(q.to?.command?1:ease((1-f)/.34));
   const travel=ease((f-.07)/.86);
   z.across+=w*sectorSpacing*(travel-q.travel);
   q.travel=travel;
@@ -208,7 +213,8 @@ function cross(z,w,h){
       const i=q.to.index;
       radio(i===4?'Owen':'GLITCH',instructions[i],q.duration-32);
     }
-    for(const e of q.to.units)if(e.emplacement)place(e,w,h,0);
+    if(q.to.command)placeCommand(q.to.command,w,h);
+    else for(const e of q.to.units)if(e.emplacement)place(e,w,h,0);
     if(q.tick===q.duration-25)scramble(q.to);
   }
 }
@@ -268,8 +274,9 @@ function wing(b,e,w,h){
     if(!lost(e)&&++e.age%128===61)salvo(e,2,.2,5.4,7,'laser');
   }
 }
-function baseTurn(b,w,h){
+function baseTurn(b,w,h,hurt){
   const t=++b.age;
+  if(b.command){commandTurn(b,w,h,hurt,make);return;}
   for(const e of b.units){
     if(!e.moonUnit)continue; // Ordinary pilots are steered by fleet.fly.
     const x=e.x,y=e.y;
@@ -302,7 +309,7 @@ export function moonTurn(hurt){
   z.tick++;
   Object.assign(z,terrain(p));
   z.down+=1.65*(1-z.side);
-  if(!z.crossing)z.across+=z.side*(z.base ? .08 : 1.7);
+  if(!z.crossing&&!z.base?.command)z.across+=z.side*(z.base ? .08 : 1.7);
   const zone=[.21,.31,.405,.505,.66,.78,.93].filter(v=>p>=v).length;
   if(zone!==z.zone){
     z.zone=zone;
@@ -312,10 +319,10 @@ export function moonTurn(hurt){
   orbit(z,p,w,h);
   if(z.crossing)cross(z,w,h);
   else if(!z.base)posts(z,p,w,h);
-  else baseTurn(z.base,w,h);
+  else baseTurn(z.base,w,h,hurt);
   // Keep the flight plane and incoming patrols above solid terrain.
   if(z.side>.50){
-    const floor=floorAt(z,h);
+    const floor=flightLimit(z,h);
     for(const e of [s.player,...s.enemies]){
       if(!e.emplacement&&!e.entry)e.y=Math.min(e.y,floor-(e.size||30)/2);
     }

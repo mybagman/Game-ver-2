@@ -1,6 +1,7 @@
+import {farSide} from './farSide.js';
 // The Moon is painted in depth layers. Large, static relief maps are baked
 // once and shared by the approach, cockpit, surface run and orbital duel.
-import {floorAt,terrain} from '../moon.js';
+import {floorAt,terrain,lunarTilt} from '../moon.js';
 import {shape} from './ronin.js';
 import {complex} from './flyover.js';
 
@@ -253,14 +254,23 @@ function wells(c,z){
 const still={x:0,y:0};
 export function moonSky(c,w,h,r){
   const z=r.moon,view=r.scenery||still;
-  const tilt=z.crossing?.tilt||0;
+  if(z.battle?.lift){
+    if(z.battle.lift<1){
+      c.save();
+      const scale=1+z.battle.lift*1.15;
+      c.translate(.38*w,.5*h);c.scale(scale,scale);c.translate(-.38*w,-.5*h);
+      sky(c,w,h,z,view);c.restore();
+    }
+    farSide(c,z.battle,w,h);return;
+  }
+  const tilt=lunarTilt(z);
   if(tilt*.98*h<floorAt(z,h)){
     c.save();c.translate(0,-tilt*h*.98);
     sky(c,w,h,z,view);
     if(z.side)surface(c,w,h,z,r.progress,view);
     c.restore();
   }
-  if(z.base||z.crossing)complex(c,z,w,h,floorAt(z,h),z.crossing&&layer('flats',640,640,flats));
+  if(z.base||z.crossing)complex(c,z,w,h,floorAt(z,h),(z.crossing||z.base?.command)&&layer('flats',640,640,flats));
   if(z.wells?.length)wells(c,z);
 }
 export function lunarPanorama(c,w,h,t,p,view=still){

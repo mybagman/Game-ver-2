@@ -1,41 +1,16 @@
-// A continuous orthographic camera. At full lift the three world axes
-// have equal projected lengths, with the flight path heading up and right.
+import {commandDeck,commandLights} from './owen.js';
+import {camera} from '../lunarView.js';
+export {camera};
 import {sectorSpacing} from '../moon.js';
 import {shape} from './ronin.js';
 import {drawSite,dish} from './lunarBase.js';
 const ink='#081329',ice='#83f3ff',gold='#ffb24e',white='#d3dee3';
-const metal=['#70879e','#253d59','#122238'],light=['#b2c4cf','#415b76','#253951'];
+const light=['#b2c4cf','#415b76','#253951'];
 const dark=['#425975','#15263e','#0a162b'];
 function rect(c,colour,x,y,w,h){c.fillStyle=colour;c.fillRect(x,y,w,h);}
 function disc(c,colour,x,y,r){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=colour;c.fill();
 }
-export function camera(w,h,ground,lift){
-  const yaw=lift*Math.PI/4,pitch=lift*Math.asin(1/Math.sqrt(3));
-  const k=1-lift*(1-Math.min(.67,1.2*h/w));
-  const a=k*Math.cos(yaw),b=-k*Math.sin(yaw)*Math.sin(pitch);
-  const u=k*Math.sin(yaw),v=k*Math.cos(yaw)*Math.sin(pitch),up=k*Math.cos(pitch);
-  const cx=w*.5,cy=ground-lift*h*.305;
-  const xy=(x,d,z=0)=>[cx+x*a+d*u,cy+x*b+d*v-z*up];
-  // The three local drawing planes take dimensions in world units.
-  function top(c,x,d,z){c.transform(a,b,u,v,...xy(x,d,z));}
-  function front(c,x,d,z){c.transform(a,b,0,up,...xy(x,d,z));}
-  function block(c,x,d,z,width,depth,height,palette=metal){
-    const y=d+depth,r=x+width,t=z+height;
-    const A=xy(x,d,t),B=xy(x,y,t),C=xy(r,y,t);
-    if(lift>0){
-      shape(c,palette[2],...A,...B,...xy(x,y,z),...xy(x,d,z));
-      shape(c,palette[0],...A,...B,...C,...xy(r,d,t));
-    }
-    shape(c,palette[1],...B,...C,...xy(r,y,z),...xy(x,y,z));
-  }
-  function visible(x,d,r){
-    const [px,py]=xy(x,d);
-    return px>=-r*k&&px<=w+r*k&&py>=-r*k&&py<=h+r*k;
-  }
-  return {xy,front,top,block,visible,k,lift};
-}
-
 // Roads and recessed cable ducts under the viaduct. The projected texture
 // scrolls in lockstep with the bridge piers and the two command decks.
 function apron(c,m,start,len,w){
@@ -155,10 +130,9 @@ function yard(c,m,x,d,i,site,tick){
     c.restore();
   }
 }
-function link(c,m,x,span,z,number){
+function link(c,m,x,span,z,q,number){
   const n=12,step=span/n;
   // Flare the road out onto the regolith at the two outer gates.
-  const q=z.crossing;
   if(!q.from||!q.to){
     const sign=q.from?1:-1,end=q.from?x+span:x;
     c.save();m.top(c,end,0,0);
@@ -215,8 +189,26 @@ function link(c,m,x,span,z,number){
     }
   }
 }
+// The last approach stops at full lift. Bake its stationary roads and
+// terrain once, then render live doors, blasts and wrecks on top.
+let cache;
 export function complex(c,z,w,h,ground,soil){
-  const q=z.crossing,t=q?.tilt||0;
+  if(z.base?.command){
+    if(!cache||cache.w!==w||cache.h!==h||cache.sector!==z.base){
+      const map=document.createElement('canvas');
+      map.width=w;map.height=h;
+      scene(map.getContext('2d'),z,w,h,ground,soil,{to:z.base,travel:1,tilt:1},true);
+      cache={map,w,h,sector:z.base};
+    }
+    c.drawImage(cache.map,0,0);
+    commandLights(c,z.base,camera(w,h,ground,1),0,w,false);
+    return;
+  }
+  cache=null;
+  scene(c,z,w,h,ground,soil,z.crossing,false);
+}
+function scene(c,z,w,h,ground,soil,q,baking){
+  const t=q?.tilt||0;
   const m=camera(w,h,ground,t);
   if(!q){drawSite(c,z.base,z.tick,w,h,ground,m,-w*.5,false);return;}
   const span=sectorSpacing*w,x=-span*q.travel-w*.5;
@@ -239,16 +231,23 @@ export function complex(c,z,w,h,ground,soil){
     g.addColorStop(0,'#9facc1bf');g.addColorStop(.35,'#14284a33');g.addColorStop(1,'#0617307d');
     rect(c,g,0,horizon,w,h-horizon);
     apron(c,m,start,length,w);
-    for(let i=3;i>=-3;i--)yard(c,m,start+length*.5+i*w*.53-146,-543-(i%2)*60,i+6,site,z.tick);
+    for(let i=3;i>=-3;i--)yard(c,m,start+length*.5+i*w*.53-146,(q.from?.command||q.to?.command?-820:-543)-(i%2)*60,i+6,site,z.tick);
     c.restore();
   }
-  if(q.from&&m.visible(x+w*.5,0,w*.76))drawSite(c,q.from,z.tick,w,h,ground,m,x,false);
-  if(q.to&&m.visible(x+span+w*.5,0,w*.76))drawSite(c,q.to,z.tick,w,h,ground,m,x+span,true);
+  function siteAt(b,origin,inbound){
+    if(!b||!m.visible(origin+w*.5,0,w*.89))return;
+    if(!b.command)drawSite(c,b,z.tick,w,h,ground,m,origin,inbound);
+    else{
+      commandDeck(c,b,m,origin+w*.5,w);
+      if(!baking)commandLights(c,b,m,origin+w*.5,w,inbound);
+    }
+  }
+  siteAt(q.from,x,false);siteAt(q.to,x+span,true);
   if(t>.002){
     c.save();c.globalAlpha=Math.min(1,t*3);
-    link(c,m,start,length,z,q.to?'0'+(q.to.index+1):'OUT');
+    link(c,m,start,length,z,q,q.to?'0'+(q.to.index+1):'OUT');
     c.globalAlpha=Math.min(1,Math.max(0,(t-.23)*4));
-    for(let i=3;i>=-3;i--)yard(c,m,start+length*.5+i*w*.57-146,420+(i%2)*61,i+7,site,z.tick);
+    for(let i=3;i>=-3;i--)yard(c,m,start+length*.5+i*w*.57-146,(q.from?.command||q.to?.command?765:420)+(i%2)*61,i+7,site,z.tick);
     c.restore();
   }
 }

@@ -1,3 +1,4 @@
+import {beams} from './drawing/owen.js';
 import {moonSky} from './drawing/moon.js';
 import {prismEffects,carrierStatus} from './drawing/prism.js';
 import {asteroidSky,pirateFleet,pirateStatus} from './drawing/asteroid.js';
@@ -319,6 +320,7 @@ export function renderFrame(hud=true) {
   if (typeof drawEnemies === 'function') {
     try { drawEnemies(state.enemies,hud); } catch (e) {}
   }
+  if(run.moon?.base?.command)beams(ctx,run.moon.base.command);
   if (typeof drawDropship === 'function' && Array.isArray(state.mechs)) {
     try {
       state.mechs.forEach(m => { if (m.deploying || m.dropshipVisible) drawDropship(m); });

@@ -603,6 +603,8 @@ export function tryAdvanceWave() {
     return;
   }
   if(state.run.belt?.lang&&!state.run.belt.finished)return;
+  // The carrier can be the last target in orbit. Its fall is still live combat.
+  if(state.run.moon?.battle&&!state.run.moon.battle.finished)return;
   const allEnemiesClear = state.enemies.length === 0 && state.diamonds.length === 0 && state.tunnels.length === 0 && 
                           state.tanks.length === 0 && state.walkers.length === 0 && state.mechs.length === 0;
 

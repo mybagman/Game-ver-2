@@ -1,3 +1,4 @@
+import {post} from './owen.js';
 import * as s from '../state.js';
 import {shape as poly} from './ronin.js';
 
@@ -283,7 +284,18 @@ function installation(c,e,t){
 }
 export function baseUnit(c,e,hud){
   c.save();c.translate(e.x,e.y);
-  if(e.emplacement)installation(c,e,s.frameCount);
+  if(e.post){post(c,e,hud,s.frameCount);c.restore();return;}
+  if(e.deployed&&e.emplacement){
+    c.save();c.rotate(e.wheel);
+    for(const side of [-1,1]){
+      box(c,ink,-23,side*15-5,46,10);
+      for(let i=-2;i<=2;i++)box(c,slate,i*8-2,side*15-3,5,6);
+      if(e.braced)box(c,gold,-3,side*21-5,6,10);
+    }
+    box(c,red,-18,-10,36,20);c.restore();
+    if(e.type==='tank'){cannon(c,e,.88);dot(c,ink,0,0,13);dot(c,slate,0,0,9);}
+    else{c.save();c.scale(.76,.76);launcher(c,e);c.restore();}
+  }else if(e.emplacement)installation(c,e,s.frameCount);
   else fighter(c,e,s.frameCount);
   if(hud&&e.health>0&&(e.emplacement||e.boss)){
     const width=e.boss?e.type==='hq'?112:60:37,y=e.type==='hq'?-95:e.type==='radar'?-65:-e.size*.54-9;

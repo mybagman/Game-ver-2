@@ -139,7 +139,7 @@ export function aim(){
       }
       // Break off to handle a close fighter, but don't let a stream of
       // distant replacements pull every shot off Jackie and the cruisers.
-      const priority=e.carrierGroup&&!e.boss&&d>150**2?d*3:d;
+      const priority=(e.carrierGroup&&!e.boss||e.deployed&&e.moonUnit)&&d>150**2?d*3:d;
       if(priority<dist){best={x,y};dist=priority;}
     }
   }

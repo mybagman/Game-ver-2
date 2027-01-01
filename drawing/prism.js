@@ -1,3 +1,4 @@
+import {routeName} from '../prism.js';
 import {calculateRegionTransparency} from './UI.js';
 import * as s from '../state.js';
 import {shape} from './ronin.js';
@@ -29,7 +30,7 @@ function carrier(c,e,t){
   const p=(...v)=>shape(c,...v);
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
-    engine(c,47,-55,t,12);engine(c,19,-49,t,9);
+    if(!e.falling){engine(c,47,-55,t,12);engine(c,19,-49,t,9);}
     p(ink,0,-58,23,-65,29,-48,64,-65,65,-38,81,-28,75,19,63,28,62,55,33,63,28,46,10,31,0,63);
     p(steel,1,-47,22,-58,37,-38,69,-36,76,-27,71,13,55,31,35,45,20,38,0,22);
     // Outer sponsons with paired deck guns.
@@ -124,10 +125,85 @@ function scout(c,t){
   shape(c,white,0,13,-5,0,0,-7,5,0);
   box(c,ink,-2,-3,4,7);
 }
+function burning(c,x,y,t,scale){
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  for(let i=0;i<10;i++){
+    const age=(t+i*9)%90,dx=10*Math.sin(3.7*i)-age*.36;
+    c.globalAlpha=1-age/90;
+    dot(c,age<12?'#ff5b22':'#0b1024',dx,-age,6+.22*age);
+    dot(c,age<12?'#ffd66d':'#44445c',dx+4,-age+3,4+.15*age);
+  }
+  c.globalAlpha=1;
+  for(let i=0;i<6;i++){
+    const u=8*Math.sin(i*4),v=10+21*Math.abs(Math.sin(.11*t+i*21));
+    shape(c,i%2?'#ff5831':'#ffb23d',u-8,5,u+3*Math.cos(t*.12+i),-v,u+7,5);
+  }
+  dot(c,'#fff3b1',0,0,5);c.restore();
+}
+function crash(c,q,t){
+  const f=q.age/q.length;
+  c.save();c.translate(q.px,q.py);
+  c.globalAlpha=.58;
+  for(let i=0;i<20;i++){
+    const a=i*11+(t%8);
+    dot(c,i<4?'#fb8a4f':'#131126',-a,-a*.2+12*Math.cos(i+t*.04),10+i*.65);
+  }
+  c.globalAlpha=1;
+  c.save();c.rotate(q.angle-Math.PI/2);
+  c.scale(1+.19*f,1+.13*f);
+  carrier(c,{falling:true},t);c.restore();
+  burning(c,30,-15,t,.87);burning(c,-21,21,t+20,.61);
+  c.restore();
+}
+function wreck(c,e,t){
+  const age=e.age;
+  c.save();c.rotate(e.heading-Math.PI/2);c.scale(1.23,1.15);
+  // Furrows cut back up the approach. The broken flight decks stay powered.
+  for(let i=0;i<54;i++){
+    const x=Math.sin(i*73)*71,y=-i*4.3;
+    dot(c,i%3?'#110e23':'#322740',x,y,11+i%11);
+    if(i%3===0)box(c,steel,x,y,5+i%7,4);
+  }
+  for(const d of [-1,1]){
+    line(c,'#121127',20,d*44,-212,d*44,30);
+    line(c,'#ae4930',3,d*44,-150,d*44,-18);
+  }
+  carrier(c,{...e,falling:true},t);
+  shape(c,ink,-74,-31,-16,-24,-32,-11,22,4,-8,0,-36,6,-1,59,-55,5,-24,-5);
+  shape(c,'#f86931',-73,-31,-17,-23,-29,-11,10,0,-34,-11,-23,-22);
+  shape(c,'#111322',7,-61,52,-39,23,-30,64,-13,10,-20);
+  shape(c,red,22,-40,48,-38,18,-31,40,-20,12,-29);
+  for(let i=0;i<24;i++){
+    const x=56*Math.sin(i*19),y=-32+Math.cos(i)*19;
+    dot(c,i%3?slate:ink,x,y,2+i%5);
+  }
+  c.restore();
+  for(const g of e.guns){
+    c.save();c.translate(g.offsetX,g.offsetY);c.rotate(g.heading);
+    dot(c,ink,0,0,22);dot(c,steel,0,0,18);
+    for(const side of [-1,1]){
+      box(c,ink,0,side*6-5,41,10);box(c,silver,0,side*6-3,39,6);
+      box(c,red,29,side*6-3,6,6);
+      if(g.flash>s.frameCount)dot(c,gold,42,6*side,10);
+    }
+    dot(c,ink,0,0,12);dot(c,gold,0,0,8);dot(c,white,0,0,4);c.restore();
+  }
+  burning(c,68,-13,t,.87);burning(c,-2,-41,t+30,.62);
+  if(e.health<e.maxHealth*.5)burning(c,-34,10,t+61,.64);
+  if(age<61){
+    c.save();c.globalAlpha=.86*(1-age/61);
+    for(let i=0;i<27;i++){
+      const r=57+age*2.7;
+      dot(c,i%3?'#bdb4bb':'#847b91',r*Math.cos(i*2.4),r*.52*Math.sin(i*2.4),14+age*.44);
+    }
+    c.restore();
+  }
+}
 export function fleetCraft(c,e,hud=true,t=s.frameCount){
   c.save();c.translate(e.x,e.y);c.save();
-  if(e.type!=='tooth')c.rotate(e.heading-Math.PI/2);
+  if(e.type!=='tooth'&&e.type!=='wreck')c.rotate(e.heading-Math.PI/2);
   if(e.type==='carrier')carrier(c,e,t);
+  else if(e.type==='wreck')wreck(c,e,t);
   else if(e.type==='cruiser')cruiser(c,e,t);
   else if(e.type==='tooth')tooth(c,t);
   else scout(c,t);
@@ -153,6 +229,7 @@ const colours=['#ff5081','#6bffef','#f8cb53'];
 export function prismEffects(c,b){
   const {tick:t,beacons,prism:p}=b;
   c.save();
+  if(b.crash)crash(c,b.crash,t);
   for(const q of b.cruisers)if(q.health>0&&q.cover&&q.shieldActive&&b.carrier.health>0){
     line(c,'#72e9ff57',3,q.x,q.y,b.carrier.x,b.carrier.y);
   }
@@ -195,15 +272,18 @@ export function prismEffects(c,b){
   c.restore();
 }
 export function carrierStatus(c,w,b){
-  if(b.tick<118||s.run.clearAt)return;
+  if((b.tick<118&&!b.crash)||s.run.clearAt)return;
   c.save();c.translate(w/2,86);c.textAlign='center';c.font='bold 12px monospace';
   c.globalAlpha=calculateRegionTransparency(w/2-155,86,310,32);
   box(c,'#060d20ee',-155,0,310,32);
-  for(const [x,name,e,col] of [[-98,'JACKIE',b.carrier,gold],[98,'TOOTH',b.tooth,violet]]){
-    c.fillStyle=e.health>0?col:steel;c.fillText(name,x,13);
+  const ship=b.wreck||b.carrier;
+  const name=b.wreck?'JACKIE II':b.crash?'IMPACT':'JACKIE';
+  for(const [x,nameTag,e,col] of [[-98,name,ship,b.wreck?'#ff7651':gold],[98,'TOOTH',b.tooth,violet]]){
+    c.fillStyle=e.health>0?col:steel;c.fillText(nameTag,x,13);
     box(c,slate,x-49,20,98,4);box(c,col,x-49,20,98*Math.max(0,e.health/e.maxHealth),4);
   }
-  c.fillStyle=white;c.fillText(b.prism?'PRISM':b.wing.length+'/5 WING',0,13);
-  for(let i=0;i<3;i++)box(c,i<b.beacons.length?colours[i]:steel,(i-1)*23-9,20,18,4);
+  c.fillStyle=white;c.fillText(b.prism?'PRISM':routeName(b),0,13,87);
+  if(b.beacons.length)for(let i=0;i<3;i++)box(c,i<b.beacons.length?colours[i]:steel,(i-1)*23-9,20,18,4);
+  else for(let i=0;i<5;i++)box(c,i<b.wing.length?ice:steel,(i-2)*15-6,20,12,4);
   c.restore();
 }

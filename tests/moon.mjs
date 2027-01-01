@@ -11,9 +11,10 @@ import {updatePlayerMovement,updateBullets} from '../updates.js';
 import {updateEnemies} from '../enemies.js';
 import {checkBulletCollisions,updateLightning} from '../collisions.js';
 import {updateHomingMissiles} from '../homingMissiles.js';
-import {moonRoute,moonMotion,terrain,sectorSpacing} from '../moon.js';
+import {moonRoute,moonMotion,terrain,sectorSpacing,lunarTilt} from '../moon.js';
+import {insideBeam} from '../owen.js';
 import {camera} from '../drawing/flyover.js';
-import {deployJackie,prismTurn,toothLock,hitChaff} from '../prism.js';
+import {deployJackie,prismTurn,toothLock,hitChaff,routeName,hideout} from '../prism.js';
 import {aim} from '../touch.js';
 
 const canvas={width:1000,height:440};
@@ -88,7 +89,7 @@ for(let i=0;i<12000&&!s.cinematic.playing;i++){
       arriving=q.to;
     }
     if(q.tick===q.duration){
-      assert.equal(q.tilt,0);
+      assert.equal(q.tilt,q.to?.command?1:0);
       assert(Math.abs(z.across-start-canvas.width*sectorSpacing)<1e-6);
     }
   }
@@ -120,13 +121,43 @@ for(let i=0;i<12000&&!s.cinematic.playing;i++){
     if(t===60)assert(b.units.filter(e=>!e.moonUnit).every(e=>!e.entry));
     if(b.index===1&&t===108)assert(s.lightning.filter(e=>e.art==='laser').length>=5);
     if(b.index===2&&t===96)assert(b.launches===1&&count(b.units,'fighter')===1);
-    if(b.index===4&&s.lightning.some(e=>e.art==='ion'&&e.damage>=30))seen.add('heavy shot');
-    if(t===216){
-      const last=b.index===0?b.units.find(e=>e.type==='triangle'):b.units[0];
+    if(b.index===4){
+      assert.equal(lunarTilt(z),1);
+      if(t===110){
+        const ray=b.command.guns[0].beam;
+        assert(ray.radius>15&&ray.length>canvas.width);
+        const x=ray.x+120*ray.dx,y=ray.y+120*ray.dy;
+        assert(insideBeam(ray,{x,y,size:12}));
+        assert(!insideBeam(ray,{x:x-55*ray.dy,y:y+55*ray.dx,size:12}));
+        seen.add('heavy shot');
+      }
+      if(t===180){
+        const reserve=b.units.filter(e=>e.deployed);
+        assert.deepEqual(reserve.map(e=>e.type),['fighter','fighter','tank','launcher']);
+        assert(reserve.every(e=>e.drive>33&&s.enemies.includes(e)));
+      }
+      if(t===230){
+        assert(!b.command.guns[0].beam&&b.command.guns[1].beam);
+        s.damageEnemy(b.units.find(e=>e.deployed&&e.type==='fighter'),1e6);
+      }
+      if(t===475){
+        assert.equal(b.launches,5,'only replace the missing fighter');
+        assert.equal(b.units.filter(e=>e.deployed).length,4);
+        s.damageEnemy(b.command.hq,1e6);
+        for(const e of b.units)if(e.deployed)s.damageEnemy(e,1e6);
+      }
+      if(t===810){
+        assert.equal(b.launches,5,'destroyed HQ must not launch another wave');
+        assert(!b.units.some(e=>e.deployed));
+      }
+    }
+    const end=b.command?810:216;
+    if(t===end){
+      const last=b.command?b.command.guns[0]:b.index===0?b.units.find(e=>e.type==='triangle'):b.units[0];
       for(const e of b.units)if(e!==last)s.damageEnemy(e,1e6);
       traces.push(last);
     }
-    if(t===245){
+    if(t===end+29){
       assert(!z.crossing&&traces.at(-1).health>0,'last target still holds the route');
       s.damageEnemy(traces.at(-1),1e6);
     }
@@ -197,15 +228,47 @@ assert(!toothLock()&&missile.lock!==tooth&&gold.targetId!==tooth);
 assert(!b.prism&&!b.beacons.length&&!b.chaff.length);
 s.damageEnemy(carrier,1e6);
 for(const q of cruisers)s.damageEnemy(q,1e6);
+for(const e of b.wing)s.damageEnemy(e,1e6);
+// The interval with no live targets must not count as a mission clear.
 updateEnemies();tryAdvanceWave();
+assert(b.crash&&!r.page&&!s.enemies.length);
+for(let i=0;i<340&&!b.wreck;i++){
+  s.incrementFrameCount();updateEnemies();tryAdvanceWave();assert(!r.page);
+}
+assert(b.wreck&&b.wreck!==carrier&&!b.crash&&!b.finished);
+assert.equal(b.wreck.health,b.wreck.maxHealth);
+assert.equal(b.distance,hideout);assert.equal(b.lift,1);
+s.clearLightning();
+for(let i=0;i<220;i++){
+  s.incrementFrameCount();updateEnemies();tryAdvanceWave();assert(!r.page);
+}
+assert(b.wing.length>0&&b.wing.length<=5);
+for(const art of ['quad','rocket','ion'])assert(s.lightning.some(l=>l.art===art),art);
+s.damageEnemy(b.wreck,1e6,'ballistic',{fusionShot:true});
+assert(Math.abs(b.wreck.health-.96*b.wreck.maxHealth)<1e-6);
+s.damageEnemy(b.wreck,1e6);
+updateEnemies();tryAdvanceWave();
+assert(b.finished&&!b.wing.length);
 assert.equal(r.page,'travel');assert.equal(r.travel.next.id,6);
 r.page=null;r.travel.advance();
 assert.equal(s.wave,6);assert.equal(r.moon,null);assert.equal(r.chapter.name,'Jules Aran');
 
-// On a carrier-first clear, Tooth fights on without a cannon or new launches.
+// Even a first-frame kill has to fly the entire route. Tooth fights on
+// without a prism. Surviving escorts need to be dealt with after the wreck.
 s.enemies.length=0;r.moon=moonRoute();deployJackie();
 const second=r.moon.battle;second.carrier.health=0;
-for(let i=0;i<600;i++)prismTurn(second,assert.fail);
-assert(!second.beacons.length&&!second.prism&&!second.launched);
+const route=new Set();
+for(let i=0;i<1000;i++){
+  prismTurn(second,assert.fail);
+  route.add(routeName({...second,crash:null,wreck:null}));
+  assert(second.wing.length<=5&&!second.finished);
+}
+assert.deepEqual([...route],['FAR SIDE','DESCENT','MARIA','HIGHLANDS','BASINS','RILLES','REGOLITH','HIDEOUT']);
+assert(!second.beacons.length&&!second.prism&&second.launched===5);
 assert.equal(toothLock(),second.tooth);
-console.log('Lunar route, six flyovers, five guarded sections, Jackie, Tooth, chaff and handoff passed');
+second.wreck.health=0;prismTurn(second,assert.fail);
+assert(!second.finished);
+for(const e of [second.tooth,...second.cruisers])e.health=0;
+prismTurn(second,assert.fail);
+assert(second.finished&&!second.wing.length);
+console.log('Lunar route, six flyovers, HQ siege, prism, far-side crash, last stand and handoff passed');

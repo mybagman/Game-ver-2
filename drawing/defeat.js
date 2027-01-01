@@ -63,6 +63,7 @@ export function beginDefeat(watched){
     if(ai)effects.unshift(shot);else effects.push(shot);
     if(effects.length>4)effects.shift();
   }
+  if(r.moon?.battle&&!r.moon.battle.finished)return;
   if(r.deployed&&!r.clearAt&&!s.enemies.some(e=>e.health>0)&&!s.diamonds.some(e=>e.health>0)&&
      !s.tanks.length&&!s.walkers.length&&!s.mechs.length&&!s.tunnels.length){
     // Let the last ship finish breaking up before showing the mission menu.
