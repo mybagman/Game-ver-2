@@ -79,16 +79,17 @@ export function viewport(){
   const width=Math.max(1000,Math.round(440*ratio));
   return [width,Math.round(width/ratio)];
 }
-export function aim(){
+export function aim(limit=Infinity){
+  const limit2=limit*limit;
   if(s.waveTransition)return null;
   const focus=s.lunarFocus();
-  if(focus){
+  if(focus&&Math.hypot(focus.x-s.player.x,focus.y-s.player.y)<=limit){
     const x=focus.x-s.player.x,y=focus.y-s.player.y;
     // Lead the orbit, leaving dodges and sharp turns for the pilot to handle.
     const speed=s.run.kit?.id===1?18:10+2*s.run.velocity;
     const lead=Math.min(28,Math.hypot(x,y)/speed);
     return {x:x+Math.max(-6,Math.min(6,focus.orbitX||0))*lead,
-      y:y+Math.max(-6,Math.min(6,focus.orbitY||0))*lead};
+      y:y+Math.max(-6,Math.min(6,focus.orbitY||0))*lead,distance:Math.hypot(x,y)};
   }
   const visible=e=>e.x>=0&&e.x<=s.canvas.width&&e.y>=0&&e.y<=s.canvas.height;
   let enemyOnScreen=false;
@@ -114,14 +115,14 @@ export function aim(){
       if(e.cores?.length){
         for(const core of e.cores){
           const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;
-          if(d<dist){best={x,y};dist=d;}
+          if(d<=limit2&&d<dist){best={x,y};dist=d;}
         }
         continue;
       }
       if(e.partType==='core'&&e.parts.some(part=>part.health>0))continue;
       let x=e.x-s.player.x,y=e.y-s.player.y;
       const d=x*x+y*y;
-      if(e.emplacement&&!visible(e))continue;
+      if(d>limit2||e.emplacement&&!visible(e))continue;
       if((s.run.belt||s.run.moon)&&e.escort&&e.broken){
         const lead=Math.min(16,Math.sqrt(d)/(s.run.kit?.id===1?18:10+2*s.run.velocity));
         x+=(e.flockX||0)*lead;y+=(e.flockY||0)*lead;
@@ -140,7 +141,7 @@ export function aim(){
       // Break off to handle a close fighter, but don't let a stream of
       // distant replacements pull every shot off Jackie and the cruisers.
       const priority=e.ordnance&&s.run.night?.point?d*.26:(e.carrierGroup&&!e.boss||e.deployed&&e.moonUnit)&&d>150**2?d*3:d;
-      if(priority<dist){best={x,y};dist=priority;}
+      if(priority<dist){best={x,y,distance:Math.sqrt(d)};dist=priority;}
     }
   }
   // Steering near a beacon lets auto-fire cut off that route.
@@ -148,7 +149,7 @@ export function aim(){
   if(stars)for(const star of stars){
     if(!star.health)continue;
     const x=star.x-s.player.x,y=star.y-s.player.y,d=x*x+y*y;
-    if(d<dist){best={x,y};dist=d;}
+    if(d<=limit2&&d<dist){best={x,y};dist=d;}
   }
   // Never leave a visible enemy to shoot scrap. In a lull, give
   // approaching hazards first priority, then clear the nearest wreck.
@@ -162,9 +163,9 @@ export function aim(){
       const radius=b.r??b.width/2;
       const threat=time>=0&&Math.hypot(x+dx*time,y+dy*time)<=radius+19;
       const eta=threat?time:Infinity,d=Math.hypot(x,y);
-      if(eta>soonest||eta===soonest&&d>=dist)continue;
+      if(d>limit||eta>soonest||eta===soonest&&d>=dist)continue;
       const lead=Math.min(eta,d/(10+Math.hypot(dx,dy)));
-      soonest=eta;dist=d;best={x:x+dx*lead,y:y+dy*lead};
+      soonest=eta;dist=d;best={x:x+dx*lead,y:y+dy*lead,distance:d};
     }
   }
   return best;

@@ -76,6 +76,7 @@ for(let i=0;i<9000&&!r.page;i++){
     if(e.clock===1)assert(r.radio.includes('clones'));
     if(e.clock===98){
       assert.equal(z.copies.length,2);
+      assert(z.copies.every(q=>q.health===210&&q.maxHealth===210));
       assert(s.lightning.some(l=>l.damage===7)&&s.lightning.some(l=>l.damage===14));
       assert.equal(s.activeClones(),2);
       s.damageEnemy(e,2000);assert.equal(e.shieldHealth,700);assert.equal(e.health,e.maxHealth);
@@ -101,7 +102,7 @@ for(let i=0;i<9000&&!r.page;i++){
     }
     if(e.clock>160&&e.clock<879)assert.equal(z.copies.length,0);
     if(e.clock===880){
-      assert.equal(z.copies.length,1);const hp=e.health;s.damageEnemy(e,9999);
+      assert.equal(z.copies.length,1);assert.equal(z.copies[0].health,210);const hp=e.health;s.damageEnemy(e,9999);
       assert.equal(e.health,hp);seen.add('respawn');
     }
     if(e.clock===910)assert.equal(z.copies.length,2);

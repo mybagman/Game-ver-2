@@ -1,3 +1,4 @@
+import {reach} from './energy.js';
 import {nightLabel} from './night.js';
 import {calculateRegionTransparency} from './drawing/UI.js';
 import {moonLabel} from './moon.js';
@@ -107,10 +108,12 @@ const followUps=new Map([
   ['Blink','Chain teleport'],['Afterimage','Time fracture'],
   ['Temporal aura','Time fracture'],['Reflex drive','Phase shift'],
 ]);
+const ranges={megaCannonLevel:reach.fluxOrb,empLevel:reach.emp,rear:reach.ionLaser,crossfire:reach.ionLaser};
 function equipment(){
   return [...ship(),...parts()].map(([name,prices,target,key,describe,point,apply])=>{
     const rank=target[key],max=prices.length;
-    return {name,key,rank,max,cost:prices[rank],desc:describe(Math.min(max,rank+1)),
+    const prefix=s.run.kit?.id===1&&ranges[key]?ranges[key]+'px • ':'';
+    return {name,key,rank,max,cost:prices[rank],desc:prefix+describe(Math.min(max,rank+1)),
       hint:['blueCannonLevel','redPunchLevel','reflectorLevel'].includes(key)?'Glitch • Deployed only':point?'Glitch upgrade':'Ship upgrade',
       install(){target[key]++;apply?.();}};
   });
@@ -131,8 +134,14 @@ function weapons(){
     [tiers[Math.min(2,r.fusion)],'fusion',n=>lore[n-1]]
   ];
   if(r.kit.id===1)nodes[1]=['Special Beam Cannon','specialBeam',
-    n=>'Charge for 1s. Pierce a whole line for 1.5s. '+(3+2*n)+' damage per pulse.'];
+    n=>reach.specialBeam+'px • Charge 1s. Pierce for 1.5s at '+(3+2*n)+' damage per pulse.'];
   return nodes.map(([name,key,describe],i)=>{
+    if(r.kit.id===1){
+      if(key==='arc')describe=n=>'Chain between two foes within '+reach.arcPulse+'px every '+(12-2*n)+' volleys.';
+      if(key==='plasma')describe=n=>reach.fluxOrb+'px • Blast every 8 volleys. Radius '+(48+14*n)+'px.';
+      if(key==='repulsor')describe=n=>reach.repulsor+'px • Push enemies back every '+(10-n)+' volleys.';
+      if(key==='seeker')describe=n=>reach.ionLaser+'px • One guided shot every '+(8-n)+' volleys.';
+    }
     if(r.kit.id===0){
       name=({arc:'Double tap',plasma:'Blast shells',repulsor:'Concussion rounds'})[key]||name;
       if(key==='arc')describe=n=>'Hit two nearby enemies every '+(12-2*n)+' volleys.';

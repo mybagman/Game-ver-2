@@ -1,3 +1,4 @@
+import {reach} from './energy.js';
 import * as s from './state.js';
 import {productionWindow} from './commander.js';
 import {sfx} from './sound.js';
@@ -57,7 +58,8 @@ export function beamTick(k,p,t){
   for(const e of targets()){
     if(e.health<=0||e.flyby||e.entry||e.shift)continue;
     const x=e.x-p.x,y=e.y-p.y;
-    if(x*dx+y*dy<0||Math.abs(x*dy-y*dx)>10+(e.size||e.width||36)/2)continue;
+    const along=x*dx+y*dy;
+    if(along<0||along>reach.specialBeam||Math.abs(x*dy-y*dx)>10+(e.size||e.width||36)/2)continue;
     s.damageEnemy(e,power,'energy');
   }
 }
@@ -77,7 +79,7 @@ export function drawCannon(c,k,p,t){
       c.rotate(Math.PI/3);c.fillStyle='#7affea';c.fillRect(r+24*(1-u),-1,6,2);
     }
   }else{
-    const length=Math.hypot(s.canvas.width,s.canvas.height);
+    const length=reach.specialBeam-22; // measured from the hull, like the hit test
     for(const [w,color] of [[38,'#265aff55'],[21,'#24efffb0'],[7+2*Math.sin(t),'#ffffff']]){
       c.fillStyle=color;c.fillRect(0,-w/2,length,w);
     }

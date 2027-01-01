@@ -13,7 +13,7 @@ export const orders=[
    nodes:[['Main gun','Twin guns, then a Gatling gun'],['Rockets','Single, twin, then homing pairs'],['Ammo','+30 shots and 1 rocket burst'],
      ['Enhance Systems','Fly faster, reload sooner and speed up bullets'],['Point defence','Hold: block shots more often']]},
   {name:'Tesla',color:'#56f5d5',desc:'Panels closed? Recall for 50 boost.',
-   nodes:[['Coil range','Reach 60 px farther'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
+   nodes:[['Coil range','200px base range, +60px'],['Coil efficiency','Stay on 25% longer'],['Coil effectiveness','Zap 1 more enemy at once'],
      ['Energy Harvester','More power, faster recharge and stronger shots'],['Shield strength','Block 2 more shots on Hold']]},
   {name:'Tow',color:'#6cc8ff',desc:'Spend 1 rope. Call Glitch back to tow your ship.',
    nodes:[['Cable and Winch','Reach farther, relaunch sooner and toughen the cable'],['Siege Bore','Drill through enemies on launch'],['Pneumatic Pistons','Blast enemies ahead and on both sides when you tow'],
@@ -214,7 +214,8 @@ export function switchOrder(action='return'){
     notice(order.name.toUpperCase()+'  /  '+order.desc);
     sfx('switch');return;
   }
-  const live=available(),boost=k.id===1?returnBonus(w):0;
+  const live=available(),tesla=k.id===1&&live&&(w.phase==='panels'||w.phase==='coil');
+  const boost=tesla?returnBonus(w):0;
   r.guard=true;
   let result='HOLD · Glitch returning',tow;
   if(k.id===2&&w.cable)w.cooldown=t+winchDelay(core);
@@ -230,7 +231,7 @@ export function switchOrder(action='return'){
   const cable=w.cable;
   resetStation();w.tow=tow;
   if(tow)w.cable=cable;
-  if(k.id===1&&live){w.phase='return';w.returnBoost=boost;}
+  if(tesla){w.phase='return';w.returnBoost=boost;}
   notice(result);sfx('switch');
 }
 // Only the initial load and physical docking can refill these stores.

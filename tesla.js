@@ -1,3 +1,4 @@
+import {dropConduit} from './conduits.js';
 import {shieldHit,damageType} from './shields.js';
 // Panel charge is measured in ticks of base coil runtime. Each solar tick
 // supplies four ticks of power, and each absorbed shot adds another second.
@@ -47,10 +48,14 @@ export function startCoil(w){
 export function dockCoil(w){
   const p=s.player;
   if(w.phase==='return'){
+    const rod=dropConduit(s.run.kit,s.goldStar);
     const gain=w.returnBoost;
     if(gain&&!s.overcharging()&&p.boostMeter<p.maxBoostMeter){
       p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+gain);
       s.run.notice='Glitch docked • Boost restored';s.run.until=s.frameCount+80;
+      if(rod)s.run.notice+=' • Conduit deployed';
+    }else if(rod){
+      s.run.notice='Glitch docked • Conduit deployed';s.run.until=s.frameCount+80;
     }
     w.phase=null;w.returnBoost=0;
   }

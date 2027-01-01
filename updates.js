@@ -1,3 +1,4 @@
+import {reach,autoReach} from './energy.js';
 import {nightMotion} from './night.js';
 import {moonMotion} from './moon.js';
 import {toothLock,hitChaff} from './prism.js';
@@ -7,7 +8,7 @@ import {bypassesShield} from './shields.js';
 import {recoveryRate} from './tesla.js';
 import {towStep} from './glitch.js';
 import {flight} from './ballistics.js';
-import {fireRate,breakStreak,beamStep,disperse,powerOffline,laserDrawing} from './arsenal.js';
+import {fireRate,breakStreak,energyStep,powerOffline,laserDrawing} from './arsenal.js';
 import {primary,mobility} from './specialty.js';
 import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {fusionLane} from './voltron.js';
@@ -304,7 +305,7 @@ export function handleShooting() {
       for (const target of allTargets) {
         if (!target || target.health <= 0 || state.protectedLang(target)) continue;
         const dist = Math.hypot(target.x - state.player.x, target.y - state.player.y);
-        if (dist < closestDist) {
+        if (dist < closestDist && (r.kit?.id!==1||dist<=reach.emp)) {
           closestDist = dist;
           closestTarget = target;
         }
@@ -331,6 +332,7 @@ export function handleShooting() {
           targetY: closestTarget.y,
           size: 10,
           owner: "player",
+          maxRange:r.kit?.id===1?reach.emp:undefined,
           aoe: empAOE,
           slowDuration: slowDuration,
           slowStrength: slowStrength,
@@ -353,11 +355,12 @@ export function handleShooting() {
   if (state.keys["arrowdown"]) dirY = 1;
   if (state.keys["arrowleft"]) dirX = -1; 
   if (state.keys["arrowright"]) dirX = 1;
-  const vector=dirX||dirY?null:aim();
+  const vector=dirX||dirY?null:aim(autoReach(r,p,state.frameCount));
   const assisted=!!vector;
   if(vector)({x:dirX,y:dirY}=vector);
   if ((dirX !== 0 || dirY !== 0) && state.shootCooldown === 0) {
-    const mag = Math.hypot(dirX, dirY) || 1;
+    // Manual fire can shoot into empty space. Assisted fire checks each mount.
+    const distance=vector?(vector.distance??Math.hypot(dirX,dirY)):0;
     const baseAngle = Math.atan2(dirY, dirX);
     
     if(p.voltronMode&&!carrier){
@@ -365,7 +368,7 @@ export function handleShooting() {
         state.setShootCooldown(barrage(r.kit,baseAngle,vector));
         return;
       }
-      const special=primary(baseAngle,1,true);
+      const special=primary(baseAngle,1,true,distance);
       if(special){state.setShootCooldown(Math.abs(special));return;}
       const lane=fusionLane(),count=[7,3,5][lane];
       for(let i=0;i<count;i++){
@@ -378,7 +381,7 @@ export function handleShooting() {
       state.setShootCooldown(assisted?7:6);
       return;
     }
-    if(!carrier&&p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim())){
+    if(!carrier&&p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim(r.kit?.id===1?reach.fluxOrb:Infinity))){
       const n=p.megaCannonLevel;
       state.pushBullet({x:p.x,y:p.y,owner:'player',dx:12*Math.cos(baseAngle),dy:12*Math.sin(baseAngle),
         size:16,damage:20+20*n,color:'plasma',megaCannon:true,aoeRadius:50+15*n,empDuration:45,empStrength:.3});
@@ -396,7 +399,7 @@ export function handleShooting() {
       }
     }
     const speed=10+2*r.velocity;
-    const cycle=primary(baseAngle,patternBoost);
+    const cycle=primary(baseAngle,patternBoost,false,distance);
     if(cycle===-1||cycle===-2){state.setShootCooldown(cycle===-2?12:1);return;}
     // Carry fractional frames so each fire-rate rank matters.
     const period=Math.max(cycle?2:3,(Math.abs(cycle)||10)/(state.player.fireRateBoost*state.run.rate*fireRate()*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
@@ -505,15 +508,17 @@ export function updateBullets() {
       }
     }
 
-    const speed=bypassesShield(state.weaponType(b))?1:state.wave===3?servoField(b)*state.coreDrag(b):royalField(b) ? .48 : denial(b);
+    let speed=bypassesShield(state.weaponType(b))?1:state.wave===3?servoField(b)*state.coreDrag(b):royalField(b) ? .48 : denial(b);
     if(!speed)return false;
-    if((b.sonic||b.emitter==='fluxOrb')&&!disperse(b,speed))return false;
-    if(b.mountShot&&b.beam&&!beamStep(b,speed))return false;
+    if(b.maxRange!=null){
+      speed=energyStep(b,speed);
+      if(!speed)return false;
+    }
     if(b.gun!=null&&!flight(b,speed,state.wave,Math.max(state.canvas.width,state.canvas.height),state.frameCount))return false;
     b.x += b.dx*speed; b.y += b.dy*speed;
     
     // Track distance traveled for range-limited bullets
-    if (b.repulsor && b.range) {
+    if (b.repulsor && b.range && b.maxRange==null) {
       if (!b.startX) {
         b.startX = b.x;
         b.startY = b.y;
@@ -557,7 +562,11 @@ export function updateEmpProjectiles() {
       }
     }
     
-    const drag=emp.owner==="diamond"?1:state.coreDrag(emp);
+    let drag=emp.owner==="diamond"?1:state.coreDrag(emp);
+    if(emp.maxRange!=null){
+      drag=energyStep(emp,drag);
+      if(!drag)return false;
+    }
     emp.x += emp.dx*drag;
     emp.y += emp.dy*drag;
     if(tooth&&hitChaff(emp))return false;

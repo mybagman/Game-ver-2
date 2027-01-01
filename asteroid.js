@@ -175,7 +175,7 @@ function projections(z,e){
   z.copies=z.copies.filter(alive);
   for(const side of [-1,1]){
     if(!e.shift&&t>=z.ready[side]&&!z.copies.some(q=>q.side===side)){
-      const q=craft('projection',e.x,e.y,e.size,105,'Lang');
+      const q=craft('projection',e.x,e.y,e.size,210,'Lang');
       Object.assign(q,{side,paid:true,born:t});z.copies.push(q);
     }
   }

@@ -1,4 +1,5 @@
-import {deployRods} from './conduits.js';
+import {ageConduits,relayFrom} from './conduits.js';
+import {reach,emitters,auraRadius,forkRange,plasmaAim} from './energy.js';
 import {calculateRegionTransparency} from './drawing/UI.js';
 import {auxiliaries,batteryStep,rearMine} from './ordnance.js';
 import {step,foreground} from './ultimate.js';
@@ -18,7 +19,7 @@ import {sfx} from './sound.js';
 const laserCost=100/30;
 const kits=[
   ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Gunship broadsides'],
-  ['Energy','Reactor',0,'Laser uses boost. Overcharge fires on empty for 3s.','Piercing beams and reactor bursts'],
+  ['Energy','Reactor',0,reach.ionLaser+'px laser uses boost. Overcharge fires on empty for 3s.','Piercing beams and reactor bursts'],
   ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Armoured ram and multiple winch cables'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Phase blades and decoy crossfire'],
   ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Stock gun. Build a new fleet from zero.']
@@ -49,7 +50,7 @@ const modules=[
     ['Wave width','Wider crescents and more wave shots.'],['Aura radius','+35px energy field radius per rank.'],
     ['Absorption','Grazing a shot restores charge.'],['EMP resistance','Reduces extra drain and EMP duration.'],
     ['Overcharger','Start at 75% power. Hits build fire rate. Split at 60% momentum. Damage resets it.',1],
-    ['Tether beam','Drain boost to lock on within 215px. Cover breaks the link.',1],
+    ['Tether beam','Drain boost to lock on within '+reach.tether+'px. Cover breaks the link.',1],
     ['Lightning conduits','Drop rods that split lightning into longer arcs.']
   ],[
     ['Reinforced hull','+25 hull and repair per rank.'],['Shield generators','+20 boost and shield capacity per rank.'],
@@ -180,7 +181,14 @@ export function specialtyItems(){
   if(id===4)return commanderItems(k,row);
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
-    list.push(row(title,id?['','Uses no boost. Curves up in air and spreads in space.','Hold the beam on target for 1.2s to reach 2.4× power.','Strongest up close. Fades to zero at 320px.','Pulse damage around you and Glitch.','Sustain a fast piercing beam.'][i]:i===5?'Pierces 3 foes. Shock wave hits nearby ships. '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
+    const desc=id?[
+      '',reach.fluxOrb+'px • No boost cost. Curves up in air and spreads in space.',
+      reach.arcPulse+'px • Sustain lightning for 1.2s to reach 2.4× power.',
+      'Strongest up close. Fades to zero at '+reach.sonicPulse+'px.',
+      'Pulse within '+auraRadius(level(5))+'px of you and '+auraRadius(level(5),true)+'px of linked Glitch.',
+      reach.particleGun+'px • Sustain a fast piercing beam.'
+    ][i]:null;
+    list.push(row(title,id?desc:i===5?'Pierces 3 foes. Shock wave hits nearby ships. '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
       id?i===1?b/60+'s independent recharge • Heavy recoil':a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
         k.mounts.push(id?{i,ammo:0,reload:0,wait:0}:arm(i,capacity(i)));
       }));
@@ -190,7 +198,8 @@ export function specialtyItems(){
     const rank=level(i);
     const next=Math.min(rank+1,max);
     const hint=id===3&&i===4?(2+next)+' shots • '+(1.5+(next-1)*.5)+'s lure • auto every '+(6-next)+'s':name+' • '+ai;
-    if(id===1&&i===10)desc='Auto-drop up to '+(next+1)+' rods. Fork lightning to '+(next+1)+' targets within '+(340+next*120)+'px.';
+    if(id===1&&i===5)desc='Pulse radius increases to '+auraRadius(next)+'px for you and '+auraRadius(next,true)+'px for Glitch.';
+    if(id===1&&i===10)desc='Glitch drops one rod on Tesla return. Max '+(next+1)+' rods, '+(next+1)+' targets within '+forkRange(next)+'px.';
     if(id===0&&i===9)desc=['','Fire a forward rocket every 1.2s.','Fire twin rockets together.','Larger twin rockets with more damage and blast radius.'][next];
     list.push(row(title,desc,hint,lane,rank,max,rank<max?[20,35,55][rank]:undefined,()=>upgrade(id,i)));
   });
@@ -230,7 +239,14 @@ function recharge(n){
   const p=s.player;
   if(p.boostMeter<p.maxBoostMeter&&!p.voltronMode&&!(s.run.empUntil>s.frameCount))p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+n);
 }
-export function primary(a,boost,fused=false){
+function inReach(k,i,d){
+  if(!d)return true; // manual aim
+  if(i===4)return s.enemies.some(e=>e.health>0&&!e.flyby&&(
+    distance(s.player,e)<auraRadius(level(5))+(e.size||0)/2||
+    k.sync&&distance(s.goldStar,e)<auraRadius(level(5),true)+(e.size||0)/2));
+  return d<=reach[emitters[i]]||i===2&&!!relayFrom(s.player);
+}
+export function primary(a,boost,fused=false,targetDistance=0){
   const k=kit(),p=s.player,r=s.run;
   if(!k||k.id>1)return 0;
   // Plasma has its own capacitor and never changes another emitter's
@@ -247,7 +263,8 @@ export function primary(a,boost,fused=false){
   // All learned patterns contribute to one fan, with a bounded projectile count.
   const n=1+(r.twin?1:0)+(k.id?0:(r.triple?2:0)+(r.quad?3:0));
   const pattern=boost*(1+.06*(r.twin+(k.id?0:r.triple+r.quad)))*(fused?2:1);
-  k.angle=a;k.triggerAt=s.frameCount;
+  k.angle=a;
+  if(!k.id||targetDistance<=reach.specialBeam)k.triggerAt=s.frameCount;
   if(k.id&&!fused&&powerOffline())return -1;
   if(k.id&&!fused&&r.empUntil>s.frameCount){
     shot(p,a,4,{color:'#adb7c9',emitter:'backupPulse'});return -2;
@@ -258,6 +275,8 @@ export function primary(a,boost,fused=false){
     if(!fused&&!k.id&&(mount.reload||!mount.ammo||mount.vent))continue;
     if(mount.readyAt>s.frameCount)continue;
     if(mount.wait>0){mount.wait-=cycle;continue;}
+    // Keep ready mounts charged until they can reach the target or a rod.
+    if(k.id&&!inReach(k,i,targetDistance))continue;
     const period=k.id?beams[i][2]:hose&&!i?3:guns[i][3];
     const artillery=!k.id&&i>=4;
     const plasma=k.id===1&&i===1;
@@ -282,7 +301,8 @@ export function primary(a,boost,fused=false){
 
   function fireMount(mount,i,power){
     const t=s.frameCount;
-    const aim=k.id||fused?a:a+recoil(mount)*(k.docked ? .9 : 1);
+    let aim=k.id||fused?a:a+recoil(mount)*(k.docked ? .9 : 1);
+    if(k.id===1&&i===1&&s.wave<2&&targetDistance)aim=plasmaAim(a,targetDistance,6+2*r.velocity);
     const heavy=k.id?i===1:i===5;
     if(!k.id&&i>=4&&!fused)k.recoil=t+(i===4?10:16);
     function fan(count,spread,dmg,props,v){
@@ -325,6 +345,7 @@ export function primary(a,boost,fused=false){
         pierces:level(2),frags:level(4)},[hose?19:14,15,12,13,10][i]);
       return;
     }
+    const emitter=emitters[i];
     const [,cost,,dmg]=beams[i];
     const share=i===1?1:(1+.035*(boostCount-1))/boostCount;
     const stock=i===0&&boostCount===1;
@@ -342,7 +363,6 @@ export function primary(a,boost,fused=false){
       if(!fused)k.recoil=t+12;
     }
     const d=dmg*(k.sync?1.25:1)*energyPower(k);
-    const emitter=['ionLaser','fluxOrb','arcPulse','sonicPulse','auraPulse','particleGun'][i];
     if(i===2){
       // Sustain one arc along the firing direction. Its charge depends on
       // uninterrupted firing, independently of the laser's target lock.
@@ -354,8 +374,8 @@ export function primary(a,boost,fused=false){
         pierces:level(3),color:'#cb9fff',size:6},9);
     }else if(i===4){
       sfx(emitter);
-      pulse(p,135+35*level(5),'#53fff3',d*power*r.damage);
-      if(k.sync)pulse(s.goldStar,95+35*level(5),'#e988ff',d*.45*power*r.damage);
+      pulse(p,auraRadius(level(5)),'#53fff3',d*power*r.damage);
+      if(k.sync)pulse(s.goldStar,auraRadius(level(5),true),'#e988ff',d*.45*power*r.damage);
     }else{
       const wave=i===3,spread=wave ? .14+.016*level(4) : n===2?0:.105;
       fan(wave?5+n+level(4):n,spread,wave?d*2:d,{
@@ -652,7 +672,7 @@ export function specialtyTick(){
     }
     if(online&&r.guard&&k.docked&&!p.voltronMode)coverFire();
   }else if(k.id===1){
-    deployRods(k,p,t);
+    ageConduits(k);
     if(k.arcBeam&&(t-k.arcBeam.at>9||k.empty||r.empUntil>t||s.enteringBattle()))k.arcBeam=null;
     if(r.empUntil>t&&r.empUntil!==k.empEnd){
       const scale=1-.24*level(7);

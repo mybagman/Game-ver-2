@@ -1,5 +1,6 @@
 import {siegeRam,drawLines,ramProw} from './siegeRam.js';
 import {saturation,startBattery,extendBattery} from './ordnance.js';
+import {reach} from './energy.js';
 import {drawGunship} from './drawing/gunship.js';
 import * as s from './state.js';
 import {drawWingman} from './drawing/wingman.js';
@@ -59,7 +60,9 @@ export function barrage(k,a,vector){
   const rocket={missile:true,size:9,homing:n>1,homingStrength:.105,color:'#ffcc65'};
   const beat=u.volley++;
   if(id===1){
-    volley(n===2?4:2,15,18,13,{beam:true,pierces:3,size:9,emitter:'ionLaser'});
+    const emitter=n===2?'plasmaGun':'ionLaser';
+    const distance=vector?.distance??(vector?Math.hypot(vector.x,vector.y):0);
+    if(n===2||distance<=reach.ionLaser)volley(n===2?4:2,15,18,13,{beam:true,pierces:3,size:9,emitter});
     if(n===3&&beat%4===0)volley(3,18,12,30,{plasma:true,aoeRadius:90,homing:true,size:14,emitter:'plasmaGun'},.24);
     return n===3?3:6;
   }

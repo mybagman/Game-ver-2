@@ -1,3 +1,4 @@
+import {shotRange} from './energy.js';
 import {bypassesShield,damageType,drainShield,shieldCost} from './shields.js';
 import { sfx } from './sound.js';
 // == Globals and initial state ==
@@ -375,7 +376,10 @@ export function pushBullet(b) {
     b.damage = (b.damage ?? 10) * run.damage * retaliation() * pilotPower * (player.voltronMode ? player.voltronPowerMultiplier : 1);
     if(run.overcharge&&player.boostMeter>player.maxBoostMeter/2)b.damage*=1+.08*run.overcharge;
     const energy=k?.id===1&&!b.missile;
-    if(energy&&b.emitter!=='backupPulse')b.coilStart=frameCount;
+    if(energy){
+      b.maxRange=shotRange(b);
+      if(b.emitter!=='backupPulse')b.coilStart=frameCount;
+    }
     const special=energy?(b.emitter||(b.megaCannon||b.plasma?'fluxOrb':b.repulsor?'sonicPulse':b.beam?'particleGun':'ionLaser')):
       b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
       b.repulsor?'repulseGun':player.voltronMode&&!k?.fusionBay?'fusionGun':b.homing?'seeker':null;

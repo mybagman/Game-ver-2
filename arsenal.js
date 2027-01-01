@@ -1,3 +1,4 @@
+import {reach,plasmaLift} from './energy.js';
 import {energyPower} from './tesla.js';
 import {drawSpring,drawBuoy} from './drawing/bullets.js';
 import * as s from './state.js';
@@ -20,32 +21,35 @@ function transmission(distance){
   const loss=atmosphere() ? .48 : s.wave<2 ? .12 : 0;
   return (1-u*loss)*(1-.34*u*u);
 }
-export function beamStep(b,speed){
-  const dx=b.dx*speed,dy=b.dy*speed;
-  if(s.tunnels.length&&obstructed(b,{x:b.x+dx,y:b.y+dy},true))return false;
-  const from=b.pathLength||0;
-  b.pathLength=from+Math.hypot(dx,dy);
-  // Use a ratio so a ricochet or piercing hit keeps its own damage change.
-  b.damage*=transmission(b.pathLength)/transmission(from);
-  return true;
-}
-// Accumulate actual travel, including slow fields. Ratios preserve any
-// penetration losses already applied to the shot.
-export function disperse(b,speed){
-  const wave=!!b.sonic,air=s.wave<2;
-  const range=wave?320:air?510:340;
-  if(!wave&&air)b.dy-=.029*speed;
-  const from=b.pathLength||0;
-  b.pathLength=from+Math.hypot(b.dx,b.dy)*speed;
-  if(b.pathLength>=range)return false;
-  const u=b.pathLength/range;
-  b.damage*=(1-u)/(1-from/range);
-  if(!wave){
-    b.dispersion=u;
-    b.size=23+(air?10:34)*u;
-    b.aoeRadius=85+(air?12:38)*u;
+// Clip the last step to the exact endpoint. Leave it there for one collision
+// pass. Range follows actual travel through slow fields, turns and piercing.
+export function energyStep(b,speed){
+  const from=b.pathLength||0,range=b.maxRange;
+  if(from>=range)return 0;
+  const wave=!!b.sonic,plasma=b.emitter==='fluxOrb',air=s.wave<2;
+  if(plasma&&air)b.dy-=plasmaLift*speed;
+  const v=Math.hypot(b.dx,b.dy);
+  if(!v)return 0;
+  const remaining=range-from;
+  const last=v*speed>=remaining-1e-8;
+  const step=last?remaining/v:speed;
+  b.pathLength=last?range:from+v*step;
+  if(b.arc||b.beam&&b.mountShot){
+    if(s.tunnels.length&&obstructed(b,{x:b.x+b.dx*step,y:b.y+b.dy*step},true))return 0;
+    b.damage*=transmission(b.pathLength)/transmission(from);
+  }else if(wave||plasma){
+    const u=b.pathLength/range;
+    // A wave dissipates completely. Plasma keeps a damaging core at long range.
+    const loss=wave?1:.65;
+    b.damage*=(1-loss*u)/(1-loss*from/range);
+    if(wave&&u>=1)return 0;
+    if(plasma){
+      b.dispersion=u;
+      b.size=23+(air?10:34)*u;
+      b.aoeRadius=85+(air?12:38)*u;
+    }
   }
-  return true;
+  return step;
 }
 // Bridge the gaps between manual and automatic shots. Pickups and
 // graze rewards still work, and shutdown starts recovery immediately.
@@ -208,7 +212,7 @@ export function tether(k,p,t){
     for(const e of group){
       if(e.health<=0||e.entry||e.shift||s.protectedLang(e)||e.flyby||e.type==='reflector'||e.type==='diamond'&&!e.vulnerable)continue;
       const d=Math.hypot(e.x-p.x,e.y-p.y);
-      if(d<=215&&d<best&&!obstructed(p,e)){
+      if(d<=reach.tether&&d<best&&!obstructed(p,e)){
         k.link=e;best=e===previous?-1:d;
       }
     }

@@ -1,3 +1,4 @@
+import {reach} from './energy.js';
 import {divertArc,splitArc} from './conduits.js';
 import {hitChaff} from './prism.js';
 import {rockHit,guideRocket} from './asteroid.js';
@@ -6,7 +7,7 @@ import {railWake} from './classActions.js';
 import {frontal,heavyDocked,cableHit} from './heavyGlitch.js';
 import {capture} from './glitch.js';
 import {denial} from './lunar.js';
-import {landed,trackedDamage,breakStreak,beamStep} from './arsenal.js';
+import {landed,trackedDamage,breakStreak,energyStep} from './arsenal.js';
 import {strikeStar} from './king.js';
 import {field as specialField,defend,impact,absorb} from './specialty.js';
 import {intercept} from './progression.js';
@@ -308,10 +309,11 @@ export function checkBulletCollisions() {
     // Trace short segments in one simulation tick. Each segment uses the
     // ordinary hit order, including mirrors, cover, wards and pierced targets.
     const {width,height}=state.canvas;
-    const steps=Math.ceil(Math.hypot(width,height)/9)+1;
+    const steps=Math.ceil(b.maxRange/9)+1;
     for(let j=0;j<steps&&state.bullets[bi]===b;j++){
-      if(!beamStep(b,1)||b.pathLength>b.maxRange)break;
-      if(relay&&Math.hypot(b.x-relay.q.x,b.y-relay.q.y)<=9){
+      const step=energyStep(b,1);
+      if(!step)break;
+      if(relay&&Math.hypot(b.x-relay.q.x,b.y-relay.q.y)<=9*step+1e-7){
         b.arc.x=relay.q.x;b.arc.y=relay.q.y;
         state.bullets.splice(bi,1);
         for(const branch of splitArc(b,relay)){
@@ -320,7 +322,7 @@ export function checkBulletCollisions() {
         }
         return;
       }
-      b.x+=b.dx;b.y+=b.dy;
+      b.x+=b.dx*step;b.y+=b.dy*step;
       if(b.x<0||b.x>width||b.y<0||b.y>height||!denial(b))break;
       checkStep(b,bi);
     }
@@ -605,6 +607,13 @@ export function updateLightningStrikes() {
   // Update existing lightning strikes
   state.filterLightningStrikes(strike => {
     strike.life--;
+    if(Number.isFinite(strike.maxRange)){
+      const i=strike.targets.findIndex((e,j)=>
+        Math.hypot(e.x-strike.x,e.y-strike.y)>strike.maxRange||
+        j&&Math.hypot(e.x-strike.targets[j-1].x,e.y-strike.targets[j-1].y)>strike.maxRange);
+      if(i!==-1)strike.targets.length=i;
+      if(!strike.targets.length)return false;
+    }
     
     // Apply damage to chained enemies
     if (strike.life > 0) {
@@ -628,7 +637,8 @@ export function updateLightningStrikes() {
 }
 
 function createLightningStrike(level) {
-  // Find nearest enemy to target (single bolt, long range)
+  // The separate chain-lightning upgrade shares the Energy arc's reach.
+  const limit=state.run.kit?.id===1?reach.arcPulse:Infinity;
   const allTargets = [
     ...state.enemies.filter(e => e.type !== "reflector" && e.health>0),
     ...state.diamonds.filter(d=>d.health>0&&d.vulnerable),
@@ -636,7 +646,7 @@ function createLightningStrike(level) {
     ...state.walkers,
     ...state.mechs,
     ...state.dropships
-  ];
+  ].filter(e=>limit===Infinity||Math.hypot(e.x-state.player.x,e.y-state.player.y)<=limit);
   
   if (allTargets.length === 0) return;
   
@@ -665,7 +675,7 @@ function createLightningStrike(level) {
       }))
       .sort((a, b) => a.dist - b.dist);
     
-    if (chainTargets.length > 0 && chainTargets[0].dist < 200) {
+    if (chainTargets.length > 0 && chainTargets[0].dist < 200 && chainTargets[0].dist<=limit) {
       targets.push(chainTargets[0].target);
     }
   }
@@ -675,7 +685,7 @@ function createLightningStrike(level) {
     const ballistic=state.run.kit?.id===0;
     sfx(ballistic?'buckshot':state.run.kit?.id===1?'arcPulse':'arcGun');
     state.pushLightningStrike({
-      ballistic,x:state.player.x,y:state.player.y,targets,
+      ballistic,x:state.player.x,y:state.player.y,targets,maxRange:limit,
       life: 12, // Shorter duration for better performance
       maxLife: 12,
       color: "rgba(100, 180, 255, 0.8)"
