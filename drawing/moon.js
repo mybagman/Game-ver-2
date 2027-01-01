@@ -2,7 +2,7 @@
 // once and shared by the approach, cockpit, surface run and orbital duel.
 import {floorAt,terrain} from '../moon.js';
 import {shape} from './ronin.js';
-import {stronghold} from './lunarBase.js';
+import {complex} from './flyover.js';
 
 const tau=Math.PI*2;
 const noise=n=>{const a=Math.sin(n*17.9473+21.2)*43124.21;return a-Math.floor(a);};
@@ -192,6 +192,18 @@ function repeat(c,image,x,y,w,h,scale=1){
   const span=image.width*scale;
   for(let left=-mod(x,span);left<w;left+=span)c.drawImage(image,left,y,span+.5,h);
 }
+function flats(c,w,h){
+  box(c,'#626f88',0,0,w,h);
+  for(let i=0;i<330;i++){
+    const r=1+noise(i+83)**5*34;
+    const x=r*1.3+noise(i+655)*(w-r*2.6),y=r*1.3+noise(i+221)*(h-r*2.6);
+    crater(c,x,y,r);
+  }
+  for(let i=0;i<4800;i++){
+    const x=noise(i)*w,y=noise(3472+i)*h;
+    box(c,i%3?'#060c2530':'#fff4d736',x,y,1+noise(i+19)*5,2);
+  }
+}
 function surface(c,w,h,z,p,view){
   const side=z.side,high=z.high,offset=z.across;
   const ground=floorAt(z,h),k=h/540;
@@ -213,13 +225,12 @@ function surface(c,w,h,z,p,view){
     for(let i=-1;i<2;i++)crater(c,(i+1.09)*w*1.27-scroll,ground-.023*h,w*.148,.083);
   }
   box(c,'#d2d7e1',0,ground-2,w,5);
-  repeat(c,img,offset,ground,w,h*.176,k);
+  repeat(c,img,offset,ground,w,h*(.176+(z.crossing?.tilt||0)),k);
   if(p>.36&&p<.57){
     c.globalAlpha=clamp((p-.36)*16)*clamp((.57-p)*18);
     repeat(c,layer('rilles',1400,150,rilles),offset,ground,w,h*.18,k);
   }
   c.restore();
-  if(z.base)stronghold(c,z,w,h,ground);
 }
 function wells(c,z){
   for(const q of z.wells){
@@ -242,8 +253,14 @@ function wells(c,z){
 const still={x:0,y:0};
 export function moonSky(c,w,h,r){
   const z=r.moon,view=r.scenery||still;
-  sky(c,w,h,z,view);
-  if(z.side)surface(c,w,h,z,r.progress,view);
+  const tilt=z.crossing?.tilt||0;
+  if(tilt*.98*h<floorAt(z,h)){
+    c.save();c.translate(0,-tilt*h*.98);
+    sky(c,w,h,z,view);
+    if(z.side)surface(c,w,h,z,r.progress,view);
+    c.restore();
+  }
+  if(z.base||z.crossing)complex(c,z,w,h,floorAt(z,h),z.crossing&&layer('flats',640,640,flats));
   if(z.wells?.length)wells(c,z);
 }
 export function lunarPanorama(c,w,h,t,p,view=still){

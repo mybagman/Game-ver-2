@@ -18,7 +18,7 @@ function mast(c,x,y,height,t){
   box(c,ink,x-5,y-height*.68,10,4);
   dot(c,t%66<28?'#ff5e41':red,x,y-height,2.5);
 }
-function dish(c,x,y,size,t){
+export function dish(c,x,y,size,t){
   c.save();c.translate(x,y);c.scale(size,size);
   poly(c,ink,-13,25,0,-6,13,25);
   poly(c,slate,-7,22,0,3,7,22);
@@ -47,30 +47,53 @@ function sign(c,text,x,y,size,colour=white){
   c.fillText(text,x,y);
 }
 
-// The section slides as one piece, including its destroyed hardpoints.
-// Towers and cranes in the back plane reveal how far the base extends.
-export function stronghold(c,z,w,h,ground){
-  const b=z.base,t=z.tick,deck=h*.106;
-  c.save();c.translate(w*b.offset,ground);
-  c.save();c.globalAlpha=.8;
-  for(let i=0;i<15;i++){
-    const x=w*(i+.25)/15,hh=deck*(.83+.9*Math.sin(8*i+b.index)**2);
-    const span=w*.041;
-    box(c,shadow,x,-hh,span,hh);
-    box(c,steel,x,-hh,span,3);box(c,ink,x+span*.57,-hh+4,span*.42,hh);
-    bank(c,x+5,-hh+7,4,5,i%4===0?ice:gold);
-    if(i%3===1)mast(c,x+8,-hh,41+11*Math.sin(i+2),t+13*i);
-    if(i%5===0)dish(c,x+21,-hh-12,.56,t+37*i);
-    if(i%5===3){
-      box(c,shadow,x,-hh-32,11,38);
-      box(c,ink,x-23,-hh-37,92,6);
-      line(c,ink,2,x,-hh-62,x+64,-hh-37);line(c,ink,3,x,-hh-62,x,-hh-32);
-      line(c,ink,1,x+55,-hh-35,x+55,-hh+5);
-      box(c,gold,x+51,-hh,8,6);
+// The towers, deck, raised pads and rubble share world coordinates in
+// both views. Each layer has real depth as the camera moves overhead.
+export function drawSite(c,b,t,w,h,ground,m,origin,inbound){
+  const deck=h*.106;
+  if(m.lift){
+    c.save();m.top(c,origin,0,0);
+    box(c,'#040e2480',33,-154,w+66,357);
+    box(c,steel,0,-216,w,355);
+    for(const d of [-202,116]){
+      box(c,ink,0,d,w,9);
+      for(let i=0;i<21;i++)box(c,i%3?ice:gold,i*w/21+4,d+2,w/21-9,4);
     }
+    c.restore();
+  }
+  // Rear skyline. The side faces are revealed behind the cranes and dishes.
+  c.save();c.globalAlpha=.8+.2*m.lift;
+  for(let i=0;i<15;i++){
+    const x=origin+w*(i+.25)/15,hh=deck*(.83+.9*Math.sin(8*i+b.index)**2);
+    const span=w*.041;
+    if(m.lift)m.block(c,x,-184,0,span,80,hh);
+    c.save();m.front(c,x,-104,0);
+    box(c,shadow,0,-hh,span,hh);
+    box(c,steel,0,-hh,span,3);box(c,ink,span*.57,-hh+4,span*.42,hh);
+    bank(c,5,-hh+7,4,5,i%4===0?ice:gold);
+    if(i%3===1)mast(c,8,-hh,41+11*Math.sin(i+2),t+13*i);
+    if(i%5===0)dish(c,21,-hh-12,.56,t+37*i);
+    if(i%5===3){
+      box(c,shadow,0,-hh-32,11,38);
+      box(c,ink,-23,-hh-37,92,6);
+      line(c,ink,2,0,-hh-62,64,-hh-37);line(c,ink,3,0,-hh-62,0,-hh-32);
+      line(c,ink,1,55,-hh-35,55,-hh+5);
+      box(c,gold,51,-hh,8,6);
+    }
+    c.restore();
   }
   c.restore();
-  // Recessed foundations, lit traffic conduits and numbered blast doors.
+  if(m.lift){
+    m.block(c,origin,-93,-35,w,163,54);
+    c.save();m.top(c,origin,-93,19);
+    for(let i=0;i<18;i++){
+      const x=i*w/18;
+      box(c,steel,x+1,6,w/18-2,150);box(c,slate,x+3,16,w/18-7,112);
+      box(c,ink,x+4,139,w/18-8,9);bank(c,x+6,142,5,6,ice);
+    }
+    c.restore();
+  }
+  c.save();m.front(c,origin,70,0);
   box(c,ink,-4,-19,w+8,57);
   for(let i=0;i<18;i++){
     const x=i*w/18;
@@ -78,28 +101,47 @@ export function stronghold(c,z,w,h,ground){
     for(let j=0;j<3;j++)box(c,j===1?steel:ink,x,7+j*4,w/18,4);
     if(i%3===0)bank(c,x+6,25,5,6,ice);
   }
+  c.restore();
   for(const e of b.units){
     if(!e.emplacement||!e.tier)continue;
-    const width=Math.max(w*.115,e.size*1.35),x=e.u*w,y=-e.tier*deck;
-    for(let j=0;j<e.tier;j++)moduleWall(c,x-width/2+j*6,y+j*deck,width-j*12,deck+3);
-    box(c,ink,x-width*.48,y+4,width*.96,6);
-    box(c,red,x-width*.48,y+5,width*.96,3);
-    if(e.type==='hq'){
-      box(c,ink,x-51,y+20,102,30);
-      sign(c,'HQ  •  06',x,y+42,18,sun);
+    const width=Math.max(w*.115,e.size*1.35),x=origin+e.u*w,y=-e.tier*deck;
+    if(m.lift){
+      m.block(c,x-width/2,-63,0,width,122,-y);
+      c.save();m.top(c,x,-63,-y);
+      box(c,white,-width*.5,3,width,4);
+      box(c,steel,-width*.39,17,width*.78,86);
+      box(c,ink,-width*.33,26,width*.66,66);c.restore();
     }
+    c.save();m.front(c,x,59,0);
+    for(let j=0;j<e.tier;j++)moduleWall(c,-width/2+j*6,y+j*deck,width-j*12,deck+3);
+    box(c,ink,-width*.48,y+4,width*.96,6);
+    box(c,red,-width*.48,y+5,width*.96,3);
+    if(e.type==='hq'){
+      box(c,ink,-51,y+20,102,30);
+      sign(c,'HQ  •  06',0,y+42,18,sun);
+    }
+    c.restore();
   }
-  for(const e of b.rubble){
-    const x=e.x-b.offset*w,y=e.y-ground+e.size*.27;
-    poly(c,ink,x-29,y,x-21,y-17,x-9,y-7,x+6,y-14,x+13,y-8,x+25,y);
-    for(let i=0;i<6;i++){
-      const age=(t*1.2+i*12)%72;
-      c.save();c.globalAlpha=1-age/72;
-      dot(c,age<16?'#ff9636':'#20253a',x+Math.sin(i*75)*12-age*.15,y-9-age,3+.15*age);
+  if(inbound){
+    for(const e of b.units){
+      if(!e.emplacement)continue;
+      c.save();c.translate(...m.xy(origin+e.x,0,ground-e.y+15*m.lift));
+      c.scale(m.k,m.k);
+      installation(c,e,s.frameCount);
       c.restore();
     }
   }
-  c.restore();
+  for(const e of b.rubble){
+    c.save();c.translate(...m.xy(origin+e.x,0,ground-e.y-e.size*.27+15*m.lift));
+    c.scale(m.k,m.k);
+    poly(c,ink,-29,0,-21,-17,-9,-7,6,-14,13,-8,25,0);
+    for(let i=0;i<6;i++){
+      const age=(t*1.2+i*12)%72;
+      c.globalAlpha=1-age/72;
+      dot(c,age<16?'#ff9636':'#20253a',Math.sin(i*75)*12-age*.15,-9-age,3+.15*age);
+    }
+    c.restore();
+  }
 }
 function cannon(c,e,scale){
   c.save();c.rotate(e.heading);c.scale(scale,scale);
@@ -227,9 +269,7 @@ function fighter(c,e,t){
   poly(c,white,0,21,-5,-3,0,-11,5,-3);dot(c,ink,0,1,3,7);dot(c,ice,0,2,2,4);
   c.restore();
 }
-export function baseUnit(c,e,hud){
-  const t=s.frameCount;
-  c.save();c.translate(e.x,e.y);
+function installation(c,e,t){
   switch(e.type){
     case 'tank': tank(c,e);break;
     case 'launcher': launcher(c,e);break;
@@ -239,8 +279,12 @@ export function baseUnit(c,e,hud){
     case 'radar': moduleWall(c,-31,4,62,27);dish(c,0,-14,1,t);break;
     case 'dock': hangar(c,e);break;
     case 'outpost':case 'hq': tower(c,e,t);break;
-    case 'ace':case 'fighter':fighter(c,e,t);break;
   }
+}
+export function baseUnit(c,e,hud){
+  c.save();c.translate(e.x,e.y);
+  if(e.emplacement)installation(c,e,s.frameCount);
+  else fighter(c,e,s.frameCount);
   if(hud&&e.health>0&&(e.emplacement||e.boss)){
     const width=e.boss?e.type==='hq'?112:60:37,y=e.type==='hq'?-95:e.type==='radar'?-65:-e.size*.54-9;
     box(c,ink,-width/2-2,y-2,width+4,7);box(c,e.boss?gold:'#ff7054',-width/2,y,width*e.health/e.maxHealth,3);

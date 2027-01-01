@@ -1,4 +1,4 @@
-import {moonRoute,commandFlight,commandPass} from './moon.js';
+import {moonRoute,commandFlight,commandPass,lunarPatrol} from './moon.js';
 import {deployJackie} from './prism.js';
 import {belt,disciplePass,chamber,deployLang} from './asteroid.js';
 import {approachBoss} from './encounter.js';
@@ -177,8 +177,7 @@ function sendFormations(){
       }
       if(r.moon){
         group.sidePass=r.moon.side>.5;
-        unit.health=Math.round(unit.health*1.15);
-        unit.speed*=1.10;
+        lunarPatrol(unit);
       }
       enterFlight(unit,group,state.canvas.width,state.canvas.height,r.chapter.id);
       if(group.escorts)deployPatrol(unit,group,r.chapter.id);

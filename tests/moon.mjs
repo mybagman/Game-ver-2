@@ -11,7 +11,8 @@ import {updatePlayerMovement,updateBullets} from '../updates.js';
 import {updateEnemies} from '../enemies.js';
 import {checkBulletCollisions,updateLightning} from '../collisions.js';
 import {updateHomingMissiles} from '../homingMissiles.js';
-import {moonRoute,moonMotion,terrain} from '../moon.js';
+import {moonRoute,moonMotion,terrain,sectorSpacing} from '../moon.js';
+import {camera} from '../drawing/flyover.js';
 import {deployJackie,prismTurn,toothLock,hitChaff} from '../prism.js';
 import {aim} from '../touch.js';
 
@@ -37,7 +38,22 @@ p.boosting=false;z.wells=[];
 s.keys.d=true;updatePlayerMovement();s.keys.d=false;const stop=p.x;
 updatePlayerMovement();assert(p.x>stop,'coast on release');
 
-const zones=new Set(),seen=new Set(),steps=[],traces=[];
+// The camera starts at the original combat coordinates, rises into true
+// isometric projection, then lands at the next set of combat coordinates.
+for(const h of [440,746]){
+  const floor=h*.835;
+  const flat=camera(1000,h,floor,0),air=camera(1000,h,floor,1);
+  assert.deepEqual(flat.xy(-250,70,49),[250,floor-49]);
+  const [x,y]=air.xy(0,0);
+  const vectors=[[100,0,0],[0,100,0],[0,0,100]].map(v=>{
+    const [a,b]=air.xy(...v);return [a-x,b-y];
+  });
+  for(const v of vectors)assert(Math.abs(Math.hypot(...v)-Math.hypot(...vectors[0]))<1e-6);
+  assert(Math.abs(Math.atan2(vectors[0][1],vectors[0][0])+Math.PI/6)<1e-6);
+}
+
+const zones=new Set(),seen=new Set(),steps=[],traces=[],passes=[];
+let start,previous,arriving;
 const count=(group,type)=>group.filter(e=>e.type===type).length;
 for(let i=0;i<12000&&!s.cinematic.playing;i++){
   s.incrementFrameCount();updateEnemies();updateLightning();
@@ -51,15 +67,48 @@ for(let i=0;i<12000&&!s.cinematic.playing;i++){
     if(e.patrol&&e.type==='triangle')assert(e.speed>1.5);
     if(e.escort)assert(e.maxHealth>=20);
     if(e.emplacement&&e.flightX!=null)assert(Number.isFinite(e.flightY));
-    if(!e.moonUnit&&i%113===100)s.damageEnemy(e,1e6);
+    if(!e.moonUnit&&!z.crossing&&!z.base&&i%113===100)s.damageEnemy(e,1e6);
+  }
+  if(z.crossing){
+    const q=z.crossing;
+    assert(!z.base&&r.pending[0].group.flight===11);
+    if(q.tick===1){
+      passes.push([q.from?.index??null,q.to?.index??null]);
+      start=previous=z.across;
+      if(q.from)assert(q.from.rubble.length>0&&q.from.units.every(e=>e.health<=0));
+    }
+    assert(z.across>=previous&&q.tilt>=0&&q.tilt<=1);
+    previous=z.across;
+    if(q.tick===q.duration/2){
+      assert.equal(q.tilt,1);
+      assert(Math.abs(z.across-start-canvas.width*sectorSpacing/2)<1e-6);
+    }
+    if(q.to){
+      assert(!q.to.units.some(e=>e.emplacement&&s.enemies.includes(e)),'no premature targets');
+      arriving=q.to;
+    }
+    if(q.tick===q.duration){
+      assert.equal(q.tilt,0);
+      assert(Math.abs(z.across-start-canvas.width*sectorSpacing)<1e-6);
+    }
   }
   if(z.base){
     const b=z.base,t=b.age;
     assert(z.high===1&&z.side===1);
     assert.equal(r.pending[0].group.flight,11);
     if(t===1){
+      assert.equal(b,arriving);
       steps.push(b.index);
       const n=type=>count(b.units,type);
+      for(const type of ['red-square','triangle']){
+        const e=b.units.find(u=>u.type===type);
+        assert(e&&s.enemies.includes(e)&&e.entry?.across&&!e.boss&&!e.moonUnit);
+        assert(e.speed>1.5&&e.health>30);
+      }
+      for(const e of b.units.filter(e=>e.emplacement)){
+        assert(s.enemies.includes(e)&&e.x>0&&e.x<canvas.width&&!e.shift);
+        if(e.type!=='tank')assert.equal(e.flightX,0);
+      }
       switch(b.index){
         case 0: assert(n('generator')===2&&n('launcher')&&n('tank'));break;
         case 1: assert(n('supply')&&n('magazine')&&n('ace')===5);break;
@@ -68,22 +117,25 @@ for(let i=0;i<12000&&!s.cinematic.playing;i++){
         case 4: assert(b.units.find(e=>e.type==='hq').pilot==='Owen'&&n('mega')===2&&n('cannon')>2&&n('launcher')>1);break;
       }
     }
+    if(t===60)assert(b.units.filter(e=>!e.moonUnit).every(e=>!e.entry));
     if(b.index===1&&t===108)assert(s.lightning.filter(e=>e.art==='laser').length>=5);
     if(b.index===2&&t===96)assert(b.launches===1&&count(b.units,'fighter')===1);
     if(b.index===4&&s.lightning.some(e=>e.art==='ion'&&e.damage>=30))seen.add('heavy shot');
     if(t===216){
-      for(const e of b.units.slice(1))s.damageEnemy(e,1e6);
-      traces.push(b.units[0]);
+      const last=b.index===0?b.units.find(e=>e.type==='triangle'):b.units[0];
+      for(const e of b.units)if(e!==last)s.damageEnemy(e,1e6);
+      traces.push(last);
     }
     if(t===245){
-      assert(!b.breach&&b.units[0].health>0,'last target still holds the route');
-      s.damageEnemy(b.units[0],1e6);
+      assert(!z.crossing&&traces.at(-1).health>0,'last target still holds the route');
+      s.damageEnemy(traces.at(-1),1e6);
     }
   }
   tryAdvanceWave();
 }
 assert.deepEqual([...zones],[0,1,2,3,4,5,6,7]);
 assert.deepEqual(steps,[0,1,2,3,4]);assert(traces.every(e=>e.health<=0));
+assert.deepEqual(passes,[[null,0],[0,1],[1,2],[2,3],[3,4],[4,null]]);
 for(const k of ['well','horizontal','ascent','heavy shot','tank','cannon','outpost','launcher','reflector','triangle','red-square'])assert(seen.has(k),k);
 assert(s.cinematic.playing&&z.cleared&&z.dark===1);
 for(let i=1;i<=352;i++){
@@ -156,4 +208,4 @@ const second=r.moon.battle;second.carrier.health=0;
 for(let i=0;i<600;i++)prismTurn(second,assert.fail);
 assert(!second.beacons.length&&!second.prism&&!second.launched);
 assert.equal(toothLock(),second.tooth);
-console.log('Lunar route, five locked sections, Jackie, Tooth, formation, chaff and handoff passed');
+console.log('Lunar route, six flyovers, five guarded sections, Jackie, Tooth, chaff and handoff passed');

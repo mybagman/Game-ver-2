@@ -719,7 +719,8 @@ export function status(ctx,w,h) {
     for(let i=1;i<=4;i++)ctx.fillRect(w/2-155+77.5*i-3,82,3,6);
   }
   ctx.fillStyle='#ffd374';
-  if(r.moon?.base)ctx.fillText('MOON COMMAND CENTRE   /   '+(r.moon.base.index+1)+' OF 5',w/2,78,306);
+  const site=r.moon?.base||r.moon?.crossing?.to;
+  if(site)ctx.fillText('MOON COMMAND CENTRE   /   '+(site.index+1)+' OF 5',w/2,78,306);
   else ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'UPGRADES':(touch.enabled?'':'Q ')+orderName())+'  /  '+(r.hard?'HARD':'STANDARD'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pair?.page.id===0&&r.pair.pilot.health>0){

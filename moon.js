@@ -3,6 +3,8 @@
 import * as s from './state.js';
 import {jammed,lockTarget,lost} from './subterfuge.js';
 import {sfx} from './sound.js';
+import {spawnRedSquares,spawnTriangles} from './utils.js';
+import {enterFlight} from './stages.js';
 import {prismTurn,salvo} from './prism.js';
 
 export const commandFlight=11;
@@ -22,7 +24,11 @@ const alive=e=>e.health>0&&s.enemies.includes(e);
 export function moonRoute(){
   return {tick:0,down:0,across:0,side:0,dark:0,high:0,zone:0,
     wells:[],nextWell:52,pull:0,ground:[],nextPost:0,post:0,
-    base:null,cleared:false,battle:null};
+    base:null,crossing:null,cleared:false,battle:null};
+}
+export function lunarPatrol(e){
+  e.health=Math.round(e.health*1.15);
+  e.speed*=1.10;
 }
 export function terrain(p){
   const side=ease((p-.11)/.15)*(1-ease((p-.635)/.14));
@@ -35,8 +41,12 @@ function radio(name,text,frames=158){
   s.run.radio=name+'   /   '+text;s.run.radioUntil=s.frameCount+frames;
 }
 export function moonLabel(z){
+  if(z.crossing){
+    const next=z.crossing.to;
+    return next?'INBOUND   /   '+sectors[next.index].toUpperCase():'BASE CLEAR   /   ASCEND';
+  }
   const b=z.base;
-  if(b)return sectors[b.index].toUpperCase()+'   /   '+(b.breach?'CLEAR':b.units.filter(alive).length+' LEFT');
+  if(b)return sectors[b.index].toUpperCase()+'   /   '+b.units.filter(alive).length+' LEFT';
   return z.pull>.12?'MASCON   /   THRUST UP':regions[z.zone].toUpperCase();
 }
 
@@ -56,7 +66,7 @@ export function moonMotion(p,x,y){
   z.pull=burn?0:Math.min(2.35,pull);
   p.vx=r.glideX;p.vy=r.glideY+z.pull;
   p.x=x+p.vx;p.y=y+p.vy;
-  if(z.side>.01&&!input)p.targetRotation=(z.side-1)*Math.PI/2;
+  if(z.side>.01&&!input)p.targetRotation=(z.side-1)*Math.PI/2-(z.crossing?.tilt||0)*Math.PI/6;
   if(p.x<p.size/2||p.x>w-p.size/2)r.glideX=0;
   if(p.y<p.size/2||p.y>Math.min(h,floorAt(z,h))-p.size/2)r.glideY=0;
 }
@@ -75,13 +85,17 @@ const specs={
   generator:[78,340],supply:[84,236],magazine:[78,245],dock:[102,380],radar:[74,300],
   hq:[134,1350],mega:[80,335],ace:[43,215],fighter:[32,54]
 };
-function make(type,x,y,slot=0){
+function unit(type,x,y,slot=0){
   const [size,hp]=specs[type],boss=['generator','supply','magazine','radar','dock','hq','mega','ace'].includes(type);
   const e={x,y,size,type,moonUnit:true,boss,slot,level:1,age:0,health:hp,maxHealth:hp,
     heading:-Math.PI*.75,emplacement:!['ace','fighter'].includes(type)};
   if(type==='hq')e.pilot='Owen';
   if(type==='generator')Object.assign(e,{shieldActive:true,shieldHealth:120});
   if(type==='tank'||type==='mega')e.armored=true;
+  return e;
+}
+function make(type,x,y,slot=0){
+  const e=unit(type,x,y,slot);
   s.pushEnemy(e);
   return e;
 }
@@ -136,45 +150,95 @@ const layouts=[
    ['cannon',.6,0],['cannon',.91,0],['launcher',.18,0],['launcher',.82,0]]
 ];
 const callsigns=['Falcon','Pike','Finch','Merlin','Kite'];
-function openSector(z,index){
-  const b=z.base={index,age:0,units:[],rubble:[],offset:1,nextLaunch:95,launches:0};
+// Draw the destination from a distance, outside targeting and collision
+// lists. The same emplacements become live when the camera levels off.
+function sector(index){
+  const units=layouts[index].map(([type,u,tier],slot)=>
+    Object.assign(unit(type,0,0,slot),{u,tier}));
+  return {index,age:0,units,rubble:[],nextLaunch:95,launches:0};
+}
+function place(e,w,h,t){
+  e.x=e.u*w+(e.type==='tank'?Math.sin(t*.022+e.slot*3)*w*.045:0);
+  e.y=floorAt(s.run.moon,h)-e.size*.42-e.tier*h*.106;
+}
+function openSector(z,b){
+  const {index}=b;
+  z.base=b;
   const {width:w,height:h}=s.canvas;
-  for(const [slot,[type,u,tier]] of layouts[index].entries()){
-    const e=make(type,(u+1)*w,h*.8,slot);
-    Object.assign(e,{u,tier,shift:1});b.units.push(e);
-  }
+  for(const e of b.units)if(e.emplacement){place(e,w,h,0);s.pushEnemy(e);}
   if(index===1||index===3){
     for(let i=0;i<(index===1?5:3);i++){
       const e=make(index===1?'ace':'fighter',w+34+i*37,h*.26,i);
       if(index===1)e.pilot=callsigns[i];
-      e.shift=1;b.units.push(e);
+      b.units.push(e);
     }
   }
   s.run.until=0;
-  radio(index===4?'Owen':'GLITCH',instructions[index],148);
   sfx(index===4?'intercept':'launch');
 }
 
-// Called by the flight scheduler until all five sections are rubble.
+// An ordinary rammer and gunship fly in over every site. They retain
+// the same attack patterns and stats as their counterparts in orbit.
+function scramble(b){
+  const {width:w,height:h}=s.canvas;
+  for(const [slot,spawn] of [spawnRedSquares,spawnTriangles].entries()){
+    spawn(1);
+    const e=s.enemies.at(-1);
+    lunarPatrol(e);
+    e.mentor=s.run.chapter;
+    enterFlight(e,{shape:b.index%2?1:0,slot,total:2,sidePass:true},w,h,5);
+    b.units.push(e);
+  }
+}
+
+export const sectorSpacing=1.82; // sector centres in screen widths
+function depart(z,from,to){
+  z.base=null;
+  z.crossing={from,to,tick:0,duration:from&&to?186:154,tilt:0,travel:0};
+  s.run.until=0;
+}
+function cross(z,w,h){
+  const q=z.crossing,f=++q.tick/q.duration;
+  q.tilt=ease(f/.34)*ease((1-f)/.34);
+  const travel=ease((f-.07)/.86);
+  z.across+=w*sectorSpacing*(travel-q.travel);
+  q.travel=travel;
+  if(q.to){
+    if(q.tick===20){
+      const i=q.to.index;
+      radio(i===4?'Owen':'GLITCH',instructions[i],q.duration-32);
+    }
+    for(const e of q.to.units)if(e.emplacement)place(e,w,h,0);
+    if(q.tick===q.duration-25)scramble(q.to);
+  }
+}
+
+// Hold the flight scheduler throughout the approach, combat and departure.
 export function commandPass(){
   const z=s.run.moon;
   if(z.cleared)return false;
+  if(z.crossing){
+    const q=z.crossing;
+    if(q.tick<q.duration)return true;
+    z.crossing=null;
+    if(q.to){openSector(z,q.to);return true;}
+    z.cleared=true;
+    radio('GLITCH','Owen’s guns are down. Climb back to orbit.');
+    return false;
+  }
   if(!z.base){
     if(s.enemies.some(e=>e.health>0))return true;
-    openSector(z,0);return true;
+    depart(z,null,sector(0));return true;
   }
   const b=z.base;
   if(b.units.some(alive))return true;
-  if(!b.breach){
-    b.breach=b.age;s.addScore(b.index===4?300:100);
-    sfx('rupture');s.clearLightning();
-    if(b.index===4)radio('Owen','Jackie, we’ve lost Moon Command.',74);
-  }
-  if(b.age-b.breach<74)return true;
-  if(b.index<4){openSector(z,b.index+1);return true;}
-  z.cleared=true;z.base=null;
-  radio('GLITCH','Owen’s guns are down. Climb back to orbit.');
-  return false;
+  const last=b.index===sectors.length-1;
+  b.rubble=b.units.filter(e=>e.emplacement);
+  s.addScore(last?300:100);
+  sfx('rupture');s.clearLightning();
+  if(last)radio('Owen','Jackie, we’ve lost Moon Command.',108);
+  depart(z,b,last?null:sector(b.index+1));
+  return true;
 }
 function move(e,x,y,max=4.6){
   const dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);
@@ -204,15 +268,11 @@ function wing(b,e,w,h){
     if(!lost(e)&&++e.age%128===61)salvo(e,2,.2,5.4,7,'laser');
   }
 }
-function baseTurn(z,b,w,h){
+function baseTurn(b,w,h){
   const t=++b.age;
-  b.offset=1-ease(t/66)-(b.breach?ease((t-b.breach-14)/60):0);
   for(const e of b.units){
+    if(!e.moonUnit)continue; // Ordinary pilots are steered by fleet.fly.
     const x=e.x,y=e.y;
-    if(e.emplacement){
-      e.x=(e.u+b.offset)*w+(e.type==='tank'?Math.sin(t*.022+e.slot*3)*w*.045:0);
-      e.y=floorAt(z,h)-e.size*.42-e.tier*h*.106;
-    }
     if(!alive(e)){
       if(!e.ruin){
         e.ruin=true;
@@ -221,9 +281,11 @@ function baseTurn(z,b,w,h){
       }
       continue;
     }
-    e.shift=t<60?1:0;
     if(!e.emplacement)wing(b,e,w,h);
-    else if(!e.shift)fireGround(e);
+    else{
+      place(e,w,h,t);
+      if(t>32)fireGround(e);
+    }
     e.flightX=e.x-x;e.flightY=e.y-y;
   }
   if(b.index===2&&t>=b.nextLaunch&&b.launches<8){
@@ -240,16 +302,17 @@ export function moonTurn(hurt){
   z.tick++;
   Object.assign(z,terrain(p));
   z.down+=1.65*(1-z.side);
-  z.across+=z.side*(z.base&&!z.base.breach ? .08 : 1.7);
+  if(!z.crossing)z.across+=z.side*(z.base ? .08 : 1.7);
   const zone=[.21,.31,.405,.505,.66,.78,.93].filter(v=>p>=v).length;
   if(zone!==z.zone){
     z.zone=zone;
-    if(!z.base){r.notice=regions[zone].toUpperCase();r.until=s.frameCount+100;}
+    if(!z.base&&!z.crossing){r.notice=regions[zone].toUpperCase();r.until=s.frameCount+100;}
   }
   if(z.battle){prismTurn(z.battle,hurt);return;}
   orbit(z,p,w,h);
-  if(!z.base)posts(z,p,w,h);
-  else baseTurn(z,z.base,w,h);
+  if(z.crossing)cross(z,w,h);
+  else if(!z.base)posts(z,p,w,h);
+  else baseTurn(z.base,w,h);
   // Keep the flight plane and incoming patrols above solid terrain.
   if(z.side>.50){
     const floor=floorAt(z,h);
