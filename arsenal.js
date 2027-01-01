@@ -1,5 +1,5 @@
 import {energyPower} from './tesla.js';
-import {drawSpring} from './drawing/bullets.js';
+import {drawSpring,drawBuoy} from './drawing/bullets.js';
 import * as s from './state.js';
 import {sfx} from './sound.js';
 
@@ -237,7 +237,14 @@ function lightning(c,p,tip,t){
   c.restore();
 }
 export function drawArsenal(c,k,p,t,arc,hud=true){
-  if(k.arcBeam&&t-k.arcBeam.at<=9)lightning(c,p,k.arcBeam,t);
+  for(const q of k.rods||[]){
+    drawBuoy(c,q);
+    if(t-q.returnAt<17)for(const tip of q.returnArcs)lightning(c,q,tip,t);
+  }
+  if(k.arcBeam&&t-k.arcBeam.at<=9){
+    lightning(c,p,k.arcBeam,t);
+    for(const tip of k.arcBeam.rays||[])lightning(c,k.arcBeam,tip,t);
+  }
   if(k.link?.health>0){
     const q=k.link;
     c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);

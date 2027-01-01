@@ -1,3 +1,4 @@
+import {goliathFlyby} from './drawing/nightShips.js';
 import {jackieFlyby} from './drawing/prism.js';
 import {operatorFace} from './drawing/graveyard.js';
 import {lunarFace} from './drawing/lunar.js';
@@ -9,7 +10,7 @@ export const pages=[
 ['Spacecraft Graveyard','Kharn','Claw','Crusher','We are entering a ship graveyard. Watch out for floating debris.','I know every inch of this wreck.','Keep clear of Claw. Break the plates between throws.','Beneath the armour we find a lifeboat beacon. Dock Nine.'],
 ['Journey through the Asteroid','Lang','Smoke screen','Ghost wing','Lang trained these pirates to hate AI. They fly by hand, in formation.','I am unrelenting.','Destroy both blue clones to break Lang’s protection.','Get my people out. Leave me the sky.'],
 ['The Dark Side of the Moon','Jackie','Tooth','Prism cannon','We cleared the pirates. Lunar mascons will pull us down. Thrust up to escape.','Three lights. One shot. Nowhere to hide.','Homing locks onto Tooth. Dodge after the third beacon lights.','We found Jackie’s flight recorder. Elias lost his daughter at Dock Nine.'],
-['Black box','Jules Aran','Spool earring','Playback','We intercept the order to seal the dock. The signature is missing.','I learnt every voice on that tape. Even yours.','The second burst repeats the first aim. Keep moving.','My own voice comes back. I was begging them to open it.'],
+['Fire in the Night Sky','Goliath','Raptor','Quad barrage','Jackie’s hideout holds Elias’s plans. He used the Moon to ambush the Federation.','One bridge. One ship. How many will you sacrifice to save it?','Goliath is in Elias’s inner circle. Break the shield destroyers. Watch the bird.','The Earth Federation is still fighting. We follow Elias through the breach.'],
 ['Borrowed faces','Asha Noor','Echo Prism','Triplicate','Three identical ships answer our hail in one voice.','This prism remembers Mum. Can your mask do that?','Shoot the solid prism among the echoes.','Two faces fade. Asha transmits a family photo.'],
 ['The ferryman','Tane Vale','Tide Compass','Tidal gap','A tugboat captain steers the gun line like a river.','I taught my sister to sail here. Turn back.','Follow the moving green gap.','His sister commands Vesper. He asks us to spare her.'],
 ['Signal fever','Liv Soto','Choir pin','Resonance','Elias repeats one order. Even the breath between words is identical.','I sang in his choir. I know a false note.','Cut inside the expanding double chorus.','Liv hears the loop too. She gives us a launch code.'],
@@ -264,6 +265,7 @@ export function cutIn(c,w,h,page,t){
   const k=1+.04*Math.sin(t*.043);c.scale(k,k);
   if(id===4)langFlyby(c,t);
   else if(id===5)jackieFlyby(c,t);
+  else if(id===6)goliathFlyby(c,t);
   else heirloom(c,page,t);
   c.restore();
   shape(c,'#fff9dc',579,0,591,0,439,441,427,441);

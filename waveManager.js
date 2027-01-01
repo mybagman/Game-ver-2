@@ -1,3 +1,4 @@
+import {nightRun,deployGoliath} from './night.js';
 import {moonRoute,commandFlight,commandPass,lunarPatrol} from './moon.js';
 import {deployJackie} from './prism.js';
 import {belt,disciplePass,chamber,deployLang} from './asteroid.js';
@@ -86,6 +87,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   state.filterPowerUps(p=>p.type!=='combat');
   r.belt=waveIndex===4?belt():null;
   r.moon=waveIndex===5?moonRoute():null;
+  r.night=waveIndex===6?nightRun():null;
   r.impactReady=0;r.yard=waveIndex===3?{tick:0,scrap:[],energy:0}:null;
   r.arrival=null;r.trio=null;r.empUntil=0;r.surgeReady=0;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);
@@ -103,7 +105,8 @@ export function spawnWave(waveIndex,withArrival=false) {
     const elite=state.enemies.at(-1);
     Object.assign(elite,{mentor:r.chapter,elite:true,health:180,speed:2.25,size:45});
   }
-  const plan=planStage(waveIndex,waveData);
+  // Stage seven sends squadrons from its live defence clock.
+  const plan=r.night?{commands:[],length:1,schedule:[]}:planStage(waveIndex,waveData);
   r.commandGroups=plan.commands;
   r.scrollStart=state.frameCount;
   r.stageStart=state.frameCount+openStage(r.chapter);
@@ -138,6 +141,7 @@ function launchDuel(){
   // Lang flies alone. His projections are produced during the fight.
   if(r.belt){deployLang();return;}
   if(r.moon){deployJackie();return;}
+  if(r.night){deployGoliath();return;}
   let officer;
   if([7,8].includes(page.id))officer=spawnAce(page.id);
   else if(!r.commandGroups.length)officer=deployPilot(page);
@@ -246,6 +250,7 @@ function missionTick(){
     }
     state.filterEnemies(e=>e.health>0);
   }
+  if(r.night)return r.night.phase!=='ready'&&!r.night.finished;
   if(!r.pending.length)return false;
   if(r.visitor){
     visit(r.visitor,applyPlayerDamage);

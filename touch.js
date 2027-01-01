@@ -126,7 +126,7 @@ export function aim(){
         const lead=Math.min(16,Math.sqrt(d)/(s.run.kit?.id===1?18:10+2*s.run.velocity));
         x+=(e.flockX||0)*lead;y+=(e.flockY||0)*lead;
       }
-      if((e.raider||e.moonUnit)&&e.flightX!=null){
+      if((e.raider||e.moonUnit||e.nightUnit)&&e.flightX!=null){
         const lead=Math.min(24,Math.sqrt(d)/(s.run.kit?.id===1?18:10+2*s.run.velocity));
         x+=lead*Math.max(-5,Math.min(5,e.flightX));
         y+=lead*Math.max(-5,Math.min(5,e.flightY));
@@ -139,7 +139,7 @@ export function aim(){
       }
       // Break off to handle a close fighter, but don't let a stream of
       // distant replacements pull every shot off Jackie and the cruisers.
-      const priority=(e.carrierGroup&&!e.boss||e.deployed&&e.moonUnit)&&d>150**2?d*3:d;
+      const priority=e.ordnance&&s.run.night?.point?d*.26:(e.carrierGroup&&!e.boss||e.deployed&&e.moonUnit)&&d>150**2?d*3:d;
       if(priority<dist){best={x,y};dist=priority;}
     }
   }
@@ -352,7 +352,7 @@ export function touchFrame(){
   action.disabled=r.kit?.id===1&&!canOvercharge(r.kit,s.frameCount);
   action.classList.toggle('ready',!!specialText&&!action.disabled);
   action.classList.toggle('cool',action.disabled&&!s.overcharging());
-  setHidden('boost',!p.speedLevel);
+  setHidden('boost',!p.speedLevel&&s.run.night?.phase!=='skim');
   el('boost').classList.toggle('cool',p.boostCooldown>0||p.boostMeter<12||p.ramMode||p.dashing||p.voltronMode||s.waveTransition);
   setHidden('firestorm',!s.run.boosts?.[4]);
   const storm=el('firestorm'),disabled=!active(4);

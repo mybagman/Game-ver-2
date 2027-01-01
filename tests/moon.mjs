@@ -251,7 +251,7 @@ updateEnemies();tryAdvanceWave();
 assert(b.finished&&!b.wing.length);
 assert.equal(r.page,'travel');assert.equal(r.travel.next.id,6);
 r.page=null;r.travel.advance();
-assert.equal(s.wave,6);assert.equal(r.moon,null);assert.equal(r.chapter.name,'Jules Aran');
+assert.equal(s.wave,6);assert.equal(r.moon,null);assert.equal(r.chapter.name,'Goliath');
 
 // Even a first-frame kill has to fly the entire route. Tooth fights on
 // without a prism. Surviving escorts need to be dealt with after the wreck.

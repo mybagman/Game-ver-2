@@ -79,7 +79,7 @@ export function setupInputHandlers() {
     const moving=touch.move || state.keys.w || state.keys.a || state.keys.s || state.keys.d;
     if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
     if(key==='b'){
-      if(p.speedLevel && moving && !p.boostCooldown && !p.ramMode && !p.dashing &&
+      if((p.speedLevel||state.run.night?.phase==='skim') && moving && !p.boostCooldown && !p.ramMode && !p.dashing &&
           !p.voltronMode && !state.waveTransition && p.boostMeter>=BOOST_COST){
         p.boosting=true;p.boostTimer=24;p.boostCooldown=120;
         p.boostMeter-=BOOST_COST;

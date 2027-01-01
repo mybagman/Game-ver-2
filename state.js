@@ -882,7 +882,7 @@ function resolveDamage(e,amount,shot,weapon){
   const pierce=bypassesShield(weapon),energy=weapon==='energy';
   // A deployed cruiser screen spends the same pool whether the
   // incoming round strikes the cruiser or the carrier behind it.
-  if(e.screen&&!pierce&&e===run.moon?.battle?.carrier){
+  if(e.screen&&!pierce&&(e===run.moon?.battle?.carrier||e===run.night?.goliath)){
     const guard=e.screen.find(q=>q.health>0&&q.cover&&q.shieldActive&&q.shieldHealth>0);
     if(guard){
       const hit=drainShield(guard,'shieldHealth',amount,weapon);

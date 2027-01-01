@@ -1,3 +1,4 @@
+import {divertArc,splitArc} from './conduits.js';
 import {hitChaff} from './prism.js';
 import {rockHit,guideRocket} from './asteroid.js';
 import {damageType,drainShield,bypassesShield,shieldCost} from './shields.js';
@@ -151,7 +152,7 @@ function createSparkEffect(x, y, count = 6) {
 
 // Helper function to apply knockback from repulsor bullets
 function applyKnockback(entity, bullet, force = 8) {
-  if (!bullet.repulsor || entity.moonUnit || entity.raider || entity.servo || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
+  if (!bullet.repulsor || entity.rigid || entity.moonUnit || entity.raider || entity.servo || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
   
   const dx = entity.x - bullet.x;
   const dy = entity.y - bullet.y;
@@ -301,12 +302,24 @@ export function checkBulletCollisions() {
   for (let bi = state.bullets.length-1; bi >= 0; bi--) {
     const b = state.bullets[bi];
     if(!b.arc){checkStep(b,bi);continue;}
+    traceArc(b,bi,divertArc(b));
+  }
+  function traceArc(b,bi,relay){
     // Trace short segments in one simulation tick. Each segment uses the
     // ordinary hit order, including mirrors, cover, wards and pierced targets.
     const {width,height}=state.canvas;
     const steps=Math.ceil(Math.hypot(width,height)/9)+1;
     for(let j=0;j<steps&&state.bullets[bi]===b;j++){
-      if(!beamStep(b,1))break;
+      if(!beamStep(b,1)||b.pathLength>b.maxRange)break;
+      if(relay&&Math.hypot(b.x-relay.q.x,b.y-relay.q.y)<=9){
+        b.arc.x=relay.q.x;b.arc.y=relay.q.y;
+        state.bullets.splice(bi,1);
+        for(const branch of splitArc(b,relay)){
+          const index=state.bullets.push(branch)-1;
+          traceArc(branch,index,null);
+        }
+        return;
+      }
       b.x+=b.dx;b.y+=b.dy;
       if(b.x<0||b.x>width||b.y<0||b.y>height||!denial(b))break;
       checkStep(b,bi);

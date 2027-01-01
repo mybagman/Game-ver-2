@@ -1,3 +1,4 @@
+import {nightLabel} from './night.js';
 import {calculateRegionTransparency} from './drawing/UI.js';
 import {moonLabel} from './moon.js';
 import {tiers,lore,effects,seconds} from './ultimate.js';
@@ -705,7 +706,7 @@ export function status(ctx,w,h) {
     ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,87,310,20);
     ctx.fillStyle=r.chapter.color;
     if(!r.notice||s.frameCount>=r.until){
-      let label=r.moon?moonLabel(r.moon):'DISCIPLES OF '+r.chapter.name.toUpperCase();
+      let label=r.night?nightLabel(r.night):r.moon?moonLabel(r.moon):'DISCIPLES OF '+r.chapter.name.toUpperCase();
       if(s.wave===2){
         const distance=Math.round(100+383900*r.progress);
         const zone=distance<2000?'LOW EARTH ORBIT':'CISLUNAR';

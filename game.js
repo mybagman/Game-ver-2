@@ -1,3 +1,5 @@
+import {nightSky} from './drawing/fireline.js';
+import {nightFire,nightStatus} from './drawing/nightShips.js';
 import {beams} from './drawing/owen.js';
 import {moonSky} from './drawing/moon.js';
 import {prismEffects,carrierStatus} from './drawing/prism.js';
@@ -242,6 +244,7 @@ export function gameLoop(now) {
     insignia(state.ctx);
     targets(state.ctx,state.canvas.width,state.canvas.height);
     status(state.ctx,state.canvas.width,state.canvas.height);
+    if(state.run.night)nightStatus(state.ctx,state.run.night);
     if(state.run.moon?.battle)carrierStatus(state.ctx,state.canvas.width,state.run.moon.battle);
     if(state.run.pair?.spiral)spiralBanner(state.ctx,state.run.pair.spiral);
     // Keep the fighter above boss tags, linked AI and radio captions on phones.
@@ -290,7 +293,8 @@ export function renderFrame(hud=true) {
   const squad=run.squad;
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
   const chase=run.pair?.page.id===0?run.pair.chase:0;
-  if(run.moon)moonSky(ctx,canvas.width,canvas.height,run);
+  if(run.night)nightSky(ctx,canvas.width,canvas.height,run.night);
+  else if(run.moon)moonSky(ctx,canvas.width,canvas.height,run);
   else if(run.belt)asteroidSky(ctx,run.belt,canvas.width,canvas.height);
   else if(!chase||chase<260)
     scroll(ctx,canvas.width,canvas.height,wave,frameCount-(run.scrollStart??0),run.progress||0,storm,run.pair?.clock,run.trio&&!run.trio.returned&&!run.trio.done?run.trio.tick:0,run.scenery);
@@ -320,6 +324,7 @@ export function renderFrame(hud=true) {
   if (typeof drawEnemies === 'function') {
     try { drawEnemies(state.enemies,hud); } catch (e) {}
   }
+  if(run.night)nightFire(ctx,run.night);
   if(run.moon?.base?.command)beams(ctx,run.moon.base.command);
   if (typeof drawDropship === 'function' && Array.isArray(state.mechs)) {
     try {

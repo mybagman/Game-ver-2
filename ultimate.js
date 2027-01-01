@@ -1,3 +1,4 @@
+import {siegeRam,drawLines,ramProw} from './siegeRam.js';
 import {saturation,startBattery,extendBattery} from './ordnance.js';
 import {drawGunship} from './drawing/gunship.js';
 import * as s from './state.js';
@@ -13,7 +14,7 @@ export const lore=[
 export const effects=[
   ['Saturation • heavy broadsides and rockets','Fast Attack • broadsides, speed and mines','Autonomous Ghost • broadsides and turret pods'],
   ['Capacitor wings','Twin piercing plasma arrays','Reactor core • piercing beams and plasma'],
-  ['Armoured sponsons','Fortress guns and shield pulses','Siege ram • impact shockwaves and armour'],
+  ['Armoured ram • drive through enemy hulls','Winch ram • reel in three enemies','Siege ram • five cables and impact shockwaves'],
   ['Phase blades','Mirrored crossfire and phasing','Phase echoes draw fire and crossfire'],
   ['Stock gun • build escorts and hunters from zero','Stock gun • build up to 24 auto-Hunt drones','Pilot Glitch • carrier launches missiles and bombers']
 ];
@@ -85,9 +86,7 @@ export function step(k,p,enemy,pulse){
       p.shieldHealth=Math.min(p.maxShieldHealth,p.shieldHealth+5*u.n);
       p.shieldActive=true;
     }
-    if(u.n===3&&enemy&&Math.hypot(p.x-enemy.x,p.y-enemy.y)<86+(enemy.size||0)/2&&t>=(u.impact||0)){
-      pulse(p,145,colors[2]);s.damageEnemy(enemy,92,'kinetic');u.impact=t+18;
-    }
+    siegeRam(k,p,u,pulse);
   }
   if(k.id===4&&u.n===3)carrierPass(u,p,enemy,t);
 }
@@ -167,7 +166,7 @@ export function hardware(c,id,n,t,u){
     if(!u&&n===3)drawWingman(c,0,[2,3,3,3,3],-83,-55,.70,t,-.3);
     return;
   }
-  if(id!==4){chassis(c,id,n,t,open);return;}
+  if(id!==4){chassis(c,id,n,t,open);if(id===2)ramProw(c,n,t,u);return;}
   if(n===3){
     if(!u)station(c,id,t,51);
     const f=u?clamp((u.age-20)/23):1;
@@ -202,6 +201,7 @@ export function foreground(c,k){
   const u=k?.ultimate;if(!u)return;
   c.save();
   if(k.id===0)drawBattery(c,u);
+  if(k.id===2)drawLines(c,u,s.player);
   for(const d of u.echoes||[]){
     c.globalAlpha=.46;c.save();c.translate(d.x,d.y);c.rotate(s.player.rotation+Math.PI/2);
     chassis(c,3,u.n,u.age,1);c.restore();

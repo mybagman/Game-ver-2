@@ -249,6 +249,24 @@ export function drawBuoy(c,m){
   shape(c,ink,-9,-1,-5,-14,5,-14,9,-1);
   shape(c,friendly?'#6de5ff':'#ffcb54',-7,-2,-3,-13,3,-13,7,-2);
   shape(c,ink,-4,-3,0,-11,4,-3);
+  if(m.conduit){
+    const lit=m.flash>state.frameCount;
+    shape(c,ink,-16,-2,16,-2,11,10,-11,10);
+    for(const d of [-1,0,1]){
+      c.save();c.translate(9*d,1);c.rotate(-d*.39);
+      const h=d?22:30;
+      c.fillStyle=ink;c.fillRect(-4,0,8,h);
+      c.fillStyle=lit?'#fff':'#a1e8ff';c.fillRect(-2,1,4,h);
+      for(let i=0;i<4;i++){
+        c.fillStyle=i%2?'#fff':'#b47cff';c.fillRect(-5,4+3*i,10,2);
+      }
+      shape(c,lit?'#fff':'#55d9ff',-4,h,0,h+7,4,h,0,h-5);
+      c.restore();
+    }
+    c.fillStyle=lit?'#fff':'#835bf4';c.fillRect(-14,-2,28,5);
+    beacon(c,6,ink);beacon(c,4,lit?'#fff':'#b77cff');
+    c.restore();return;
+  }
   // Five steel contact spikes around the lower shell.
   c.save();c.translate(0,6);c.rotate(-Math.PI/2);
   for(let i=-2;i<=2;i++){

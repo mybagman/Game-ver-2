@@ -5,7 +5,7 @@ export const waves = [
   { enemies: [{ type: "red-square", count: 3 }, { type: "triangle", count: 2 }, { type: "reflector", count: 1 }] },
   { theme: "asteroid", enemies: [{ type: "red-square", count: 5 }, { type: "triangle", count: 4 }, { type: "reflector", count: 1 }] },
   { theme: "far-side", enemies: [{ type: "red-square", count: 7 }, { type: "triangle", count: 6 }, { type: "reflector", count: 2 }] },
-  { enemies: [{ type: "reflector", count: 2 }, { type: "triangle", count: 5 }] },
+  { theme: "night-sky", enemies: [] },
   { tunnel: true, enemies: [{ type: "red-square", count: 5 }, { type: "triangle", count: 5 }, { type: "reflector", count: 1 }, { type: "mini-boss", count: 1 }] },
   { enemies: [{ type: "mini-boss", count: 3 }, { type: "boss", count: 1 }, { type: "triangle", count: 5 }, { type: "reflector", count: 1 }] },
   { tunnel: true, enemies: [{ type: "triangle", count: 8 }, { type: "reflector", count: 3 }] },

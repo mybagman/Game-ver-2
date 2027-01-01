@@ -589,6 +589,15 @@ export function sfx(id,index=0) {
       fx('noise',0,0,.18,.105,.05);
       break;
     }
+    case 'cheer':{
+      // Overlapping crowd shouts on the destroyer's narrow-band radio.
+      for(let i=0;i<24;i++){
+        const start=t+.47*(i%3)+.063*Math.sin(i*2.2),f=195+(97*i)%284;
+        voice(effects,'triangle',f,f*(1.35+.27*Math.cos(i)),Math.max(t,start),.48+(i%5)*.074,.04);
+        voice(effects,'noise',0,0,Math.max(t,start)+.02,.23,.023);
+      }
+      break;
+    }
     case 'comms':fx('noise',0,0,.13,.12);fx('sine',690,1370,.09,.17);break;
     case 'laugh':cackle(t);break;
     case 'missile':fx('noise',0,0,.52,.23);fx('triangle',1200,85,.63,.23);break;

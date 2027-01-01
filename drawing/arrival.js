@@ -1,3 +1,4 @@
+import {ambushPlan} from './fireline.js';
 import * as s from '../state.js';
 import {sfx,dialogue} from '../sound.js';
 import {shape,mask} from './ronin.js';
@@ -16,7 +17,7 @@ function origin(id){
 }
 export function prepareArrival(id){
   const {width:w,height:h}=s.canvas;
-  const side=id>=11;
+  const side=id===6||id>=11;
   Object.assign(s.player,{x:w*(side ? .21 : .5),y:h*(side ? .5 : .68),rotation:side?0:-Math.PI/2});
   Object.assign(s.goldStar,{x:w*(side ? .17 : .39),y:h*(side ? .34 : .71)});
   s.run.arrival={tick:0,origin:origin(id)};
@@ -85,7 +86,7 @@ function dock(c,type,t){
 }
 export function arrival(c,w,h,zoom){
   const r=s.run,a=r.arrival,t=a.tick++,k=Math.min(w/960,h/540);
-  const u=ease((t-30)/63),settle=ease((t-86)/55),side=s.wave>=11;
+  const u=ease((t-30)/63),settle=ease((t-86)/55),side=s.wave===6||s.wave>=11;
   if(t===1)sfx('switch');
   if(t===34)sfx('launch');
   if(t===76)sfx('boost');
@@ -122,6 +123,7 @@ export function arrival(c,w,h,zoom){
     if(s.goldStar.alive)mask(c,mx,my,mix(15+95*u,s.goldStar.size/k,settle),true);
   }
   c.restore();
+  if(s.wave===6)ambushPlan(c,w,h,t);
   if(t>=141){
     r.arrival=null;
     if(r.chapter.id===3)dialogue('GLITCH',r.chapter.opening);

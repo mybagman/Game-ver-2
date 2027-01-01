@@ -1,3 +1,4 @@
+import {nightMotion} from './night.js';
 import {moonMotion} from './moon.js';
 import {toothLock,hitChaff} from './prism.js';
 import {steerMine,crossfire} from './ordnance.js';
@@ -109,15 +110,16 @@ export function updatePlayerMovement() {
     if (state.player.dashing) {
       speedMultiplier = getDashSpeedMultiplier(state.player.dashLevel || 1);
     } else if (state.player.boosting) {
-      speedMultiplier = BOOST_SPEED_MULTIPLIER + .25*(state.player.speedLevel-1);
+      speedMultiplier = BOOST_SPEED_MULTIPLIER + .25*Math.max(0,state.player.speedLevel-1);
     }
     
     if(state.player.voltronMode){
       const k=state.run.kit,n=k?.ultimate?.n||1;
-      speedMultiplier*=k?.id===0?[1,.72,1.4,1][n]:k?.id===4?[1,.75,1,1.25][n]:1.25;
+      speedMultiplier*=k?.id===0?[1,.72,1.4,1][n]:k?.id===4?[1,.75,1,1.25][n]:k?.id===2?1.55:1.25;
     }
     speedMultiplier *= slowMultiplier*mobility()*(state.run.kit?.id===2&&pilot.dashing?.85:1);
     
+    if(state.run.night)speedMultiplier*=1+.47*state.run.night.assist;
     const effectiveSpeed = state.player.speed * speedMultiplier * (touch.move?.speed ?? 1);
     
     state.player.x += normalizedDirX * effectiveSpeed;
@@ -146,6 +148,7 @@ export function updatePlayerMovement() {
     state.run.glideX*=.82;state.run.glideY*=.82;
   }
   if(towing)towStep();
+  else if(state.run.night)nightMotion(state.run.night,pilot);
   else if(state.run.moon)moonMotion(pilot,startX,startY);
   else if(state.wave===2||state.wave===3)drift(pilot,startX,startY);
   // Smoothly interpolate rotation towards target

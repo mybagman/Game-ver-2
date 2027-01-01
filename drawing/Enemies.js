@@ -1,3 +1,4 @@
+import {nightShip} from './nightShips.js';
 import {fleetCraft} from './prism.js';
 import {baseUnit} from './lunarBase.js';
 import {drawEscort,drawCaptain} from '../patrol.js';
@@ -19,6 +20,7 @@ export function drawEnemies(units=state.enemies,hud=true) {
   
   units.forEach(e => {
     if (!e || e.goody||e.drone||e.type==='battery'||e.type==='heirloom') return;
+    if(e.nightUnit){nightShip(state.ctx,e,hud);return;}
     if(e.moonUnit){
       if(e.carrierGroup)fleetCraft(state.ctx,e,hud);
       else baseUnit(state.ctx,e,hud);

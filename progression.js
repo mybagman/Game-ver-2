@@ -143,11 +143,12 @@ export function firestorm(){
     if(pair.reactor)pair.reactor.ray=null;
   }
   if(r.yard)Object.assign(r.yard,{chain:null,mist:null,blades:[]});
+  if(r.night){r.night.bombs=[];r.night.beams=[];}
   if(r.moon?.battle)Object.assign(r.moon.battle,{beacons:[],prism:null,chaff:[]});
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
       if(!(e.health>0&&e.x>=0&&e.x<=s.canvas.width&&e.y>=0&&e.y<=s.canvas.height)||e.flyby)continue;
-      const boss=(e.raider||e.moonUnit)&&e.boss||e===pair?.pilot||e===pair?.ai||e.page||e.stage||e.operator||e.lam||e.goody||e.rook||
+      const boss=(e.nightUnit||e.raider||e.moonUnit)&&e.boss||e===pair?.pilot||e===pair?.ai||e.page||e.stage||e.operator||e.lam||e.goody||e.rook||
         e.ace||e.servo||e.cores||/boss|diamond|core|heirloom|battery/.test(e.type);
       if(e.drone||e.woven)e.health=Math.max(1,Math.ceil(e.health/2));
       else if(boss)s.damageEnemy(e,(.05+.004*r.path.length)*(e.maxHealth||e.health));

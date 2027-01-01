@@ -1,3 +1,4 @@
+import {deployRods} from './conduits.js';
 import {calculateRegionTransparency} from './drawing/UI.js';
 import {auxiliaries,batteryStep,rearMine} from './ordnance.js';
 import {step,foreground} from './ultimate.js';
@@ -18,7 +19,7 @@ const laserCost=100/30;
 const kits=[
   ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Gunship broadsides'],
   ['Energy','Reactor',0,'Laser uses boost. Overcharge fires on empty for 3s.','Piercing beams and reactor bursts'],
-  ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Shield pulses and siege ram'],
+  ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Armoured ram and multiple winch cables'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Phase blades and decoy crossfire'],
   ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Stock gun. Build a new fleet from zero.']
 ];
@@ -48,7 +49,8 @@ const modules=[
     ['Wave width','Wider crescents and more wave shots.'],['Aura radius','+35px energy field radius per rank.'],
     ['Absorption','Grazing a shot restores charge.'],['EMP resistance','Reduces extra drain and EMP duration.'],
     ['Overcharger','Start at 75% power. Hits build fire rate. Split at 60% momentum. Damage resets it.',1],
-    ['Tether beam','Drain boost to lock on within 215px. Cover breaks the link.',1]
+    ['Tether beam','Drain boost to lock on within 215px. Cover breaks the link.',1],
+    ['Lightning conduits','Drop rods that split lightning into longer arcs.']
   ],[
     ['Reinforced hull','+25 hull and repair per rank.'],['Shield generators','+20 boost and shield capacity per rank.'],
     ['Chaff','Deflect incoming shells and aimed rounds.'],['Orbital armour','More hits per armour plate.'],
@@ -184,9 +186,11 @@ export function specialtyItems(){
       }));
   });
   modules[id].forEach(([title,desc,max=3],i)=>{
+    if(id===1&&i===10&&!k.mounts.some(m=>m.i===2))return;
     const rank=level(i);
     const next=Math.min(rank+1,max);
     const hint=id===3&&i===4?(2+next)+' shots • '+(1.5+(next-1)*.5)+'s lure • auto every '+(6-next)+'s':name+' • '+ai;
+    if(id===1&&i===10)desc='Auto-drop up to '+(next+1)+' rods. Fork lightning to '+(next+1)+' targets within '+(340+next*120)+'px.';
     if(id===0&&i===9)desc=['','Fire a forward rocket every 1.2s.','Fire twin rockets together.','Larger twin rockets with more damage and blast radius.'][next];
     list.push(row(title,desc,hint,lane,rank,max,rank<max?[20,35,55][rank]:undefined,()=>upgrade(id,i)));
   });
@@ -648,6 +652,7 @@ export function specialtyTick(){
     }
     if(online&&r.guard&&k.docked&&!p.voltronMode)coverFire();
   }else if(k.id===1){
+    deployRods(k,p,t);
     if(k.arcBeam&&(t-k.arcBeam.at>9||k.empty||r.empUntil>t||s.enteringBattle()))k.arcBeam=null;
     if(r.empUntil>t&&r.empUntil!==k.empEnd){
       const scale=1-.24*level(7);

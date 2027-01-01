@@ -13,7 +13,7 @@ const finalLines=[
   'Pawn… what’s my next move?', 'I can get way stronger.',
   'I did nothing of the sort!', 'Get my crew out of here.',
   'Look under the console.', 'Tooth… send them the recording.',
-  'That voice… you were there.', 'Remember us like this.',
+  'Elias… the fleet is still flying.', 'Remember us like this.',
   'Please. Spare my sister.', 'It’s a loop. Take the code.',
   'Abandon Vesper! All hands eject!', 'Watch the last pod!',
   'Follow those lights.', 'The convoy is under the sand.',
@@ -63,7 +63,7 @@ export function beginDefeat(watched){
     if(ai)effects.unshift(shot);else effects.push(shot);
     if(effects.length>4)effects.shift();
   }
-  if(r.moon?.battle&&!r.moon.battle.finished)return;
+  if(r.moon?.battle&&!r.moon.battle.finished||r.night&&!r.night.finished)return;
   if(r.deployed&&!r.clearAt&&!s.enemies.some(e=>e.health>0)&&!s.diamonds.some(e=>e.health>0)&&
      !s.tanks.length&&!s.walkers.length&&!s.mechs.length&&!s.tunnels.length){
     // Let the last ship finish breaking up before showing the mission menu.
