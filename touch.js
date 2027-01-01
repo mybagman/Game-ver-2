@@ -122,11 +122,11 @@ export function aim(){
       let x=e.x-s.player.x,y=e.y-s.player.y;
       const d=x*x+y*y;
       if(e.emplacement&&!visible(e))continue;
-      if(s.run.belt&&e.escort&&e.broken){
+      if((s.run.belt||s.run.moon)&&e.escort&&e.broken){
         const lead=Math.min(16,Math.sqrt(d)/(s.run.kit?.id===1?18:10+2*s.run.velocity));
         x+=(e.flockX||0)*lead;y+=(e.flockY||0)*lead;
       }
-      if(e.raider&&e.flightX!=null){
+      if((e.raider||e.moonUnit)&&e.flightX!=null){
         const lead=Math.min(24,Math.sqrt(d)/(s.run.kit?.id===1?18:10+2*s.run.velocity));
         x+=lead*Math.max(-5,Math.min(5,e.flightX));
         y+=lead*Math.max(-5,Math.min(5,e.flightY));
@@ -137,7 +137,10 @@ export function aim(){
         x=pair.pilot.x+130*Math.cos(a)-s.player.x;
         y=pair.pilot.y+130*Math.sin(a)-s.player.y;
       }
-      if(d<dist){best={x,y};dist=d;}
+      // Break off to handle a close fighter, but don't let a stream of
+      // distant replacements pull every shot off Jackie and the cruisers.
+      const priority=e.carrierGroup&&!e.boss&&d>150**2?d*3:d;
+      if(priority<dist){best={x,y};dist=priority;}
     }
   }
   // Steering near a beacon lets auto-fire cut off that route.

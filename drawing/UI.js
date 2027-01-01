@@ -62,7 +62,7 @@ function checkOverlap(objX, objY, objSize, regionX, regionY, regionW, regionH) {
 }
 
 // Helper function to calculate transparency for a UI region
-function calculateRegionTransparency(regionX, regionY, regionW, regionH) {
+export function calculateRegionTransparency(regionX, regionY, regionW, regionH) {
   let hasOverlap = false;
   
   // Check player overlap

@@ -1,3 +1,5 @@
+import {moonMotion} from './moon.js';
+import {toothLock,hitChaff} from './prism.js';
 import {steerMine,crossfire} from './ordnance.js';
 import {barrage} from './ultimate.js';
 import {bypassesShield} from './shields.js';
@@ -144,6 +146,7 @@ export function updatePlayerMovement() {
     state.run.glideX*=.82;state.run.glideY*=.82;
   }
   if(towing)towStep();
+  else if(state.run.moon)moonMotion(pilot,startX,startY);
   else if(state.wave===2||state.wave===3)drift(pilot,startX,startY);
   // Smoothly interpolate rotation towards target
   const rotationSpeed = 0.15; // How fast the ship rotates
@@ -450,12 +453,13 @@ export function handleShooting() {
 }
 
 export function updateBullets() {
+  const tooth=toothLock();
   let targets;
   state.filterBullets(b => {
     if(b.arc)return true; // Resolved along its entire length in the collision pass.
     if(b.carrierShot&&++b.age>210)return false;
     const ejecting=b.sideLaunch&&++b.age<=3;
-    if((b.homing||b.seekerMine)&&!ejecting&&b.owner==='player'){
+    if((b.homing||b.seekerMine)&&!ejecting&&(b.owner==='player'||tooth&&b.owner==='gold')){
       // Share one snapshot across the volley. Keep missed lists lazy.
       if(!targets){
         targets=[];
@@ -466,9 +470,10 @@ export function updateBullets() {
       }
       let closest=null,best=Infinity,x=0,y=0;
       for(const e of targets){
+        if(tooth&&e!==tooth)continue;
         if((b.seekerMine||b.sideLaunch||b.carrierShot)&&(e.entry||e.shift||e.flyby))continue;
         const dx=e.x-b.x,dy=e.y-b.y,d=dx*dx+dy*dy;
-        if(b.missedEnemies?.includes(e))continue;
+        if(!tooth&&b.missedEnemies?.includes(e))continue;
         // Hold a long-range lock across nearer traffic. Fall back if it vanishes.
         if(e===b.lock&&b.carrierShot){closest=e;best=d;x=dx;y=dy;break;}
         if(d<best){closest=e;best=d;x=dx;y=dy;}
@@ -476,12 +481,14 @@ export function updateBullets() {
       if(b.carrierShot)b.lock=closest;
       if(b.seekerMine){
         if(!steerMine(b,closest,best))return false;
-      }else if(b.sideLaunch&&closest&&best>0){
+      }else if((b.sideLaunch||tooth)&&closest&&best>0){
         // Turn even when the target is directly behind the launch tube.
         const a=Math.atan2(b.dy,b.dx),delta=Math.atan2(y,x)-a;
         const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
-        const heading=a+Math.max(-.26,Math.min(.26,turn));
-        b.dx=10*Math.cos(heading);b.dy=10*Math.sin(heading);
+        const rate=b.sideLaunch ? .26 : Math.max(.135,b.homingStrength||0);
+        const heading=a+Math.max(-rate,Math.min(rate,turn));
+        const speed=b.sideLaunch?10:Math.hypot(b.dx,b.dy);
+        b.dx=speed*Math.cos(heading);b.dy=speed*Math.sin(heading);
       }else if(closest&&best>0){
         if(best<6400&&x*b.dx+y*b.dy<0){
           (b.missedEnemies??=[]).push(closest);
@@ -520,6 +527,8 @@ export function updateBullets() {
 
 export function updateEmpProjectiles() {
   state.filterEmpProjectiles(emp => {
+    const tooth=(emp.owner==='player'||emp.owner==='gold')&&toothLock();
+    if(tooth){emp.targetX=tooth.x;emp.targetY=tooth.y;}
     // Apply homing behavior - redirect toward target
     if (emp.targetX !== undefined && emp.targetY !== undefined) {
       const dx = emp.targetX - emp.x;
@@ -548,6 +557,7 @@ export function updateEmpProjectiles() {
     const drag=emp.owner==="diamond"?1:state.coreDrag(emp);
     emp.x += emp.dx*drag;
     emp.y += emp.dy*drag;
+    if(tooth&&hitChaff(emp))return false;
     
     // Check if EMP reached target location
     const distToTarget = Math.hypot(emp.x - emp.targetX, emp.y - emp.targetY);

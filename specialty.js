@@ -1,3 +1,4 @@
+import {calculateRegionTransparency} from './drawing/UI.js';
 import {auxiliaries,batteryStep,rearMine} from './ordnance.js';
 import {step,foreground} from './ultimate.js';
 import {rechargeShield} from './shields.js';
@@ -719,6 +720,7 @@ export function drawSpecialty(c,hud=true){
     for(const e of group)if(t<e.breachEnd&&e.health>0)
       arc(e,(e.size||48)/2+8,k.tint,.95,-Math.PI/2,Math.PI*2*(e.breachEnd-t)/120-Math.PI/2,3);
   if(!hud){c.restore();return;}
+  if(s.run.moon)c.globalAlpha=calculateRegionTransparency(s.canvas.width/2-145,139,290,37);
   if(k.id===1){
     c.font='bold 13px monospace';c.textAlign='center';
     c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,139,150,20);

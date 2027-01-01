@@ -13,7 +13,7 @@ export function planStage(index,wave){
     if(/boss|core|diamond/.test(group.type))commands.push(group);
     else for(let i=0;i<group.count;i++)units.push(group.type);
   }
-  const count=index===0?climb.length:16+Math.floor(index/6);
+  const count=index===5?19:index===0?climb.length:16+Math.floor(index/6);
   const flights=Array.from({length:count},()=>[]);
   // Spread the authored units (including walkers, mechs and cave fauna)
   // across the whole route, then fill gaps with the local air patrol.
@@ -30,7 +30,7 @@ export function planStage(index,wave){
   });
   const spacing=index===0?240:252;
   const schedule=[];
-  if(index<=4){
+  if(index<=5){
     // Keep the original route, captain lessons and mid-boss beats. Fold the
     // other scheduled craft into the escort wing and retain their drop slots.
     flights.forEach((flight,i)=>{
@@ -50,7 +50,7 @@ export function enterFlight(e,group,w,h,index){
   if(!['red-square','triangle','reflector'].includes(e.type))return;
   const {shape,slot,total}=group;
   const lane=slot-(total-1)/2;
-  const across=index>=11;
+  const across=index>=11||group.sidePass;
   const u=across?h:w,v=across?w:h;
   const centre=[.5,.27,.73,.5,.5][shape];
   const edge=shape===3||shape===4;

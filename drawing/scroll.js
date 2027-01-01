@@ -1,3 +1,4 @@
+import {lunarPanorama} from './moon.js';
 import {wreckage} from './graveyard.js';
 import {moonSky} from './lunar.js';
 import {shape} from './ronin.js';
@@ -632,6 +633,7 @@ function relay(c,t,view){
 export function scroll(c,w,h,index,t,p,storm=0,bossClock,solar=0,view=still){
   if(index===0)return ascent(c,w,h,t,p,view);
   if(rows.size)rows.clear();
+  if(index===5)return lunarPanorama(c,w,h,t,p,view);
   c.save();c.scale(w/960,h/540);
   if(index===3)wreckage(c,t,p,bossClock,view);
   else if(index===2)moonSky(c,t,p,solar,bossClock!=null,view);

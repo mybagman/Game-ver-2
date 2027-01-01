@@ -1,3 +1,4 @@
+import {toothLock,hitChaff} from './prism.js';
 import {strikeStar} from './king.js';
 import {sfx} from './sound.js';
 import {hitWreck,splashWreck} from './graveyard.js';
@@ -24,11 +25,11 @@ export function updateReflectorSystem() {
   // Fire homing missiles from gold star based on homingMissileLevel
   if (!state.run.kit?.fusionBay && state.run.kit?.id!==0 && state.goldStar.alive && state.goldStar.homingMissileLevel > 0 && state.goldStar.homingMissileCooldown === 0) {
     // Find non-reflector enemies
-    const validTargets = state.enemies.filter(e => e.type !== "reflector" && !state.protectedLang(e));
+    const validTargets = state.enemies.filter(e => e.health>0 && e.type !== "reflector" && !state.protectedLang(e));
     
     if (validTargets.length > 0) {
       // Fire single homing missile (like normal fire pattern)
-      const target = findNearestEnemy(state.goldStar.x, state.goldStar.y, validTargets);
+      const target = toothLock() || findNearestEnemy(state.goldStar.x, state.goldStar.y, validTargets);
       
       if (target) {
         // Calculate initial direction towards target
@@ -65,8 +66,8 @@ export function updateHomingMissiles() {
     }
     
     // Find target (nearest non-reflector enemy)
-    const validEnemies = state.enemies.filter(e => e.type !== "reflector" && !state.protectedLang(e));
-    let target = missile.targetId;
+    const validEnemies = state.enemies.filter(e => e.health>0 && e.type !== "reflector" && !state.protectedLang(e));
+    let target = missile.targetId = toothLock() || missile.targetId;
     
     // If original target is dead/invalid, find new target
     if (!target || !validEnemies.includes(target)) {
@@ -99,6 +100,7 @@ export function updateHomingMissiles() {
     // Update position
     missile.x += missile.vx;
     missile.y += missile.vy;
+    if(hitChaff(missile))return false;
     if(strikeStar(missile)||hitWreck(missile,AOE_DAMAGE)){
       applyAOEDamage(missile,AOE_RADIUS,AOE_DAMAGE);return false;
     }
@@ -120,7 +122,7 @@ export function updateHomingMissiles() {
     // Check collision with enemies
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const enemy = state.enemies[i];
-      if(state.protectedLang(enemy))continue;
+      if(enemy.health<=0||state.protectedLang(enemy))continue;
       const enemySize = enemy.size || 30;
       const dist = Math.hypot(enemy.x - missile.x, enemy.y - missile.y);
       

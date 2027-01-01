@@ -1,3 +1,4 @@
+import {jackieFlyby} from './drawing/prism.js';
 import {operatorFace} from './drawing/graveyard.js';
 import {lunarFace} from './drawing/lunar.js';
 // Page, pilot, birth AI, signature, opening panel, challenge, counter, aftermath.
@@ -7,7 +8,7 @@ export const pages=[
 ['Threads of home','H','Pin','Denial','H and her friends guard the route to the Moon. Release thrust early to coast.','Who invades my fortress!','Break Pin’s threads. Fire when the red field falls.','Pin caught a transmission. A girl counting to nine.'],
 ['Spacecraft Graveyard','Kharn','Claw','Crusher','We are entering a ship graveyard. Watch out for floating debris.','I know every inch of this wreck.','Keep clear of Claw. Break the plates between throws.','Beneath the armour we find a lifeboat beacon. Dock Nine.'],
 ['Journey through the Asteroid','Lang','Smoke screen','Ghost wing','Lang trained these pirates to hate AI. They fly by hand, in formation.','I am unrelenting.','Destroy both blue clones to break Lang’s protection.','Get my people out. Leave me the sky.'],
-['Red knuckles','Rin Okada','Sun Gauntlet','Solar lance','Vesper’s vanguard turns to face us. One pilot drops her guns.','Ten years in the ring. I only need one clean hit.','Dodge the charge. Fire while Rin brakes.','Rin opens a channel. Elias lost his daughter at Dock Nine.'],
+['The Dark Side of the Moon','Jackie','Tooth','Prism cannon','We cleared the pirates. Lunar mascons will pull us down. Thrust up to escape.','Three lights. One shot. Nowhere to hide.','Homing locks onto Tooth. Dodge after the third beacon lights.','We found Jackie’s flight recorder. Elias lost his daughter at Dock Nine.'],
 ['Black box','Jules Aran','Spool earring','Playback','We intercept the order to seal the dock. The signature is missing.','I learnt every voice on that tape. Even yours.','The second burst repeats the first aim. Keep moving.','My own voice comes back. I was begging them to open it.'],
 ['Borrowed faces','Asha Noor','Echo Prism','Triplicate','Three identical ships answer our hail in one voice.','This prism remembers Mum. Can your mask do that?','Shoot the solid prism among the echoes.','Two faces fade. Asha transmits a family photo.'],
 ['The ferryman','Tane Vale','Tide Compass','Tidal gap','A tugboat captain steers the gun line like a river.','I taught my sister to sail here. Turn back.','Follow the moving green gap.','His sister commands Vesper. He asks us to spare her.'],
@@ -37,7 +38,7 @@ export const pages=[
 ['Before the door','Captain Sena','Door hinge','Closing jaws','The last guard recognises the little girl on the tape.','I was the ninth child. I owe her this life.','Slip past the closing jaws on the vertical axis.','Sena hands over the last seconds of the recording.'],
 ['The tenth voice','Admiral Elias Kestrel','Daughter’s music box','Heart of the mantle','We play her message. Dad, I got them all out. Now come home.','I taught her that tune. Why can’t I let it end?','Destroy four satellites, then silence the engine.','The music stops. For once, Elias listens.']
 ].map(([title,name,item,power,opening,line,hint,end],id)=>({id,title,name,item,power,opening,line,hint,end,
-  color:id===3?'#ffa246':id===2?'#ff596d':id===0?'#ffcc58':['#ff7351','#61ecff','#ffcb52','#ea89ff','#5cfcbb'][id%5]}));
+  color:id===5?'#89ebff':id===3?'#ffa246':id===2?'#ff596d':id===0?'#ffcc58':['#ff7351','#61ecff','#ffcb52','#ea89ff','#5cfcbb'][id%5]}));
 
 import {shape} from './drawing/ronin.js';
 import {heirloom} from './drawing/heirlooms.js';
@@ -262,6 +263,7 @@ export function cutIn(c,w,h,page,t){
   c.restore();
   const k=1+.04*Math.sin(t*.043);c.scale(k,k);
   if(id===4)langFlyby(c,t);
+  else if(id===5)jackieFlyby(c,t);
   else heirloom(c,page,t);
   c.restore();
   shape(c,'#fff9dc',579,0,591,0,439,441,427,441);

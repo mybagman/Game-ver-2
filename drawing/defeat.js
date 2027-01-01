@@ -12,7 +12,7 @@ import {fireball} from './loss.js';
 const finalLines=[
   'Pawn… what’s my next move?', 'I can get way stronger.',
   'I did nothing of the sort!', 'Get my crew out of here.',
-  'Look under the console.', 'He lost her at Dock Nine.',
+  'Look under the console.', 'Tooth… send them the recording.',
   'That voice… you were there.', 'Remember us like this.',
   'Please. Spare my sister.', 'It’s a loop. Take the code.',
   'Abandon Vesper! All hands eject!', 'Watch the last pod!',

@@ -32,7 +32,8 @@ export function transmission(c,w,h,age,pad=false){
   if(s.player.x<w*.38)r.radioRight=true;
   if(s.player.x>w*.62)r.radioRight=false;
   const x=pad?(w-width)/2:r.radioRight?w-width-10:10;
-  const y=pad?(h-84*k)/2:h*.39;
+  // Keep lunar battle orders clear of the left status display on phones.
+  const y=pad?(h-84*k)/2:r.moon&&!r.radioRight?Math.max(236,h*.39):h*.39;
   if(r.lastTransmission!==r.radio){
     r.lastTransmission=r.radio;r.openFrame=s.frameCount;
   }

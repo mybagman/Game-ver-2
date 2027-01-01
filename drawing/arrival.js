@@ -9,9 +9,9 @@ const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
 const mix=(a,b,t)=>a+(b-a)*t;
 const tau=2*Math.PI;
 function origin(id){
-  if(id>=24||[2,4,8].includes(id))return 'rock';
+  if(id>=24||[2,4,5,8].includes(id))return 'rock';
   if([1,6,13,16,20].includes(id))return 'base';
-  if([3,5,9,14,17,22].includes(id))return 'carrier';
+  if([3,9,14,17,22].includes(id))return 'carrier';
   return 'orbit';
 }
 export function prepareArrival(id){

@@ -1,3 +1,4 @@
+import {toothLock,hitChaff} from './prism.js';
 import {drainShield,damageType} from './shields.js';
 import * as s from './state.js';
 import {steer,flock,recall,drawRecall} from './boids.js';
@@ -589,6 +590,8 @@ export function blockShot(k,l,t,pulse){
 function guide(k,t,target,pulse){
   k.terminal=k.terminal.filter(m=>{
     if(t>=m.until)return false;
+    if(hitChaff(m))return false;
+    m.lock=toothLock()||m.lock;
     if(!m.lock||m.lock.health<=0||m.lock.shift||s.protectedLang(m.lock)||m.lock.entry||m.lock.flyby)m.lock=target(m,true);
     const e=m.lock;
     if(!e)return true;

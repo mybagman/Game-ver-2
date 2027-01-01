@@ -123,7 +123,8 @@ console.log('Stage 5 cleared',s.frameCount);
 r.page=null;r.travel.advance();
 assert.equal(s.wave,5);
 assert.equal(r.belt,null);
-assert.equal(r.chapter.name,'Rin Okada');
+assert.equal(r.chapter.name,'Jackie');
+assert(r.moon&&r.arrival.origin==='rock');
 
 // Hold Sax and the player aligned during the recovery pass. Measure actual shots
 // without boost drain, so fire rate has to depend on range alone.

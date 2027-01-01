@@ -1,3 +1,4 @@
+import {hitChaff} from './prism.js';
 import {railWake} from './classActions.js';
 import {armed,wingman} from './glitch.js';
 import {strikeStar} from './king.js';
@@ -74,6 +75,7 @@ export function updateRailGunShots() {
     const drag=state.coreDrag(shot);
     shot.x += shot.vx*drag;
     shot.y += shot.vy*drag;
+    if(hitChaff(shot))return false;
     if(mirrorHit(shot,shot.damage)||interceptLight(shot,shot.damage,shot.damageType))return false;
     const wreck=hitWreck(shot,shot.damage);
     if(strikeStar(shot)&&--shot.pierceCount<=0)return false;

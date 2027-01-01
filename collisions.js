@@ -1,3 +1,4 @@
+import {hitChaff} from './prism.js';
 import {rockHit,guideRocket} from './asteroid.js';
 import {damageType,drainShield,bypassesShield,shieldCost} from './shields.js';
 import {railWake} from './classActions.js';
@@ -150,7 +151,7 @@ function createSparkEffect(x, y, count = 6) {
 
 // Helper function to apply knockback from repulsor bullets
 function applyKnockback(entity, bullet, force = 8) {
-  if (!bullet.repulsor || entity.raider || entity.servo || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
+  if (!bullet.repulsor || entity.moonUnit || entity.raider || entity.servo || entity.type==='heirloom' || entity.stage || entity.type === "molten-diamond") return;
   
   const dx = entity.x - bullet.x;
   const dy = entity.y - bullet.y;
@@ -315,6 +316,9 @@ export function checkBulletCollisions() {
   }
   function checkStep(b,bi){
     const damage = getBulletDamage(b);
+    if(state.run.moon?.battle&&hitChaff(b)){
+      state.bullets.splice(bi,1);return;
+    }
     if(rockHit(b)||strikeStar(b)||hitWreck(b,b.heavy?damage*3:damage)){
       applyPlasmaAOE(b);
       state.bullets.splice(bi,1);return;
@@ -707,7 +711,7 @@ export function checkRamModeCollisions() {
       const dx = enemy.x - state.player.x;
       const dy = enemy.y - state.player.y;
       const mag = dist || 1;
-      if(!enemy.turret&&!enemy.servo){
+      if(!enemy.emplacement&&!enemy.turret&&!enemy.servo){
         enemy.x += (dx / mag) * 30;
         enemy.y += (dy / mag) * 30;
       }

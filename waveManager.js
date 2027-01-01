@@ -1,3 +1,5 @@
+import {moonRoute,commandFlight,commandPass} from './moon.js';
+import {deployJackie} from './prism.js';
 import {belt,disciplePass,chamber,deployLang} from './asteroid.js';
 import {approachBoss} from './encounter.js';
 import {friendsTurn,fateTurn} from './lunar.js';
@@ -83,6 +85,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   const r=state.run;
   state.filterPowerUps(p=>p.type!=='combat');
   r.belt=waveIndex===4?belt():null;
+  r.moon=waveIndex===5?moonRoute():null;
   r.impactReady=0;r.yard=waveIndex===3?{tick:0,scrap:[],energy:0}:null;
   r.arrival=null;r.trio=null;r.empUntil=0;r.surgeReady=0;r.glideX=r.glideY=0;
   if(withArrival)prepareArrival(waveIndex);
@@ -134,8 +137,9 @@ function launchDuel(){
   approachBoss();
   // Lang flies alone. His projections are produced during the fight.
   if(r.belt){deployLang();return;}
+  if(r.moon){deployJackie();return;}
   let officer;
-  if([5,7,8].includes(page.id))officer=spawnAce(page.id);
+  if([7,8].includes(page.id))officer=spawnAce(page.id);
   else if(!r.commandGroups.length)officer=deployPilot(page);
   else{
     for(const group of r.commandGroups)spawnHandlers[group.type](group);
@@ -170,6 +174,11 @@ function sendFormations(){
       if(['red-square','triangle','reflector'].includes(unit.type)&&group.flight%5===2&&
         r.lastLesson!==group.flight){
         unit.lesson=45;unit.captain=true;r.lastLesson=group.flight;
+      }
+      if(r.moon){
+        group.sidePass=r.moon.side>.5;
+        unit.health=Math.round(unit.health*1.15);
+        unit.speed*=1.10;
       }
       enterFlight(unit,group,state.canvas.width,state.canvas.height,r.chapter.id);
       if(group.escorts)deployPatrol(unit,group,r.chapter.id);
@@ -245,8 +254,8 @@ function missionTick(){
   }
   const next=r.pending[0],now=state.frameCount;
   if(state.wave===0&&now-r.stageStart>=r.stageLength*.5)coastalPass(r,now);
-  const active=(r.belt?state.enemies.filter(e=>!e.emplacement).length:state.enemies.length)+state.tanks.length+state.walkers.length+state.mechs.length;
-  const hold=next.group.flight===8&&next.at<=now&&
+  const active=(r.belt||r.moon?state.enemies.filter(e=>!e.emplacement).length:state.enemies.length)+state.tanks.length+state.walkers.length+state.mechs.length;
+  const hold=r.moon?next.group.flight===commandFlight&&next.at<=now&&commandPass():next.group.flight===8&&next.at<=now&&
     ((state.wave===4&&disciplePass())||(state.wave===3&&crewPass())||(state.wave===1&&interception())||(state.wave===2&&friendsTurn()));
   if(hold||next.at<=now && active>=(next.group.escorts?4:10)){
     // Hold the entire timeline under pressure. No backlog spills in at once.
@@ -258,7 +267,7 @@ function missionTick(){
   if(next.at<=now){
     sendFormations();
     const sector=Math.min(3,Math.floor(r.progress*4));
-    if(sector!==r.sector){
+    if(!r.moon&&sector!==r.sector){
       if(state.wave===0&&sector===2){r.sector=sector;return r.pending.length>0;}
       r.sector=sector;
       const climb=['','ŌTAUTAHI  /  CHRISTCHURCH','PACIFIC OCEAN','ATMOSPHERIC ASCENT'];

@@ -1,3 +1,5 @@
+import {calculateRegionTransparency} from './drawing/UI.js';
+import {moonLabel} from './moon.js';
 import {tiers,lore,effects,seconds} from './ultimate.js';
 import {drawWingman} from './drawing/wingman.js';
 import {fitArmour} from './heavyGlitch.js';
@@ -697,12 +699,13 @@ export function dock(c,w,h){
 export function status(ctx,w,h) {
   const r=s.run;
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
+  if(r.moon?.battle)ctx.globalAlpha=calculateRegionTransparency(w/2-155,64,310,20);
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
   if(r.chapter&&!r.deployed&&!r.visitor){
     ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,87,310,20);
     ctx.fillStyle=r.chapter.color;
     if(!r.notice||s.frameCount>=r.until){
-      let label='DISCIPLES OF '+r.chapter.name.toUpperCase();
+      let label=r.moon?moonLabel(r.moon):'DISCIPLES OF '+r.chapter.name.toUpperCase();
       if(s.wave===2){
         const distance=Math.round(100+383900*r.progress);
         const zone=distance<2000?'LOW EARTH ORBIT':'CISLUNAR';
@@ -716,7 +719,8 @@ export function status(ctx,w,h) {
     for(let i=1;i<=4;i++)ctx.fillRect(w/2-155+77.5*i-3,82,3,6);
   }
   ctx.fillStyle='#ffd374';
-  ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'UPGRADES':(touch.enabled?'':'Q ')+orderName())+'  /  '+(r.hard?'HARD':'STANDARD'),w/2,78,306);
+  if(r.moon?.base)ctx.fillText('MOON COMMAND CENTRE   /   '+(r.moon.base.index+1)+' OF 5',w/2,78,306);
+  else ctx.fillText('LV '+r.level+'  /  '+r.cash+' SALVAGE  /  '+(s.waveTransition?'UPGRADES':(touch.enabled?'':'Q ')+orderName())+'  /  '+(r.hard?'HARD':'STANDARD'),w/2,78,306);
   ctx.fillStyle='#bdecff';
   if(r.pair?.page.id===0&&r.pair.pilot.health>0){
     const {fury,zen}=r.pair;
@@ -726,6 +730,7 @@ export function status(ctx,w,h) {
     ctx.fillText((r.pair.pilot.rage?'ETERNAL RAGE  /  ':zen?'ZEN  /  ':'')+'FURY  '+Math.floor((fury||0)/4.8)+'%',w/2,80);
     ctx.font='bold 12px monospace';
   }
+  ctx.globalAlpha=1;
   const stocked=hasPickups(),online=linked();
   if(stocked||r.drawingCharge||r.burnout&&!s.player.voltronMode&&(s.goldStarAura.level||r.heal||r.slow)){
     const label=!s.goldStar.alive||r.empUntil>s.frameCount?'GLITCH OFFLINE':

@@ -1,10 +1,11 @@
+import {moonTurn} from './moon.js';
 import {jammed,lost,lockTarget} from './subterfuge.js';
 import {updatePatrols} from './patrol.js';
 import {beltTurn} from './asteroid.js';
 import {yardTurn} from './graveyard.js';
 function hullContact(e){
   const p=state.player,r=state.run;
-  if(state.phased()||e.servo||p.ramMode||p.voltronMode||p.dashing||p.invulnerable||r.pair?.grab?.held||
+  if(state.phased()||e.moonUnit&&e.shift||e.servo||p.ramMode||p.voltronMode||p.dashing||p.invulnerable||r.pair?.grab?.held||
      state.frameCount<(r.impactReady||0))return;
   // Scripted rams already deliver their own impact.
   if(e===r.pair?.ai&&(r.pair.grab||r.pair.freeze||state.frameCount<e.retractUntil))return;
@@ -17,7 +18,7 @@ function hullContact(e){
   p.x=Math.max(16,Math.min(state.canvas.width-16,e.x+Math.cos(a)*(reach+46)));
   p.y=Math.max(16,Math.min(state.canvas.height-16,e.y+Math.sin(a)*(reach+46)));
   r.glideX=r.glideY=0;
-  applyPlayerDamage(e.escort?8:e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true,true,e,false,'kinetic');
+  applyPlayerDamage(e.escort||e.carrierGroup&&!e.boss?8:e.sawDrone?18:e.rush||e.leader||e.operator?38:30,true,true,e,false,'kinetic');
   createExplosion(e.x,e.y,'orange');
 }
 
@@ -1054,7 +1055,7 @@ export function updateEnemies() {
 
   state.filterEnemies(e => {
     if (!e || e.health<=0) return false;
-    if(e.raider||jammed(e))return true;
+    if(e.moonUnit||e.raider||jammed(e))return true;
     if(e.sawDrone||e.operator||e.lam||e.woven||e.type==='heirloom'||e.flyby||e.goody||e.drone)return true;
     if(e.entry){flyIn(e);return true;}
     if(e.escort||e.attachedTo||e.type==='battery')return true;
@@ -1165,7 +1166,8 @@ export function updateEnemies() {
     return true;
   });
 
-  if(state.wave<=4)updatePatrols();
+  if(state.wave<=5)updatePatrols();
+  if(state.run.moon)moonTurn(applyPlayerDamage);
   if(state.run.belt)beltTurn(applyPlayerDamage);
   updatePair(applyPlayerDamage);
   if(state.wave===3)yardTurn(applyPlayerDamage);

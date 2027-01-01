@@ -880,6 +880,17 @@ function resolveDamage(e,amount,shot,weapon){
     e.lastHit=e.clock;e.repairing=false;
   }
   const pierce=bypassesShield(weapon),energy=weapon==='energy';
+  // A deployed cruiser screen spends the same pool whether the
+  // incoming round strikes the cruiser or the carrier behind it.
+  if(e.screen&&!pierce&&e===run.moon?.battle?.carrier){
+    const guard=e.screen.find(q=>q.health>0&&q.cover&&q.shieldActive&&q.shieldHealth>0);
+    if(guard){
+      const hit=drainShield(guard,'shieldHealth',amount,weapon);
+      if(hit.broken)guard.shieldActive=false;
+      amount=hit.remaining;
+      if(!amount)return;
+    }
+  }
   if(e.shieldActive&&e.shieldHealth>0){
     const hit=drainShield(e,'shieldHealth',amount,weapon);
     if(hit.broken)e.shieldActive=false;
