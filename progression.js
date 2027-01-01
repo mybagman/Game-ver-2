@@ -64,6 +64,8 @@ export function startFlight(){
   const k=s.run.kit;
   if(k?.id===0){
     for(const m of k.mounts)Object.assign(m,arm(m.i,m.capacity),{readyAt:0});
+  }else if(k?.id===1){
+    for(const m of k.mounts)Object.assign(m,{ammo:0,reload:0,wait:0,readyAt:0});
   }
   clearPickups();
   Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,weaponVolley:0,payloadClock:10,crossfireCount:0,

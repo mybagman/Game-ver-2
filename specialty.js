@@ -15,11 +15,11 @@ import {sfx} from './sound.js';
 // Each row is a workshop choice, followed by the kit's exclusive modules.
 const laserCost=100/30;
 const kits=[
-  ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Explosive barrage'],
+  ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Gunship broadsides'],
   ['Energy','Reactor',0,'Laser uses boost. Overcharge fires on empty for 3s.','Piercing beams and reactor bursts'],
   ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Shield pulses and siege ram'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Phase blades and decoy crossfire'],
-  ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Carrier → swarm → pilot Glitch.']
+  ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Stock gun. Build a new fleet from zero.']
 ];
 // Magazine, seconds to reload, frames between shots, base damage.
 const guns=[
@@ -120,11 +120,25 @@ function shield(n){
   const p=s.player;
   p.maxShieldHealth+=n;p.shieldHealth+=n;p.shieldActive=p.shieldHealth>0;
 }
+function flightSystems(){
+  return {plates:[],fleet:[],effects:[],kinetic:0,reactor:0,drain:0,refund:0,hullHit:0,patchReady:0,
+    blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
+}
+// Carry the workshop selections across, building clean combat systems just
+// once per stage. Remember applied capacity bonuses so they never stack.
+export function refitKit(){
+  const {id,name,mods,mounts,tank,tint,types,rope,wingman:old,glitchArmour,extraCapacity,
+    purchases,steps,last,shown}=kit();
+  const k=s.run.kit={...flightSystems(),id,name,mods,mounts,tank,tint,types,rope,glitchArmour,
+    extraCapacity,purchases,steps,last,shown,docked:true};
+  wingman(old?.ranks);
+  if(id===1)syncBattery(k);
+  if(id===2)fitArmour(k);
+}
 function choose(id){
   const p=s.player;
   s.run.guard=true;
-  s.run.kit={id,mods:[],mounts:id<2?[id?{i:0,ammo:0,reload:0,wait:0}:arm(0,guns[0][1])]:[],plates:[],fleet:[],effects:[],
-    blinkAt:0,beamAt:0,phase:0,chain:0,saveAt:0,reflexAt:0,recallAt:0,interceptAt:0,chaffAt:0,reactAt:0,fracture:0};
+  s.run.kit={...flightSystems(),id,mods:[],mounts:id<2?[id?{i:0,ammo:0,reload:0,wait:0}:arm(0,guns[0][1])]:[]};
   if(id===2){hull(80);s.run.kit.rope=2;}
   if(id===3){hull(-40);p.maxShieldHealth/=2;p.shieldHealth/=2;p.dashLevel=Math.max(1,p.dashLevel);}
   s.miniDrones.length=0;
@@ -193,7 +207,7 @@ function target(o,priority=false,side=false){
   let best,score=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      if(!(e.health>0)||e.flyby||e.entry||e.shift||e.type==='reflector'&&kit().id!==0&&!kit().fusionBay)continue;
+      if(!(e.health>0)||e.flyby||e.entry||e.shift||s.protectedLang(e)||e.type==='reflector'&&kit().id!==0&&!kit().fusionBay)continue;
       let d=distance(e,o);
       if(priority&&(e.stage||e.ace||e.health>200))d*=.35;
       if(side&&Math.cos(bearing(o,e)-kit().angle)>.5)d*=4;

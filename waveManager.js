@@ -1,4 +1,4 @@
-import {belt,disciplePass,chamber} from './asteroid.js';
+import {belt,disciplePass,chamber,deployLang} from './asteroid.js';
 import {approachBoss} from './encounter.js';
 import {friendsTurn,fateTurn} from './lunar.js';
 import {bankDrops} from './goldstar.js';
@@ -9,7 +9,7 @@ import {applyPlayerDamage} from './collisions.js';
 import {deployPair} from './bonds.js';
 import {deployPatrol} from './patrol.js';
 import {planStage,enterFlight} from './stages.js';
-import {bank,startFlight} from './progression.js';
+import {bank} from './progression.js';
 import {crewPass} from './graveyard.js';
 import {pages,cutIn} from './story.js';
 import {warning} from './drawing/scroll.js';
@@ -82,7 +82,6 @@ export function spawnWave(waveIndex,withArrival=false) {
 
   const r=state.run;
   state.filterPowerUps(p=>p.type!=='combat');
-  startFlight();
   r.belt=waveIndex===4?belt():null;
   r.impactReady=0;r.yard=waveIndex===3?{tick:0,scrap:[],energy:0}:null;
   r.arrival=null;r.trio=null;r.empUntil=0;r.surgeReady=0;r.glideX=r.glideY=0;
@@ -133,6 +132,8 @@ function launchDuel(){
   r.panel=0;r.deployed=true;
   state.cinematic.playing=false;
   approachBoss();
+  // Lang flies alone. His projections are produced during the fight.
+  if(r.belt){deployLang();return;}
   let officer;
   if([5,7,8].includes(page.id))officer=spawnAce(page.id);
   else if(!r.commandGroups.length)officer=deployPilot(page);
@@ -599,7 +600,7 @@ export function tryAdvanceWave() {
 
   if (allEnemiesClear && !state.waveTransition) {
     if(state.player.health<=0||state.frameCount<state.run.clearAt) return;
-    if(state.run.belt&&!state.run.deployed){chamber();return;}
+    if(state.run.belt&&!state.run.deployed&&!chamber())return;
     if(state.run.chapter&&!state.run.deployed){arrive();return;}
     if (state.run.objective?.hp>0) state.run.cash+=80;
     state.run.objective=null;

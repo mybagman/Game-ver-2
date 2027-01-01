@@ -110,7 +110,7 @@ export function aim(){
       if(e.sawDrone&&pair?.pilot.turret&&pair.pilot.health>0)continue;
       if(e===pair?.ai&&pair.pilot.turret&&pair.pilot.health>0&&s.enemies.includes(pair.pilot))continue;
       if(e.turret&&pair?.servos?.some(u=>u.health>0))continue;
-      if(e.health<=0||e.collecting||protectedShips.has(e)||(e.guard&&!soloSpectacles)||e.shift||e.type==='diamond'&&!e.vulnerable)continue;
+      if(e.health<=0||e.collecting||protectedShips.has(e)||(e.guard&&!soloSpectacles)||e.shift||s.protectedLang(e)||e.type==='diamond'&&!e.vulnerable)continue;
       if(e.cores?.length){
         for(const core of e.cores){
           const x=core.x-s.player.x,y=core.y-s.player.y,d=x*x+y*y;

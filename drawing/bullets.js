@@ -305,6 +305,13 @@ export function drawBullets() {
     if(b.missile){
       const c=state.ctx;
       c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.dy,b.dx));
+      if(b.carrierShot){
+        const zoom=1.25+.8*Math.max(0,1-b.age/18);
+        c.scale(zoom,zoom);
+        shape(c,'#b475ff9c',-4,-3,-37,0,-4,3);
+        shape(c,'#faf1ff',-4,-1,-30,0,-4,1);
+        shape(c,'#bb90ff',-8,-6,3,0,-8,6,-5,0);
+      }
       if(b.heavyRocket)c.scale(1.55,1.55);
       c.fillStyle='#ff5e26';c.beginPath();c.moveTo(-4,-3);c.lineTo(-15-(state.frameCount%4),0);c.lineTo(-4,3);c.fill();
       c.fillStyle=b.sideLaunch?'#74ecff':'#ffcd4b';c.fillRect(-6,-4,4,8);

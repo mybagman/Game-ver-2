@@ -22,9 +22,9 @@ export function updateReflectorSystem() {
   }
   
   // Fire homing missiles from gold star based on homingMissileLevel
-  if (state.run.kit?.id!==0 && state.goldStar.alive && state.goldStar.homingMissileLevel > 0 && state.goldStar.homingMissileCooldown === 0) {
+  if (!state.run.kit?.fusionBay && state.run.kit?.id!==0 && state.goldStar.alive && state.goldStar.homingMissileLevel > 0 && state.goldStar.homingMissileCooldown === 0) {
     // Find non-reflector enemies
-    const validTargets = state.enemies.filter(e => e.type !== "reflector");
+    const validTargets = state.enemies.filter(e => e.type !== "reflector" && !state.protectedLang(e));
     
     if (validTargets.length > 0) {
       // Fire single homing missile (like normal fire pattern)
@@ -65,11 +65,11 @@ export function updateHomingMissiles() {
     }
     
     // Find target (nearest non-reflector enemy)
-    const validEnemies = state.enemies.filter(e => e.type !== "reflector");
+    const validEnemies = state.enemies.filter(e => e.type !== "reflector" && !state.protectedLang(e));
     let target = missile.targetId;
     
     // If original target is dead/invalid, find new target
-    if (!target || !state.enemies.includes(target) || target.type === "reflector") {
+    if (!target || !validEnemies.includes(target)) {
       target = findNearestEnemy(missile.x, missile.y, validEnemies);
       missile.targetId = target;
     }
@@ -120,6 +120,7 @@ export function updateHomingMissiles() {
     // Check collision with enemies
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const enemy = state.enemies[i];
+      if(state.protectedLang(enemy))continue;
       const enemySize = enemy.size || 30;
       const dist = Math.hypot(enemy.x - missile.x, enemy.y - missile.y);
       

@@ -49,7 +49,7 @@ export function performRedPunch() {
 
   const nearby = (state.enemies || [])
     .map(e => ({ e, d: Math.hypot((e.x || 0) - (gs.x || 0), (e.y || 0) - (gs.y || 0)) }))
-    .filter(o => o.d <= radius)
+    .filter(o => o.d <= radius && !state.protectedLang(o.e))
     .sort((a, b) => a.d - b.d)
     .slice(0, punches);
 
@@ -293,7 +293,7 @@ function fireWeapons(gs){
       
       // Target all valid enemies (excluding reflectors, and including mechs, tanks, dropships, walkers)
       const validTargets = [
-        ...(state.enemies || []).filter(e => e.type !== "reflector"),
+        ...(state.enemies || []).filter(e => e.type !== "reflector" && !state.protectedLang(e)),
         ...(state.mechs || []),
         ...(state.tanks || []),
         ...(state.dropships || []),
@@ -368,7 +368,7 @@ function fireWeapons(gs){
       
       // Find valid targets (mechs, tanks, dropships, walkers, and other enemies)
       const validTargets = [
-        ...state.enemies.filter(e => e.type !== "reflector"),
+        ...state.enemies.filter(e => e.type !== "reflector" && !state.protectedLang(e)),
         ...state.mechs,
         ...state.tanks,
         ...state.dropships,

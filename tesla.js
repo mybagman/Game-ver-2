@@ -85,7 +85,7 @@ export function coilTick(w){
   const g=s.goldStar,targets=new Set();
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      if(!(e.health>0)||e.flyby||e.entry||e.shift||e.releasing||e.type==='reflector')continue;
+      if(!(e.health>0)||e.flyby||e.entry||e.shift||s.protectedLang(e)||e.releasing||e.type==='reflector')continue;
       if(Math.hypot(e.x-g.x,e.y-g.y)<=range(w))targets.add(e);
     }
   }

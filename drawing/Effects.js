@@ -31,12 +31,16 @@ function ordnance(c,l){
     shape(c,'#ffcf56',-7,-6,4,0,-7,6);
     shape(c,'#edfaff',-6,-2,4,-2,9,0,4,2,-6,2);
     c.fillStyle='#e53628';c.fillRect(2,-2,3,4);
-  }else if(l.art==='photon'){
-    for(const [r,color] of [[15,'#ff8d393b'],[9,'#ff7730'],[6,'#fffad6']]){
+  }else if(l.art==='ion'){
+    shape(c,'#ff803599',-38,0,-1,-10,8,0,-1,10);
+    for(const [r,color] of [[18,'#ff8d393b'],[11,'#ff7730'],[7,'#fffad6']]){
       c.fillStyle=color;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();
     }
     c.rotate(state.frameCount*.14);c.strokeStyle='#ffe598';c.lineWidth=2;
     c.beginPath();c.ellipse(0,0,13,5,0,0,Math.PI*2);c.stroke();
+  }else if(l.art==='quad'){
+    shape(c,'#ed4c27',-18,0,-3,-4,5,-3,9,0,5,3,-3,4);
+    c.fillStyle='#fff3ac';c.fillRect(-6,-2,11,4);
   }else if(l.art==='laser'){
     c.fillStyle='#1ce8ff';c.fillRect(-14,-2,19,4);
     c.fillStyle='white';c.fillRect(-10,-1,15,2);

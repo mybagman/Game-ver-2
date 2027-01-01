@@ -225,8 +225,8 @@ function launchNext(p,r){
 
 export function handleShooting() {
   if(state.run.pair?.freeze?.held||state.run.pair?.grab?.held||state.run.pair?.stunUntil>state.frameCount)return;
-  const offline=powerOffline();
-  if(offline)state.run.fireStorm=false;
+  const offline=powerOffline(),carrier=!!state.run.kit?.fusionBay;
+  if(offline||carrier)state.run.fireStorm=false;
   else if(state.run.fireStorm)firestorm();
   const p=state.player,r=state.run;
   if(p.health<=0||state.waveTransition||r.page||r.transform)return;
@@ -253,7 +253,7 @@ export function handleShooting() {
   
   if(offline)return;
   // A depleted shield battery releases its stored blast.
-  if (state.player.fireMegatonneBomb && state.player.megatonneBombCooldown === 0) {
+  if (!carrier && state.player.fireMegatonneBomb && state.player.megatonneBombCooldown === 0) {
     // Calculate direction to screen center
     const centerX = state.canvas.width / 2;
     const centerY = state.canvas.height / 2;
@@ -296,7 +296,7 @@ export function handleShooting() {
       let closestDist = Infinity;
       
       for (const target of allTargets) {
-        if (!target || target.health <= 0) continue;
+        if (!target || target.health <= 0 || state.protectedLang(target)) continue;
         const dist = Math.hypot(target.x - state.player.x, target.y - state.player.y);
         if (dist < closestDist) {
           closestDist = dist;
@@ -354,27 +354,25 @@ export function handleShooting() {
     const mag = Math.hypot(dirX, dirY) || 1;
     const baseAngle = Math.atan2(dirY, dirX);
     
-    if(p.voltronMode){
+    if(p.voltronMode&&!carrier){
       if(r.kit?.ultimate){
         state.setShootCooldown(barrage(r.kit,baseAngle));
         return;
       }
       const special=primary(baseAngle,1,true);
       if(special){state.setShootCooldown(Math.abs(special));return;}
-      const lane=fusionLane(),fleet=r.kit?.id===4,count=fleet?3:[7,3,5][lane];
+      const lane=fusionLane(),count=[7,3,5][lane];
       for(let i=0;i<count;i++){
         const angle=baseAngle+(i-(count-1)/2)*.105,orbit=state.frameCount*.045+i*Math.PI/2;
-        const radius=fleet?0:lane===2&&i<4?42:0;
-        const offset=fleet?(i-1)*29:0;
-        const x=p.x+radius*Math.cos(orbit)-offset*Math.sin(p.rotation);
-        const y=p.y+radius*Math.sin(orbit)+offset*Math.cos(p.rotation);
+        const radius=lane===2&&i<4?42:0;
+        const x=p.x+radius*Math.cos(orbit),y=p.y+radius*Math.sin(orbit);
         state.pushBullet({x,y,dx:Math.cos(angle)*14,dy:Math.sin(angle)*14,
-          size:8,owner:'player',color:fleet?'#ffce58':['#ff9255','#78faff','#e6abff'][lane],damage:fleet?7:[11,14,10][lane],homing:true,homingStrength:.065});
+          size:8,owner:'player',color:['#ff9255','#78faff','#e6abff'][lane],damage:[11,14,10][lane],homing:true,homingStrength:.065});
       }
-      state.setShootCooldown(fleet?10:assisted?7:6);
+      state.setShootCooldown(assisted?7:6);
       return;
     }
-    if(p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim())){
+    if(!carrier&&p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim())){
       const n=p.megaCannonLevel;
       state.pushBullet({x:p.x,y:p.y,owner:'player',dx:12*Math.cos(baseAngle),dy:12*Math.sin(baseAngle),
         size:16,damage:20+20*n,color:'plasma',megaCannon:true,aoeRadius:50+15*n,empDuration:45,empStrength:.3});
@@ -399,6 +397,9 @@ export function handleShooting() {
     state.run.shotFraction=period%1;
     state.setShootCooldown(Math.floor(period));
 
+    // All three carrier forms use the normal single gun and its cadence.
+    // Independent weapons belong to the drones built during fusion.
+    if(carrier){volley(1,0,speed,6,10);return;}
     if(cycle<0)return;
     // A faster mount must not also multiply rear, wing and payload fire.
     r.payloadClock=(r.payloadClock??10)+(cycle||10);
@@ -451,6 +452,7 @@ export function updateBullets() {
   let targets;
   state.filterBullets(b => {
     if(b.arc)return true; // Resolved along its entire length in the collision pass.
+    if(b.carrierShot&&++b.age>210)return false;
     const ejecting=b.sideLaunch&&++b.age<=3;
     if((b.homing||b.seekerMine)&&!ejecting&&b.owner==='player'){
       // Share one snapshot across the volley. Keep missed lists lazy.
@@ -459,14 +461,18 @@ export function updateBullets() {
         const stars=jumpStars();
         if(stars)for(const star of stars)if(star.health)targets.push(star);
         for(const group of [state.enemies,state.diamonds,state.tanks,state.walkers,state.mechs,state.dropships])
-          for(const e of group)if(e?.health>0&&(e.type!=='diamond'||e.vulnerable))targets.push(e);
+          for(const e of group)if(e?.health>0&&!state.protectedLang(e)&&(e.type!=='diamond'||e.vulnerable))targets.push(e);
       }
       let closest=null,best=Infinity,x=0,y=0;
       for(const e of targets){
-        if((b.seekerMine||b.sideLaunch)&&(e.entry||e.shift||e.flyby))continue;
+        if((b.seekerMine||b.sideLaunch||b.carrierShot)&&(e.entry||e.shift||e.flyby))continue;
         const dx=e.x-b.x,dy=e.y-b.y,d=dx*dx+dy*dy;
-        if(d<best&&!b.missedEnemies?.includes(e)){closest=e;best=d;x=dx;y=dy;}
+        if(b.missedEnemies?.includes(e))continue;
+        // Hold a long-range lock across nearer traffic. Fall back if it vanishes.
+        if(e===b.lock&&b.carrierShot){closest=e;best=d;x=dx;y=dy;break;}
+        if(d<best){closest=e;best=d;x=dx;y=dy;}
       }
+      if(b.carrierShot)b.lock=closest;
       if(b.seekerMine){
         if(!steerMine(b,closest,best))return false;
       }else if(b.sideLaunch&&closest&&best>0){

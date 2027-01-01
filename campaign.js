@@ -2,11 +2,11 @@ import {tiers,lore,effects,seconds} from './ultimate.js';
 import {drawWingman} from './drawing/wingman.js';
 import {fitArmour} from './heavyGlitch.js';
 import {briefing,stopFilm,notes,tabs,tips} from './briefing.js';
-import {orderName,orders,maxRank,resetStation,supportChoices,wingman} from './glitch.js';
+import {orderName,orders,maxRank,supportChoices,wingman} from './glitch.js';
 import {progress as masteryProgress,reward} from './mastery.js';
 import {previewSquad} from './commander.js';
-import {specialtyItems,shieldGain} from './specialty.js';
-import {spec,colors,linked,hasPickups,boosts,goals,pickupSlots,rank,loadout,clearPickups} from './progression.js';
+import {specialtyItems,shieldGain,refitKit} from './specialty.js';
+import {spec,colors,linked,hasPickups,boosts,goals,pickupSlots,rank,loadout,clearPickups,startFlight} from './progression.js';
 import {piercingRanks} from './railgun.js';
 import {touch} from './touch.js';
 import {drawPlayer8Bit} from './drawing/player.js';
@@ -16,7 +16,7 @@ import { respawnGoldStar } from './utils.js';
 import {transmission,transit,controls} from './drawing/transit.js';
 import { scene, sfx, soundLabel,nextTrack,trackName } from './sound.js';
 
-import {apex} from './voltron.js';
+import {apex,deactivateVoltron} from './voltron.js';
 // Price ladder, live rank, purchase action, description and corresponding mask facet.
 function parts(){
   const r=s.run,p=s.player,g=s.goldStar,a=s.goldStarAura;
@@ -49,7 +49,7 @@ function ship(){
     ['Shield battery',[40,70,105],r,'shield',n=>shieldGain()*n+' shield/wave. Bomb fires on shield break.',null,()=>{
       p.maxShieldHealth+=shieldGain();p.shieldHealth+=shieldGain();p.shieldActive=true;
     }],
-    r.kit?.id===0?['Seeker mines',[35,65,100],r,'rear',n=>'Rear homing mine every '+(4-n*.75)+'s. Max '+s.mineLimit+' including Glitch.']:
+    r.kit?.id===0?['Seeker mines',[35,65,100],r,'rear',n=>'One mine every '+(4-n*.75)+'s. Max '+n+' active, shared with Glitch.']:
     ['Rear guns',[35,65,100],r,'rear',n=>['','Single','Twin','Triple'][n]+' shot behind your aim while firing.'],
     ['EMP blast',[25,35,65],p,'empLevel',n=>'Auto EMP. Slow '+(30+n*10)+'% for '+(1+n)+'s in '+(55+25*n)+'px.'],
     ['Speed boost',[20,30,55],p,'speedLevel',n=>(touch.enabled?'Tap Boost':'B')+' while moving. '+(1.75+.25*n)+'x speed, 0.4s protection, 12 charge.'],
@@ -63,7 +63,7 @@ const consumables=[
   ['Repair Glitch',20,'Revive Glitch and restore full health.'],
   ['Extra life',100,'Gain one extra life.']
 ];
-const routes=[['Standard',0,'Repair 25 hull now. Face regular squads.'],['Hard',0,'Fight an extra elite. Earn 20 more salvage per mission.']];
+const routes=[['Standard',0,'Full refit. Face regular squads.'],['Hard',0,'Fight an extra elite. Earn 20 more salvage per mission.']];
 // One rotating list. Starter gear, passives and fusion follow the chosen class.
 const starters=['gun','gun','hull','hull'];
 // Each lesson introduces a new tool alongside alternatives. A learned skill
@@ -222,7 +222,8 @@ function options(){
   const r=s.run;
   if(r.page==='dock'&&r.support)return supportChoices();
   if(r.page==='dock'&&!r.supplies)return r.offers??=workshopChoices();
-  return (r.page==='route'?routes:consumables).map(([name,cost,desc])=>({name,cost,desc}));
+  return (r.page==='route'?routes:consumables).map(([name,cost,desc],i)=>
+    r.page==='dock'&&r.travel&&i<2?{name,cost:0,desc:'Free full repair at next launch.'}:{name,cost,desc});
 }
 function installUpgrade(item){
   const r=s.run;
@@ -278,6 +279,8 @@ function openDock(supplies=false){
 export function cleared(){
   const r=s.run,n=s.wave+1;
   if(r.cleared>=n||s.player.health<=0)return;
+  // Return control from Glitch before applying any dock purchases to the hull.
+  deactivateVoltron();
   clearPickups();
   s.filterPowerUps(p=>p.type!=='combat');
   r.cleared=n;r.cash+=15+(r.hard?20:0);
@@ -286,13 +289,14 @@ export function cleared(){
   if(!r.chapter&&n%3===0)openDock();
 }
 export function launch(){
-  const r=s.run,p=s.player;
+  const r=s.run;
   if(r.launched===s.wave)return;
-  r.launched=s.wave;resetStation();
-  if(r.kit)r.guard=true;
-  if(r.shield||p.maxShieldHealth){
-    p.shieldHealth=Math.max(p.shieldHealth,p.maxShieldHealth);p.shieldActive=true;
-  }
+  deactivateVoltron();
+  r.guard=true;
+  if(r.kit)refitKit();
+  s.refitShips();
+  startFlight();
+  r.launched=s.wave;
 }
 export function beginTravel(next,advance){
   const r=s.run;
@@ -344,7 +348,6 @@ function purchase(){
   function deny(msg){r.message=msg;sfx('alarm');}
   if(r.page==='route'){
     r.hard=i===1;r.routeAt=r.cleared;
-    if(!r.hard)p.health=Math.min(p.maxHealth,p.health+25);
     leave();return;
   }
   if(item.locked)return deny(item.hint);

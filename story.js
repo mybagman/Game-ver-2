@@ -6,7 +6,7 @@ export const pages=[
 ['Blind spot','Brock “The Chameleon” Callous','Glasses','Magnifier','Brock guards the relay. His glasses turn sunlight into a weapon.','I can feel the evil in my heart awakening.','Glasses protects Brock. Take out the lenses.','The glare fades. A hidden relay comes into view.'],
 ['Threads of home','H','Pin','Denial','H and her friends guard the route to the Moon. Release thrust early to coast.','Who invades my fortress!','Break Pin’s threads. Fire when the red field falls.','Pin caught a transmission. A girl counting to nine.'],
 ['Spacecraft Graveyard','Kharn','Claw','Crusher','We are entering a ship graveyard. Watch out for floating debris.','I know every inch of this wreck.','Keep clear of Claw. Break the plates between throws.','Beneath the armour we find a lifeboat beacon. Dock Nine.'],
-['Journey through the Asteroid','Lang','Smoke screen','Ghost wing','Lang trained these pirates to hate AI. They fly by hand, in formation.','I am unrelenting.','His projections hit at half strength. Keep pressure on him to stop repairs.','Get my people out. Leave me the sky.'],
+['Journey through the Asteroid','Lang','Smoke screen','Ghost wing','Lang trained these pirates to hate AI. They fly by hand, in formation.','I am unrelenting.','Destroy both blue clones to break Lang’s protection.','Get my people out. Leave me the sky.'],
 ['Red knuckles','Rin Okada','Sun Gauntlet','Solar lance','Vesper’s vanguard turns to face us. One pilot drops her guns.','Ten years in the ring. I only need one clean hit.','Dodge the charge. Fire while Rin brakes.','Rin opens a channel. Elias lost his daughter at Dock Nine.'],
 ['Black box','Jules Aran','Spool earring','Playback','We intercept the order to seal the dock. The signature is missing.','I learnt every voice on that tape. Even yours.','The second burst repeats the first aim. Keep moving.','My own voice comes back. I was begging them to open it.'],
 ['Borrowed faces','Asha Noor','Echo Prism','Triplicate','Three identical ships answer our hail in one voice.','This prism remembers Mum. Can your mask do that?','Shoot the solid prism among the echoes.','Two faces fade. Asha transmits a family photo.'],
@@ -41,6 +41,7 @@ export const pages=[
 
 import {shape} from './drawing/ronin.js';
 import {heirloom} from './drawing/heirlooms.js';
+import {langFlyby} from './drawing/asteroid.js';
 import {admiral} from './openingCinematic.js';
 
 // Julius Alexander, high and tight with silver temples and a cropped beard.
@@ -260,7 +261,9 @@ export function cutIn(c,w,h,page,t){
   }
   c.restore();
   const k=1+.04*Math.sin(t*.043);c.scale(k,k);
-  heirloom(c,page,t);c.restore();
+  if(id===4)langFlyby(c,t);
+  else heirloom(c,page,t);
+  c.restore();
   shape(c,'#fff9dc',579,0,591,0,439,441,427,441);
   if(t>=15){
     shape(c,color,0,361,462,361,434,442,0,442);

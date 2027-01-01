@@ -59,27 +59,27 @@ s.clearBullets();s.run.rear=1;specialtyTick();
 const mine=s.bullets.find(b=>b.seekerMine);assert(mine.dy>0);
 for(let i=0;i<90;i++){updateBullets();checkBulletCollisions();}
 assert(mine.armed&&s.enemies[0].health<10000);
-// No targets: every mine survives to overlap the next salvo. Lang's field
-// is independent, and the ship and Glitch keep sharing slots after fusion.
+// All launcher sources share the upgraded limit and drop one at a time.
 const seekers=()=>s.bullets.filter(b=>b.seekerMine);
-for(const n of [2,3]){
-  k=start();s.run.fusion=n;s.run.rear=3;
+for(const rank of [1,2,3])for(const n of [0,2,3]){
+  k=start();s.run.fusion=n;s.run.rear=rank;
   s.run.belt=belt();
   for(let i=0;i<5;i++)s.run.belt.mines.push({x:50+i*40,y:70,age:90});
-  assert(activateVoltron());
-  for(let tick=1;tick<=193;tick++){
+  if(n)assert(activateVoltron());
+  let max=0,glitchDrop=false;
+  for(let tick=1;tick<=350;tick++){
     advance();
     const live=seekers();
-    assert(live.length<=5);
-    if(tick===1)assert.equal(live.length,4);
-    if(tick===49)assert.equal(live.filter(b=>b.glitchShot).length,n===3?1:0);
-    if(tick>=97)assert.equal(live.length,tick>150&&tick<193?3:5);
-    if(tick===150)for(const b of live.slice(0,2))b.age=270;
+    assert(live.length<=rank);
+    assert(live.filter(b=>b.age===1).length<=1);
+    if(tick===1)assert.equal(live.length,1);
+    max=Math.max(max,live.length);
+    glitchDrop||=live.some(b=>b.glitchShot);
   }
-  assert.equal(seekers().filter(b=>b.age===1).length,2);
-  deactivateVoltron();advance();assert.equal(seekers().length,5);
-  seekers()[0].age=270;advance();assert.equal(seekers().length,4);
-  advance();assert.equal(seekers().length,5);
+  assert.equal(max,rank);
+  assert.equal(glitchDrop,n===3);
+  if(n)deactivateVoltron();
+  for(let i=0;i<40;i++){advance();assert(seekers().length<=rank);}
   assert.equal(s.run.belt.mines.length,5);
 }
 k=start();buy('Arc caster');
@@ -102,7 +102,15 @@ for(let n=1;n<=3;n++){
   const w=wingman(),saved=[...w.ranks],ammo=w.ammo;
   s.enemies.push(foe(460,140));s.keys.arrowup=true;
   assert(activateVoltron());s.setShootCooldown(0);handleShooting();
-  assert.equal(s.bullets.filter(b=>b.heavy).length,4);
+  assert.equal(s.bullets.filter(b=>b.heavy&&!b.broadside).length,4);
+  const shells=s.bullets.filter(b=>b.broadside);
+  assert.equal(shells.length,2*(3+n));
+  for(const side of [-1,1]){
+    const bank=shells.filter(b=>side*b.dx>0);
+    assert.equal(bank.length,3+n);
+    assert(bank.every(b=>side*(b.x-s.player.x)>35&&Math.abs(b.dx)>14&&b.pierces>0));
+    assert.equal(new Set(bank.map(b=>b.y)).size,bank.length);
+  }
   assert.equal(s.bullets.filter(b=>b.missile&&!b.homing).length,4);
   assert.equal(s.bullets.filter(b=>b.missile&&b.homing).length,4);
   assert.equal(s.bullets.filter(b=>b.gunSound==='rotary').length,2);
@@ -113,7 +121,8 @@ for(let n=1;n<=3;n++){
     ghostRocket||=s.bullets.some(b=>b.glitchShot&&b.homing);
     turretShot||=s.bullets.some(b=>b.podShot);
     assert(!s.bullets.some(b=>b.drone));
-    if(i===0)assert.equal(s.bullets.filter(b=>b.seekerMine).length,n>1?4:0);
+    if(i===0)assert.equal(s.bullets.filter(b=>b.seekerMine).length,n>1?1:0);
+    assert(seekers().length<=1);
   }
   assert.equal(k.mounts[0].ammo,30);
   if(n===3){

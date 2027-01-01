@@ -440,7 +440,7 @@ export function checkBulletCollisions() {
 
     if(state.bullets[bi]!==b)return;
     for (let ei = state.enemies.length-1; ei >= 0; ei--) {
-      const e = state.enemies[ei]; if (!e||e.lang&&e.shift||b.struck?.has(e)) continue;
+      const e = state.enemies[ei]; if (!e||state.protectedLang(e)||b.struck?.has(e)) continue;
 
       if (e.type === "mother-core") {
         for (let ci = e.cores.length - 1; ci >= 0; ci--) {

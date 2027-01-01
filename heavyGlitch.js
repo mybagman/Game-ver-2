@@ -33,7 +33,7 @@ export function frontal(source,projectile=false){
 function sweep(from,to,radius,visit){
   const dx=to.x-from.x,dy=to.y-from.y,len=dx*dx+dy*dy||1;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships])for(const e of group){
-    if(!(e.health>0)||e.entry||e.flyby||e.shift||e.type==='reflector')continue;
+    if(!(e.health>0)||e.entry||e.flyby||e.shift||s.protectedLang(e)||e.type==='reflector')continue;
     const x=e.x-from.x,y=e.y-from.y,u=Math.max(0,Math.min(1,(x*dx+y*dy)/len));
     if(Math.hypot(x-u*dx,y-u*dy)<=radius+(e.size||e.width||30)/2)visit(e);
   }
@@ -141,7 +141,7 @@ export function ramTick(k,w,shot){
   if(!rank||t<w.tubeAt)return;
   let target,nearest=720;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships])for(const e of group){
-    if(!(e.health>0)||e.flyby||e.entry||e.shift||e.type==='reflector'||!frontal(e))continue;
+    if(!(e.health>0)||e.flyby||e.entry||e.shift||s.protectedLang(e)||e.type==='reflector'||!frontal(e))continue;
     const d=Math.hypot(e.x-g.x,e.y-g.y);
     if(d<nearest){target=e;nearest=d;}
   }
@@ -153,32 +153,43 @@ export function ramTick(k,w,shot){
   },11);
   sfx('siegeGun');
 }
+// Sax and Heavy Armour use the same 120-degree arc, kinetic exception
+// and angle of incidence. A glancing round exits along the local normal.
+export function bowImpact(hull,angle,l,radius=65){
+  if(s.isKinetic(l)||l.destination)return;
+  const x=l.x-hull.x,y=l.y-hull.y,d=Math.hypot(x,y);
+  if(d>radius||x*Math.cos(angle)+y*Math.sin(angle)<=d*.5||x*l.dx+y*l.dy>=0)return;
+  if(Math.abs(x*l.dy-y*l.dx)<=d*Math.hypot(l.dx,l.dy)*.28)return {absorbed:true};
+  return {x:l.x,y:l.y,dx:10*x/d,dy:10*y/d,size:6,damage:Math.min(24,l.damage||8)};
+}
 export function bowBlock(k,l){
   const w=k.wingman,rank=w?.ranks[3],t=s.frameCount,p=s.player;
-  if(s.isKinetic(l)||!rank||!heavyDocked()||!advancing()||t<w.bowAt||l.destination)return false;
-  const x=l.x-p.x,y=l.y-p.y,d=Math.hypot(x,y);
-  if(d>65||forward(x,y)<=d*.5||x*l.dx+y*l.dy>=0)return false;
+  if(!rank||!heavyDocked()||!advancing()||t<w.bowAt)return false;
+  const hit=bowImpact(p,p.rotation,l);
+  if(!hit)return false;
   w.bowAt=t+bowDelay(rank);w.bowFlash=t;
   k.effects.push({x:l.x,y:l.y,t,r:25,color:'#79f6ff'});
   // Glancing hits bounce out as friendly rounds. Head-on hits feed the armour.
-  if(Math.abs(x*l.dy-y*l.dx)>d*Math.hypot(l.dx,l.dy)*.28){
-    s.pushBullet({x:l.x,y:l.y,dx:10*x/d,dy:10*y/d,owner:'player',glitchShot:true,
-      size:6,color:'#86ffff',damage:Math.min(24,l.damage||8)});
+  if(!hit.absorbed){
+    s.pushBullet({...hit,owner:'player',glitchShot:true,color:'#86ffff'});
     return 'deflect';
   }
   return 'absorb';
 }
 export function drawBow(c,w){
-  const p=s.player,t=s.frameCount,active=w.ranks[3]&&advancing(),flash=t-w.bowFlash<7;
-  c.save();c.translate(p.x,p.y);c.rotate(p.rotation);
+  drawBowWave(c,s.player,s.player.rotation,w.ranks[3]&&advancing()?65:43,w.bowFlash);
+}
+export function drawBowWave(c,p,angle,radius,flashAt){
+  const t=s.frameCount,active=radius>43,flash=t-flashAt<7;
+  c.save();c.translate(p.x,p.y);c.rotate(angle);
   c.strokeStyle=flash?'#ffffff':'#7deaff';
   c.globalAlpha=flash ? .95 : active ? .67 : .27;
   c.lineWidth=active?3:1.5;
-  c.beginPath();c.arc(0,0,active?65:43,-Math.PI/3,Math.PI/3);c.stroke();
+  c.beginPath();c.arc(0,0,radius,-Math.PI/3,Math.PI/3);c.stroke();
   if(active){
     const u=t%24/24;
     c.globalAlpha=.48*(1-u);
-    c.beginPath();c.arc(0,0,45+20*u,-1,1);c.stroke();
+    c.beginPath();c.arc(0,0,radius-20+20*u,-1,1);c.stroke();
   }
   c.restore();
 }

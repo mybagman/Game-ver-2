@@ -668,7 +668,7 @@ export function warning(c,w,h,page,t){
     shape(c,'#ff563f',x,y,x+23,y,x+9,y+side*19,x-14,y+side*19);
   }
   c.textAlign='center';c.fillStyle='#ffbc89';c.font='bold 22px monospace';
-  c.fillText('HOLLOW    /    COMMAND SIGNAL LOCKED',0,-55);
+  c.fillText(page.id===4?'PIRATES    /    COMMAND SIGNAL LOCKED':'HOLLOW    /    COMMAND SIGNAL LOCKED',0,-55);
   c.fillStyle=pulse>.45?'#fff3e0':'#ff7454';c.font='italic 900 99px sans-serif';
   c.fillText('WARNING',0,31);
   c.fillStyle='#fff';c.font='bold 23px monospace';

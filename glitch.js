@@ -30,10 +30,10 @@ export function orderName(){
   const r=s.run;
   return r.kit?(r.guard?'HOLD':orders[r.kit.id].name.toUpperCase()):(r.guard?'GUARD':'SCOUT');
 }
-export function wingman(){
+export function wingman(ranks){
   const k=s.run.kit;
   if(!k.wingman){
-    k.wingman={ranks:orders[k.id].nodes.map(()=>0),side:1,next:0,cooldown:0};
+    k.wingman={ranks:ranks??orders[k.id].nodes.map(()=>0),side:1,next:0,cooldown:0};
     if(k.id===0)rearm(k.wingman);
   }
   return k.wingman;
@@ -297,7 +297,7 @@ export function flank(w,target,g=s.goldStar){
   const p=s.player;
   // Stick to the same enemy so a closer passer-by cannot pull Glitch off its flank.
   const old=w.lock;
-  if(!old||old.health<=0||old.shift||old.releasing||old.flyby||old.entry||
+  if(!old||old.health<=0||old.shift||s.protectedLang(old)||old.releasing||old.flyby||old.entry||
      ![s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships].some(group=>group.includes(old)))
     w.lock=target;
   // Break the lock only for the projector shielding this specific target.
@@ -338,7 +338,7 @@ export function deploy(e){
   }else if(k.id===4){
     if(!k.homeFleet)return;
     if(w.ranks[1])coverFire();
-    if(!w.lock||w.lock.health<=0||w.lock.shift||w.lock.releasing||
+    if(!w.lock||w.lock.health<=0||w.lock.shift||s.protectedLang(w.lock)||w.lock.releasing||
       ![s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships].some(group=>group.includes(w.lock)))w.lock=e;
     if(w.lock)move(point(w.lock,Math.atan2(p.y-w.lock.y,p.x-w.lock.x),125),7);
   }else{

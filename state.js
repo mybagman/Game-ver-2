@@ -7,7 +7,7 @@ export function setCanvas(c) { canvas = c; }
 export function setCtx(c) { ctx = c; }
 
 export let cloudParticles = [];
-export const mineLimit=5; // Per side. Glitch shares the player's slots.
+export const langMineLimit=5;
 export let bullets = [];
 export let enemies = [];
 export let diamonds = [];
@@ -291,7 +291,16 @@ export function pushEnemy(e) {
   assignPilot(e);
   enemies.push(e);
 }
-// Break the resistance source first, then keep pressure on the engineer.
+// Recheck liveness on each hit. A second shot in the same tick as the
+// final projection's destruction can already damage Lang.
+export function activeClones(){
+  let count=0;
+  for(const q of run.belt?.copies||[])if(q.health>0&&enemies.includes(q))count++;
+  return count;
+}
+export function protectedLang(e){
+  return !!e?.lang&&(e.shift||activeClones()>0);
+}
 // Break the resistance aura and rebuild loop before returning fire on H.
 export function lunarFocus(){
   const g=run.trio,pair=run.pair?.page?.id===2?run.pair:null;
@@ -335,7 +344,7 @@ export function droneOverclock(){
       k.docked&&k.master?.some(d=>d.role===k.clockRole))
     ? (k.clockRole===5 ? .18 : .12) : 0;
 }
-const supportRound=b=>b.drone||b.glitchShot||b.podShot;
+const supportRound=b=>b.drone||b.glitchShot||b.podShot||b.carrierShot;
 export function pushBullet(b) {
   if((b.owner==='player'||b.owner==='gold')&&enteringBattle())return;
   const k=run.kit;
@@ -367,7 +376,7 @@ export function pushBullet(b) {
     if(energy&&b.emitter!=='backupPulse')b.coilStart=frameCount;
     const special=energy?(b.emitter||(b.megaCannon||b.plasma?'fluxOrb':b.repulsor?'sonicPulse':b.beam?'particleGun':'ionLaser')):
       b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
-      b.repulsor?'repulseGun':player.voltronMode?'fusionGun':b.homing?'seeker':null;
+      b.repulsor?'repulseGun':player.voltronMode&&!k?.fusionBay?'fusionGun':b.homing?'seeker':null;
     if(!b.ballistic&&special)sfx(special);
     else if(!b.ballistic&&!b.rear){
       sfx(run.quad?'quad':run.triple?'triple':run.twin?'twin':'shot');
@@ -376,7 +385,7 @@ export function pushBullet(b) {
   }else if(!b.ballistic&&b.owner==='gold'){
     sfx('glitchGun');
   }else if(!b.ballistic&&supportRound(b)){
-    sfx('droneGun');
+    sfx(b.carrierShot?'rocket':'droneGun');
   }
   bullets.push(b);
 }
@@ -454,6 +463,41 @@ export function flushMinions() {
   }
 }
 
+function clearWeaponState(){
+  player.activeWeapon=null;
+  player.weapons.goldStar.active=false;
+  player.weapons.goldStar.lastFired=0;
+  gameState.ui.weaponStatus.goldStar.cooldown=0;
+}
+// A new mission restores the existing ships, including their upgraded limits.
+// The campaign clock, score, lives and the upgrade and salvage ledgers survive.
+export function refitShips(){
+  for(const group of [bullets,lightning,railGunShots,homingMissiles,empProjectiles,
+    lightningStrikes,megatonneBombs,reflectionEffects,redPunchEffects,auraSparks,
+    auraShockwaves,miniDrones,explosions,minionsToAdd])group.length=0;
+  shootCooldown=waveFireRotation=firingIndicatorAngle=auraPulseTimer=0;
+  clearWeaponState();
+  fireLightningStrike=false;
+  Object.assign(run,{cooldown:0,transform:0,guard:true,burnout:false,empUntil:0,
+    drawingCharge:false,glideX:0,glideY:0,shotFraction:0,impactReady:0,surgeReady:0});
+  Object.assign(player,{health:player.maxHealth,boostMeter:player.maxBoostMeter,
+    shieldHealth:player.maxShieldHealth,shieldActive:player.maxShieldHealth>0,
+    serviceAt:0,healAccumulator:0,reflectAvailable:false,reflectorCooldown:0,fireRateBoost:1,
+    targetRotation:player.rotation,vx:0,vy:0,thrusterParticles:[],slowTimer:0,
+    invulnerable:false,invulnerableTimer:0,dashing:false,dashTimer:0,dashCooldown:0,
+    boosting:false,boostTimer:0,boostCooldown:0,ramMode:false,ramModeTimer:0,ramModeCooldown:0,
+    fireMegatonneBomb:false,megatonneBombCooldown:0,firePlayerEMP:false,empCooldown:0,
+    megaCannonCharging:false,megaCannonChargeTime:0,megaShotCooldown:0,megaShotSequence:[],
+    voltronMode:false,voltronTimer:0,voltronPowerMultiplier:1,lastFireKeyPress:{key:null,time:0}});
+  Object.assign(goldStar,{alive:true,health:goldStar.maxHealth,voltronMerged:false,
+    serviceAt:0,respawnTimer:0,healAccumulator:0,reflectAvailable:false,collecting:false,
+    collectTimer:0,targetPowerUp:null,punchCooldown:0,cannonCooldown:0,railGunCooldown:0,
+    homingMissileCooldown:0,redPunchCharging:false,redPunchChargeTimer:0,
+    blueCannonTurretDeployed:false,blueCannonTurretDeployTimer:0,dronePodDetached:false,dronePodReturnTimer:0});
+  for(const a of [goldStar.redPunchAnimation,goldStar.blueCannonAnimation,goldStar.homingMissileAnimation,goldStar.railGunAnimation])
+    Object.assign(a,{active:false,frame:0});
+  goldStarAura.active=false;goldStarAura.pulse=0;
+}
 // Call this to reset everything for a new run
 export function resetGame() {
   run = newRun();
@@ -511,10 +555,7 @@ export function resetGame() {
   player.y = 0;
   player.size = 22;
   player.speed = 4;
-  player.activeWeapon = null;
-  player.weapons.goldStar.active = false;
-  player.weapons.goldStar.lastFired = 0;
-  gameState.ui.weaponStatus.goldStar.cooldown = 0;
+  clearWeaponState();
   gameState.game.paused = false;
   player.serviceAt=goldStar.serviceAt=0;
   player.health = player.maxHealth = 100;
@@ -756,6 +797,7 @@ export function overcharging(){
   return run.kit?.id===1&&frameCount<run.kit.overUntil;
 }
 export function damageEnemy(e,amount,weapon,shot){
+  if(protectedLang(e))return;
   weapon??=weaponType(shot);
   if(e.type==='reflector'||e.reflector){
     if(bypassesShield(weapon))return;
@@ -806,7 +848,6 @@ export function damageEnemy(e,amount,weapon,shot){
 }
 function resolveDamage(e,amount,shot,weapon){
   if(e.lang){
-    if(e.shift)return;
     e.lastHit=e.clock;e.repairing=false;
   }
   const pierce=bypassesShield(weapon),energy=weapon==='energy';

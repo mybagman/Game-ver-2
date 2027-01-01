@@ -7,15 +7,13 @@ function fire(o,a,speed,damage,props={}){
   s.pushBullet({owner:'player',x:o.x,y:o.y,dx:speed*Math.cos(a),dy:speed*Math.sin(a),
     size:6,damage,...props});
 }
-function layMines(o,a,{count=1,speed=3,glitch=false}={}){
-  // Count live seekers once per drop so a partial salvo fits the free slots.
-  let free=s.mineLimit;
-  for(const b of s.bullets)if(b.seekerMine&&b.owner==='player')free--;
-  const n=Math.min(count,free);
-  for(let j=0;j<n;j++){
-    fire(o,a+j*2*Math.PI/n,speed,26,{seekerMine:true,age:0,size:11,plasma:true,aoeRadius:72,glitchShot:glitch});
-  }
-  return n>0;
+// Fusion supplies the first slot if no rack was bought. The pilot and
+// Glitch share live slots and each launch releases a single mine.
+function layMine(o,a,speed=3,glitch=false){
+  let free=Math.min(3,s.run.rear||1);
+  for(const b of s.bullets)if(b.seekerMine&&b.owner==='player'&&--free===0)return false;
+  fire(o,a,speed,26,{seekerMine:true,age:0,size:11,plasma:true,aoeRadius:72,glitchShot:glitch});
+  return true;
 }
 // Eject clear of the drum, loiter, then accelerate at the closest ship.
 export function steerMine(b,target,distanceSquared){
@@ -52,7 +50,7 @@ export function auxiliaries(k,p,a){
 }
 export function rearMine(k,p,t){
   if(s.run.rear&&t>=(k.mineAt||0)&&!s.enteringBattle()){
-    if(layMines(p,p.rotation+Math.PI))k.mineAt=t+240-45*s.run.rear;
+    if(layMine(p,p.rotation+Math.PI))k.mineAt=t+240-45*s.run.rear;
   }
 }
 export function startBattery(k,u,p){
@@ -63,10 +61,27 @@ export function startBattery(k,u,p){
     u.weapons=[...new Set([...k.mounts.map(m=>m.i),5,6,7])];
   }
 }
+// Local hull coordinates, shared with the gun deck renderer.
+export const batteryScale=.9;
+export const ports=[null,[-18,-6,6,18],[-24,-12,0,12,24],[-30,-18,-6,6,18,30]];
+export const extendBattery=u=>u?1-(1-Math.min(1,u.age/28))**3:1;
+export const muzzleX=(n,open)=>45+(12+4*n)*open;
+function broadside(u,p){
+  const x=muzzleX(u.n,extendBattery(u)),a=p.rotation;
+  const dx=Math.cos(a),dy=Math.sin(a);
+  u.firedAt=u.age;
+  for(const side of [-1,1])for(const y of ports[u.n]){
+    const o={x:p.x-batteryScale*(y*dx+side*x*dy),y:p.y-batteryScale*(y*dy-side*x*dx)};
+    fire(o,a+side*(Math.PI/2+y*.007),16,16,{broadside:true,heavy:true,pierces:1,size:10});
+  }
+}
 export function saturation(u,a,volley){
   const p=s.player,beat=u.volley++,rapid=u.n===2;
   volley(2,18,21,4,{size:4,gunSound:'rotary'});
-  if(beat%12===0)volley(4,18,19,22,{heavy:true,pierces:3,size:11},.036);
+  if(beat%12===0){
+    volley(4,18,19,22,{heavy:true,pierces:3,size:11},.036);
+    broadside(u,p);
+  }
   if(beat%8===0)rockets(p,a,4,!!(s.run.kit.mods[9]>=3));
   if(beat%10===0)rockets(p,a,4,false,true);
   return rapid?3:4;
@@ -87,10 +102,16 @@ function podFire(q,a){
 export function batteryStep(k,p,enemy,target){
   const u=k.ultimate,t=u.age,g=u.ghost;
   if(u.n===1||s.enteringBattle())return;
-  if(t%96===1)layMines(p,t*.018,{count:4,speed:13});
+  if(t>=(u.mineAt||0)){
+    const ghost=!!g&&!!u.ghostTurn;
+    const set=ghost?layMine(g,enemy?aim(g,enemy):p.rotation,3,true):layMine(p,t*.018,13);
+    if(set){
+      u.ghostTurn=!ghost;
+      u.mineAt=t+(g?48:96);
+    }
+  }
   if(!g)return;
   flank(g,enemy,g);
-  if(t%96===49)layMines(g,enemy?aim(g,enemy):p.rotation,{glitch:true});
   if(t%108===1)pod(u,p,false);
   if(t%108===55)pod(u,g,true);
   for(const q of u.pods){

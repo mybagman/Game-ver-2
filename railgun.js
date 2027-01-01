@@ -23,9 +23,9 @@ export function updateRailGunSystem() {
   }
   
   // Fire rail gun from gold star based on railGunLevel
-  if (armed() && state.goldStar.alive && state.goldStar.railGunLevel > 0 && state.goldStar.railGunCooldown === 0) {
+  if (!state.run.kit?.fusionBay && armed() && state.goldStar.alive && state.goldStar.railGunLevel > 0 && state.goldStar.railGunCooldown === 0) {
     // Ballistics can target the projector directly.
-    const validTargets = state.enemies.filter(e => e.health>0 && (state.run.kit?.id===0||e.type !== "reflector") && !e.shift && !e.guard);
+    const validTargets = state.enemies.filter(e => e.health>0 && (state.run.kit?.id===0||e.type !== "reflector") && !e.shift && !e.guard && !state.protectedLang(e));
     
     if (validTargets.length > 0) {
       // Find nearest enemy to aim at
@@ -93,7 +93,7 @@ export function updateRailGunShots() {
       const enemy = state.enemies[i];
       
       // Skip if already hit this enemy
-      if (enemy.health<=0 || shot.hitEnemies.includes(enemy)) continue;
+      if (enemy.health<=0 || state.protectedLang(enemy) || shot.hitEnemies.includes(enemy)) continue;
       
       const enemySize = enemy.size || 30;
       const dist = Math.hypot(enemy.x - shot.x, enemy.y - shot.y);

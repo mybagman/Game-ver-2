@@ -275,12 +275,9 @@ const fusionColor='#ffce58';
 export function beginFleetFusion(k,t){
   for(const d of k.fleet)pauseBuild(d,t);
   const n=k.ultimate.n;
-  k.fusionBay={stored:k.fleet,n,cap:6+[0,capacity(k),24,18][n],next:t,side:-1};
+  k.fusionBay={stored:k.fleet,n,cap:6+[0,capacity(k),24,18][n],next:t+launchDelay,side:-1};
   k.fleet=[];k.drones=[];k.docked=false;
   k.formation='Hunt';
-  for(let role=0;role<6;role++)k.fleet.push(guardian(role,s.player,t));
-  for(let i=0;i<(n===2?24:1);i++)launchFused(k,s.player,t,true);
-  k.drones.push(...k.fleet);
 }
 export function endFleetFusion(k){
   const bay=k.fusionBay;
@@ -312,21 +309,21 @@ function guardWing(k,d,t,enemy,shot){
     }
   }
 }
-function launchFused(k,p,t,instant=false){
+function launchFused(k,p,t){
   const bay=k.fusionBay;
-  if(!instant&&t<bay.next)return;
+  if(t<bay.next)return;
   let slot=k.fleet.findIndex(d=>d.health<=0);
   if(slot<0)slot=k.fleet.length;
   if(slot>=bay.cap)return;
   // The initial launch cadence stays fixed. Replacements use the active fleet rate.
   const rate=slot<k.fleet.length?k.buildRate:1;
   if(slot<6){k.fleet[slot]=guardian(slot,p,t);bay.next=t+6/rate;return;}
-  const side=bay.side,a=p.rotation+(instant&&bay.n===2?(slot-17.5)*.1:0),dx=Math.cos(a),dy=Math.sin(a);
+  const side=bay.side,a=p.rotation,dx=Math.cos(a),dy=Math.sin(a);
   const x=p.x+dx*18-dy*side*29,y=p.y+dy*18+dx*side*29;
   k.fleet[slot]={index:slot,slot,hunter:true,fused:true,role:6,team:0,
     health:4,maxHealth:4,x,y,flockX:dx*8-dy*side*4,flockY:dy*8+dx*side*4,
     heading:a,strikeAt:t+5,launched:t};
-  bay.side=-side;bay.next=t+launchDelay/rate;
+  bay.launched=t;bay.side=-side;bay.next=t+launchDelay/rate;
   if(k.effects.length<20)k.effects.push({x,y,t,r:29,color:fusionColor});
 }
 function huntWing(k,g,t,speed,shot,pulse,fusedTarget){
@@ -592,7 +589,7 @@ export function blockShot(k,l,t,pulse){
 function guide(k,t,target,pulse){
   k.terminal=k.terminal.filter(m=>{
     if(t>=m.until)return false;
-    if(!m.lock||m.lock.health<=0||m.lock.shift||m.lock.entry||m.lock.flyby)m.lock=target(m,true);
+    if(!m.lock||m.lock.health<=0||m.lock.shift||s.protectedLang(m.lock)||m.lock.entry||m.lock.flyby)m.lock=target(m,true);
     const e=m.lock;
     if(!e)return true;
     const r=dist(m,e);

@@ -1,7 +1,8 @@
 // Stage five runs on the combat clock, including the escape.
 import * as s from './state.js';
-import {scene,sfx} from './sound.js';
+import {sfx} from './sound.js';
 import {jammed} from './subterfuge.js';
+import {bowDelay,bowImpact} from './heavyGlitch.js';
 const tau=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const alive=e=>e?.health>0&&s.enemies.includes(e);
@@ -49,21 +50,82 @@ export function disciplePass(){
   return false;
 }
 function mine(z,e){
-  if(z.mines.length>=s.mineLimit)return;
+  if(z.mines.length>=s.langMineLimit)return;
   const a=angle(e,s.aimTarget());
   z.mines.push({x:e.x,y:e.y,dx:Math.cos(a)*1.8,dy:Math.sin(a)*1.8,age:0});
 }
-function disciple(z,e){
-  const t=++e.clock,{height:h}=s.canvas,p=s.player;
-  const phase=t%320,closing=phase>=66&&phase<242;
-  const d=dist(e,p),a=angle(e,p);
-  if(t===126)say('GLITCH','Sax flew with Lang for years. The wars left him a shell.');
-  const speed=closing?Math.min(5.2,Math.max(0,(d-100)*.075)):0;
-  if(t>=66)e.x+=closing?speed*Math.cos(a):Math.max(-3,Math.min(3,(p.x-e.x)*.055));
-  e.y+=closing?speed*Math.sin(a):Math.max(-4,Math.min(4,h*.17-e.y));
+// Line up, commit to a short intercept, then brake and reacquire. A sidestep
+// can beat the committed run. The next pass starts from the other flank.
+function saxCourse(z,e,p,t){
+  const {width:w,height:h}=s.canvas,phase=t%320,r=e.size/2;
+  const closing=phase>=66&&phase<242,d=dist(e,p);
+  const bound=(x,max)=>Math.max(r,Math.min(max-r,x));
+  let dx,dy;
+  if(closing){
+    if(phase===66||!e.intercept||t>=e.intercept.until){
+      const lead=Math.min(24,d/12);
+      const x=bound(p.x+(p.vx||0)*lead,w),y=bound(p.y+(p.vy||0)*lead,h);
+      e.intercept={x,y,until:t+(d>210?30:8)};
+    }
+    const goal=d<172?p:e.intercept;
+    const speed=Math.min(6.6,Math.max(-3.4,(d-100)*.09));
+    const a=angle(e,goal);
+    dx=speed*Math.cos(a);dy=speed*Math.sin(a);
+    if(dist(e,goal)<32)e.intercept=null;
+  }else{
+    const side=Math.floor((t+78)/320)%2?1:-1;
+    const lateral=phase>=242?(Math.max(0,285-phase)/43):0;
+    const x=t<66?e.x:bound(p.x+side*w*.36*lateral,w);
+    dx=Math.max(-4.6,Math.min(4.6,(x-e.x)*.08));
+    dy=Math.max(-5,Math.min(5,Math.max(r,h*.17)-e.y));
+  }
+  // Accelerate into turns and route around any remaining edge emplacements.
+  const steer=(v,goal)=>v+Math.max(-.54,Math.min(.54,goal-v));
+  e.vx=steer(e.vx||0,dx);e.vy=steer(e.vy||0,dy);
+  const x=e.x,y=e.y;
+  e.x=bound(x+e.vx,w);
+  e.y=t<25&&y<r?y+e.vy:bound(y+e.vy,h);
+  for(const b of z.rocks){
+    const radius=b.r+r,delta=e.y-b.y;
+    if(Math.abs(delta)>=radius)continue;
+    const edge=Math.sqrt(radius*radius-delta*delta);
+    e.x=b.side<0?Math.max(e.x,edge):Math.min(e.x,w-edge);
+  }
   e.heading=angle(e,p);
+  const speed=(e.x-x)*Math.cos(e.heading)+(e.y-y)*Math.sin(e.heading);
+  e.bow=closing&&speed>.1&&!jammed(e)?45+20*clamp(speed/6.6):0;
+}
+function saxBow(e,t){
+  if(!e.bow||t<e.bowAt)return;
+  for(let i=0;i<s.bullets.length;i++){
+    const b=s.bullets[i];
+    if(b.arc||b.owner!=='player'&&b.owner!=='gold')continue;
+    const hit=bowImpact(e,e.heading,b,e.bow);
+    if(!hit)continue;
+    s.bullets.splice(i,1);
+    e.bowAt=t+bowDelay(3);e.bowFlash=s.frameCount;
+    if(hit.absorbed)e.power=Math.min(1,e.power+.06);
+    else s.pushLightning({...hit,reflected:true,art:'laser'});
+    break;
+  }
+}
+export const saxBarrels=[-21,-7,7,21];
+function quadSalvo(e,t){
+  const a=e.heading,dx=Math.cos(a),dy=Math.sin(a);
+  for(const offset of saxBarrels){
+    const dir=a+offset*.011;
+    s.pushLightning({x:e.x+dx*38-dy*offset,y:e.y+dy*38+dx*offset,
+      dx:5.8*Math.cos(dir),dy:5.8*Math.sin(dir),size:8,damage:7+5*e.power,art:'quad'});
+  }
+  e.quadFlash=t+6;
+}
+function disciple(z,e){
+  const t=++e.clock,p=s.player;
+  if(t===126)say('GLITCH','Sax flew with Lang for years. The wars left him a shell.');
+  saxCourse(z,e,p,t);
   e.drain=0;
   if(t<40||jammed(e))return;
+  saxBow(e,t);
   const range=dist(e,p),close=range<195;
   if(close&&!s.phased()&&!p.invulnerable&&!p.voltronMode){
     e.drain=Math.min(.9,Math.max(0,p.boostMeter));
@@ -75,8 +137,12 @@ function disciple(z,e){
   const gap=close?4+4*clamp((range-100)/95):36+28*clamp((range-195)/325);
   if(t>=48&&(e.lastShot==null||t-e.lastShot>=Math.round(gap))&&(!close||t%72<48)){
     if(close)guns(e,1,0,8,5+5*e.power,false,'laser');
-    else guns(e,1,0,6,18+10*e.power,false,'photon');
+    else guns(e,1,0,6,30+14*e.power,false,'ion');
     e.lastShot=t;
+  }
+  if(t>=78&&t>=(e.nextQuad||0)){
+    quadSalvo(e,t);
+    e.nextQuad=t+Math.round(54+42*clamp((range-100)/420));
   }
   // Each shoulder battery can stop one approaching round per cooldown.
   for(const gun of e.guards){
@@ -95,11 +161,13 @@ export function chamber(){
     z.entered=z.tick;z.mines.length=0;z.rocks.length=0;
     say('GLITCH','Lang. Former special forces pilot. He quit AI and made this rock his home.',210);
   }
-  if(z.tick-z.entered<215)return;
-  r.deployed=true;
+  return z.tick-z.entered>=215;
+}
+export function deployLang(){
+  const z=s.run.belt;
   const lang=z.lang=craft('lang',s.canvas.width*.5,-60,78,4200,'Lang');
   Object.assign(lang,{lang:true,clock:0,shieldActive:true,repairs:420,shieldHealth:700,lastHit:0});
-  scene('boss',4);sfx('intercept');say('Lang','I am unrelenting.');
+  say('GLITCH',s.run.chapter.hint,194);
 }
 function projections(z,e){
   const t=e.clock,p=s.aimTarget(),{width:w,height:h}=s.canvas;

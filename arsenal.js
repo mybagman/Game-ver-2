@@ -151,7 +151,7 @@ function discharge(k,origin,t){
     if(i===3)break;
     let next,best=radius;
     for(const group of groups)for(const q of group){
-      if(q.health<=0||q.entry||q.shift||q.flyby||path.includes(q))continue;
+      if(q.health<=0||q.entry||q.shift||s.protectedLang(q)||q.flyby||path.includes(q))continue;
       const d=Math.hypot(e.x-q.x,e.y-q.y);
       if(d<best){best=d;next=q;}
     }
@@ -206,7 +206,7 @@ export function tether(k,p,t){
   let best=Infinity;
   for(const group of [s.enemies,s.diamonds,s.tanks,s.walkers,s.mechs,s.dropships]){
     for(const e of group){
-      if(e.health<=0||e.entry||e.shift||e.flyby||e.type==='reflector'||e.type==='diamond'&&!e.vulnerable)continue;
+      if(e.health<=0||e.entry||e.shift||s.protectedLang(e)||e.flyby||e.type==='reflector'||e.type==='diamond'&&!e.vulnerable)continue;
       const d=Math.hypot(e.x-p.x,e.y-p.y);
       if(d<=215&&d<best&&!obstructed(p,e)){
         k.link=e;best=e===previous?-1:d;

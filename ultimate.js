@@ -1,4 +1,4 @@
-import {saturation,startBattery} from './ordnance.js';
+import {saturation,startBattery,ports,extendBattery,muzzleX} from './ordnance.js';
 import * as s from './state.js';
 import {drawWingman} from './drawing/wingman.js';
 import {mask,shape} from './drawing/ronin.js';
@@ -10,11 +10,11 @@ export const lore=[
   'Human and superintelligence are 100% integrated, working as one.'
 ];
 export const effects=[
-  ['Saturation • slow, unlimited siege and rockets','Fast Attack • speed and seeker mines','Autonomous Ghost • Glitch flanks and deploys turrets'],
+  ['Saturation • heavy broadsides and rockets','Fast Attack • broadsides, speed and mines','Autonomous Ghost • broadsides and turret pods'],
   ['Capacitor wings','Twin piercing plasma arrays','Reactor core • piercing beams and plasma'],
   ['Armoured sponsons','Fortress guns and shield pulses','Siege ram • impact shockwaves and armour'],
   ['Phase blades','Mirrored crossfire and phasing','Phase echoes draw fire and crossfire'],
-  ['Slow carrier, quad rockets and escorts','24 auto-Hunt drones, quad seekers and four guns','Pilot Glitch with escorts and bomber support']
+  ['Stock gun • build escorts and hunters from zero','Stock gun • build up to 24 auto-Hunt drones','Pilot Glitch • carrier launches missiles and bombers']
 ];
 const colors=['#ff9740','#48e6ff','#8fffc4','#ff69be','#ba88ff'];
 const clamp=u=>Math.max(0,Math.min(1,u));
@@ -46,6 +46,7 @@ function round(o,a,v,damage,opts={}){
 }
 export function barrage(k,a){
   const u=k.ultimate,n=u.n,id=k.id,p=s.player;
+  if(id===4)return 0; // The pilot keeps the regular gun in every carrier form.
   const volley=(count,spacing,v,d,opts,fan=.024)=>{
     for(let i=0;i<count;i++){
       const j=i-(count-1)/2;
@@ -53,14 +54,8 @@ export function barrage(k,a){
     }
   };
   const rocket={missile:true,size:9,homing:n>1,homingStrength:.105,color:'#ffcc65'};
-  const gun={color:'#fff1bc',size:4};
   if(id===0)return saturation(u,a,volley);
   const beat=u.volley++;
-  if(id===4){
-    if(n===1||beat%3===0)volley(n===3?2:4,n===1?19:12,14,10,rocket,.08);
-    if(n>1)volley(n===2?4:1,21,20,5,gun);
-    return n===1?8:4;
-  }
   if(id===1){
     volley(n===2?4:2,15,18,13,{beam:true,pierces:3,size:9,emitter:'ionLaser'});
     if(n===3&&beat%4===0)volley(3,18,12,30,{plasma:true,aoeRadius:90,homing:true,size:14,emitter:'plasmaGun'},.24);
@@ -93,87 +88,128 @@ export function step(k,p,enemy,pulse){
       pulse(p,145,colors[2]);s.damageEnemy(enemy,92,'kinetic');u.impact=t+18;
     }
   }
-  if(k.id!==4)return;
-  if(u.n!==3)return;
-  const f=clamp((t-16)/32);
-  if(t<16){u.x=p.x;u.y=p.y;}
-  u.x+=(s.canvas.width*.5-u.x)*f*.12;
-  u.y+=(s.canvas.height*.81-u.y)*f*.12;
-  if(t<42)return;
-  if(k.id===4){
-    if(enemy&&t%32===10)u.bombers.push({x:u.x,y:u.y,age:0});
-    u.bombers=u.bombers.filter(b=>{
-      b.age++;
-      if(enemy&&b.age<55){
-        const a=angle(b,enemy);
-        b.x+=Math.cos(a)*9;b.y+=Math.sin(a)*9;
-        if(b.age%15===0)round(b,a,12,29,{missile:true,drone:true,homing:true,plasma:true,aoeRadius:74,size:11});
-      }else b.y-=10;
-      return b.age<85&&b.y>-20;
-    });
-  }
+  if(k.id===4&&u.n===3)carrierPass(u,p,enemy,t);
 }
 
-function batteryHull(c,n,t,open){
-  const ink='#080e1e',steel='#617891',silver='#dce8f2',amber='#ffbb46';
-  const panel=(color,...v)=>shape(c,color,...v);
+// Only Glitch occupies the combat plane. The carrier banks around the arena
+// on a separate orbit and launches from the two visible shoulder tubes.
+function carrierPass(u,p,enemy,t){
+  const {width:w,height:h}=s.canvas;
+  const a=Math.max(0,t-42)*Math.PI/210,f=clamp((t-15)/30);
+  if(t<=15){u.x=p.x;u.y=p.y;}
+  const rx=Math.max(w*.14,w*.5-120),ry=Math.max(h*.12,h*.5-129);
+  u.x+=(w*.5+rx*Math.sin(a)-u.x)*f*.14;
+  u.y+=(h*.52+ry*Math.cos(a)-u.y)*f*.14;
+  u.bank=.35*Math.cos(a)*f;
+  u.zoom=1+clamp(t/22)*(.51+.17*Math.cos(a));
+  if(t<42)return;
+  const phase=(t-42)%48;
+  if(enemy&&(phase===0||phase===8)){
+    const side=phase?1:-1,dx=Math.cos(u.bank),dy=Math.sin(u.bank);
+    const tube={x:u.x+u.zoom*(side*29*dx+23*dy),y:u.y+u.zoom*(side*29*dy-23*dx)};
+    round(tube,angle(tube,enemy),12,38,{carrierShot:true,lock:enemy,age:0,missile:true,
+      homing:true,homingStrength:.18,plasma:true,aoeRadius:82,size:12});
+    u.flare={side,t};
+  }
+  if(enemy&&t%32===10)u.bombers.push({x:u.x,y:u.y,age:0});
+  u.bombers=u.bombers.filter(b=>{
+    b.age++;
+    if(enemy&&b.age<55){
+      const dir=angle(b,enemy);
+      b.x+=Math.cos(dir)*9;b.y+=Math.sin(dir)*9;
+      if(b.age%15===0)round(b,dir,12,29,{missile:true,drone:true,homing:true,plasma:true,aoeRadius:74,size:11});
+    }else b.y-=10;
+    return b.age<85&&b.y>-20;
+  });
+}
+
+function batteryHull(c,n,t,open,u){
+  const ink='#080e1e',dark='#24324b',steel='#607994',silver='#dbe8f1',amber='#ffb339';
+  const panel=(...points)=>shape(c,...points);
   const bar=(color,...v)=>{c.fillStyle=color;c.fillRect(...v);};
   const disc=(color,x,y,r)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
+  const trim=[null,'#b74b2e','#f05a27','#4289b5'][n];
+  const guns=ports[n],tip=muzzleX(n,open),edge=32+open*(4+n*2),span=guns.at(-1);
+  const elapsed=u?u.age-(u.firedAt??-50):t%48;
+  const flash=Math.max(0,1-elapsed/7),kick=6*Math.max(0,1-elapsed/12);
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
-    panel(ink,0,-43,15,-21,30,-14,39,23,11,30,0,24);
-    panel(steel,0,-37,13,-16,24,-11,31,19,0,21);
-    panel('#9e382a',0,-28,11,-8,9,20,0,15);
-    panel(amber,3,23,12,22,8,34+3*Math.sin(t*.53));
-    c.translate(open*(n===3?9:5),0);
-    if(n===2){
-      // Swept launch rails and twin high-output drives.
-      panel(ink,4,-20,32,0,51,34,9,21);
-      panel('#ca4b2b',8,-12,30,3,45,29,9,13);
-      bar(ink,18,9,15,21);bar(steel,20,12,11,15);
-      panel('#48d8ff',19,28,32,28,26,47+5*Math.sin(t*.52));
-      panel('#f5ffff',22,28,29,28,26,40);
+    // Continuous armoured keel. Its side decks telescope out from underneath.
+    panel(ink,0,-64,14,-51,23,-27,31,-15,31,34,13,52,0,48);
+    panel(steel,0,-59,11,-48,21,-25,25,27,10,47,0,42);
+    panel(silver,0,-59,11,-48,19,-26,10,-35,0,-47);
+    panel(trim,0,-52,9,-43,13,-29,5,-14,0,-10);
+    panel(dark,0,-32,14,-19,17,31,9,42,0,39);
+    const flame=64+3*Math.sin(t*.37+side)+(n===2?10:0);
+    panel(n===2?'#20e6ff':amber,3,44,17,44,14,55,9,flame,5,55);
+    panel('#fffceb',6,46,14,46,9,flame-6);
+    bar(ink,2,32,15,16);bar(steel,4,33,11,12);
+    for(let i=0;i<3;i++)bar(i===2?'#aaffff':ink,4,36+i*4,11,2);
+    panel(ink,14,-span-13,edge-10,-span-13,edge+4,-span,edge+4,span,edge-9,span+14,13,span+14);
+    panel(steel,16,-span-10,edge-10,-span-10,edge+1,-span,edge+1,span,edge-10,span+11,16,span+11);
+    panel(trim,17,-span-9,edge-10,-span-9,edge,-span,edge,span,edge-10,span+9,17,span+9);
+    panel(silver,18,-span-10,edge-10,-span-10,edge,-span,edge-12,-span-6,18,-span-6);
+    // Alternating steel jackets and gold muzzle bands run down both sides.
+    bar(ink,edge-10,-span-5,13,2*span+10);
+    for(const y of guns){
+      const x=tip-kick;
+      bar(ink,edge-8,y-5,x-edge+8,10);
+      bar(steel,edge-5,y-3,x-edge+4,6);
+      bar(silver,edge-4,y-3,x-edge+2,2);
+      bar(ink,x-8,y-5,8,10);bar(amber,x-6,y-3,4,6);
+      bar(silver,x-6,y-3,4,1.5);
+      disc(dark,edge-4,y,5);disc(steel,edge-4,y,3.5);bar(silver,edge-6,y-2,4,2);
+      if(flash){
+        const reach=flash*(19+6*Math.cos(y*side));
+        panel('#ff6517c4',x,y-3,x+reach*.36,y-8,x+reach,y,x+reach*.42,y+7,x,y+3);
+        panel('#fff3ad',x,y-3,x+reach*.84,y,x,y+3);
+      }
     }
-    if(n===3){
-      panel(ink,0,-18,44,-26,51,11,38,27,0,19);
-      panel(steel,3,-16,40,-22,47,10,35,22,2,15);
-      bar(ink,35,-17,7,31);
-      for(let i=0;i<4;i++)bar(amber,36,i*7-15,5,4);
-      bar(silver,12,-42,2,34);bar(ink,10,-33,6,15);
-      disc(t%30<15?'#ff5837':silver,13,-42,3);
-      c.strokeStyle='#58edff';c.lineWidth=1.5;
-      c.beginPath();c.arc(13,-42,5+(t%30)*.4,-1.35,.22);c.stroke();
-    }
-    // Twin barrels on each side. Contract rotates the mounts aft.
-    c.save();c.translate(26,n===1?6:-6);c.rotate(n===1?open*Math.PI:0);
+    // Two twin siege mounts, aft-facing on the Contract hull.
+    c.save();c.translate(21,n===1?18:-19);c.rotate(n===1?open*Math.PI:0);
     for(const x of [-4,4]){
-      const y=-35+(t%9<3?4:0);
-      bar(ink,x-3.5,y,7,36);bar(silver,x-1.7,y+2,3.4,27);
+      const y=-35+kick;
+      bar(ink,x-3.6,y,7.2,36);bar(silver,x-1.8,y+2,3.6,27);
       bar(amber,x-3,y+3,6,3);
     }
-    bar(ink,-10,-12,20,23);bar(steel,-8,-9,16,13);
-    for(let i=0;i<3;i++)bar('#233451',-6,-7+i*4,12,2);
+    disc(ink,0,0,11);disc(steel,0,0,8.5);bar(dark,-7,-8,14,10);
+    for(let i=0;i<3;i++)bar(silver,-5,-6+i*3,10,1.5);
     c.restore();
     if(n<3){
-      disc(ink,11,4,12);disc('#a25227',11,4,10);
+      disc(ink,13,0,12);disc('#a25227',13,0,10);
       for(let j=0;j<8;j++){
-        const a=t*.065+j*Math.PI/4;disc(amber,11+7*Math.cos(a),4+7*Math.sin(a),1.8);
+        const a=t*.065+j*Math.PI/4;disc(amber,13+7*Math.cos(a),7*Math.sin(a),1.8);
       }
-      disc(silver,11,4,3);
-      c.save();c.translate(n===1?28:38,n===1?-20:2);
-      bar(ink,-7,-10,14,22);
-      for(const x of [-3,3]){
-        bar(silver,x-2,-7,4,14);panel('#ff6334',x-2,-7,x,-13,x+2,-7);
+      disc(silver,13,0,3);
+    }
+    if(n===2){
+      bar(ink,20,17,17,21);bar(steel,22,19,13,16);
+      for(let j=0;j<3;j++)bar(dark,23,21+j*5,11,2);
+      panel('#47d9ff',22,36,35,36,29,flame-10);
+      panel('#faffff',25,36,32,36,29,flame-20);
+    }else if(n===3){
+      bar(ink,15,7,14,26);bar(steel,17,10,10,20);
+      for(let j=0;j<4;j++)bar(amber,19,11+j*5,6,3);
+      bar(silver,10,-55,2,34);bar(ink,8,-33,6,15);
+      disc(t%30<15?'#ff5837':silver,11,-55,2.6);
+      c.strokeStyle='#58edff';c.lineWidth=1.5;
+      c.beginPath();c.arc(11,-55,5+(t%30)*.4,-1.35,.22);c.stroke();
+    }else{
+      bar(ink,14,-30,15,21);
+      for(const x of [18,25]){
+        bar(silver,x-2,-26,4,14);panel('#ff6334',x-2,-26,x,-33,x+2,-26);
       }
-      c.restore();
     }
     c.restore();
   }
-  if(n===3){
-    panel(ink,0,-27,15,-2,11,18,-11,18,-15,-2);
-    panel('#7bdcff',0,-21,10,-3,0,2,-10,-3);
-    for(let j=0;j<3;j++)bar(amber,-7,6+j*4,14,2);
-  }else mask(c,0,n===1?-28:0,29,true);
+  const bridge=n===2?-22:9;
+  c.save();c.translate(0,bridge);
+  panel(ink,0,-20,12,-5,10,18,-10,18,-12,-5);
+  panel(steel,0,-13,9,-4,7,14,-7,14,-9,-4);
+  panel('#84efff',0,-10,9,-4,0,0,-9,-4);
+  for(let j=0;j<3;j++)bar(j===0?amber:dark,-6,3+j*4,12,2);
+  c.restore();
+  if(n<3)mask(c,0,n===1?-33:0,27,true);
 }
 function drawBattery(c,u){
   for(const q of u.pods){
@@ -212,9 +248,9 @@ function station(c,id,t,r){
   shape(c,col,0,-20,12,7,0,14,-12,7);
 }
 export function hardware(c,id,n,t,u){
-  const col=colors[id],open=u?1-Math.pow(1-clamp(u.age/28),3):1;
+  const col=colors[id],open=extendBattery(u);
   if(id===0){
-    batteryHull(c,n,t,open);
+    batteryHull(c,n,t,open,u);
     if(!u&&n===3)drawWingman(c,0,[2,3,3,3,3],-48,-35,.77,t,-.3);
     return;
   }
@@ -238,7 +274,6 @@ export function hardware(c,id,n,t,u){
       c.save();c.translate(x,h);
       shape(c,'#18233b',-9,-12,0,-22,9,-12,9,16,0,22,-9,16);
       c.fillStyle=col;
-      if(n===2)c.fillRect(-2,-33,4,18);
       for(let j=0;j<4;j++)c.fillRect(-6,j*6-10,12,3);
       shape(c,'#afffff',-4,16,4,16,0,24+3*Math.sin(t));
       c.restore();
@@ -265,14 +300,26 @@ export function foreground(c,k){
       c.fillStyle='#372158';c.fillRect(-3,-6,6,11);c.restore();
     }
     const f=clamp(u.age/22);
-    c.translate(u.x,u.y);c.scale(1+f*.68,1+f*.68);
-    c.globalAlpha=.88-.46*clamp((u.age-22)/20);
+    c.translate(u.x,u.y);c.rotate(u.bank||0);c.scale(u.zoom||1,u.zoom||1);
+    const clear=clamp((Math.hypot(u.x-s.player.x,u.y-s.player.y)-70)/90);
+    c.globalAlpha=.88-(.68-.4*clear)*clamp((u.age-22)/20);
     station(c,k.id,u.age,22+f*36);
-    // Keep the original pod bays visible inside the orbital ring.
+    // The carrier's keel, engine trails and launch tubes ride inside its ring.
+    shape(c,'#100c26',0,-46,17,-20,26,13,13,32,-13,32,-26,13,-17,-20);
+    shape(c,'#7354ae',0,-40,14,-16,21,13,0,22,-21,13,-14,-16);
+    shape(c,'#ece1ff',0,-40,-1,-17,-13,-11);
+    shape(c,'#15152c',0,-27,8,-12,6,17,0,24,-6,17,-8,-12);
+    shape(c,'#ffcb64',0,-21,5,-10,0,-4,-5,-10);
     for(const side of [-1,1]){
-      c.fillStyle='#282149';c.fillRect(side*29-8,-24,16,48);
+      const x=side*29;
+      shape(c,'#81eaff',x-6,23,x+6,23,x,44+3*Math.sin(u.age*.3));
+      c.fillStyle='#11152d';c.fillRect(x-9,-26,18,53);
+      c.fillStyle='#8a6ecc';c.fillRect(x-7,-23,14,45);
+      c.fillStyle='#282149';c.fillRect(x-6,-22,12,41);
       c.fillStyle='#dfbaff';
-      for(let i=0;i<5;i++)c.fillRect(side*29-5,-18+8*i,10,4);
+      for(let i=0;i<5;i++)c.fillRect(x-5,-18+8*i,10,4);
+      if(side===u.flare?.side&&u.age-u.flare.t<6)
+        shape(c,'#fff3a7',x-7,-23,x,-46+3*(u.age-u.flare.t),x+7,-23);
     }
   }
   c.restore();

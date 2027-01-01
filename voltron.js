@@ -84,7 +84,7 @@ export function drawVoltronUI(c){
 }
 
 // Paired catapults align with the two physical launch points at game scale.
-// Each gold light represents a live hunter. The shop cycles a launch preview.
+// Each gold light represents a live escort. The shop cycles a launch preview.
 function fleetCarrier(c,t,spread,wings,n){
   const bay=s.run.kit.fusionBay,roster=s.run.kit.fleet;
   const ink='#0c0b24',metal='#ede6ff',shadow=wings?.shade||'#422574';
@@ -107,7 +107,7 @@ function fleetCarrier(c,t,spread,wings,n){
     panel(shadow,-7,-16,-4,-26,3,-26,7,-15,6,19,2,25,-5,20);
     c.fillStyle=ink;c.fillRect(-4,-20,8,39);
     c.fillStyle=ion;c.fillRect(-5,-20,1.5,35);c.fillRect(3.5,-20,1.5,35);
-    const age=bay?(bay.side===-side?t-(bay.next-12):99):(t+side*6)%24;
+    const age=bay?(bay.side===-side&&bay.launched!=null?t-bay.launched:99):(t+side*6)%24;
     const u=Math.min(1,Math.max(0,age/12));
     panel('#fff9db',-3,-18+32*u,0,-23+32*u,3,-18+32*u,0,-20+32*u);
     if(u<1){
