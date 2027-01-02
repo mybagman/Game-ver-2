@@ -1,7 +1,7 @@
 // Activate only after the complete build is cached. Open games keep running
 // and get the new screen layout on their next navigation.
 const prefix='soul-circuit-'+self.registration.scope+'-';
-const version=prefix+'133';
+const version=prefix+'134';
 const files=[
   './radio.js',
   './radio.bin',
@@ -25,6 +25,11 @@ const files=[
   './salvage-heart.mp3',
   './midnight-vector.mp3',
   './hearts-in-overdrive.mp3',
+  './ashes-of-the-ronin.mp3',
+  './echoes-of-home.mp3',
+  './neon-siam.mp3',
+  './fatal-attraction.mp3',
+  './the-last-contender.mp3',
   './redline-orbit.mp3',
   './afterburn.mp3',
   './pacific-afterglow.mp3',

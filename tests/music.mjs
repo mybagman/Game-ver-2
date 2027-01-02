@@ -11,7 +11,8 @@ const audio=await import('../sound.js');
 Math.random=()=>.999;
 const tracks=['afterburn','redline-orbit','pacific-afterglow','blackout-signal',
   'fate-engine','sky-breaker','low-tide-at-dock-nine','quiet-orbit','midnight-vector',
-  'hearts-in-overdrive'].map(name=>name+'.mp3');
+  'hearts-in-overdrive','ashes-of-the-ronin','echoes-of-home','neon-siam',
+  'fatal-attraction','the-last-contender'].map(name=>name+'.mp3');
 const cache=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
 for(const file of tracks)assert(cache.includes("'./"+file+"'"),file+' must be cached');
 let playing;
