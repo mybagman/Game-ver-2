@@ -19,7 +19,7 @@ import {sfx} from './sound.js';
 const laserCost=100/30;
 const kits=[
   ['Ballistics','Gunner',0,'30 shots. Your main gun always reloads.','Gunship broadsides'],
-  ['Energy','Reactor',0,reach.ionLaser+'px laser uses boost. Overcharge fires on empty for 3s.','Piercing beams and reactor bursts'],
+  ['Energy','Reactor',0,reach.ionLaser+'px ion gun. More active weapons drain more boost.','Piercing beams and reactor bursts'],
   ['Heavy Armour','Sentinel',1,'Hits drain boost. Dodge for 3s to recharge.','Armoured ram and multiple winch cables'],
   ['Evasion','Phantom',1,'Dodge fast. Fly close to hit harder.','Phase blades and decoy crossfire'],
   ['Drone Commander','Commander',2,'Tap +1 Drone just before a rebuild finishes.','Stock gun. Build a new fleet from zero.']
@@ -32,8 +32,9 @@ const guns=[
 ];
 // Charge per volley, frames, base damage. Cost is shared across installed emitters.
 const beams=[
-  ['Laser beam',4.5,5,12],['Plasma cannon',0,300,92],['Lightning beam',4,5,6],
-  ['Microwave',17,16,46],['Expanding aura',28,28,44],['Particle beam',3.3,3,6]
+  ['Ion gun',laserCost,5,12],['Plasma cannon',0,300,92],['Lightning beam',4,5,6],
+  ['Microwave',13,300,108],['Expanding aura',28,28,44],['Particle beam',3.3,3,6],
+  ['Plasma missile',9,105,66],['Photon bomb',14,210,120]
 ];
 const modules=[
   [
@@ -156,7 +157,7 @@ function upgrade(id,i){
     if(m.ammo)m.ammo=m.capacity;
   }
   if(id===1&&i===8)k.heat=0;
-  if(id===1&&i===0){p.maxBoostMeter+=30;p.boostMeter+=30;}
+  if(id===1&&i===0){p.boostCapacity+=30;p.boostMeter+=30;}
   if(id===1&&i===1)s.run.regen+=.30;
   if(id===2&&i===0)hull(25);
   if(id===2&&i===1)shield(20);
@@ -182,14 +183,16 @@ export function specialtyItems(){
   if(id<2)(id?beams:guns).forEach(([title,a,b],i)=>{
     if(k.mounts.some(m=>m.i===i))return;
     const desc=id?[
-      '',reach.fluxOrb+'px • No boost cost. Curves up in air and spreads in space.',
+      '',reach.fluxOrb+'px • Free when fired alone. Curves up in air and spreads in space.',
       reach.arcPulse+'px • Sustain lightning for 1.2s to reach 2.4× power.',
-      'Strongest up close. Fades to zero at '+reach.sonicPulse+'px.',
+      'Heavy wave every 5s. Fades to zero at '+reach.sonicPulse+'px.',
       'Pulse within '+auraRadius(level(5))+'px of you and '+auraRadius(level(5),true)+'px of linked Glitch.',
-      reach.particleGun+'px • Sustain a fast piercing beam.'
+      reach.particleGun+'px • Sustain a fast piercing beam.',
+      reach.plasmaMissile+'px • Guided plasma strike with a 65px blast.',
+      reach.photonBomb+'px • Homing bomb detonates in a 135px radius.'
     ][i]:null;
     list.push(row(title,id?desc:i===5?'Pierces 3 foes. Shock wave hits nearby ships. '+b+'s reload':i===4?'Two shells, 1s apart • '+b+'s reload':a+' rounds • '+b+'s base reload',
-      id?i===1?b/60+'s independent recharge • Heavy recoil':a+' base boost • Shared across emitters':'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
+      id?i===1?b/60+'s independent recharge • Heavy recoil':a+' base boost • '+(b>=60?b/60+'s recharge':'Higher drain during volleys'):'Stacks with your weapons and reloads independently.',lane,0,1,35,()=>{
         k.mounts.push(id?{i,ammo:0,reload:0,wait:0}:arm(i,capacity(i)));
       }));
   });
@@ -199,7 +202,7 @@ export function specialtyItems(){
     const next=Math.min(rank+1,max);
     const hint=id===3&&i===4?(2+next)+' shots • '+(1.5+(next-1)*.5)+'s lure • auto every '+(6-next)+'s':name+' • '+ai;
     if(id===1&&i===5)desc='Pulse radius increases to '+auraRadius(next)+'px for you and '+auraRadius(next,true)+'px for Glitch.';
-    if(id===1&&i===10)desc='Glitch drops one rod on Tesla return. Max '+(next+1)+' rods, '+(next+1)+' targets within '+forkRange(next)+'px.';
+    if(id===1&&i===10)desc='Glitch drops one rod on Tesla return. Max '+next+(next===1?' rod, ':' rods, ')+(next+1)+' targets within '+forkRange(next)+'px.';
     if(id===0&&i===9)desc=['','Fire a forward rocket every 1.2s.','Fire twin rockets together.','Larger twin rockets with more damage and blast radius.'][next];
     list.push(row(title,desc,hint,lane,rank,max,rank<max?[20,35,55][rank]:undefined,()=>upgrade(id,i)));
   });
@@ -246,13 +249,35 @@ function inReach(k,i,d){
     k.sync&&distance(s.goldStar,e)<auraRadius(level(5),true)+(e.size||0)/2));
   return d<=reach[emitters[i]]||i===2&&!!relayFrom(s.player);
 }
-export function primary(a,boost,fused=false,targetDistance=0){
+const freeShot=()=>true;
+// Charge once per weapon that fires, regardless of the number of pellets.
+// Share a single budget between main mounts, EMP, cannon and auxiliary guns.
+export function reactorVolley(){
+  const k=kit(),p=s.player,t=s.frameCount;
+  if(k?.id!==1||p.voltronMode||s.overcharging())return freeShot;
+  let active=Number(!!k.link)+Number(k.cannon?.fire<=t&&t<k.cannon.end);
+  let peak=0,total=0,paid=0;
+  return (cost,stock=false)=>{
+    const load=[100,125,150,180][Math.min(active,3)];
+    // Largest draw plus 20% of the rest. Bill the difference so the same
+    // volley costs the same in any purchase order. Only the ion gun can
+    // spend the last fraction of a charge.
+    const highest=Math.max(peak,cost);
+    const bill=(highest+.2*(total+cost-highest))*(1-.15*level(2))*load/100;
+    const drain=bill-paid;
+    if(k.empty||p.boostMeter<=0||(!stock&&p.boostMeter+1e-8<drain))return false;
+    p.boostMeter=Math.max(0,p.boostMeter-drain);
+    if(p.boostMeter<1e-8)p.boostMeter=0;
+    peak=highest;total+=cost;paid=bill;active++;
+    k.load=load;k.loadUntil=t+10;
+    if(stock)k.laserUntil=t+10;
+    return true;
+  };
+}
+export function primary(a,boost,fused=false,targetDistance=0,draw=null){
   const k=kit(),p=s.player,r=s.run;
   if(!k||k.id>1)return 0;
-  // Plasma has its own capacitor and never changes another emitter's
-  // boost share, laser regeneration lock or normal firing cadence.
   const count=k.mounts.length;
-  const boostCount=count-(k.id===1&&k.mounts.some(m=>m.i===1)?1:0);
   // One common trigger clock, independent firing intervals and magazines.
   // Share the burst budget. A slow cannon's volley has a fixed yield
   // independent of its cooldown, so longer waits cannot amplify damage.
@@ -269,6 +294,7 @@ export function primary(a,boost,fused=false,targetDistance=0){
   if(k.id&&!fused&&r.empUntil>s.frameCount){
     shot(p,a,4,{color:'#adb7c9',emitter:'backupPulse'});return -2;
   }
+  if(k.id&&!fused&&!draw)draw=reactorVolley();
   let fired=false;
   for(const mount of k.mounts){
     const i=mount.i;
@@ -279,12 +305,12 @@ export function primary(a,boost,fused=false,targetDistance=0){
     if(k.id&&!inReach(k,i,targetDistance))continue;
     const period=k.id?beams[i][2]:hose&&!i?3:guns[i][3];
     const artillery=!k.id&&i>=4;
-    const plasma=k.id===1&&i===1;
+    const independent=k.id===1&&period>=60;
     const power=pattern*scale*(hot?.75+.0035*(k.heat||0):1)*(hose&&!i ? .6 : 1);
     // Artillery cycles on the simulation clock even if all other guns
     // are reloading. Rapid fire cannot turn a broadside into a stream.
     if(artillery)mount.readyAt=s.frameCount+period;
-    else if(!plasma)mount.wait+=period-cycle;
+    else if(!independent)mount.wait+=period-cycle;
     fireMount(mount,i,power);
     if(k.id&&!fused&&powerOffline())break;
   }
@@ -347,23 +373,19 @@ export function primary(a,boost,fused=false,targetDistance=0){
     }
     const emitter=emitters[i];
     const [,cost,,dmg]=beams[i];
-    const share=i===1?1:(1+.035*(boostCount-1))/boostCount;
-    const stock=i===0&&boostCount===1;
-    const drain=(stock?laserCost:cost)*(1-.15*level(2))*share;
-    // The basic beam spends the last fraction. Other emitters wait for enough boost.
-    if(!fused&&!s.overcharging()&&(k.empty||(i!==0&&p.boostMeter+1e-8<drain)))return;
+    if(!fused&&!draw(cost,i===0))return;
     fired=true;
-    if(!fused&&!s.overcharging()){
-      p.boostMeter=Math.max(0,p.boostMeter-drain);
-      if(p.boostMeter<1e-8)p.boostMeter=0;
-      if(stock)k.laserUntil=t+10;
-    }
-    if(heavy){
+    if(beams[i][2]>=60){
       mount.readyAt=t+beams[i][2];
-      if(!fused)k.recoil=t+12;
+      if(!fused&&heavy)k.recoil=t+12;
     }
     const d=dmg*(k.sync?1.25:1)*energyPower(k);
-    if(i===2){
+    if(i>=6){
+      const bomb=i===7;
+      shot(p,aim,d*power,{emitter,mountShot:true,guidedEnergy:true,homing:true,
+        homingStrength:bomb?.14:.21,aoeRadius:bomb?135:65,size:bomb?16:9,
+        color:bomb?'#ffdc63':'#ff86f5'},bomb?6:11);
+    }else if(i===2){
       // Sustain one arc along the firing direction. Its charge depends on
       // uninterrupted firing, independently of the laser's target lock.
       const last=k.arcBeam;
@@ -505,6 +527,7 @@ export function blinkDash(dx,dy){
 }
 export function absorb(amount){
   const k=kit();
+  if(k?.id===1)s.player.boostMeter=Math.max(0,s.player.boostMeter-amount*.5);
   if(k?.tank==='Barrier'&&amount>0)k.kinetic=Math.min(24,(k.kinetic||0)+amount);
 }
 export function defend(damage,contact,shield){
@@ -749,7 +772,9 @@ export function drawSpecialty(c,hud=true){
   if(k.id===1){
     c.font='bold 13px monospace';c.textAlign='center';
     c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,139,150,20);
-    c.fillStyle=color;c.fillText('ENERGY / TESLA',s.canvas.width/2,153);
+    const load=t<k.loadUntil?k.load:0;
+    c.fillStyle=k.capacityLoss?'#ffba74':color;
+    c.fillText('CAP '+(100-(k.capacityLoss||0))+'%  '+(load?'DRAW '+load+'%':'TESLA'),s.canvas.width/2,153,146);
     c.fillStyle='#040d20dc';c.fillRect(s.canvas.width/2-75,159,150,17);
     const ready=canOvercharge(k,t);
     c.fillStyle=ready||s.overcharging()?color:'#a0b2c8';

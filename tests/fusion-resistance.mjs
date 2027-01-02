@@ -67,7 +67,7 @@ s.damageEnemy(splashBoss,300);assert.equal(splashBoss.health,660);
 for(let id=0;id<5;id++)for(let n=1;n<=3;n++){
   launch(id,n);
   const e=foe('boss',{health:640,maxHealth:640});
-  s.enemies.push(e);s.run.damage=1.6;s.run.crossfire=id===0?3:0;
+  s.enemies.push(e);s.run.damage=1.6;
   assert(activateVoltron());s.keys.arrowup=true;
   for(let i=0;i<180;i++){
     tick(1);specialtyTick();handleShooting();updateBullets();updateVoltron();checkBulletCollisions();

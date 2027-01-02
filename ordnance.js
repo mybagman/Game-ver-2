@@ -1,7 +1,6 @@
 // Ballistic secondary weapons and temporary fusion batteries.
 import * as s from './state.js';
 import {flank} from './glitch.js';
-import {siegeShell} from './ballistics.js';
 
 const aim=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 function fire(o,a,speed,damage,props={}){
@@ -103,22 +102,6 @@ function broadside(u,p){
       {broadside:true,heavy:true,pierces:1,size:10});
   }
 }
-export function crossfire(a,u){
-  const r=s.run;
-  if(!r.crossfire)return;
-  const interval=8-r.crossfire;
-  if(u){
-    if(u.volley%interval)return;
-    u.crossAt=u.age;
-  }else{
-    if(++r.crossfireCount<interval)return;
-    r.crossfireCount=0;
-  }
-  for(const side of [-1,1]){
-    const origin=u?hardpoint(s.player,side*26,-28):s.player;
-    fire(origin,a+side*.7,21,22,{...siegeShell(r.kit.mods,!!u),crossfire:true});
-  }
-}
 export function saturation(u,a,vector){
   const p=s.player,beat=u.volley++,rapid=u.n===2;
   // Converge on the same aim point from different physical mounts, even
@@ -138,7 +121,6 @@ export function saturation(u,a,vector){
   }
   if(beat%8===0)podSalvo(u,p,target,false);
   if(beat%10===0)podSalvo(u,p,target,true);
-  crossfire(a,u);
   return rapid?3:4;
 }
 function pod(u,o,glitch){

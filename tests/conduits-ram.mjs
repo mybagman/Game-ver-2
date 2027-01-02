@@ -5,7 +5,7 @@ import {specialtyItems,specialtyTick,primary,refitKit} from '../specialty.js';
 import {wingman,switchOrder,resetStation} from '../glitch.js';
 import {activateVoltron,deactivateVoltron} from '../voltron.js';
 import {checkBulletCollisions} from '../collisions.js';
-import {groundStrike} from '../conduits.js';
+import {groundStrike,dropConduit} from '../conduits.js';
 s.setCanvas({width:1000,height:550});
 function start(id){
   s.resetGame();s.setWave(6);s.setWaveTransition(false);s.cinematic.playing=false;
@@ -36,6 +36,10 @@ tick(18);
 assert(k.docked);assert.equal(k.rods.length,1);
 assert.deepEqual([k.rods[0].x,k.rods[0].y],[s.goldStar.x,s.goldStar.y]);
 assert.equal(wingman().phase,null);
+const first=k.rods[0];
+dropConduit(k,s.goldStar);
+assert.equal(k.rods.length,1,'a second rank-one deployment replaces the older rod');
+assert.notEqual(k.rods[0],first);
 tick(192);assert.equal(k.rods.length,1,'exactly one drop on contact');
 primary(0,1,false);checkBulletCollisions();
 assert.equal(k.arcBeam.rays.length,2);
@@ -54,7 +58,7 @@ assert(!k.rods?.length,'an interrupted return is not a Tesla docking');
 for(let n=1;n<=5;n++){
   s.player.x+=25;
   switchOrder();tick(92);switchOrder();tick(18);
-  assert.equal(k.rods.length,Math.min(n,4));
+  assert.equal(k.rods.length,Math.min(n,3));
   assert.equal(k.rods.at(-1).x,s.goldStar.x);
 }
 tick(580);assert.equal(k.rods.length,0,'expired rods must not be replaced on Hold');

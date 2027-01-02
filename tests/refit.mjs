@@ -38,7 +38,7 @@ for(let id=0;id<5;id++){
   Object.assign(g,{health:0,alive:false,railGunCooldown:100,collecting:true});
   Object.assign(wingman(),{cooldown:999,ammo:0,rockets:0,anchor:{x:40,y:60},missing:3});
   Object.assign(r,{guard:false,burnout:true,empUntil:999,fireStorm:true});
-  Object.assign(r.kit,{phase:500,shieldAt:999,overUntil:999,overReady:1200,empty:true,
+  Object.assign(r.kit,{phase:500,shieldAt:999,capacityLoss:40,overUntil:999,overReady:1200,empty:true,
     mineAt:500,terminal:[{}],charges:new Map(),homeFleet:[{}],cannonReady:600,decoy:{}});
   for(const m of r.kit.mounts)Object.assign(m,{wait:100,ammo:0,reload:170,readyAt:400,spares:0});
   s.setShootCooldown(123);s.railGunShots.push({});s.bullets.push({});s.lightning.push({});

@@ -126,7 +126,7 @@ export function arrival(c,w,h,zoom){
   if(s.wave===6)ambushPlan(c,w,h,t);
   if(t>=141){
     r.arrival=null;
-    if(r.chapter.id===3)dialogue('GLITCH',r.chapter.opening);
+    if(r.chapter.id>=3&&r.chapter.id<=5)dialogue('GLITCH',r.chapter.opening,r.chapter.id>3);
     if(r.visitor)dialogue(r.chapter.name,r.radio.split('   /   ')[1]);
   }
 }

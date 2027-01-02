@@ -553,7 +553,7 @@ export function drawGoldStar() {
 // Retain a faint range marker so the edge is readable between pulses.
 export function drawGoldStarAura(){
   const {goldStar:g,goldStarAura:a,run:r,ctx:c,frameCount:t}=state;
-  if(!g.alive||!(a.level||r.heal||r.slow||hasPickups()))return;
+  if(!g.alive||!(a.level||r.heal||hasPickups()))return;
   c.save();c.translate(g.x,g.y);
   const opacity=c.globalAlpha;
   function pulse(radius,colour,offset){
@@ -566,6 +566,5 @@ export function drawGoldStarAura(){
   }
   if(a.level||hasPickups())pulse(a.radius,'#ffbc49',0);
   if(r.heal)pulse(a.radius,'#69ffad',24);
-  if(r.slow)pulse(a.radius*1.5,'#56daff',48);
   c.restore();
 }

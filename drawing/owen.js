@@ -40,6 +40,7 @@ export function commandDeck(c,b,m,origin,w){
   block(40,70,49,277,281,19,[white,red,red]);
   block(47,76,68,265,265,18,[blue,slate,ink]);
   for(const post of cmd.posts.slice(1)){
+    if(post.roof)continue;
     const a=post.type==='mega'?89:56;
     block(post.u-a,post.d-a,0,2*a,2*a,post.z-10,[blue,slate,ink]);
     block(post.u-a+6,post.d-a+6,post.z-10,2*a-12,2*a-12,7,[white,red,slate]);
@@ -101,6 +102,16 @@ function driver(c,e,t){
 }
 export function post(c,e,hud,t){
   c.save();c.scale(e.scale,e.scale);
+  if(e.roof){
+    const lift=37*e.rise;
+    oval(c,ink,0,lift,37,20);oval(c,gold,0,lift,31,15);oval(c,ink,0,lift,27,12);
+    for(let i=0;i<lift;i+=7){
+      box(c,ink,-20,lift-i-6,40,6);box(c,blue,-16,lift-i-6,32,4);
+      box(c,ice,8,lift-i-6,4,4);
+    }
+    const open=.3+.7*e.rise;
+    c.scale(open,open);
+  }
   if(e.type==='mega')driver(c,e,t);
   else if(e.type==='hq')centre(c);
   else{

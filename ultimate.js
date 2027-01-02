@@ -165,7 +165,7 @@ function station(c,id,t,r){
 export function hardware(c,id,n,t,u){
   const col=colors[id],open=extendBattery(u);
   if(id===0){
-    drawGunship(c,n,t,open,u,s.run.crossfire);
+    drawGunship(c,n,t,open,u);
     if(!u&&n===3)drawWingman(c,0,[2,3,3,3,3],-83,-55,.70,t,-.3);
     return;
   }

@@ -10,7 +10,7 @@ export function dropConduit(k,g){
   const rank=k.mods[10];
   if(k.id!==1||!rank)return;
   const rods=k.rods??=[];
-  if(rods.length>=rank+1)rods.shift();
+  if(rods.length>=rank)rods.shift();
   rods.push({x:g.x,y:g.y,age:0,owner:'player',conduit:true});
   return true;
 }

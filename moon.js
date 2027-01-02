@@ -2,6 +2,7 @@ import {commandSite,commandTurn,placeCommand} from './owen.js';
 // Stage six. Progress is tied to the convoy clock, motion to combat ticks.
 // Holding a flight at Moon Command never queues a second set of defenders.
 import * as s from './state.js';
+import {radio} from './radio.js';
 import {jammed,lockTarget,lost} from './subterfuge.js';
 import {sfx} from './sound.js';
 import {spawnRedSquares,spawnTriangles} from './utils.js';
@@ -43,9 +44,6 @@ function flightLimit(z,h){
 }
 const regions=['Lunar orbit  /  Mascons','Mare  /  Low gravity','Impact basins','Lava tubes & rilles',
   'Lunar highlands','Ascent  /  Lunar orbit','The terminator','Far side orbit'];
-function radio(name,text,frames=158){
-  s.run.radio=name+'   /   '+text;s.run.radioUntil=s.frameCount+frames;
-}
 export function moonLabel(z){
   if(z.crossing){
     const next=z.crossing.to;

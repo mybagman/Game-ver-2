@@ -2,14 +2,14 @@ import {reach,autoReach} from './energy.js';
 import {nightMotion} from './night.js';
 import {moonMotion} from './moon.js';
 import {toothLock,hitChaff} from './prism.js';
-import {steerMine,crossfire} from './ordnance.js';
+import {steerMine} from './ordnance.js';
 import {barrage} from './ultimate.js';
 import {bypassesShield} from './shields.js';
 import {recoveryRate} from './tesla.js';
 import {towStep} from './glitch.js';
 import {flight} from './ballistics.js';
 import {fireRate,breakStreak,energyStep,powerOffline,laserDrawing} from './arsenal.js';
-import {primary,mobility} from './specialty.js';
+import {primary,mobility,reactorVolley} from './specialty.js';
 import {linkedRank as pickup,depth,firestorm} from './progression.js';
 import {fusionLane} from './voltron.js';
 import {servoField} from './graveyard.js';
@@ -285,7 +285,9 @@ export function handleShooting() {
     state.player.fireMegatonneBomb = false;
   }
   
-  // EMP and cannon use independent cooldowns so movement charge stays available.
+  // EMP, the mega cannon and the automatic payloads share the same
+  // trigger budget as the mounts. Do not count a weapon on cooldown.
+  const draw=reactorVolley();
   if (p.empLevel && !p.voltronMode && p.empCooldown === 0) {
     // Find nearest enemy for homing
     const allTargets = [
@@ -311,7 +313,7 @@ export function handleShooting() {
         }
       }
       
-      if (closestTarget) {
+      if (closestTarget && draw(3)) {
         // Calculate direction to target
         const dx = closestTarget.x - state.player.x;
         const dy = closestTarget.y - state.player.y;
@@ -381,7 +383,7 @@ export function handleShooting() {
       state.setShootCooldown(assisted?7:6);
       return;
     }
-    if(!carrier&&p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim(r.kit?.id===1?reach.fluxOrb:Infinity))){
+    if(!carrier&&p.megaCannonLevel&&!p.megaShotCooldown&&(vector||aim(r.kit?.id===1?reach.fluxOrb:Infinity))&&draw(6)){
       const n=p.megaCannonLevel;
       state.pushBullet({x:p.x,y:p.y,owner:'player',dx:12*Math.cos(baseAngle),dy:12*Math.sin(baseAngle),
         size:16,damage:20+20*n,color:'plasma',megaCannon:true,aoeRadius:50+15*n,empDuration:45,empStrength:.3});
@@ -399,7 +401,7 @@ export function handleShooting() {
       }
     }
     const speed=10+2*r.velocity;
-    const cycle=primary(baseAngle,patternBoost,false,distance);
+    const cycle=primary(baseAngle,patternBoost,false,distance,draw);
     if(cycle===-1||cycle===-2){state.setShootCooldown(cycle===-2?12:1);return;}
     // Carry fractional frames so each fire-rate rank matters.
     const period=Math.max(cycle?2:3,(Math.abs(cycle)||10)/(state.player.fireRateBoost*state.run.rate*fireRate()*(1+.1*pickup(0))))*(assisted?1.25:1)+(state.run.shotFraction||0);
@@ -432,21 +434,17 @@ export function handleShooting() {
     }
     if(trigger){
       // Independent rear guns cover the blind side, including outside the aura.
-      if(r.kit?.id!==0)for(let i=0;i<state.run.rear;i++){
+      if(r.kit?.id!==0&&r.rear&&draw(1.5))for(let i=0;i<state.run.rear;i++){
         const angle=baseAngle+Math.PI+(i-(state.run.rear-1)/2)*.24;
         state.pushBullet({x:state.player.x,y:state.player.y,dx:Math.cos(angle)*10,dy:Math.sin(angle)*10,
           size:5,owner:'player',damage:8,color:'#68eaff',rear:true});
       }
-      if(r.seeker&&tick%(8-r.seeker)===0)volley(1,0,11,6,7*(1+.08*payload),{color:'#ffad55',homing:true,homingStrength:.085+.01*payload});
-      if(r.arc&&tick%Math.max(4,12-2*r.arc-Math.ceil(payload/2))===0)state.triggerArc(r.arc);
-      if(r.plasma&&tick%8===0)volley(1,0,8,9,7*(1+.08*payload),{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma+4*payload});
-      if(r.repulsor&&tick%(10-r.repulsor)===0)volley(2,.4,10,7,3,{color:'repulsor',repulsor:true,range:180});
-      if(r.kit?.id===0)crossfire(baseAngle);
-      else if(state.run.crossfire&&++state.run.crossfireCount>=8-state.run.crossfire){
-        state.run.crossfireCount=0;
-        volley(2,1.4,11,6,6,{color:'#ffb55a'});
-      }
-      if(attack&&++state.run.volleys>=Math.max(4,9-attack)){
+      const energy=r.kit?.id===1;
+      if(r.seeker&&tick%(8-r.seeker)===0&&(!energy||distance<=reach.ionLaser)&&draw(2))volley(1,0,11,6,7*(1+.08*payload),{color:'#ffad55',homing:true,homingStrength:.085+.01*payload});
+      if(r.arc&&tick%Math.max(4,12-2*r.arc-Math.ceil(payload/2))===0&&(!energy||aim(reach.arcPulse))&&draw(2))state.triggerArc(r.arc);
+      if(r.plasma&&tick%8===0&&draw(2))volley(1,0,8,9,7*(1+.08*payload),{color:'plasma',plasma:true,aoeRadius:48+14*r.plasma+4*payload});
+      if(r.repulsor&&tick%(10-r.repulsor)===0&&(!energy||distance<=reach.repulsor)&&draw(2))volley(2,.4,10,7,3,{color:'repulsor',repulsor:true,range:180});
+      if(attack&&++state.run.volleys>=Math.max(4,9-attack)&&(!energy||distance<=reach.ionLaser)&&draw(1.5)){
         state.run.volleys=0;
         for(const sign of [-1,1]){
           state.pushBullet({x:state.player.x-sign*16*Math.sin(baseAngle),y:state.player.y+sign*16*Math.cos(baseAngle),
@@ -477,7 +475,7 @@ export function updateBullets() {
       let closest=null,best=Infinity,x=0,y=0;
       for(const e of targets){
         if(tooth&&e!==tooth)continue;
-        if((b.seekerMine||b.sideLaunch||b.carrierShot)&&(e.entry||e.shift||e.flyby))continue;
+        if((b.seekerMine||b.sideLaunch||b.guidedEnergy||b.carrierShot)&&(e.entry||e.shift||e.flyby))continue;
         const dx=e.x-b.x,dy=e.y-b.y,d=dx*dx+dy*dy;
         if(!tooth&&b.missedEnemies?.includes(e))continue;
         // Hold a long-range lock across nearer traffic. Fall back if it vanishes.
@@ -487,7 +485,7 @@ export function updateBullets() {
       if(b.carrierShot)b.lock=closest;
       if(b.seekerMine){
         if(!steerMine(b,closest,best))return false;
-      }else if((b.sideLaunch||tooth)&&closest&&best>0){
+      }else if((b.sideLaunch||b.guidedEnergy||tooth)&&closest&&best>0){
         // Turn even when the target is directly behind the launch tube.
         const a=Math.atan2(b.dy,b.dx),delta=Math.atan2(y,x)-a;
         const turn=Math.atan2(Math.sin(delta),Math.cos(delta));

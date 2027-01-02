@@ -70,10 +70,8 @@ export function updateLightning() {
     if(l.wait>0){l.wait--;return true;}
     // Scale displacement only, so homing rounds keep their own velocity.
     const {run:r,goldStar:g,goldStarAura:a}=state;
-    const slow=r.slow;
-    const link=slow && a.active && g.alive && Math.hypot(l.x-g.x,l.y-g.y)<=a.radius*1.5 ? Math.max(.25,1-.12*slow) : 1;
     if(capture(l))return false;
-    const factor=link*specialField(l);
+    const factor=specialField(l);
     if(!factor)return false;
     if(l.destination)return advanceShell(l,factor);
     if(l.seeking>0)guideRocket(l);
@@ -165,7 +163,7 @@ function applyKnockback(entity, bullet, force = 8) {
 
 // Helper function to apply plasma AOE damage and mega cannon effects
 function applyPlasmaAOE(bullet,direct=null) {
-  if ((!bullet.plasma && !bullet.megaCannon) || !bullet.aoeRadius) return;
+  if ((!bullet.plasma && !bullet.megaCannon && !bullet.guidedEnergy) || !bullet.aoeRadius) return;
   
   const aoeRadius = bullet.aoeRadius;
   const aoeDamage = bullet.megaCannon ? (bullet.damage || 50) * 0.5 : (bullet.damage || 25) * 0.6;
@@ -189,7 +187,7 @@ function applyPlasmaAOE(bullet,direct=null) {
       dx: Math.cos(angle) * 3,
       dy: Math.sin(angle) * 3,
       radius: 8,
-      color: bullet.ballistic?(i%2?"#ffd077":"#b44d24"):"rgba(255, 100, 255, 0.8)",
+      color: bullet.emitter==='photonBomb'?'#ffde62':bullet.ballistic?(i%2?"#ffd077":"#b44d24"):"rgba(255, 100, 255, 0.8)",
       life: 20
     });
   }

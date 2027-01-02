@@ -4,6 +4,7 @@ import * as s from './state.js';
 import {camera} from './lunarView.js';
 import {jammed,lockTarget,lost} from './subterfuge.js';
 import {salvo} from './prism.js';
+import {radio} from './radio.js';
 import {sfx} from './sound.js';
 
 const live=e=>e.health>0&&s.enemies.includes(e);
@@ -118,7 +119,31 @@ function siegeGun(e,t,cmd,hurt,w,h){
     hurt(38,false,false,e,false,'energy');r.hit=true;
   }
 }
+// One pair of independently destructible lifts, only while HQ can order it.
+function roofBattery(b,make){
+  const cmd=b.command;
+  if(!cmd.roof){
+    if(!live(cmd.hq))return;
+    const losses=cmd.posts.filter(e=>(e.type==='cannon'||e.type==='mega')&&!live(e)).length;
+    if(losses<2)return;
+    radio('Owen','Raise the roof battery! Launch missiles!');
+    sfx('launch');
+    cmd.roof=[-1,1].map((side,i)=>{
+      const e=make(i?'launcher':'cannon',cmd.hq.x,cmd.hq.y,9+i);
+      Object.assign(e,{post:true,roof:true,hullSize:e.size,rise:0,health:155,maxHealth:155,
+        u:164+side*81,d:185+side*79,z:86});
+      cmd.posts.push(e);b.units.push(e);
+      return e;
+    });
+  }
+  for(const e of cmd.roof){
+    if(!live(e))continue;
+    e.rise=Math.min(1,e.rise+1/56);
+    e.z=86+67*e.rise**2*(3-2*e.rise);
+  }
+}
 export function commandTurn(b,w,h,hurt,make){
+  roofBattery(b,make);
   const cmd=b.command,t=b.age,m=placeCommand(cmd,w,h);
   b.units=b.units.filter(e=>!e.deployed||live(e));
   launch(b,m,w,make);
@@ -130,7 +155,13 @@ export function commandTurn(b,w,h,hurt,make){
     else if(!jammed(e)&&!lost(e)){
       const target=lockTarget(e);
       e.heading=aim(e,target);
-      if(t>43&&!cmd.guns.some(g=>live(g)&&g.beam)){
+      if(e.roof){
+        if(e.rise===1){
+          const phase=++e.age%164;
+          if(e.type==='cannon'&&(phase===9||phase===25))salvo(e,3,.17,5.1,10,'quad');
+          if(e.type==='launcher'&&(phase===45||phase===68))salvo(e,2,.64,4.1,11,'rocket');
+        }
+      }else if(t>43&&!cmd.guns.some(g=>live(g)&&g.beam)){
         if(e.type==='hq'&&t%203===67)salvo(e,4,.29,4.6,9,'laser');
         if(e.type==='cannon'&&(t+e.slot*41)%183===0)salvo(e,2,.19,4.4,8);
         if(e.type==='launcher'&&(t+e.slot*113)%251===16)salvo(e,1,0,4,10,'rocket',e.heading-.55);

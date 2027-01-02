@@ -1,5 +1,6 @@
 // Stage five runs on the combat clock, including the escape.
 import * as s from './state.js';
+import {radio as say} from './radio.js';
 import {sfx} from './sound.js';
 import {jammed} from './subterfuge.js';
 import {bowDelay,bowImpact} from './heavyGlitch.js';
@@ -9,9 +10,6 @@ const alive=e=>e?.health>0&&s.enemies.includes(e);
 export const clamp=x=>Math.min(1,Math.max(0,x));
 export function belt(){
   return {tick:0,scroll:0,cave:0,chamber:0,escape:0,fracture:0,rocks:[],dust:[],mines:[],smoke:[],copies:[],ready:{[-1]:65,1:65},squad:[],nextRock:460,serial:0};
-}
-function say(name,text,frames=195){
-  s.run.radio=name+'   /   '+text;s.run.radioUntil=s.frameCount+frames;
 }
 function craft(kind,x,y,size,hp,pilot){
   const e={type:kind,boss:kind==='lang'||kind==='disciple',raider:true,x,y,size,health:hp,maxHealth:hp,pilot,level:1,heading:Math.PI/2};
@@ -298,7 +296,11 @@ export function rockHit(o){
 }
 export function beltTurn(hurt){
   const z=s.run.belt;
-  if(!z||s.waveTransition||z.finished)return;
+  if(!z||s.waveTransition)return;
+  if(z.finished){
+    if(s.frameCount===z.finalCall)say('Lang','Look under the console.',135);
+    return;
+  }
   z.tick++;
   z.cave=clamp(z.cave+(z.inside?1/165:0));
   if(z.entered)z.chamber=clamp(z.chamber+1/175);
@@ -314,7 +316,9 @@ export function beltTurn(hurt){
       for(const q of [...z.copies,...z.squad,...z.rocks.map(b=>b.gun)])q.health=0;
       z.rocks=[];z.squad=[];z.plan=null;
       z.mines=[];z.smoke=[];s.clearLightning();sfx('rupture');
-      say('Lang',s.run.chapter.end);s.run.clearAt=s.frameCount+150;return;
+      say('Lang',s.run.chapter.end,207);
+      z.finalCall=s.frameCount+210;s.run.clearAt=z.finalCall+140;
+      return;
     }
   }
   if(pilot){

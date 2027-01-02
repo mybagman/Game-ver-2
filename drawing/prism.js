@@ -236,6 +236,16 @@ export function prismEffects(c,b){
   for(const q of b.chaff){
     if(!q.left)continue;
     const flash=q.flash>s.frameCount;
+    if(q.smoke){
+      const r=q.r;
+      for(let i=0;i<17;i++){
+        const a=i*2.4+t*.012,d=r*Math.sqrt(i/17)*.72;
+        const x=q.x+d*Math.cos(a),y=q.y+d*Math.sin(a);
+        dot(c,i%3?'#b5cfe452':'#7067858a',x,y,r*.5);
+        dot(c,flash?'#ffe9c383':'#27304577',x,y+4,r*.42);
+      }
+      continue;
+    }
     dot(c,flash?'#ffeebb80':'#bda0ff23',q.x,q.y,q.r);
     for(let i=0;i<25;i++){
       const a=i*4.5+t*.037,r=q.r*(.5+.48*Math.sin(i*73+t*.035));

@@ -437,7 +437,15 @@ export function drawUI() {
   
   // Boost fill with level-based color
   const boostRatio = Math.max(0, state.player.boostMeter / state.player.maxBoostMeter);
-  const boostWidth = boostW * Math.min(1,boostRatio);
+  const availableW=boostW*state.player.maxBoostMeter/state.player.boostCapacity;
+  const boostWidth = availableW * Math.min(1,boostRatio);
+  if(availableW<boostW){
+    // Scorched cells return in ten-point steps with PWR pickups.
+    const x=boostX+availableW, end=boostX+boostW-1;
+    ctx.fillStyle='#512022';ctx.fillRect(x,boostY+1,end-x,boostH-2);
+    ctx.fillStyle='#ff9959';
+    for(let i=x;i<end;i+=5)ctx.fillRect(i,boostY+2,Math.min(end-i,2),boostH-4);
+  }
   
   // Determine current boost level (1-3) based on meter
   let boostLevel = 1;
@@ -469,8 +477,8 @@ export function drawUI() {
   ctx.fillRect(boostX + 2, boostY + 2, Math.max(0,boostWidth - 4), boostH - 4);
   
   if(battery){
-    const span=(boostW-4)*battery/state.player.maxBoostMeter;
-    const start=boostX+boostW-2-span;
+    const span=(availableW-4)*battery/state.player.boostCapacity;
+    const start=boostX+availableW-2-span;
     ctx.fillStyle='#56f5d536';ctx.fillRect(start,boostY+2,span,boostH-4);
     ctx.fillStyle='#8affee';ctx.fillRect(start,boostY,2,boostH);
   }
@@ -483,7 +491,7 @@ export function drawUI() {
     ctx.fillRect(boostX+2,boostY+2,(boostW-4)*extra/50,boostH-4);
   }
   const meter=boostShield?'SHIELD / BOOST ':'CHARGE ';
-  const charge=Math.ceil(state.player.boostMeter),cap=state.player.maxBoostMeter;
+  const charge=Math.ceil(state.player.boostMeter),cap=Math.ceil(state.player.maxBoostMeter);
   const delay=state.shieldDelay();
   let label=boostShield&&!charge?'SHIELD OFFLINE':meter+(extra?cap+' +'+Math.ceil(extra):charge+'/'+cap);
   if(delay&&charge<cap){

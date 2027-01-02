@@ -25,7 +25,6 @@ import {apex,deactivateVoltron} from './voltron.js';
 function parts(){
   const r=s.run,p=s.player,g=s.goldStar,a=s.goldStarAura;
   return [
-    ['Bullet slow',[25,35,50,70,95],r,'slow',n=>'Link to slow shots '+12*n+'% near Glitch.',[42,-6]],
     ['Repair field',[20,35,50,70,90],r,'heal',n=>n+' HP/sec to both in ring.'+(n===5?' Armour + active shield regen.':n===4?' +15% armour.':''),[-58,22]],
     ['Auto gun',[0,35,60,85,115],g,'blueCannonLevel',n=>['Offline','Single shot','Twin shots','Triple spread','Five-shot fan','Energy burst'][n]+' at nearest enemy.',[-65,-44]],
     ['Shockwave',[25,35,55,75,105],g,'redPunchLevel',n=>40*n+' damage to nearby ships.',[65,-44]],
@@ -37,7 +36,6 @@ function parts(){
 function ship(){
   const r=s.run,p=s.player;
   return [
-    ['Crossfire',[30,50,75],r,'crossfire',n=>'Two diagonal '+(r.kit?.id===0?'siege shells':'shots')+' every '+(8-n)+' volleys.'],
     ['Last stand',[30,50,75],r,'lastStand',n=>'Below 35% hull, take '+10*n+'% less damage.'],
     ['Tractor field',[25,40,65],r,'tractor',n=>'Collect drops from '+24*n+'px farther away.'],
     ['Reserve power',[30,50,75],r,'overcharge',n=>'Above half charge, ship shots deal +'+8*n+'%.'],
@@ -58,7 +56,7 @@ function ship(){
     ['EMP blast',[25,35,65],p,'empLevel',n=>'Auto EMP. Slow '+(30+n*10)+'% for '+(1+n)+'s in '+(55+25*n)+'px.'],
     ['Speed boost',[20,30,55],p,'speedLevel',n=>(touch.enabled?'Tap Boost':'B')+' while moving. '+(1.75+.25*n)+'x speed, 0.4s protection, 12 charge.'],
     ['Charge meter',[45,75,105],p,'chargeLevel',()=>'+25 maximum charge and longer fusion.',null,()=>{
-      p.maxBoostMeter+=25;p.boostMeter+=25;
+      p.boostCapacity+=25;p.boostMeter+=25;
     }]
   ];
 }
@@ -76,17 +74,17 @@ const lessons=[
   [
     ['Bullet hose','Siege railgun','Arc caster'],
     ['Gatling cannon','Rockets','Extended magazine'],
-    ['Heavy autocannon','Accelerator','Crossfire'],
+    ['Heavy autocannon','Accelerator','Piercing rounds'],
     ['Explosive cannon','Fragmentation','Rapid fire'],
     ['Scatter cannon','Explosive ammo','Seeker mines'],
     ['Side missiles','Fast reload','Siege railgun']
   ],[
     ['Plasma cannon','Tether beam','Overcharger'],
     ['Special Beam Cannon','Lightning beam','Boost capacity'],
-    ['Expanding aura','Penetration','Regeneration'],
+    ['Expanding aura','Plasma missile','Regeneration'],
     ['Particle beam','EMP resistance','Reserve power'],
     ['Efficiency','Microwave','Firepower aura'],
-    ['Absorption','Overcharger','Tether beam']
+    ['Photon bomb','Absorption','Tether beam']
   ],[],[
     ['Pursuit','Phase blade','Afterimage'],
     ['Temporal aura','Strafe drive','Blink'],
@@ -99,7 +97,7 @@ const lessons=[
 const followUps=new Map([
   ['Bullet hose','Extended magazine'],['Siege railgun','Fast reload'],['Arc caster','Blast radius'],
   ['Tether beam','Regeneration'],['Overcharger','Efficiency'],
-  ['Scatter cannon','Fragmentation'],['Side missiles','Crossfire'],['Fast reload','Gatling cannon'],
+  ['Scatter cannon','Fragmentation'],['Side missiles','Rockets'],['Fast reload','Gatling cannon'],
   ['Gatling cannon','Extended magazine'],['Heavy autocannon','Piercing rounds'],
   ['Explosive cannon','Blast radius'],['Explosive ammo','Blast radius'],
   ['Microwave','Wave width'],['Expanding aura','Aura radius'],['Efficiency','Particle beam'],
@@ -108,7 +106,7 @@ const followUps=new Map([
   ['Blink','Chain teleport'],['Afterimage','Time fracture'],
   ['Temporal aura','Time fracture'],['Reflex drive','Phase shift'],
 ]);
-const ranges={megaCannonLevel:reach.fluxOrb,empLevel:reach.emp,rear:reach.ionLaser,crossfire:reach.ionLaser};
+const ranges={megaCannonLevel:reach.fluxOrb,empLevel:reach.emp,rear:reach.ionLaser};
 function equipment(){
   return [...ship(),...parts()].map(([name,prices,target,key,describe,point,apply])=>{
     const rank=target[key],max=prices.length;
@@ -225,7 +223,7 @@ export function workshopChoices(){
   for(const a of items)add(a);
   if(r.preflight&&step===0)return choices.map(a=>{
     const hint=k.id===0?'Main gun reloads itself. Grab ammo for extra guns.':
-      k.id===1?'Tap Overcharge to fire on empty for 3s. You fly slower.':a.hint;
+      k.id===1?'Overcharge fires for 3s. −20% capacity, PWR restores 10%.':a.hint;
     return {...a,cost:0,hint};
   });
   return choices.length?choices:[{name:'Fully upgraded',desc:'All available upgrades installed.',hint:'Ready for launch.',complete:true}];
@@ -711,7 +709,7 @@ export function status(ctx,w,h) {
   ctx.save();ctx.textAlign='center';ctx.font='bold 12px monospace';
   if(r.moon?.battle)ctx.globalAlpha=calculateRegionTransparency(w/2-155,64,310,20);
   ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,64,310,20);
-  if(r.chapter&&!r.deployed&&!r.visitor){
+  if(r.chapter&&!r.deployed&&!r.visitor&&!r.night?.point&&!r.night?.outcome){
     ctx.fillStyle='#061123dd';ctx.fillRect(w/2-155,87,310,20);
     ctx.fillStyle=r.chapter.color;
     if(!r.notice||s.frameCount>=r.until){
@@ -743,7 +741,7 @@ export function status(ctx,w,h) {
   }
   ctx.globalAlpha=1;
   const stocked=hasPickups(),online=linked();
-  if(stocked||r.drawingCharge||r.burnout&&!s.player.voltronMode&&(s.goldStarAura.level||r.heal||r.slow)){
+  if(stocked||r.drawingCharge||r.burnout&&!s.player.voltronMode&&(s.goldStarAura.level||r.heal)){
     const label=!s.goldStar.alive||r.empUntil>s.frameCount?'GLITCH OFFLINE':
       r.burnout||s.player.boostMeter<=0?'LINK RECHARGING':
       !online?'MOVE NEAR GLITCH':'LINK   '+(s.player.boostMeter/10).toFixed(1)+'s';
@@ -800,8 +798,9 @@ export function status(ctx,w,h) {
   }
   if(!touch.enabled)ctx.fillText(soundLabel(),w/2,h-9,290);
   if(!r.visitor && r.notice && s.frameCount<r.until){
-    ctx.fillStyle='#041024df';ctx.fillRect(w/2-175,87,350,24);
-    ctx.fillStyle='#73ffed';ctx.fillText(r.notice,w/2,104,340);
+    const y=r.night?.point||r.night?.outcome?64:87;
+    ctx.fillStyle='#041024df';ctx.fillRect(w/2-175,y,350,20);
+    ctx.fillStyle='#73ffed';ctx.fillText(r.notice,w/2,y+15,340);
   }
   ctx.restore();
 }

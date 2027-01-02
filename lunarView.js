@@ -2,8 +2,7 @@ import {shape} from './drawing/ronin.js';
 const metal=['#70879e','#253d59','#122238'];
 // A continuous orthographic camera. At full lift the three world axes
 // have equal projected lengths, with the flight path heading up and right.
-export function camera(w,h,ground,lift){
-  const yaw=lift*Math.PI/4,pitch=lift*Math.asin(1/Math.sqrt(3));
+export function camera(w,h,ground,lift,yaw=lift*Math.PI/4,pitch=lift*Math.asin(1/Math.sqrt(3))){
   const k=1-lift*(1-Math.min(.67,1.2*h/w));
   const a=k*Math.cos(yaw),b=-k*Math.sin(yaw)*Math.sin(pitch);
   const u=k*Math.sin(yaw),v=k*Math.cos(yaw)*Math.sin(pitch),up=k*Math.cos(pitch);

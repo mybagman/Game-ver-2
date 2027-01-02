@@ -62,10 +62,15 @@ function playStep(i,t) {
 }
 const ascent={file:'ascent.mp3',name:'ASCENT',offset:0};
 const clipFor=name=>({name,file:name.toLowerCase().replace(/ /g,'-')+'.mp3',offset:0});
-const bossThemes=['CROWN OF IRON','BREAK THE LIMIT','THREADBARE SKY','SALVAGE HEART','UNRELENTING'].map(clipFor);
-// The arcade mixes share an eight-second lead-in. Each loop spans
-// whole bars, so a long fight stays in the fast section after the reveal.
+const bossThemes=['CROWN OF IRON','BREAK THE LIMIT','THREADBARE SKY','SALVAGE HEART','UNRELENTING',
+  'LUNAR REDLINE','LAST LIGHT SQUADRON'].map(clipFor);
+// Play the reveal once. Loop the action between matching phrases.
 bossThemes.forEach((theme,i)=>{
+  if(i>=5){
+    // Matched transients in the two live arrangements.
+    [theme.loopStart,theme.loopEnd]=i===5?[14.75,91.89258]:[8,101.62117];
+    return;
+  }
   const beats=[256,256,248,240,224][i],bpm=[170,172,166,162,168][i];
   theme.loopStart=8;
   theme.loopEnd=8+60*beats/bpm;
@@ -136,18 +141,20 @@ export function waitingForAudio(){
 // On phones speech must share the game's AudioContext. Native speech can
 // take audio focus away from Web Audio even while the game is foregrounded.
 export const crewLine='This is for, my crew!';
-let bank,radioBus,radioSource,cueId=0;
-function loadVoices(){
-  if(!bank)bank=fetch(new URL('./voices.bin',import.meta.url)).then(async response=>{
+const banks=new Map();
+let musicBus,radioBus,radioSource,cueId=0;
+function loadVoices(late=false){
+  const file=late?'./radio.bin':'./voices.bin';
+  if(!banks.has(file))banks.set(file,fetch(new URL(file,import.meta.url)).then(async response=>{
     if(!response.ok)throw Error('Voice bank unavailable');
     const bytes=await response.arrayBuffer();
     const start=4+new DataView(bytes).getUint32(0,true);
     const clips=JSON.parse(new TextDecoder().decode(bytes.slice(4,start)));
     return {bytes,start,clips};
-  }).catch(()=>{bank=null;return null;});
-  return bank;
+  }).catch(()=>{banks.delete(file);return null;}));
+  return banks.get(file);
 }
-async function playRadio(line,id){
+async function playRadio(line,id,late){
   const context=ac;
   try{
     let bytes;
@@ -156,7 +163,7 @@ async function playRadio(line,id){
       if(!response.ok)return;
       bytes=await response.arrayBuffer();
     }else{
-      const pack=await loadVoices();
+      const pack=await loadVoices(late);
       const entry=pack?.clips[line];
       if(!entry)return;
       const [offset,length]=entry,from=pack.start+offset;
@@ -166,27 +173,30 @@ async function playRadio(line,id){
     const decoded=await context.decodeAudioData(bytes);
     if(id!==cueId||context!==ac||document.hidden||muted||!channels.voices)return;
     const source=context.createBufferSource();
+    if(late)musicBus.gain.setTargetAtTime(.5,context.currentTime,.035);
     source.buffer=decoded;source.connect(radioBus);
-    source.onended=()=>{source.disconnect();if(radioSource===source)radioSource=null;};
+    source.onended=()=>{source.disconnect();if(radioSource===source){
+      radioSource=null;musicBus.gain.setTargetAtTime(1,context.currentTime,.14);
+    }};
     radioSource=source;source.start();
   }catch{/* Captions remain available if this device cannot decode a line. */}
 }
 function hush(){
   cueId++;
-  if(radioSource){radioSource.stop();radioSource=null;}
+  if(radioSource){radioSource.stop();radioSource=null;musicBus.gain.setTargetAtTime(1,ac.currentTime,.1);}
   if(speaking)globalThis.speechSynthesis?.cancel();
   speaking=false;
 }
 export function endPrologue(){
   title=false;hush();prologue=false;beat=0;next=ac?ac.currentTime+.05:0;
 }
-export function dialogue(actor,line){
+export function dialogue(actor,line,late=false){
   hush();
   if(!channels.voices||!line||muted||!ac||document.hidden)return;
-  if(touchAudio()||line===crewLine||actor==='H + L + M + A'){
+  if(late||touchAudio()||line===crewLine||actor==='H + L + M + A'){
     resume();
     if(actor.startsWith('GLITCH'))sfx('comms');
-    playRadio(line,cueId);return;
+    playRadio(line,cueId,late);return;
   }
   const synth=globalThis.speechSynthesis;
   if(!synth||!globalThis.SpeechSynthesisUtterance||ac.state!=='running')return;
@@ -304,6 +314,7 @@ export function unlock(){
     master=ac.createGain();master.gain.value=.5;
     master.connect(ac.createDynamicsCompressor()).connect(ac.destination);
     band=ac.createGain();band.connect(master);
+    musicBus=ac.createGain();musicBus.connect(master);
     radioBus=ac.createGain();radioBus.gain.value=.88;radioBus.connect(master);
     const context=ac;
     context.onstatechange=()=>{
@@ -460,7 +471,7 @@ function mixScore(){
   }
   if(blend)fade(gain.gain,volume,true,blend);
   else gain.gain.value=volume;
-  source.connect(gain).connect(master);
+  source.connect(gain).connect(musicBus);
   source.onended=()=>{
     if(recording?.source!==source)return;
     recording=null;source.disconnect();gain.disconnect();
@@ -534,7 +545,9 @@ const report=[0,.16,245,72,.32,7],tail=[.008,.22,0,.13,.33,6];
 const weapons={
   rookGun:[[0,.26,132,47,.32,6],[.035,.15,0,.3,.44,6],bolt],
   // Energy emitters use harmonic sweeps, detuned pairs and delayed tails.
-  ionLaser:[[0,.104,1530,510,.16,3],[0,.084,3050,1010,.049,4],[.024,.105,1540,521,.06,4]],
+  ionLaser:[[0,.024,0,.65,.11,5],[0,.062,460,1320,.15,2.8],[.018,.093,890,162,.155,4],[.02,.065,1780,324,.052,5]],
+  plasmaMissile:[[0,.21,345,923,.21,3],[.026,.33,0,.26,.23,4],[.055,.21,698,190,.16,3]],
+  photonBomb:[[0,.3,173,49,.34,3],[.025,.31,496,231,.13,3],[.075,.25,742,360,.09,4]],
   fluxOrb:[[0,.14,203,486,.18,2],[.01,.21,210,492,.14,3],[.075,.36,485,80,.235,4],[.1,.29,952,166,.08,4]],
   arcPulse:[[0,.043,3200,710,.13,4],[.019,.081,890,2490,.08,4],[.056,.12,1870,265,.16,5],[.01,.105,0,.92,.11,6]],
   sonicPulse:[[0,.27,397,54,.27,3],[.004,.28,407,55,.21,3],[.035,.23,803,124,.095,4],[.014,.19,0,.23,.18,4]],

@@ -48,7 +48,7 @@ export let waveTransition = false;
 export let waveTransitionTimer = 0;
 export const WAVE_BREAK_MS = 4200;
 function newRun() {
-  return { path:[],specialBeam:0,twin:0,triple:0,quad:0,seeker:0,arc:0,plasma:0,repulsor:0,velocity:0,recycler:0,weaponVolley:0,crossfire:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,crossfireCount:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0, slow:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
+  return { path:[],specialBeam:0,twin:0,triple:0,quad:0,seeker:0,arc:0,plasma:0,repulsor:0,velocity:0,recycler:0,weaponVolley:0,lastStand:0,tractor:0,overcharge:0,pulseGuard:0,patchKit:0,volleys:0,level:1,spawnOrder:0,crew:0,cash:0,heal:0,fusion:0,transform:0,cooldown:0,hull:0,recharge:0,gun:0,rapid:0,plates:0,shield:0,rear:0,guard:false,page:null, cleared:0, launched:-1,
     hard:false, damage:1, regen:1, rate:1, armour:0,
     pending:[], notice:'', until:0, objective:null };
 }
@@ -107,7 +107,13 @@ export let player = {
   get boostMeter(){return boostCharge;},
   set boostMeter(value){boostCharge=overcharging()?0:value;},
   empLevel:0, speedLevel:0, chargeLevel:0,
-  maxBoostMeter: 100,
+  // Keep the undamaged rating separate, including any docked battery.
+  boostCapacity:100,
+  get maxBoostMeter(){
+    const loss=run.kit?.id===1?run.kit.capacityLoss||0:0;
+    return this.boostCapacity*(100-loss)/100;
+  },
+  set maxBoostMeter(n){this.boostCapacity=n;},
   boostTimer:0, boostCooldown:0,
   // Rank zero is locked until purchased.
   dashLevel: 0,
@@ -380,7 +386,7 @@ export function pushBullet(b) {
       b.maxRange=shotRange(b);
       if(b.emitter!=='backupPulse')b.coilStart=frameCount;
     }
-    const special=energy?(b.emitter||(b.megaCannon||b.plasma?'fluxOrb':b.repulsor?'sonicPulse':b.beam?'particleGun':'ionLaser')):
+    const special=energy?(b.emitter||(b.megaCannon||b.plasma?'fluxOrb':b.repulsor?'sonicPulse':b.homing?'seeker':b.rear?'droneGun':b.beam?'particleGun':'backupPulse')):
       b.megaCannon?'cannon':b.missile?'rocket':b.plasma?'plasmaGun':
       b.repulsor?'repulseGun':player.voltronMode&&!k?.fusionBay?'fusionGun':b.homing?'seeker':null;
     if(!b.ballistic&&special)sfx(special);

@@ -1,5 +1,5 @@
 import {nightSky} from './drawing/fireline.js';
-import {nightFire,nightStatus} from './drawing/nightShips.js';
+import {nightFire,nightStatus,crashDeck} from './drawing/nightShips.js';
 import {beams} from './drawing/owen.js';
 import {moonSky} from './drawing/moon.js';
 import {prismEffects,carrierStatus} from './drawing/prism.js';
@@ -293,7 +293,10 @@ export function renderFrame(hud=true) {
   const squad=run.squad;
   const storm=wave===1&&squad&&!squad.done ? frameCount-squad.start+(squad.flybyTime||0) : 0;
   const chase=run.pair?.page.id===0?run.pair.chase:0;
-  if(run.night)nightSky(ctx,canvas.width,canvas.height,run.night);
+  if(run.night){
+    nightSky(ctx,canvas.width,canvas.height,run.night);
+    if(run.night.crash)crashDeck(ctx,run.night.crash,canvas.width,canvas.height);
+  }
   else if(run.moon)moonSky(ctx,canvas.width,canvas.height,run);
   else if(run.belt)asteroidSky(ctx,run.belt,canvas.width,canvas.height);
   else if(!chase||chase<260)
@@ -316,7 +319,6 @@ export function renderFrame(hud=true) {
   if(state.wave===10)drawDiamonds();
 
   drawRegions(ctx);
-  radioPanel(ctx,canvas.width,canvas.height);
   drawBursts(ctx);
   if(run.belt)pirateFleet(ctx,run.belt);
   if(run.moon?.battle)prismEffects(ctx,run.moon.battle);
@@ -326,6 +328,7 @@ export function renderFrame(hud=true) {
   }
   if(run.night)nightFire(ctx,run.night);
   if(run.moon?.base?.command)beams(ctx,run.moon.base.command);
+  radioPanel(ctx,canvas.width,canvas.height);
   if (typeof drawDropship === 'function' && Array.isArray(state.mechs)) {
     try {
       state.mechs.forEach(m => { if (m.deploying || m.dropshipVisible) drawDropship(m); });

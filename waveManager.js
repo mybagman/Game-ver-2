@@ -118,7 +118,7 @@ export function spawnWave(waveIndex,withArrival=false) {
   sendFormations();
   r.notice=waveIndex===2?'LOW EARTH ORBIT   /   ZERO-G':waveIndex===0?'01   /   CANTERBURY PLAINS    •    NZ':'PAGE '+(waveIndex+1)+'   /   '+r.chapter.title.toUpperCase();
   r.until=r.stageStart+160;
-  if(waveIndex===3&&!r.arrival)dialogue('GLITCH',r.chapter.opening);
+  if(waveIndex>=3&&waveIndex<=5&&!r.arrival)dialogue('GLITCH',r.chapter.opening,waveIndex>3);
   if(!r.visitor){r.radio='GLITCH   /   '+r.chapter.opening;r.radioUntil=state.frameCount+280;}
 }
 
@@ -334,7 +334,7 @@ export function renderCinematic(ctx, width, height) {
     if(t<=102)warning(ctx,width,height,r.chapter,t);
     else{
       if(t===103)sfx('launch');
-      if(t===120)dialogue(r.chapter.name.toUpperCase(),r.chapter.line);
+      if(t===(r.chapter.id===6?103:120))dialogue(r.chapter.name.toUpperCase(),r.chapter.line,r.chapter.id>=4&&r.chapter.id<=6);
       cutIn(ctx,width,height,r.chapter,t-102);
     }
     if(t===352)launchDuel();

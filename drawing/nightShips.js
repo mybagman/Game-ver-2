@@ -1,7 +1,7 @@
 import * as s from '../state.js';
 import {shape} from './ronin.js';
 import {baseUnit} from './lunarBase.js';
-import {nightLabel,lengths} from '../night.js';
+import {nightLabel,lengths,ease} from '../night.js';
 import {calculateRegionTransparency} from './UI.js';
 
 const ink='#060c21',steel='#48577a',silver='#afc7dc',white='#f4ffff',gold='#ffbf49',
@@ -69,7 +69,7 @@ function cruiser(c,e,t){
   if(heavy)c.scale(1.39,1.39);
   else if(e.type==='pursuer')c.scale(.77,.77);
   mirror(c,side=>{
-    jet(c,-49,11,1.05,t,tint);jet(c,-55,30,.64,t,tint);
+    if(!e.wreck){jet(c,-49,11,1.05,t,tint);jet(c,-55,30,.64,t,tint);}
     shape(c,ink,-60,-1,71,-1,56,23,27,30,-12,44,-58,38,-44,23,-55,21);
     shape(c,steel,-47,2,64,1,49,18,26,26,-13,39,-51,34,-37,19,-49,16);
     shape(c,plate,-43,11,55,3,44,15,17,17,-3,30,-42,26,-20,17);
@@ -132,13 +132,77 @@ function port(c,t){
   for(const d of [-1,1]){box(c,silver,d*32-4,-26,8,41);disc(c,hot,32*d,-24,5);}
   label(c,'UAV',0,8,gold);
 }
+function diver(c,t){
+  jet(c,-11,0,.72,t,hot);
+  mirror(c,()=>{
+    shape(c,ink,22,-1,-17,17,-10,6,-20,-1);
+    shape(c,hot,19,0,-12,13,-6,5,-14,0);
+    shape(c,white,12,0,-6,6,-1,0);
+  });
+  disc(c,ink,-1,0,8);disc(c,t%12<6?white:gold,-1,0,5);
+  ring(c,'#ff8a49a8',-1,0,17+sin(t*.21)*3);
+}
+
+// Goliath falls onto a mobile recovery deck. Vehicle ramps align with
+// the approaching tracks and the two fighter hatches.
+export function crashDeck(c,q,w,h){
+  const t=q.age,since=t-q.impact,open=ease(1+since/79);
+  c.save();c.translate(0,h*(.64+.63*(1-open)));
+  const r=h*.225;
+  shape(c,ink,0,-r*.72,w*.2,-r,w*.78,-r,w,-r*.72,w,r*.72,w*.8,r,w*.2,r,0,r*.72);
+  for(let i=0;i<22;i++){
+    const x=w*i/22,y=.67+.26*ease(Math.min(i,21-i)/4);
+    box(c,i%2?'#344764':'#42516b',x,-r*y,w/22-2,2*r*y);
+    for(const side of [-1,1]){
+      box(c,ink,x,side*r*(y-.08),w/22-1,4);
+      box(c,hot,x+5,side*r*(y-.08),w/22-12,2);
+    }
+  }
+  for(const side of [-1,1]){
+    c.save();c.translate(w*.5,0);c.scale(side,1);
+    for(const [dx,dy] of [[.12,.085],[.235,-.11]]){
+      c.save();c.translate(w*dx,h*dy);c.rotate(Math.atan2(64*side,w*(.55-dx)));
+      box(c,ink,-28,-21,w*.46,42);box(c,steel,-22,-18,w*.46,36);
+      for(let i=0;i<14;i++){
+        box(c,'#a2bfd88a',i*30,-16,3,32);
+        box(c,(Math.floor(t/6)+i)%5===0?white:gold,i*30,14,14,3);
+      }
+      c.restore();
+    }
+    box(c,ink,w*.31-49,-23,98,46);
+    for(let i=0;i<8;i++)box(c,t%48<20?hot:gold,w*.31-47+i*12,-21,8,4);
+    c.restore();
+  }
+  c.restore();
+  const f=ease(t/q.impact);
+  c.save();c.translate(q.x,q.y);
+  c.save();c.rotate(q.heading);c.scale(1-.13*f,1-.35*f);
+  cruiser(c,{type:'goliath',wreck:true},t);
+  shape(c,ink,-44,-31,-1,-14,13,-23,-9,8,-40,11,-12,-9);
+  shape(c,hot,-37,-25,-1,-12,10,-20,-9,3,-3,-9);
+  c.restore();
+  for(let i=0;i<31;i++){
+    const a=(t+13*i)%75,k=(1-f)*a*.9;
+    const x=(i%2?-22:16)+9*sin(i*13)-a*.37-k,y=12*sin(i*42)-a*.88;
+    c.globalAlpha=1-a/75;
+    disc(c,a<12?gold:a<23?hot:i%2?'#202335':'#444150',x,y,6+a*.18);
+  }
+  c.globalAlpha=1;
+  if(since>=0&&since<33){
+    c.globalAlpha=1-since/33;
+    ring(c,gold,0,0,16+since*5,5);
+    disc(c,'#ffc96c77',0,0,100);
+  }
+  c.restore();
+}
 export function nightShip(c,e,hud=true){
   const t=e.age,kind=e.type;
-  if(['tank','launcher','ace'].includes(kind)){baseUnit(c,e,hud);return;}
+  if(['tank','launcher','ace','fighter'].includes(kind)){baseUnit(c,e,hud);return;}
   c.save();c.translate(e.x,e.y);c.save();c.rotate(e.heading);
   if(kind==='bruce')bruce(c,t);
   else if(kind==='raptor')bird(c,t);
   else if(kind==='warhead')missile(c,e,t);
+  else if(kind==='diver')diver(c,t);
   else if(kind==='emitter'){
     c.rotate(s.frameCount*.036);
     disc(c,ink,0,0,24);ring(c,hot,0,0,22,3);
@@ -205,13 +269,13 @@ export function nightFire(c,z){
 }
 export function nightStatus(c,z){
   const w=s.canvas.width,o=z.point;
-  c.save();c.translate(w*.5,s.run.deployed?87:109);
+  c.save();c.translate(w*.5,87);
   c.globalAlpha=calculateRegionTransparency(w/2-155,87,310,56);
   if(o){
-    const y=s.run.deployed?0:32;
+    const y=0;
     const col=o.hp/o.max<.33?hot:'#66ffc0';
     box(c,ink,-155,y,310,28);
-    label(c,'RESOLUTE   /   '+o.name.toUpperCase()+'   '+Math.ceil(o.hp)+' HP   '+Math.max(0,Math.ceil((lengths[z.phase]-z.age)/60))+'s',0,y+12,white);
+    label(c,'DEFEND   /   '+o.name.toUpperCase()+'   '+Math.ceil(o.hp)+' HP   '+Math.max(0,Math.ceil((lengths[z.phase]-z.age)/60))+'s',0,y+12,white);
     box(c,steel,-148,y+16,296,6);box(c,col,-148,y+16,296*o.hp/o.max,6);
     if(o.shield)box(c,ice,-148,y+23,296*o.shield/132,3);
   }else if(z.outcome){

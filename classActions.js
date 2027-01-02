@@ -23,6 +23,8 @@ export function activateSpecial(){
   if(s.waveTransition||s.run.page||s.player.health<=0||s.enteringBattle())return;
   if(k?.id===1){
     if(!canOvercharge(k,t))return;
+    k.capacityLoss=Math.min(60,(k.capacityLoss||0)+20);
+    k.storedBoost=0;
     k.overUntil=t+180;k.overReady=t+720;
     s.player.boostMeter=0;
     k.resumeShutdown=true;
@@ -73,6 +75,17 @@ export function drawCannon(c,k,p,t){
   c.globalCompositeOperation='lighter';
   const u=Math.min(1,1+(t-b.fire)/60),r=4+10*u;
   c.translate(22,0);
+  // The rising coil compresses at the muzzle before unspooling around the ray.
+  const firing=t>=b.fire,span=firing?reach.specialBeam-22:12+40*u;
+  for(const side of [-1,1]){
+    c.beginPath();
+    for(let x=0;x<=span;x+=4){
+      const y=side*(firing?14:6+8*u)*Math.sin(x*.106-t*.26);
+      if(x)c.lineTo(x,y);else c.moveTo(x,y);
+    }
+    c.strokeStyle='#5855ff80';c.lineWidth=7;c.stroke();
+    c.strokeStyle=side>0?'#ffe59d':'#9dfffb';c.lineWidth=2;c.stroke();
+  }
   if(t<b.fire){
     c.rotate(t*.09);
     for(let i=0;i<6;i++){

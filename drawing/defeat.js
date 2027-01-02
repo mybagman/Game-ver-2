@@ -54,7 +54,7 @@ export function beginDefeat(watched){
     const blast=ai?14:line?79:29;
     const rate=ai?.65:line?.6:.7;
     const end=s.frameCount+Math.ceil((blast+61)/rate);
-    if(line)dialogue(name.toUpperCase(),line);
+    if(line)dialogue(name.toUpperCase(),line,page?.id>=4&&page.id<=6);
     createExplosion(e.x,e.y,color);sfx('hit');
     // Keep simultaneous partner deaths separate, with the pilot in front.
     const shot={x:e.x,y:e.y,start:s.frameCount,color,image:hull({e,ai,page}),

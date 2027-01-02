@@ -116,9 +116,10 @@ for(let i=0;i<9000&&!r.page;i++){
       s.damageEnemy(e,50000);
     }
   }
+  if(z.finished&&r.radio?.includes('Look under the console.'))seen.add('finalCall');
   tryAdvanceWave();
 }
-for(const type of ['intro','quad','ambush','battery','drain','respawn','disciple','sentry','rack','missile','mine','lang','projection','reflector'])assert(seen.has(type),type);
+for(const type of ['intro','finalCall','quad','ambush','battery','drain','respawn','disciple','sentry','rack','missile','mine','lang','projection','reflector'])assert(seen.has(type),type);
 assert(z.finished&&z.escape>=330);assert.equal(r.page,'travel');assert.equal(r.travel.next.id,5);
 console.log('Stage 5 cleared',s.frameCount);
 r.page=null;r.travel.advance();

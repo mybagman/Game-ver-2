@@ -241,7 +241,7 @@ function citadel(c,t,open){
   panel(c,light,-2,-10,0,-20,2,-10,0,10);
   disk(c,red,0,9,3.5);disk(c,white,-1,8,1.25);
 }
-export function drawGunship(c,n,t,open,u,crossfire){
+export function drawGunship(c,n,t,open,u){
   const p=paint[n],deck=gunDeck(n,open),period=n===2?3:4;
   const elapsed=(field,gap)=>u?u.age-(u[field]??-80):t%(gap*period);
   const pulse=(field,gap,life)=>Math.max(0,1-elapsed(field,gap)/life);
@@ -252,12 +252,6 @@ export function drawGunship(c,n,t,open,u,crossfire){
     tail(c,n,p,open,t);
     wing(c,n,p,deck,open,age);
     nacelle(c,n,p,t,side);
-    if(crossfire){
-      c.save();c.translate(26,-28);c.rotate(.7-Math.PI/2);
-      bar(c,ink,-11,-3,11,6);bar(c,rim,-9,-1.5,9,3);bar(c,gold,-4,-2,3,4);
-      flash(c,0,0,pulse('crossAt',8-crossfire,6));
-      c.restore();
-    }
     c.restore();
   }
   fuselage(c,n,p,t,age);

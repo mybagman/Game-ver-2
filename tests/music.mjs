@@ -32,6 +32,7 @@ const fetched=[],unavailable=new Set();
 globalThis.fetch=async url=>{
   const name=url.pathname.split('/').pop();
   fetched.push(name);
+  if(name==='radio.bin')return {ok:true,arrayBuffer:()=>radio.buffer.slice(radio.byteOffset,radio.byteOffset+radio.length)};
   return {ok:!unavailable.has(name),arrayBuffer:()=>name};
 };
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -53,6 +54,10 @@ audio.toggleChannel('music');assert(!playing);
 audio.toggleChannel('music');assert.equal(playing.buffer.name,'rain-circuit.mp3');
 audio.nextTrack();await settle();assert.equal(playing.buffer.name,first);
 audio.scene('battle',5);audio.scene('boss',5);await settle();
+assert.equal(playing.buffer.name,'lunar-redline.mp3');assert(playing.loop&&playing.loopStart===14.75&&playing.loopEnd===91.89258);
+audio.scene('battle',6);audio.scene('boss');await settle();
+assert.equal(playing.buffer.name,'last-light-squadron.mp3');assert(playing.loop&&playing.loopStart===8);
+audio.scene('battle',7);audio.scene('boss');await settle();
 assert.equal(playing.buffer.name,'ascent.mp3');
 audio.scene('battle',5);await settle();
 assert.equal(playing.buffer.name,first);
@@ -106,4 +111,23 @@ assert.equal(fetched.slice(start).filter(name=>tracks.includes(name)).length,tra
 assert(!playing,'no recording when all songs fail');
 unavailable.clear();offline.nextTrack();await settle();
 assert(tracks.includes(playing.buffer.name));
+// Play a real byte range from each stage through the late voice bank.
+const radio=readFileSync(new URL('../radio.bin',import.meta.url));
+const dataStart=4+radio.readUInt32LE(0);
+const clips=JSON.parse(radio.subarray(4,dataStart));
+assert(Object.keys(clips).length>=51);
+let cursor=0;
+for(const [start,length] of Object.values(clips)){
+  assert.equal(cursor,start);cursor+=length;
+  assert.equal(radio.toString('ascii',dataStart+start,dataStart+start+3),'ID3');
+}
+assert.equal(cursor+dataStart,radio.length);
+for(const [actor,line] of [['Lang','I am unrelenting.'],['Owen','Raise the roof battery! Launch missiles!'],['Goliath','Armour, move up! Fighters, cover the wreck!']]){
+  const [offset,length]=clips[line];
+  audio.dialogue(actor,line,true);await settle();
+  assert.deepEqual(Buffer.from(playing.buffer.name),radio.subarray(dataStart+offset,dataStart+offset+length));
+}
+assert.equal(fetched.filter(name=>name==='radio.bin').length,1);
+audio.toggleChannel('voices');assert(!playing);
+audio.dialogue('Lang','I am unrelenting.',true);await settle();assert(!playing);
 console.log('Shuffle, two-song preload, ordered playback, menu, bosses, intermission, defeat and offline recovery passed');

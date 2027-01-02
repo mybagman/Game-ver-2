@@ -136,6 +136,19 @@ for(let i=0;i<12000&&!s.cinematic.playing;i++){
         assert.deepEqual(reserve.map(e=>e.type),['fighter','fighter','tank','launcher']);
         assert(reserve.every(e=>e.drive>33&&s.enemies.includes(e)));
       }
+      if(t===250){
+        const [a,b2]=b.command.posts.filter(e=>e.type==='cannon');
+        s.damageEnemy(a,1e6);s.damageEnemy(b2,1e6);
+      }
+      if(t===275){
+        const roof=b.command.roof;
+        assert.deepEqual(roof.map(e=>e.type),['cannon','launcher']);
+        assert(roof.every(e=>e.rise>0&&e.rise<1&&s.enemies.includes(e)));
+      }
+      if(t===409){
+        assert(b.command.roof.every(e=>e.rise===1&&e.flash>0&&b.units.includes(e)));
+        assert.equal(b.command.posts.filter(e=>e.roof).length,2);
+      }
       if(t===230){
         assert(!b.command.guns[0].beam&&b.command.guns[1].beam);
         s.damageEnemy(b.units.find(e=>e.deployed&&e.type==='fighter'),1e6);
@@ -176,7 +189,7 @@ for(let i=1;i<=352;i++){
 assert(s.enteringBattle()&&r.deployed&&r.pair===null);
 const b=z.battle,{tooth,carrier,cruisers}=b;
 assert.equal(cruisers.length,2);assert.equal(toothLock(),tooth);
-assert(tooth.maxHealth>cruisers[0].maxHealth);
+assert.equal(tooth.maxHealth,3000);
 let fired=0;
 const hurt=amount=>{assert(amount>=30);fired++};
 for(let i=1;i<=590;i++){
@@ -195,6 +208,14 @@ for(let i=1;i<=590;i++){
     assert(!s.bullets.length&&s.explosions.length>0);
     for(let n=0;n<4;n++)assert(hitChaff(at));
     assert.equal(cloud.left,0);
+  }
+  if(i===141){
+    const clouds=b.chaff.filter(c=>c.smoke);
+    assert.equal(clouds.length,2);
+    const distance=e=>Math.hypot(e.x-p.x,e.y-p.y);
+    assert(cruisers.every((e,j)=>distance(clouds[j])<distance(e)));
+    assert(distance(tooth)<Math.max(...cruisers.map(distance)));
+    assert(hitChaff(clouds[0]));
   }
   if(i===245)assert.equal(b.beacons.length,3);
   if(i===273)assert.equal(b.prism.beams.length,6);

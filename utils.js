@@ -435,6 +435,12 @@ export function resetGoldStar() {
 }
 
 export function respawnPlayer() {
+  const k=state.run.kit;
+  if(k?.id===1){
+    Object.assign(k,{capacityLoss:0,overUntil:0,overReady:0,storedBoost:0,empty:false,resumeShutdown:false,laserUntil:0});
+    state.run.burnout=false;
+    state.player.boostMeter=state.player.maxBoostMeter;
+  }
   state.run.glideX=state.run.glideY=0;
   state.player.health = state.player.maxHealth;
   state.player.x = state.canvas.width/2;

@@ -2,6 +2,7 @@
 // drawing and damage. A turn after the last beacon locks can evade the fan.
 import * as s from './state.js';
 import {jammed,lockTarget} from './subterfuge.js';
+import {radio} from './radio.js';
 import {sfx} from './sound.js';
 
 const alive=e=>e?.health>0&&s.enemies.includes(e);
@@ -38,10 +39,10 @@ export function deployJackie(){
   });
   // Only the wreck gets the final portrait, salvage and mission clearance.
   Object.assign(carrier,{page:r.chapter,screen:cruisers,shownDefeat:true,paid:true});
-  const tooth=vessel('tooth',w*.5,-70,62,1900,'Tooth');
+  const tooth=vessel('tooth',w*.5,-70,62,3000,'Tooth');
   z.battle={carrier,cruisers,tooth,tick:0,distance:0,lift:0,crash:null,wreck:null,finished:false,wing:[],launched:0,nextFighter:94,beacons:[],chaff:[],prism:null};
   r.notice='JACKIE   /   TOOTH';r.until=s.frameCount+115;
-  r.radio='GLITCH   /   '+r.chapter.hint;r.radioUntil=s.frameCount+188;
+  radio('GLITCH',r.chapter.hint,216);
 }
 
 export function toothLock(){
@@ -106,8 +107,7 @@ function pursuit(b,w,h){
         guns:[-1,1].map(side=>({side,offsetX:side*32,offsetY:side*52,barrel:41}))});
       b.crash=null;b.nextFighter=b.tick+58;
       sfx('megaton');
-      s.run.radio='Jackie   /   The guns still work. Launch the reserve wing!';
-      s.run.radioUntil=s.frameCount+139;
+      radio('Jackie','The guns still work. Launch the reserve wing!',184);
       for(let i=0;i<52;i++){
         const v=2+i%9;
         s.pushExplosion({x:q.px,y:q.py,dx:v*Math.cos(i*2.4),dy:.65*v*Math.sin(i*2.4),
@@ -212,19 +212,37 @@ function touches([a,b],p){
   const k=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
   return Math.hypot(a.x+k*dx-p.x,a.y+k*dy-p.y)<p.size*.5+6;
 }
+// Keep Tooth on the incoming side of the formation. Its lateral sweep
+// places three different prism beacons even if the player holds still.
+function screenFleet(b,q,w,h,beat){
+  const pair=b.cruisers.filter(alive),p=s.player;
+  const lead=pair[0]||(alive(b.carrier)?b.carrier:alive(b.wreck)?b.wreck:{x:w*.5,y:h*.2});
+  const a=pair.length===2?{x:(lead.x+pair[1].x)/2,y:(lead.y+pair[1].y)/2}:lead;
+  const dir=aim(a,p),d=Math.hypot(p.x-a.x,p.y-a.y);
+  const reach=Math.min(d*.62,100+17*Math.cos(beat*.032));
+  const sweep=Math.min(d*.38,pair.length===2?80:45)*Math.sin((beat-161)*2*Math.PI/391);
+  move(q,clamp(a.x+reach*Math.cos(dir)-sweep*Math.sin(dir),37,w-37),
+    clamp(a.y+reach*Math.sin(dir)+sweep*Math.cos(dir),49,h-38),9.6);
+  if(beat!==119&&beat!==319)return;
+  for(const e of pair){
+    const angle=aim(e,p),offset=Math.min(64,.55*Math.hypot(e.x-p.x,e.y-p.y));
+    b.chaff.push({smoke:true,x:e.x+offset*Math.cos(angle),y:e.y+offset*Math.sin(angle),
+      dx:.3*Math.cos(angle),dy:.3*Math.sin(angle),age:0,r:12,left:7});
+  }
+  if(pair.length)sfx('switch');
+}
 function circuit(b,hurt,w,h){
   const {carrier:a,tooth:q,tick:t}=b,beat=t%391;
   if(!alive(q)){
     b.beacons.length=b.chaff.length=0;b.prism=null;return;
   }
-  const side=Math.floor(t/391)%2?-1:1;
-  const route=(beat-161)*Math.PI/166;
-  move(q,w*(.5+side*.345*Math.sin(route)),h*(.447+.16*Math.cos(2*route)),7.2);
+  screenFleet(b,q,w,h,beat);
   q.heading=aim(q,s.player);
   b.chaff=b.chaff.filter(c=>{
     c.age++;c.x+=c.dx;c.y+=c.dy;c.dx*=.955;c.dy*=.955;
-    c.r=Math.min(39,5+c.age*1.55,2*(104-c.age));
-    return c.left>0&&c.age<104;
+    const life=c.smoke?134:104;
+    c.r=Math.min(c.smoke?56:39,5+c.age*1.55,2*(life-c.age));
+    return c.left>0&&c.age<life;
   });
   if(beat===86||beat===254)releaseChaff(b,q);
   if(!alive(a)){

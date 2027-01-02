@@ -183,7 +183,34 @@ export function drawSpring(c,length,radius,phase,color,steps=42,taper=.56){
 
 // A travelling compression wave runs along the spring. The bright tip
 // stays on the projectile's actual collision centre.
+// Split ion darts use a forked green afterimage. Guided rounds carry a
+// violet plasma lance or the rotating gold cage of a photon charge.
+function ionShot(c,b){
+  const phase=(state.frameCount-b.coilStart)*.43;
+  c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.dy,b.dx));
+  c.globalCompositeOperation='lighter';
+  const bomb=b.emitter==='photonBomb',color=bomb?'#ffca52':b.guidedEnergy?'#e774ff':'#45ffb4';
+  c.fillStyle=color+'49';c.beginPath();c.ellipse(-6,0,bomb?22:16,bomb?16:7,0,0,Math.PI*2);c.fill();
+  c.strokeStyle=color;c.lineWidth=2;
+  if(bomb){
+    c.rotate(phase*.62);
+    for(let i=0;i<3;i++){
+      c.rotate(Math.PI/3);c.beginPath();c.ellipse(0,0,13,5,0,0,Math.PI*2);c.stroke();
+    }
+    c.fillStyle='#fff5d1';c.beginPath();c.arc(0,0,6+Math.sin(phase),0,Math.PI*2);c.fill();
+  }else{
+    const spread=b.guidedEnergy?8:4+1.5*Math.sin(phase);
+    c.beginPath();
+    for(const side of [-1,1]){
+      c.moveTo(6,0);c.lineTo(-3,side*spread);c.lineTo(b.guidedEnergy?-14:-24,side*spread*.55);
+    }
+    c.stroke();c.fillStyle='#fff9ce';c.fillRect(-7,-1.6,14,3.2);
+    if(b.guidedEnergy){c.fillStyle=color;c.fillRect(-26,-1.2,18,2.4);}
+  }
+  c.restore();
+}
 function coil(c,b){
+  if(b.emitter==='ionLaser'||b.guidedEnergy){ionShot(c,b);return;}
   const age=state.frameCount-b.coilStart+1,phase=age*.39;
   const orb=b.plasma||b.megaCannon,arc=b.emitter==='arcPulse';
   const color=b.color==='#fff69b'?b.color:arc?'#d392ff':orb?'#59adff':

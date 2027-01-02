@@ -6,8 +6,11 @@ import {reach,auraRadius,forkRange} from '../energy.js';
 import {energyStep,tether} from '../arsenal.js';
 import {specialtyItems,primary,impact} from '../specialty.js';
 import {workshopChoices} from '../campaign.js';
-import {beamTick,drawCannon} from '../classActions.js';
-import {checkBulletCollisions,updateLightningStrikes} from '../collisions.js';
+import {collectBoost} from '../progression.js';
+import {syncBattery} from '../tesla.js';
+import {respawnPlayer} from '../utils.js';
+import {activateSpecial,beamTick,drawCannon} from '../classActions.js';
+import {applyPlayerDamage,checkBulletCollisions,updateLightningStrikes} from '../collisions.js';
 import {handleShooting,updateBullets,updateEmpProjectiles} from '../updates.js';
 import {wingman} from '../glitch.js';
 import {barrage} from '../ultimate.js';
@@ -36,8 +39,8 @@ assert.equal(Math.min(...all),reach.arcPulse);assert.equal(Math.max(...all),reac
 for(const [distance,expected] of [
   [150,['arcPulse','fluxOrb','ionLaser','particleGun',...Array(6).fill('sonicPulse')]],
   [151,['fluxOrb','ionLaser','particleGun',...Array(6).fill('sonicPulse')]],
-  [321,['fluxOrb','ionLaser','particleGun']],[540,['fluxOrb','ionLaser','particleGun']],
-  [541,['fluxOrb','particleGun']],[661,['fluxOrb']],[960,['fluxOrb']],[961,[]]
+  [221,['fluxOrb','ionLaser','particleGun']],[380,['fluxOrb','ionLaser','particleGun']],
+  [381,['fluxOrb','particleGun']],[661,['fluxOrb']],[960,['fluxOrb']],[961,[]]
 ]){
   const k=start();
   for(const name of ['Lightning beam','Plasma cannon','Particle beam','Microwave','Expanding aura'])buy(name);
@@ -54,8 +57,8 @@ assert(p.boostMeter<100); // arrows retain the option to pre-fire
 s.clearBullets();s.keys.arrowright=false;
 
 // Flight distance survives acceleration upgrades, pierces, slow fields and turns.
-for(const name of ['Laser beam','Plasma cannon','Particle beam','Microwave']){
-  k=start();if(name!=='Laser beam')buy(name);s.run.velocity=2;
+for(const name of ['Ion gun','Plasma cannon','Particle beam','Microwave']){
+  k=start();if(name!=='Ion gun')buy(name);s.run.velocity=2;
   primary(0,1);const b=s.bullets.at(-1);
   const range=reach[b.emitter];assert.equal(b.maxRange,range);
   if(b.pierces)assert(impact(b,{x:p.x+50,y:p.y}));
@@ -101,7 +104,7 @@ handleShooting();beamTick(k,p,1);assert(k.cannon);
 beamTick(k,p,61);assert(last.health<500);assert.equal(beyond.health,500);
 const lengths=[];
 drawCannon({save(){},restore(){},translate(){},rotate(){},fillRect(x,y,w){lengths.push(w)},
-  beginPath(){},arc(){},fill(){}},k,p,61);
+  beginPath(){},arc(){},moveTo(){},lineTo(){},stroke(){},fill(){}},k,p,61);
 assert.deepEqual(lengths,Array(3).fill(reach.specialBeam-22));
 
 k=start();p.empLevel=1;const target=enemy(reach.emp+1);
@@ -122,4 +125,58 @@ for(const n of [1,2,3]){
 start(0);primary(0,1);assert(s.bullets[0].gun===0&&s.bullets[0].maxRange==null);
 start();assert(workshopChoices().find(a=>a.name==='Plasma cannon').desc.includes(reach.fluxOrb+'px'));
 assert(specialtyItems().find(a=>a.name==='Lightning beam').desc.includes(reach.arcPulse+'px'));
+// Peak, simultaneous load and cost do not depend on purchase order.
+function volley(names,d=100){
+  const k=start();
+  for(const name of names)buy(name);
+  enemy(d);primary(0,1,false,d);
+  return [100-p.boostMeter,k.load];
+}
+const single=volley([]);close(single[0],100/30);assert.equal(single[1],100);
+const duo=volley(['Plasma cannon']);assert(duo[0]>single[0]);assert.equal(duo[1],125);
+const triple=volley(['Plasma cannon','Lightning beam']);assert(triple[0]>duo[0]);assert.equal(triple[1],150);
+const group=['Microwave','Lightning beam','Plasma cannon'];
+const full=volley(group);assert(full[0]>triple[0]);assert.equal(full[1],180);
+close(volley(group.reverse())[0],full[0]);
+close(volley(['Lightning beam'],200)[0],single[0]);
+k=start();buy('Microwave');buy('Plasma cannon');primary(0,1);
+for(const m of k.mounts.slice(1))assert.equal(m.readyAt,s.frameCount+300);
+const before=p.boostMeter;primary(0,1);close(before-p.boostMeter,single[0]);
+
+// Independent guns participate in the same calculation only when fired.
+k=start();s.run.rear=2;enemy(100);handleShooting();
+assert.equal(s.bullets.filter(b=>b.rear).length,2);assert.equal(k.load,125);
+k=start();p.megaCannonLevel=1;p.megaShotCooldown=0;enemy(100);handleShooting();
+assert.equal(k.load,125);assert(s.bullets.some(b=>b.megaCannon));
+s.setShootCooldown(0);handleShooting();assert.equal(k.load,100);
+p.megaCannonLevel=0;
+
+// The two ordnance types turn off-axis, hit the target and splash its neighbour.
+for(const [name,emitter] of [['Plasma missile','plasmaMissile'],['Photon bomb','photonBomb']]){
+  k=start();buy(name);
+  const e=enemy(505,90),other=enemy(535,115);
+  primary(0,1,false,515);
+  assert.deepEqual(fired(),[emitter]);
+  const b=s.bullets[0];assert(b.guidedEnergy&&b.homing);assert.equal(b.maxRange,reach[emitter]);
+  updateBullets();assert(b.dy>0);
+  for(let t=0;t<130;t++){updateBullets();checkBulletCollisions();}
+  assert(e.health<500&&other.health<500,name+' splash');
+}
+
+// A damaged shield spends charge in addition to shield HP.
+k=start();Object.assign(p,{shieldHealth:50,shieldActive:true,invulnerable:false});
+applyPlayerDamage(10,true,false,null,false,'energy');
+assert(p.shieldHealth<50);close(p.health,100);close(p.boostMeter,95);
+const wait=n=>{for(let i=0;i<n;i++)s.incrementFrameCount();};
+activateSpecial();assert(!k.capacityLoss);
+p.boostMeter=0;activateSpecial();close(p.maxBoostMeter,80);
+collectBoost(3);close(p.maxBoostMeter,90);close(p.boostMeter,0);
+k.docked=true;syncBattery(k);close(p.maxBoostMeter,108);
+k.docked=false;syncBattery(k);close(p.maxBoostMeter,90);
+wait(180);collectBoost(3);close(p.maxBoostMeter,100);close(p.boostMeter,25);
+collectBoost(3);close(p.maxBoostMeter,100);close(p.boostMeter,50);
+for(const cap of [80,60,40,40]){
+  wait(721);p.boostMeter=0;activateSpecial();close(p.maxBoostMeter,cap);
+}
+respawnPlayer();close(p.maxBoostMeter,100);close(p.boostMeter,100);assert(!s.overcharging());
 console.log('Energy firing distances, boost, plasma lift, conduits, EMP, beam geometry and fusion passed');

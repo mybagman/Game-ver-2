@@ -2,8 +2,7 @@
 export function arm(i,capacity){
   return {i,capacity,ammo:capacity,spares:i===0?Infinity:2,reload:0,wait:0,heat:0,vent:0};
 }
-// The siege railgun and Crossfire share the same shell, range, wake and
-// ammunition upgrades. The auxiliary pair has its own yield and cadence.
+// The siege railgun keeps its armour penetration and ammunition upgrades in fusion.
 export function siegeShell(mods,fused){
   const blast=fused||mods[3]>0;
   return {gun:5,gunSound:'siegeGun',heavy:true,size:8,color:'#fff6bc',
@@ -60,6 +59,6 @@ export function flight(b,speed,wave,span,frame){
 export function flankSpeed(k,r,p){
   const load=k.mounts.length-1+k.mods.reduce((n,v)=>n+v,0)+p.megaCannonLevel+
     r.twin+r.triple+r.quad+r.seeker+r.arc+r.plasma+r.repulsor+r.velocity+
-    r.crossfire+r.rear+r.gun+r.rapid;
+    r.rear+r.gun+r.rapid;
   return load<=5?1:load<=10?.95:load<=15?.90:.80;
 }

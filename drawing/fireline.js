@@ -5,7 +5,7 @@ import {moonSky} from './moon.js';
 import {farSide} from './farSide.js';
 import {landfall,sectorTime} from '../prism.js';
 import {camera} from '../lunarView.js';
-import {deckStations,ease,lengths} from '../night.js';
+import {deckStations,ease,lengths,deckView} from '../night.js';
 const {sin,cos,PI}=Math;
 const tau=2*PI,ink='#050e22',navy='#102140',steel='#426085',rim='#8dacbd',
   white='#dfedec',gold='#ffc35e',ice='#6cfaff',red='#e65333';
@@ -136,8 +136,8 @@ function blast(c,x,y,r,t){
 // built as eight linked sections, so a kill can separate it at the bulkheads.
 const steelBox=['#7696ac','#2c4564','#13243d'],greyBox=['#a7c4d0','#43607c','#223350'],
   darkBox=['#334d6d','#192c48','#0d182c'],copper=['#bb6750','#733644','#321c38'];
-const iso=camera(1000,600,183,1),axis=iso.k*Math.SQRT1_2;
-function deck(c,i,t){
+const standard=camera(1000,600,183,1),axis=standard.k*Math.SQRT1_2;
+function deck(c,i,t,iso){
   const x=i*375;
   const edge=i===7?55:i===0?73:87;
   iso.block(c,x,-edge,-98,375,2*edge,98,steelBox);
@@ -174,7 +174,7 @@ function deck(c,i,t){
     }
   }
 }
-function emplacement(c,u,t,fire){
+function emplacement(c,u,t,fire,iso){
   iso.block(c,u-29,-29,0,58,58,13,darkBox);
   iso.block(c,u-21,-21,13,42,42,24,greyBox);
   for(const side of [-1,0,1]){
@@ -189,7 +189,7 @@ function emplacement(c,u,t,fire){
     c.restore();
   }
 }
-function site(c,name,t,damaged){
+function site(c,name,t,damaged,iso){
   const u=deckStations[name]*length;
   iso.block(c,u-110,-51,0,220,102,11,darkBox);
   iso.block(c,u-101,-46,11,202,92,8,greyBox);
@@ -246,7 +246,7 @@ function site(c,name,t,damaged){
 }
 const silverColor='#839fb9';
 const guns=[115,555,769,995,1163,1676,1865,2090,2245,2700,2870];
-function hull(c,w,h,x,y,size,station,angle,t,breaking=-1,fire=-1,parts={}){
+function hull(c,w,h,x,y,size,station,angle,t,breaking=-1,fire=-1,parts={},iso=standard){
   const scale=size/(axis*length),separate=ease(breaking/367);
   c.save();c.translate(x,y);c.rotate(angle);c.scale(scale,scale);
   const [cx,cy]=iso.xy(length*station,0,36);
@@ -259,9 +259,9 @@ function hull(c,w,h,x,y,size,station,angle,t,breaking=-1,fire=-1,parts={}){
       c.translate(a+((i-3.5)*86+30*cos(i))*separate,b+(sin(i*31)*455+228)*separate);
       c.rotate((noise(i+66)-.5)*separate*4);c.translate(-a,-b);
     }
-    deck(c,i,t);
-    for(const [j,u] of guns.entries())if(Math.floor(u/375)===i)emplacement(c,u,t,fire-j*5);
-    for(const [name,f] of Object.entries(deckStations))if(Math.floor(f*8)===i)site(c,name,t,parts[name]?.hp<=0);
+    deck(c,i,t,iso);
+    for(const [j,u] of guns.entries())if(Math.floor(u/375)===i)emplacement(c,u,t,fire-j*5,iso);
+    for(const [name,f] of Object.entries(deckStations))if(Math.floor(f*8)===i)site(c,name,t,parts[name]?.hp<=0,iso);
     if(breaking>=0)blast(c,a,b,83,breaking-25*Math.abs(i-3)-7*i);
     c.restore();
   }
@@ -351,9 +351,11 @@ function closeIn(c,w,h,z){
   const transit=p==='forward'||p==='conning';
   const to=p==='forward'?d.shields:d.bridge,from=p==='forward'?d.engines:d.shields;
   const pos=transit?mix(from,to,ease(t/lengths[p])):d[p]||d.bridge;
-  const q=z.outcome;
+  const q=z.outcome,view=deckView(z,w,h);
+  const zoom=ease((q?.age||0)/176);
+  const iso=camera(1000,600,183,1,mix(view.yaw,PI/4,zoom),mix(view.pitch,Math.asin(1/Math.sqrt(3)),zoom));
   if(!q){
-    hull(c,w,h,w*.49,h*.71,w*10,pos,0,z.tick,-1,-1,z.parts);
+    hull(c,w,h,view.x,view.y,w*view.zoom,pos,view.roll,z.tick,-1,-1,z.parts,iso);
     bar(c,'#08133421',0,0,w,h);
     const o=z.point;
     if(o){
@@ -372,11 +374,11 @@ function closeIn(c,w,h,z){
     }
     return;
   }
-  const a=q.age,zoom=ease(a/176),veer=ease((a-146)/275);
-  const x=w*(.49+veer*(q.saved?.97:.14)),y=h*(.71-.22*zoom+(q.saved?-.39:.17)*veer);
+  const a=q.age,veer=ease((a-146)/275);
+  const x=mix(view.x,w*.49,zoom)+w*veer*(q.saved?.97:.14),y=mix(view.y,h*.49,zoom)+h*(q.saved?-.39:.17)*veer;
   c.save();c.globalAlpha=1-ease((a-336)/80);
-  hull(c,w,h,x,y,w*(.68+9.32*(1-zoom)**2),mix(d.bridge,.52,zoom),
-    zoom*.23-veer*.34,a,q.saved?-1:Math.max(0,a-70),q.saved?a-219:-1,z.parts);
+  hull(c,w,h,x,y,w*(.68+(view.zoom-.68)*(1-zoom)**2),mix(d.bridge,.52,zoom),
+    view.roll*(1-zoom)+zoom*.23-veer*.34,a,q.saved?-1:Math.max(0,a-70),q.saved?a-219:-1,z.parts,iso);
   if(!q.saved){
     blast(c,x,y,132,a);
     if(a>85)blast(c,x-w*.12,y+29,96,a-85);
@@ -389,13 +391,16 @@ export function nightSky(c,w,h,z){
   if(low||p==='orbit'||p==='bruce'||(p==='fleet'&&z.age<108)){
     // Sweep from the launch pad onto the ground plane, then bank into orbit.
     const side=z.side;
-    moonSky(c,w,h,{moon:{tick:t,down:z.scroll,across:z.scroll,side,dark:1,high:.4*side},progress:.36});
+    const climb=p==='skim'&&z.age>503;
+    const track=p==='launch'?1.24+(z.age-765)/285:1.925+z.age/225;
+    const relief={tick:t,lift:z.tilt,distance:landfall+sectorTime*Math.min(4.74,track),
+      carrier:{health:0},cruisers:[],wing:[]};
+    moonSky(c,w,h,{moon:{tick:t,down:z.down,across:z.across,side,dark:1,
+      high:side*(.4+.6*ease((z.age-380)/158)*(p==='skim'?1:0)),
+      battle:climb?relief:null},progress:p==='launch'?.36:.36+.49*ease((z.age-300)/655)});
     if(low){
       theatre(c,w,h,t,true);
-      if(z.tilt>0){
-        const track=p==='launch'?1.24+(z.age-765)/285:1.925+z.age/225;
-        farSide(c,{tick:t,lift:z.tilt,distance:landfall+sectorTime*track,carrier:{health:0},cruisers:[],wing:[]},w,h);
-      }
+      if(z.tilt>0&&!climb)farSide(c,relief,w,h);
     }
     if(z.assist>0)for(let j=0;j<55;j++){
       const v=.33+noise(j)*.67;

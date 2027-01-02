@@ -20,7 +20,7 @@ export const boosts=[
   {name:'RAPID',detail:'Fire rate',color:'#ff8052'},
   {name:'ROCKET',detail:'Rocket launcher',color:'#ffd862'},
   {name:'REPAIR',detail:'Repair 5 hull',color:'#44ffde'},
-  {get name(){return s.run.kit?.id===1?'PWR':'BOOST';},detail:'Restore 25 charge',color:'#bf97ff'},
+  {get name(){return s.run.kit?.id===1?'PWR':'BOOST';},get detail(){return s.run.kit?.id===1?'Restore 25 charge and 10% capacity':'Restore 25 charge';},color:'#bf97ff'},
   {name:'STORM',detail:'Firestorm',color:'#ff6889'},
   {name:'AMMO',detail:'Extra gun magazines',color:'#ffb649'},
   {name:'ROPE',detail:'One Tow launch',color:'#ffcb68'}
@@ -68,7 +68,7 @@ export function startFlight(){
     for(const m of k.mounts)Object.assign(m,{ammo:0,reload:0,wait:0,readyAt:0});
   }
   clearPickups();
-  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,weaponVolley:0,payloadClock:10,crossfireCount:0,
+  Object.assign(s.run,{haul:0,marks:0,dropCount:0,nextDrop:0,stormDropAt:0,pickupUntil:0,volleys:0,weaponVolley:0,payloadClock:10,
     blockAt:0,pulse:null,repulseAt:null});
 }
 export function dropBoost(e,x,y){
@@ -108,8 +108,12 @@ export function collectBoost(id){
   }else if(id===2){
     const gain=s.repairHull(5);
     r.boostText=gain?'REPAIR  +'+Math.ceil(gain)+' HP':'HULL FULL';
-  }else if(id===3&&s.overcharging()){
-    r.boostText='PWR LOCKED';
+  }else if(id===3&&r.kit?.id===1){
+    const restored=Math.min(10,r.kit.capacityLoss||0);
+    r.kit.capacityLoss=(r.kit.capacityLoss||0)-restored;
+    const gain=s.overcharging()?0:Math.max(0,Math.min(25,p.maxBoostMeter-p.boostMeter));
+    p.boostMeter+=gain;
+    r.boostText='PWR '+(restored?'CAP +'+restored+'%  ':'')+(gain?'+'+Math.ceil(gain):s.overcharging()?'LOCKED':'FULL');
   }else if(id===3){
     const limit=p.maxBoostMeter+(p.boostMeter>=p.maxBoostMeter?50:0);
     const gain=Math.min(25,limit-p.boostMeter);

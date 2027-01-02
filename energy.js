@@ -1,10 +1,10 @@
 // Distances in arena pixels. The same values drive the workshop, automatic
 // trigger and the distance a shot can travel, even after a turn or a hit.
 export const reach=Object.freeze({
-  arcPulse:150, auraPulse:175, repulsor:180, tether:215, sonicPulse:320, emp:420,
-  ionLaser:540, particleGun:660, specialBeam:810, fluxOrb:960
+  arcPulse:150, auraPulse:175, repulsor:180, tether:215, sonicPulse:220, emp:420,
+  ionLaser:380, photonBomb:730, plasmaMissile:900, particleGun:660, specialBeam:810, fluxOrb:960
 });
-export const emitters=['ionLaser','fluxOrb','arcPulse','sonicPulse','auraPulse','particleGun'];
+export const emitters=['ionLaser','fluxOrb','arcPulse','sonicPulse','auraPulse','particleGun','plasmaMissile','photonBomb'];
 export const auraRadius=(rank=0,glitch=false)=>reach.auraPulse+35*rank-(glitch?20:0);
 export const forkRange=rank=>340+120*rank;
 

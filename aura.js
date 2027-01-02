@@ -18,7 +18,7 @@ export function getAuraSparkColor() {
 
 export function updateAuraStats() {
   const {goldStar:g,player:p,goldStarAura:a,run:r}=state;
-  a.radius=88+12*depth(2)+4*Math.max(a.level,r.heal,r.slow);
+  a.radius=88+12*depth(2)+4*Math.max(a.level,r.heal);
   a.active=g.alive && Math.hypot(p.x-g.x,p.y-g.y)<=a.radius;
 }
 
@@ -155,7 +155,7 @@ export function updateGoldStarAura() {
   // Let the reactor see a full battery before the aura spends another tick.
   if(p.boostMeter>=p.maxBoostMeter&&!r.kit?.empty)r.burnout=false;
   a.active=a.active && !(r.empUntil>state.frameCount) && (!r.burnout || p.voltronMode);
-  r.drawingCharge=!!(a.active && (a.level||r.slow||r.heal||hasPickups()) && !p.voltronMode && !state.waveTransition);
+  r.drawingCharge=!!(a.active && (a.level||r.heal||hasPickups()) && !p.voltronMode && !state.waveTransition);
   if(r.drawingCharge){
     p.boostMeter-=1/6;
     if(p.boostMeter<1e-8)p.boostMeter=0;

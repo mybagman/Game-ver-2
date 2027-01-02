@@ -22,17 +22,17 @@ export function energyPower(k){
 export function syncBattery(k){
   const p=s.player,old=k.extraCapacity||0;
   const percent=k.docked&&s.run.guard?harvestPercent(k.wingman?.ranks[3]||0):0;
-  const base=p.maxBoostMeter-old;
+  const base=p.boostCapacity-old;
   const extra=base*percent/100;
   k.harvestPercent=percent;
   if(old===extra)return;
   p.maxBoostMeter=base+extra;
   k.extraCapacity=extra;
   if(extra<old){
-    k.storedBoost=Math.min(old-extra,Math.max(0,p.boostMeter-p.maxBoostMeter));
+    k.storedBoost=Math.max(0,p.boostMeter-p.maxBoostMeter);
     p.boostMeter-=k.storedBoost;
   }else if(k.storedBoost){
-    p.boostMeter+=k.storedBoost;
+    p.boostMeter=Math.min(p.maxBoostMeter,p.boostMeter+k.storedBoost);
     k.storedBoost=0;
   }
 }
@@ -68,6 +68,7 @@ export function absorb(k,w,l){
     if(!w.missing)w.repair=0;
     const hit=shieldHit(maxShield(w)-(w.missing||0),1,damageType(l));
     if(!hit.spent)return false;
+    s.player.boostMeter=Math.max(0,s.player.boostMeter-4*hit.spent);
     w.missing=maxShield(w)-hit.left;w.flash=s.frameCount;
   }else{
     if(w.phase!=='panels'||w.absorbed>=3||Math.hypot(l.x-s.goldStar.x,l.y-s.goldStar.y)>panelRadius)return false;

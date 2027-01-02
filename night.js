@@ -1,9 +1,11 @@
 // Fire in the Night Sky. Combat, camera and objectives use the same simulation
 // clock, including the flight along the ten-screen Federation destroyer.
 import * as s from './state.js';
+import {radio as say} from './radio.js';
 import {spawnTriangles,spawnRedSquares,spawnReflectors,createExplosion} from './utils.js';
 import {enterFlight} from './stages.js';
 import {salvo} from './prism.js';
+import {terrain} from './moon.js';
 import {jammed,lockTarget} from './subterfuge.js';
 import {groundStrike} from './conduits.js';
 import {sfx} from './sound.js';
@@ -23,18 +25,26 @@ const names={launch:'FAR SIDE  /  BREAK THROUGH',skim:'TRAILING EDGE',orbit:'ORB
   engines:'01   DEFEND ENGINES',forward:'MOVING TO SHIELD DECK',shields:'02   DEFEND GENERATORS',
   conning:'MOVING TO BRIDGE',ready:'CLEAR THE APPROACH',bridge:'03   DEFEND BRIDGE'};
 export const deckStations={engines:.112,shields:.463,bridge:.824};
+// Orbit the current station in world space. All weapons and the HUD sample
+// the same moving pivot as the deck renderer, including at sector changes.
+export function deckView(z,w,h){
+  const t=z.orbitClock||0,u=ease(t/183),a=t*.0053;
+  return {
+    x:w*(.49+.135*u*sin(a)),y:h*(.71+u*(.088*cos(a*1.32)-.07)),
+    yaw:PI/4+.54*u*sin(a*1.26),pitch:Math.asin(1/Math.sqrt(3))+.188*u*cos(a),
+    roll:.12*u*sin(a*.87),zoom:10-u*(1.37+1.21*sin(a*.93))
+  };
+}
 export function nightRun(){
-  return {phase:'launch',age:0,tick:0,scroll:0,side:1,tilt:0,orbit:0,assist:0,burn:false,
+  return {phase:'launch',age:0,tick:0,scroll:0,down:0,across:0,orbitClock:0,side:1,tilt:0,orbit:0,assist:0,burn:false,
     squadrons:0,beams:[],bombs:[],parts:{},point:null,attack:0,outcome:null,finished:false};
 }
 export function nightLabel(z){
+  if(z.crash?.last)return 'GOLIATH   /   DEFEATED';
+  if(z.crash)return z.crash.age<z.crash.impact?'GOLIATH   /   CRASH LANDING':'GOLIATH   /   CLEAR THE FLIGHT DECK';
   if(z.outcome)return z.outcome.saved?'BRIDGE SECURE  /  REJOINING FLEET':'BRIDGE LOST  /  ABANDON SHIP';
   if(z.phase==='skim'&&z.age>=290&&z.age<=640)return z.burn?'OBERTH BURN  /  +ENERGY':'FLY LOW  /  BOOST AT CLOSEST PASS';
   return names[z.phase];
-}
-function say(who,line,duration=174){
-  const r=s.run;
-  r.radio=who+'   /   '+line;r.radioUntil=s.frameCount+duration;
 }
 function spawn(type,x,y,size,hp,props={}){
   const e={type,x,y,size,health:hp,maxHealth:hp,age:0,level:1,nightUnit:true,heading:PI/2,...props};
@@ -94,7 +104,8 @@ function start(z,phase){
   if(phase in deckStations){
     const cap={engines:205,shields:221,bridge:216}[phase];
     z.point=z.parts[phase]={name:phase,hp:cap,max:cap,shield:phase==='bridge'&&z.parts.shields.hp>0?132:0,
-      x:w*.49,y:h*.71};
+      ...point(deckView(z,w,h))};
+    z.nextDive=phase==='engines'?242:156;
     z.attack=0;z.nextMissile=phase==='bridge'?135:55;z.nextBeam=phase==='bridge'?210:129;
     if(phase!=='bridge'){
       squad(z,3);cruiser(z,0);
@@ -109,17 +120,21 @@ export function deployGoliath(){
   start(z,'bridge');
   const guard=[cruiser(z,0,'shield'),cruiser(z,1,'shield')];
   z.goliath=spawn('goliath',w*.5,-120,154,4900,{pilot:'Goliath',page:s.run.chapter,
-    boss:true,rigid:true,screen:guard,armored:true});
+    boss:true,rigid:true,screen:guard,armored:true,shownDefeat:true});
   z.bird=spawn('raptor',w*.2,-70,62,1120,{boss:true,rigid:true,pilot:'Raptor'});
-  say('GLITCH',s.run.chapter.hint,210);
+  // Finish Goliath’s challenge before Glitch talks over the bridge.
+  z.hintAt=63;
 }
 function camera(z){
   const t=z.age,phase=z.phase,p=s.player,h=s.canvas.height;
   if(phase==='launch'){
     z.side=1;z.tilt=ease((t-765)/195);
   }else if(phase==='skim'){
-    z.tilt=1-ease((t-263)/130);
-    z.side=1-ease((t-630)/330);
+    // Reverse the far-side descent after closest approach, then follow
+    // the highland-to-orbit curve used by Moon Command.
+    const climb=ease((t-503)/152)*(1-ease((t-655)/288));
+    z.tilt=1-ease((t-263)/130)+climb;
+    z.side=terrain(.635+.14*(t-607)/352).side;
     z.orbit=1-z.side;
     const low=clamp((p.y/h-.4)/.36),near=Math.sin(PI*clamp((t-170)/610))**2;
     if(!z.burn&&t>=290&&t<=640&&low>.5&&(p.boosting||p.dashing||p.ramMode||p.voltronMode)){
@@ -134,7 +149,12 @@ function camera(z){
     z.side=z.tilt=0;z.orbit=1;
     if(phase!=='orbit')z.assist=Math.max(0,z.assist-.003);
   }
-  z.scroll+=2+5.2*z.assist;
+  const speed=2+5.2*z.assist;
+  z.scroll+=speed;z.across+=speed*z.side;z.down+=speed*(1-z.side);
+  if(!z.outcome&&(z.point||phase==='forward'||phase==='conning'||phase==='ready')){
+    z.orbitClock++;
+    if(z.point)Object.assign(z.point,point(deckView(z,s.canvas.width,h)));
+  }
   if(z.side>.5)p.y=Math.min(p.y,(.806+.21*z.tilt+.39*(1-z.side))*h);
 }
 export function nightMotion(z,p){
@@ -153,7 +173,7 @@ function surface(z,e,w,h){
     sfx('launch');
   }
 }
-function pilot(z,e,w,h){
+function pilot(e,w,h){
   const t=++e.age,a=t*.017+(e.slot||0)*1.57,p=lockTarget(e);
   if(e.type==='sentry'){
     if(t<31){e.y-=4;e.x+=e.side*1.8;}
@@ -215,6 +235,11 @@ function weaponTurn(z,hurt){
   const p=s.player;
   z.beams=z.beams.filter(b=>{
     if(!alive(b.source)&&b.age<b.delay)return false;
+    if(b.part&&b.age<b.delay){
+      const d=dist(b.origin,b.end);
+      b.dir=aim(b.origin,b.part);
+      b.end={x:b.origin.x+d*cos(b.dir),y:b.origin.y+d*sin(b.dir)};
+    }
     const age=++b.age-b.delay;
     if(age<0&&b.source.type==='emitter')b.source.charging=b.age/b.delay;
     if(age<0)return true;
@@ -254,6 +279,10 @@ function missile(z,origin,light=false){
   sfx('rocket');
 }
 function warhead(z,e,w,h,hurt){
+  if(e.part){
+    e.heading=aim(e,e.part);
+    e.flightX=e.rate*cos(e.heading);e.flightY=e.rate*sin(e.heading);
+  }
   e.x+=e.flightX;e.y+=e.flightY;e.age++;
   if(dist(s.player,e)<e.size*.52+s.player.size*.5){
     hurt(e.light?12:22,false,false,e,false,'kinetic');e.health=0;
@@ -262,12 +291,39 @@ function warhead(z,e,w,h,hurt){
     hitPart(z,e.part,e.light?15:26);e.health=0;
   }else if(e.y>h+70||e.age>260)e.health=0;
 }
+// Divers ignore decoys and commit to a single station. They remain valid
+// targets for auto-fire, missiles, allied guns and the Firestorm sweep.
+function diveWave(z,w,h){
+  const wave=z.dives=(z.dives||0)+1;
+  if(wave===1)say('GLITCH','Drones diving on the deck. Shoot them down!',176);
+  for(let i=0;i<(z.phase==='bridge'?3:2);i++){
+    const side=(wave+i)%2?1:-1;
+    const x=i===2?w*(.4+.3*sin(wave)):side>0?w+16:-16;
+    const y=i===2?-9:h*(.15+.23*(1+cos(wave*2+i)));
+    spawn('diver',x,y,31,24,{part:z.point,rate:Math.max(3.35,dist({x,y},z.point)/(127+i*14)),
+      heading:aim({x,y},z.point),paid:true,ordnance:true,rigid:true});
+  }
+  sfx('launch');
+}
+function dive(z,e){
+  if(e.part!==z.point||!e.part?.hp){e.health=0;return;}
+  e.age++;
+  e.heading=aim(e,e.part);
+  const rate=e.rate*(1+.37*ease((e.age-67)/47));
+  e.x+=rate*cos(e.heading);e.y+=rate*sin(e.heading);
+  if(dist(e,e.part)<=Math.max(19,rate)){
+    hitPart(z,e.part,19);e.health=0;sfx('blast');
+  }
+}
 function bombard(z,w,h){
   const t=z.age,node=z.point,exposed=z.parts.engines?.hp===0;
-  if(node){node.x=w*.49;node.y=h*.71;}
+  if(node&&t>=z.nextDive&&t+141<lengths[z.phase]){
+    diveWave(z,w,h);
+    z.nextDive=t+(z.phase==='bridge'?249:298);
+  }
   if(t>=z.nextMissile){
     if(!node||t+166<lengths[z.phase])missile(z);
-    z.nextMissile=t+(exposed?103:155);
+    z.nextMissile=t+(exposed?96:144);
   }
   if(t>=z.nextBeam){
     const x=w*(.5+.314*sin(z.tick*1.41));
@@ -275,7 +331,7 @@ function bombard(z,w,h){
       const source=spawn('emitter',x,Math.max(91,h*.17),46,57,{ordnance:true,rigid:true,paid:true,emplacement:true});
       beam(z,source,node||{x:s.player.x,y:Math.max(s.player.y,h*.5)},node?17:25,101,26,'siege',node);
     }
-    z.nextBeam=t+(exposed?191:278);
+    z.nextBeam=t+(exposed?181:254);
   }
 }
 function bruce(z,e,w,h){
@@ -332,12 +388,67 @@ function verdict(z){
   say(saved?'CREW':'CAPTAIN',saved?'We made it! Three cheers for Cheetah Man!':'All hands, abandon ship! Get clear of the blast!',210);
   sfx(saved?'cheer':'megaton');
 }
+// The crippled cruiser falls onto a hostile recovery deck. It stays in
+// play through either Resolute outcome, even if the bridge was lost early.
+function recovery(z,w,h){
+  if(alive(z.goliath))return;
+  const a=z.goliath;
+  // An early victory can start the fall during Resolute's own flyby.
+  // Keep the wreck in motion while the broadside or breakup plays behind it.
+  const q=z.crash??={age:0,from:point(a),angle:a.heading,units:[],
+    impact:Math.max(108,(z.outcome.saved?372:301)-z.outcome.age)};
+  const u=ease(++q.age/q.impact),t=q.age-q.impact;
+  const x=.5*w,y=.64*h;
+  q.x=q.from.x+(x-q.from.x)*u+.12*w*sin(u*PI);
+  q.y=q.from.y+(y-q.from.y)*u-.12*h*sin(u*PI);
+  q.heading=q.angle+u*(PI*1.9-q.angle);
+  if(t===0){
+    sfx('megaton');createExplosion(x,y,'#ff9a36');
+    for(const side of [-1,1]){
+      for(const [i,kind] of ['tank','launcher'].entries()){
+        const dx=side*(.12+.115*i),dy=i?-.11:.085;
+        const e=spawn(kind,w*(.5+side*.55),y+dy*h+side*64,50,i?110:137,
+          {emplacement:true,deployed:true,rigid:true,relief:true,armored:!i,
+            wheel:side>0?PI:0,dx,dy});
+        q.units.push(e);
+      }
+    }
+  }
+  if(t===35||t===68||t===101){
+    const slot=(t-35)/33;
+    q.units.push(spawn('fighter',w*(slot%2?.19:.81),h*.635,38,73,{slot,relief:true,paid:true}));
+    sfx('launch');
+  }
+  // Leave room for the captain's mayday or victory transmission.
+  if(t>=2&&!q.called&&(!z.outcome.saved||z.outcome.age>=409)){
+    say('Goliath','Armour, move up! Fighters, cover the wreck!');
+    q.called=t;
+  }
+  if(q.called&&t-q.called>=184&&!s.enemies.some(alive)&&!q.last){
+    q.last=t;
+    say('Goliath','Elias… the fleet is still flying.',186);
+    s.clearLightning();z.bombs=[];z.beams=[];
+  }
+  if(q.last&&t-q.last>=190)z.finished=true;
+}
+function relief(e,w,h){
+  if(e.type==='fighter'){pilot(e,w,h);return;}
+  const t=++e.age,tx=w*(.5+e.dx),ty=h*(.64+e.dy);
+  const dx=tx-e.x,dy=ty-e.y;
+  if(hypot(dx,dy)>3){
+    e.wheel=Math.atan2(dy,dx);
+    move(e,tx,ty,e.type==='tank'?3.4:2.7);
+  }else e.braced=true;
+  e.heading=aim(e,lockTarget(e));
+  if(e.type==='tank'&&t%123===72)salvo(e,2,.16,4.8,9,'quad');
+  if(e.type==='launcher'&&t%166===127)salvo(e,2,.88,4.1,10,'rocket');
+}
 function advance(z,w,h){
   const t=z.age,p=z.phase;
   if(p==='launch'){
-    if(t===1)say('CHEETAH MAN','I found Elias’s plans in Jackie’s hideout. He used the Moon as a slingshot.',194);
-    if(t===201)say('GLITCH','Jackie was a distraction. They’ve ambushed the Earth Federation fleet!',189);
-    if(t===397)say('CHEETAH MAN','Look up, Glitch. The battle’s already started. We’ll take his route.',195);
+    if(t===1)say('CHEETAH MAN','I found Elias’s plans in Jackie’s hideout. He used the Moon as a slingshot.',258);
+    if(t===258)say('GLITCH','Jackie was a distraction. They’ve ambushed the Earth Federation fleet!',220);
+    if(t===478)say('CHEETAH MAN','Look up, Glitch. The battle’s already started. We’ll take his route.',227);
     if(t%205===44)squad(z);
     if(t<=470&&t%78===24){
       const i=Math.floor(t/78),type=['tank','launcher','dronePort'][i%3];
@@ -359,8 +470,8 @@ function advance(z,w,h){
     if(t===520)cruiser(z,1);
     if(t>=lengths[p]){start(z,'mayday');z.nextMissile=60;z.nextBeam=142;}
   }else if(p==='mayday'){
-    if(t===213)say('CHEETAH MAN','Resolute, I’ll defend your ship.',145);
-    if(t===365)say('CAPTAIN','What difference can you make?',157);
+    if(t===238)say('CHEETAH MAN','Resolute, I’ll defend your ship.',145);
+    if(t===380)say('CAPTAIN','What difference can you make?',157);
     if(t===531)say('CHEETAH MAN','I’m coming in hot!',152);
     if(t===695)say('GLITCH','Hold the engines or we’ll face heavier bombardment.',195);
     if(t%237===38)squad(z);
@@ -378,6 +489,7 @@ function advance(z,w,h){
   }else if(p==='forward'&&t>=lengths[p])start(z,'shields');
   else if(p==='conning'&&t>=lengths[p])start(z,'ready');
   else if(p==='bridge'){
+    if(t===z.hintAt&&!z.outcome)say('GLITCH',s.run.chapter.hint,245);
     if(!z.outcome){
       bombard(z,w,h);
       if(!z.point.hp||t>=lengths.bridge||!alive(z.goliath))verdict(z);
@@ -385,10 +497,8 @@ function advance(z,w,h){
       const f=++z.outcome.age;
       if(f===218&&z.outcome.saved){say('CAPTAIN','You made the difference. All batteries, fire!');sfx('cannon');}
       if(f===88&&!z.outcome.saved)sfx('rupture');
-      if(f>417&&!alive(z.goliath)&&!alive(z.bird)&&!z.goliath.screen.some(alive)){
-        z.finished=true;z.bombs=[];z.beams=[];
-      }
     }
+    recovery(z,w,h);
   }
 }
 export function nightTurn(z,hurt){
@@ -402,11 +512,13 @@ export function nightTurn(z,hurt){
     if(e.sortie?.site===z.point&&z.point&&!e.entry&&++e.sortie.count===104)missile(z,e,true);
     if(!e.nightUnit)continue;
     const x=e.x,y=e.y;
-    switch(e.type){
+    if(e.relief)relief(e,w,h);
+    else switch(e.type){
       case 'tank':case 'launcher':case 'dronePort':surface(z,e,w,h);break;
-      case 'ace':case 'sentry':pilot(z,e,w,h);break;
+      case 'ace':case 'sentry':pilot(e,w,h);break;
       case 'aegis':case 'guardCruiser':case 'pursuer':battleship(z,e,w,h);break;
       case 'bruce':bruce(z,e,w,h);break;
+      case 'diver':dive(z,e);break;
       case 'warhead':warhead(z,e,w,h,hurt);break;
       case 'goliath':commander(z,e,w,h);break;
       case 'raptor':raptor(z,e,w,h);break;
