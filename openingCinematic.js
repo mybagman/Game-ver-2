@@ -7,7 +7,7 @@ import {ascent} from './drawing/scroll.js';
 import {carrier,ring} from './drawing/armada.js';
 import {drawPlayer8Bit} from './drawing/player.js';
 import { ronin, mask } from './drawing/ronin.js';
-import { unlock, sfx, soundLabel, beginTitle, audioSettings, toggleChannel, beginPrologue, endPrologue, dialogue, waitingForAudio } from './sound.js';
+import { unlock, sfx, soundLabel, beginTitle, audioSettings, toggleChannel, toggleShuffle, beginPrologue, endPrologue, dialogue, waitingForAudio } from './sound.js';
 
 const shots=[
   [212,'Aotearoa',''],
@@ -39,7 +39,9 @@ function choices(){
   if(seq.menu==='stages')return ['START STAGE '+(seq.startStage+1),'BACK','‹ PREVIOUS','NEXT ›'];
   if(seq.menu==='manual')return ['BACK'];
   const opt=audioSettings();
-  return ['MUSIC     '+(opt.music?'ON':'OFF'),'EFFECTS   '+(opt.effects?'ON':'OFF'),'VOICES    '+(opt.voices?'ON':'OFF'),'INTRO     '+(showStory?'ON':'OFF'),'COSMETICS '+(cosmeticsOn?'ON':'OFF'),'BACK'];
+  return ['MUSIC     '+(opt.music?'ON':'OFF'),'EFFECTS   '+(opt.effects?'ON':'OFF'),
+    'VOICES    '+(opt.voices?'ON':'OFF'),'SHUFFLE   '+(opt.shuffle?'ON':'OFF'),
+    'INTRO     '+(showStory?'ON':'OFF'),'COSMETICS '+(cosmeticsOn?'ON':'OFF'),'BACK'];
 }
 function openPage(page){if(page==='main')seq.startStage=0;seq.menu=page;seq.cursor=0;}
 export function titleKey(key){
@@ -76,13 +78,14 @@ export function titleKey(key){
         preflight(showStory?beginPrologue:skipOpeningCinematic);
       }
     }else if(seq.cursor===count-1)openPage('main');
-    else if(seq.cursor===3)showStory=!showStory;
-    else if(seq.cursor===4)toggleCosmetics();
+    else if(seq.cursor===3)toggleShuffle();
+    else if(seq.cursor===4)showStory=!showStory;
+    else if(seq.cursor===5)toggleCosmetics();
     else toggleChannel(['music','effects','voices'][seq.cursor]);
   }
   return true;
 }
-function rowHeight(){return seq.menu==='main'?41:48;}
+function rowHeight(){return seq.menu==='main'||seq.menu==='options'?41:48;}
 function rowTop(){return ({stages:229,main:313,options:194,manual:415})[seq.menu];}
 export function titlePointer(event,click){
   if(!seq.menu)return false;
@@ -713,7 +716,7 @@ function menu(c,t){
       const lines=touch.enabled?['CENTRE   Drag gently for fine dodges','Double-tap + drag to dash','AUTO     Tracks targets • 80% rate','WEAPONS   All guns fire automatically','GLITCH   Tap for Hold / class order','BOOST    Tap while moving • costs 12','Tap Fusion at 50 charge with Glitch.','Pause to adjust the movement stick.']:['WASD     Move    E   Dash','AUTO FIRE    Arrows override aim','G   Fusion • 50 charge + Glitch','Q        Hold / class order','U        Upgrades • G swaps trees','B   Boost    F   Firestorm','UPGRADES   Pick a skill','Stay close to Glitch for auras.'];
       lines.forEach((line,i)=>label(c,line,39,177+i*30,16,i<5?'#91f6ff':'#ffda83',407));
     }else if(seq.menu==='stages')label(c,'Stage '+(seq.startStage+1)+' of '+waves.length+'   /   Choose loadout',40,170,17,'#9feaff');
-    else label(c,'Cosmetics unlock as you clear missions',40,170,16,'#94c2cf');
+    else label(c,seq.cursor===3?'Play each track once in random order':'Cosmetics unlock as you clear missions',40,170,16,'#94c2cf');
   }
   if(!native)choices().forEach((word,i)=>{
     const y=rowTop()+rowHeight()*i,active=i===seq.cursor;

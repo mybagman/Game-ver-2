@@ -1,6 +1,5 @@
 // "Afterburn" — original 32-bar arcade rock score, 156 BPM. Local fallback if the playlist cannot load.
 let ac, master, band, effects, noise;
-let track = 0;
 let beat = 0, next = 0, mode = "intro", muted = false;
 const last = new Map();
 const step = 60 / 156 / 4;
@@ -74,13 +73,43 @@ bossThemes.forEach((theme,i)=>{
 let bossTheme=ascent;
 const tracks=[
   'AFTERBURN','REDLINE ORBIT','PACIFIC AFTERGLOW','BLACKOUT SIGNAL',
-  'FATE ENGINE','SKY BREAKER','LOW TIDE AT DOCK NINE','QUIET ORBIT','MIDNIGHT VECTOR'
+  'FATE ENGINE','SKY BREAKER','LOW TIDE AT DOCK NINE','QUIET ORBIT','MIDNIGHT VECTOR',
+  'HEARTS IN OVERDRIVE'
 ].map(clipFor);
-// The prologue has its own score and leaves track one ready for combat.
-// "Neon Dawn" — a bright, syncopated attract loop in A major.
+const shuffleKey='soul-circuit-shuffle';
+let shuffle=true;
+try{shuffle=localStorage.getItem(shuffleKey)!=='off';}catch{/* Storage may be unavailable. */}
+function trackOrder(previous){
+  const order=tracks.slice();
+  if(!shuffle)return order;
+  for(let i=order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  if(order[0]===previous){
+    const j=1+Math.floor(Math.random()*(order.length-1));
+    [order[0],order[j]]=[order[j],order[0]];
+  }
+  return order;
+}
+// Keep the current song and its successor stable through asynchronous decoding.
+let queue=trackOrder();
+function advanceSong(){
+  queue.shift();
+  if(queue.length===1)queue.push(...trackOrder(queue[0]));
+}
+function resetPlaylist(){
+  for(const clip of tracks){clip.offset=0;clip.failed=false;}
+  queue=trackOrder();
+}
+export function toggleShuffle(){
+  shuffle=!shuffle;
+  try{localStorage.setItem(shuffleKey,shuffle?'on':'off');}catch{/* Keep the session choice. */}
+  resetPlaylist();
+}
 let title=false;
 const channels={music:true,effects:true,voices:true};
-export function audioSettings(){return {...channels};}
+export function audioSettings(){return {...channels,shuffle};}
 export function toggleChannel(name){
   channels[name]=!channels[name];
   if(name==='voices'&&!channels.voices)hush();
@@ -149,7 +178,7 @@ function hush(){
   speaking=false;
 }
 export function endPrologue(){
-  title=false;hush();prologue=false;beat=0;track=0;tracks[0].offset=0;next=ac?ac.currentTime+.05:0;
+  title=false;hush();prologue=false;beat=0;next=ac?ac.currentTime+.05:0;
 }
 export function dialogue(actor,line){
   hush();
@@ -216,16 +245,16 @@ function cackle(t){
   });
 }
 const menuPlaying=()=>title||mode==='travel';
-export function trackName(){return menuPlaying()?menuTheme.name:tracks[track].name;}
+export function trackName(){return menuPlaying()?menuTheme.name:queue[0].name;}
 export function nextTrack() {
   if(title||prologue)return;
   // An explicit Next Track switches the intermission back to the playlist.
   if(mode==='travel'){mode='dock';if(ac)mix();return;}
-  if(recording?.clip===tracks[track])stopRecording();
-  tracks[track].offset=0;
-  track=(track+1)%tracks.length;beat=0;
+  if(recording?.clip===queue[0])stopRecording();
+  queue[0].offset=0;
+  advanceSong();beat=0;
   // Manual advance can retry a track after connectivity returns.
-  tracks[track].failed=false;
+  queue[0].failed=false;
   if(ac){next=ac.currentTime+.15;mix();}
 }
 function schedule() {
@@ -237,7 +266,7 @@ function schedule() {
       overture(beat++,next);next+=.25;
       continue;
     }
-    if(mode==='defeat' ? !defeatTheme.failed : mode!=='end'&&!tracks[track].failed)return;
+    if(mode==='defeat' ? !defeatTheme.failed : mode!=='end'&&!queue[0].failed)return;
     playStep(beat,next);next+=step;beat=(beat+1)%512;
   }
 }
@@ -362,7 +391,7 @@ function loadClip(clip){
     .then(data=>context.decodeAudioData(data))
     .then(buffer=>{
       // A quick skip may finish decoding after the user has moved on.
-      if(clip===defeatTheme&&mode==='defeat'||clip===menuTheme&&menuPlaying()||clip===bossTheme||clip===ascent&&bossTheme.failed||clip===tracks[track]||clip===upcoming())clip.buffer=buffer;
+      if(clip===defeatTheme&&mode==='defeat'||clip===menuTheme&&menuPlaying()||clip===bossTheme||clip===ascent&&bossTheme.failed||clip===queue[0]||clip===queue[1])clip.buffer=buffer;
       mix();
     })
     .catch(()=>{
@@ -390,17 +419,16 @@ function stopRecording(seconds=0){
   }
   recording=null;
 }
-function upcoming(){return tracks[(track+1)%tracks.length];}
 function mixScore(){
   const theme=bossTheme.failed?ascent:bossTheme;
   if(channels.music&&(mode==='battle'||boss))loadClip(theme);
   const defeated=mode==='defeat';
   const playlist=!menuPlaying()&&!prologue&&!defeated&&mode!=='end';
   // Skip unavailable recordings without recursing when the device is offline.
-  if(playlist&&!boss)for(let n=0;n<tracks.length&&tracks[track].failed;n++){
-    track=(track+1)%tracks.length;
+  if(playlist&&!boss&&queue[0].failed&&tracks.some(song=>!song.failed)){
+    while(queue[0].failed)advanceSong();
   }
-  const clip=defeated?defeatTheme:menuPlaying()?menuTheme:boss&&!theme.failed?theme:playlist?tracks[track]:null;
+  const clip=defeated?defeatTheme:menuPlaying()?menuTheme:boss&&!theme.failed?theme:playlist?queue[0]:null;
   if(paused||muted||!channels.music||!clip){stopRecording();return;}
   // If a boss arrives before decoding finishes, let the level keep playing.
   if(clip===theme&&!clip.buffer){loadClip(clip);return;}
@@ -414,7 +442,7 @@ function mixScore(){
     stopRecording(blend);
   }
   // Only retain two decoded level songs on mobile, even after a full rotation.
-  for(const song of tracks)if(song!==tracks[track]&&song!==upcoming())song.buffer=null;
+  for(const song of tracks)if(song!==queue[0]&&song!==queue[1])song.buffer=null;
   if(!menuPlaying())menuTheme.buffer=null;
   if(clip.failed)return;
   if(!clip.buffer){loadClip(clip);return;}
@@ -440,7 +468,7 @@ function mixScore(){
   };
   recording={source,gain,clip,started:ac.currentTime,fadeEnd:ac.currentTime+blend};
   source.start(ac.currentTime,clip.offset);
-  if(!source.loop)loadClip(upcoming());
+  if(!source.loop)loadClip(queue[1]);
 }
 export function pauseScore(on){
   if(on===paused)return;
@@ -458,7 +486,7 @@ export function toggleSound() {
   if(muted){hush();session('auto');}else unlock();
   mix();
 }
-export function soundLabel() { return muted?'M   UNMUTE':recording?.source.loop?recording.clip.name+'   /   M MUTE':menuPlaying()?'RAIN CIRCUIT   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?tracks[track].name+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
+export function soundLabel() { return muted?'M   UNMUTE':recording?.source.loop?recording.clip.name+'   /   M MUTE':menuPlaying()?'RAIN CIRCUIT   /   M MUTE':prologue?'ASHES OF EARTH   /   M MUTE':ac?queue[0].name+'   /   N NEXT   M MUTE':'KEY / CLICK FOR SOUND'; }
 export function scene(name,stage) {
   // Only a new mission changes the score. Respawns and the impact scene
   // keep the current theme and playback position.
@@ -478,6 +506,8 @@ export function scene(name,stage) {
   }
   boss=inBattle;
   const leavingDefeat=mode==='defeat'&&name!=='defeat';
+  // Restart returns to ship selection. Continue goes straight back to battle.
+  if(name==='dock'&&(mode==='defeat'||mode==='end'))resetPlaylist();
   mode=name;mix();engine(false);
   if(leavingDefeat){
     defeatTheme.buffer=null;defeatTheme.offset=0;defeatTheme.failed=false;
